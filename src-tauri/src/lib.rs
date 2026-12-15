@@ -217,6 +217,16 @@ fn activate_tab(app: AppHandle, id: u32) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn hide_webviews(app: AppHandle) -> Result<(), String> {
+    for (webview_label, webview) in app.webviews() {
+        if webview_label.starts_with("tab-") {
+            webview.hide().map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn close_webview(app: AppHandle, id: u32) -> Result<(), String> {
     let is_active = app
         .state::<ActiveTab>()
@@ -271,6 +281,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             load_page,
             activate_tab,
+            hide_webviews,
             close_webview,
             reload_page,
             webview_history

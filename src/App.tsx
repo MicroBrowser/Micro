@@ -3,9 +3,39 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import Tabs, { type Tab } from "./components/Tabs.tsx";
 import Screen from "./components/Screen.tsx";
-import { ArrowLeftIcon, ArrowRightIcon, GlobeIcon, LockIcon, ReloadIcon } from "./components/Icons.tsx";
+import Settings, {
+    DEFAULT_SETTINGS,
+    SEARCH_URLS,
+    type BrowserSettings,
+} from "./components/Settings.tsx";
+import { ArrowLeftIcon, ArrowRightIcon, GlobeIcon, LockIcon, ReloadIcon, SettingsIcon } from "./components/Icons.tsx";
 
 const NEW_TAB: Tab = { id: 1, title: "New Tab", url: "" };
+const SETTINGS_KEY = "mordo-settings";
+
+function loadSettings(): BrowserSettings {
+    try {
+        const raw = localStorage.getItem(SETTINGS_KEY);
+        if (!raw) return DEFAULT_SETTINGS;
+        const parsed = JSON.parse(raw);
+        return {
+            searchEngine:
+                parsed.searchEngine in SEARCH_URLS
+                    ? parsed.searchEngine
+                    : DEFAULT_SETTINGS.searchEngine,
+            focusAddressOnNewTab:
+                typeof parsed.focusAddressOnNewTab === "boolean"
+                    ? parsed.focusAddressOnNewTab
+                    : DEFAULT_SETTINGS.focusAddressOnNewTab,
+            openLinksInNewTab:
+                typeof parsed.openLinksInNewTab === "boolean"
+                    ? parsed.openLinksInNewTab
+                    : DEFAULT_SETTINGS.openLinksInNewTab,
+        };
+    } catch {
+        return DEFAULT_SETTINGS;
+    }
+}
 
 function titleFor(url: string) {
     try {
@@ -15,7 +45,7 @@ function titleFor(url: string) {
     }
 }
 
-function resolveInput(input: string) {
+function resolveInput(input: string, searchEngine: BrowserSettings["searchEngine"]) {
     const trimmed = input.trim();
     if (/^[a-z][\w+.-]*:\/\//i.test(trimmed)) return trimmed;
     if (
@@ -26,7 +56,7 @@ function resolveInput(input: string) {
     ) {
         return `https://${trimmed}`;
     }
-    return `https://duckduckgo.com/?q=${encodeURIComponent(trimmed)}`;
+    return `${SEARCH_URLS[searchEngine]}${encodeURIComponent(trimmed)}`;
 }
 
 export default function App() {
@@ -35,6 +65,8 @@ export default function App() {
     const [tabs, setTabs] = useState<Tab[]>([NEW_TAB]);
     const [activeId, setActiveId] = useState(NEW_TAB.id);
     const [address, setAddress] = useState("");
+    const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
+    const [settingsOpen, setSettingsOpen] = useState(false);
 
     const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
 
@@ -58,17 +90,35 @@ export default function App() {
     }, [activeId, active.url]);
 
     useEffect(() => {
-        if (active.url) return;
-        const frame = requestAnimationFrame(focusSearch);
-        return () => cancelAnimationFrame(frame);
-    }, [activeId, active.url, focusSearch]);
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    }, [settings]);
 
     useEffect(() => {
-        invoke("activate_tab", { id: activeId }).catch(console.error);
-    }, [activeId]);
+        if (active.url || !settings.focusAddressOnNewTab || settingsOpen) return;
+        const frame = requestAnimationFrame(focusSearch);
+        return () => cancelAnimationFrame(frame);
+    }, [activeId, active.url, focusSearch, settings.focusAddressOnNewTab, settingsOpen]);
+
+    useEffect(() => {
+        if (settingsOpen) {
+            invoke("hide_webviews").catch(console.error);
+        } else {
+            invoke("activate_tab", { id: activeId }).catch(console.error);
+        }
+    }, [activeId, settingsOpen]);
+
+    useEffect(() => {
+        if (!settingsOpen) return;
+        function onEscape(event: KeyboardEvent) {
+            if (event.key === "Escape") setSettingsOpen(false);
+        }
+        window.addEventListener("keydown", onEscape);
+        return () => window.removeEventListener("keydown", onEscape);
+    }, [settingsOpen]);
 
     useEffect(() => {
         function onKeyDown(event: KeyboardEvent) {
+            if (settingsOpen) return;
             if (
                 (event.ctrlKey || event.metaKey) &&
                 !event.altKey &&
@@ -94,7 +144,7 @@ export default function App() {
         }
         window.addEventListener("keydown", onKeyDown);
         return () => window.removeEventListener("keydown", onKeyDown);
-    }, [addTab, focusSearch]);
+    }, [addTab, focusSearch, settingsOpen]);
 
     useEffect(() => {
         const cleanups: Array<() => void> = [];
@@ -118,6 +168,15 @@ export default function App() {
 
         listen<{ url: string }>("tab-open-request", (event) => {
             const { url } = event.payload;
+            if (!settings.openLinksInNewTab) {
+                setTabs((prev) =>
+                    prev.map((tab) =>
+                        tab.id === activeId ? { ...tab, title: titleFor(url), url } : tab,
+                    ),
+                );
+                loadPage(activeId, url);
+                return;
+            }
             const tab: Tab = {
                 id: nextId.current++,
                 title: titleFor(url),
@@ -134,7 +193,7 @@ export default function App() {
         );
 
         return () => cleanups.forEach((unlisten) => unlisten());
-    }, [loadPage, addTab, focusSearch]);
+    }, [loadPage, addTab, focusSearch, settings.openLinksInNewTab, activeId]);
 
     function selectTab(id: number) {
         setActiveId(id);
@@ -159,7 +218,7 @@ export default function App() {
     function navigate(raw: string) {
         const input = raw.trim();
         if (!input) return;
-        const url = resolveInput(input);
+        const url = resolveInput(input, settings.searchEngine);
         const title = titleFor(url);
         const id = activeId;
         setTabs((prev) =>
@@ -242,6 +301,17 @@ export default function App() {
                         </button>
                     </div>
                 </div>
+
+                <div className="flex w-[4.25rem] shrink-0 justify-end">
+                    <button
+                        type="button"
+                        aria-label="Settings"
+                        onClick={() => setSettingsOpen(true)}
+                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+                    >
+                        <SettingsIcon className="size-4" />
+                    </button>
+                </div>
             </form>
 
             <main className="min-h-0 flex-1">
@@ -249,6 +319,16 @@ export default function App() {
                     {!active.url && <Screen />}
                 </div>
             </main>
+
+            <Settings
+                open={settingsOpen}
+                settings={settings}
+                onChange={setSettings}
+                onClose={() => {
+                    setSettingsOpen(false);
+                    if (!active.url) requestAnimationFrame(focusSearch);
+                }}
+            />
         </div>
     );
 }

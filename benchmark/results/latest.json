@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-15 13:57:46",
+  "timestamp": "2026-12-15 14:16:45",
   "machine": {
     "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
     "processor": "12th Gen Intel(R) Core(TM) i7-1255U",
@@ -8,7 +8,7 @@
   },
   "method": {
     "runs": 3,
-    "mode": "headless",
+    "mode": "headless (Chrome/Firefox), native window (Mordo)",
     "workload": "local navigation plus JavaScript arithmetic and DOM creation",
     "sampleIntervalSeconds": 0.2,
     "cpuDefinition": "percentage of one logical CPU core; system percentage is normalized across all logical CPUs",
@@ -19,51 +19,79 @@
       "id": "chrome",
       "name": "Google Chrome",
       "engine": "Chromium",
+      "mode": "headless",
       "version": "Google Chrome 159.0.8154.58",
-      "pageReadyMs": 136.1,
-      "javascriptMs": 46.5,
-      "jsOpsPerSecond": 258064516,
-      "domMs": 28.3,
-      "domNodesPerSecond": 88339,
-      "navigationLoadMs": 220.1,
-      "heapMb": 1.29,
-      "cpuCorePercent": 25.6,
-      "cpuSystemPercent": 2.13,
-      "cpuCorePeakPercent": 355.53,
-      "rssAverageMb": 1184.39,
-      "rssPeakMb": 1196.22,
+      "pageReadyMs": 280.7,
+      "pageLoadMs": 467.8,
+      "javascriptMs": 89.3,
+      "jsOpsPerSecond": 134378499,
+      "domMs": 74.2,
+      "domNodesPerSecond": 33693,
+      "navigationLoadMs": 467.8,
+      "heapMb": 0.71,
+      "cpuCorePercent": 47.44,
+      "cpuSystemPercent": 3.95,
+      "cpuCorePeakPercent": 398.88,
+      "rssAverageMb": 1145.44,
+      "rssPeakMb": 1197.09,
       "runs": 3,
       "processSamplesPerRun": [
-        27,
-        27,
-        27
-      ],
-      "pageLoadMs": 220.1
+        28,
+        25,
+        25
+      ]
     },
     {
       "id": "firefox",
       "name": "Mozilla Firefox",
       "engine": "Gecko",
+      "mode": "headless",
       "version": "Mozilla Firefox 162.0",
-      "pageReadyMs": 270,
-      "javascriptMs": 33,
-      "jsOpsPerSecond": 363636364,
-      "domMs": 33,
-      "domNodesPerSecond": 75758,
-      "navigationLoadMs": 377,
+      "pageReadyMs": 438,
+      "pageLoadMs": 541,
+      "javascriptMs": 65,
+      "jsOpsPerSecond": 184615385,
+      "domMs": 41,
+      "domNodesPerSecond": 60976,
+      "navigationLoadMs": 541,
       "heapMb": null,
-      "cpuCorePercent": 133.03,
-      "cpuSystemPercent": 11.09,
-      "cpuCorePeakPercent": 426.69,
-      "rssAverageMb": 1087.19,
-      "rssPeakMb": 1406.64,
+      "cpuCorePercent": 139.74,
+      "cpuSystemPercent": 11.64,
+      "cpuCorePeakPercent": 528.75,
+      "rssAverageMb": 869.01,
+      "rssPeakMb": 1224.06,
       "runs": 3,
       "processSamplesPerRun": [
-        32,
+        34,
         32,
         32
-      ],
-      "pageLoadMs": 377
+      ]
+    },
+    {
+      "id": "mordo",
+      "name": "Mordo",
+      "engine": "WebKitGTK",
+      "mode": "native window",
+      "version": "Mordo 0.1.0 \u00b7 WebKitGTK 2.52.6",
+      "pageReadyMs": 69,
+      "pageLoadMs": 320,
+      "javascriptMs": 171,
+      "jsOpsPerSecond": 70175439,
+      "domMs": 80,
+      "domNodesPerSecond": 31250,
+      "navigationLoadMs": 320,
+      "heapMb": null,
+      "cpuCorePercent": 58.14,
+      "cpuSystemPercent": 4.84,
+      "cpuCorePeakPercent": 251.63,
+      "rssAverageMb": 529.38,
+      "rssPeakMb": 593.32,
+      "runs": 3,
+      "processSamplesPerRun": [
+        30,
+        27,
+        27
+      ]
     }
   ],
   "catalog": [
@@ -174,6 +202,12 @@
       "name": "Pale Moon",
       "engine": "Goanna",
       "status": "not installed"
+    },
+    {
+      "id": "mordo",
+      "name": "Mordo",
+      "engine": "WebKitGTK",
+      "status": "installed; measured"
     }
   ]
 }

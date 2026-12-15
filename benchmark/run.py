@@ -60,6 +60,7 @@ BROWSERS = (
     Browser("mullvad", "Mullvad Browser", "Gecko", ("mullvad-browser",), "firefox"),
     Browser("tor", "Tor Browser", "Gecko", ("tor-browser", "torbrowser-launcher"), "firefox"),
     Browser("palemoon", "Pale Moon", "Goanna", ("palemoon",), "firefox"),
+    Browser("mordo", "Mordo", "WebKitGTK", (), "mordo"),
 )
 
 
@@ -102,10 +103,32 @@ def resolve_browsers():
             if executable:
                 found[browser.id] = (browser, executable)
                 break
+    for candidate in (
+        ROOT.parent / "src-tauri/target/debug/mordo",
+        ROOT.parent / "src-tauri/target/release/mordo",
+    ):
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            browser = next(item for item in BROWSERS if item.id == "mordo")
+            found[browser.id] = (browser, str(candidate))
+            break
     return found
 
 
-def browser_version(executable):
+def browser_version(browser, executable):
+    if browser.family == "mordo":
+        cargo_toml = ROOT.parent / "src-tauri/Cargo.toml"
+        version = next(
+            (line.split("=", 1)[1].strip().strip('"') for line in cargo_toml.read_text().splitlines() if line.startswith("version =")),
+            "unknown",
+        )
+        webkit = subprocess.run(
+            ["pkg-config", "--modversion", "webkit2gtk-4.1"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        webkit_version = webkit.stdout.strip() or "unknown WebKitGTK"
+        return f"Mordo {version} · WebKitGTK {webkit_version}"
     try:
         result = subprocess.run(
             [executable, "--version"],
@@ -171,6 +194,8 @@ def process_stats(pid, profile):
 
 
 def command_for(browser, executable, profile, url):
+    if browser.family == "mordo":
+        return [executable, "--benchmark-url", url]
     if browser.family == "chromium":
         return [
             executable,
@@ -203,6 +228,11 @@ def run_once(server, browser, executable, repeat):
     env = os.environ.copy()
     if browser.family == "firefox":
         env["MOZ_HEADLESS"] = "1"
+    elif browser.family == "mordo":
+        for key in ("XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"):
+            directory = profile / key.removeprefix("XDG_").lower()
+            directory.mkdir(parents=True, exist_ok=True)
+            env[key] = str(directory)
 
     samples = []
     last_ticks = None
@@ -314,19 +344,19 @@ def write_report(data):
     lines = [
         "# Latest browser benchmark",
         "",
-        f"Run time: {data['timestamp']} UTC  ",
-        f"Machine: {data['machine']['processor']} · {data['machine']['cpuLogicalCores']} logical CPUs · {format_value(data['machine']['ramTotalMb'], ' MB')} RAM  ",
+        f"Run time: {data['timestamp']} UTC<br>",
+        f"Machine: {data['machine']['processor']} · {data['machine']['cpuLogicalCores']} logical CPUs · {format_value(data['machine']['ramTotalMb'], ' MB')} RAM<br>",
         f"OS: {data['machine']['platform']}",
         "",
         "## Measured browsers",
         "",
-        "| Browser | Engine | Version | Page ready (ms) | Page load (ms) | JS ops/s | DOM nodes/s | CPU avg (% of one core) | CPU peak (% of one core) | RAM avg (MB) | RAM peak (MB) |",
-        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Browser | Engine | Mode | Version | Page ready (ms) | Page load (ms) | JS ops/s | DOM nodes/s | CPU avg (% of one core) | CPU peak (% of one core) | RAM avg (MB) | RAM peak (MB) |",
+        "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     if data["results"]:
         for result in data["results"]:
             lines.append(
-                f"| {result['name']} | {result['engine']} | {result['version']} | "
+                f"| {result['name']} | {result['engine']} | {result['mode']} | {result['version']} | "
                 f"{format_value(result['pageReadyMs'])} | {format_value(result['navigationLoadMs'])} | "
                 f"{format_value(result['jsOpsPerSecond'])} | "
                 f"{format_value(result['domNodesPerSecond'])} | {format_value(result['cpuCorePercent'])} | "
@@ -334,7 +364,7 @@ def write_report(data):
                 f"{format_value(result['rssPeakMb'])} |"
             )
     else:
-        lines.append("| No supported browser was detected | — | — | — | — | — | — | — | — | — | — |")
+        lines.append("| No supported browser was detected | — | — | — | — | — | — | — | — | — | — | — |")
     lines.extend([
         "",
         "## Browser availability",
@@ -348,9 +378,9 @@ def write_report(data):
         "",
         "## Reading these results",
         "",
-        "This is a local synthetic benchmark, not a general ranking of browser quality. All runs use a fresh profile, headless mode, the same local page, and the same workload. Page-ready time is measured when the page's benchmark script begins; page-load time is taken after the browser fires its load event. JavaScript and DOM throughput come from the page itself. CPU and RAM are sampled from the browser process family while it runs; CPU is reported as a percentage of one logical core, so 100% means one core was fully busy. Results are medians across the run count shown in the JSON file.",
+        "This is a local synthetic benchmark, not a general ranking of browser quality. All runs use the same local page and workload. Chrome and Firefox run headless; Mordo runs in a native Tauri window and loads the page in its child WebKitGTK webview. Page-ready time is measured when the page's benchmark script begins; page-load time is taken after the browser fires its load event. JavaScript and DOM throughput come from the page itself. CPU and RAM are sampled from the browser process family while it runs; CPU is reported as a percentage of one logical core, so 100% means one core was fully busy. Results are medians across the run count shown in the JSON file.",
         "",
-        "Only browsers installed on this machine are measured. A dash means no value was exposed by that browser or no supported browser was detected. Install more browsers and rerun the command to extend the measured set. A headless result does not represent GPU acceleration, extensions, open tabs, or normal browsing habits.",
+        "Only browsers installed on this machine are measured. A dash means no value was exposed by that browser or no supported browser was detected. Install more browsers and rerun the command to extend the measured set. Headless results do not represent GPU acceleration, extensions, open tabs, or normal browsing habits; the Mordo native-window result is not directly comparable to headless figures.",
         "",
     ])
     (RESULTS / "latest.md").write_text("\n".join(lines))
@@ -374,6 +404,7 @@ def main():
         data = json.loads(latest.read_text())
         for result in data.get("results", []):
             result.setdefault("pageLoadMs", result.get("navigationLoadMs"))
+            result.setdefault("mode", "native window" if result.get("id") == "mordo" else "headless")
         write_report(data)
         latest.write_text(json.dumps(data, indent=2) + "\n")
         print(f"Regenerated {RESULTS / 'latest.md'} from {latest}")
@@ -410,7 +441,7 @@ def main():
     try:
         for browser in selected:
             _spec, executable = installed[browser.id]
-            version = browser_version(executable)
+            version = browser_version(browser, executable)
             print(f"Benchmarking {browser.name} ({version})…", flush=True)
             runs = []
             for repeat in range(1, args.runs + 1):
@@ -421,6 +452,7 @@ def main():
                 "id": browser.id,
                 "name": browser.name,
                 "engine": browser.engine,
+                "mode": "native window" if browser.family == "mordo" else "headless",
                 "version": version,
                 "pageReadyMs": metrics["loadToScriptMs"],
                 "pageLoadMs": metrics["navigationLoadMs"],
@@ -452,7 +484,7 @@ def main():
         "machine": machine_info(),
         "method": {
             "runs": args.runs,
-            "mode": "headless",
+            "mode": "headless (Chrome/Firefox), native window (Mordo)",
             "workload": "local navigation plus JavaScript arithmetic and DOM creation",
             "sampleIntervalSeconds": SAMPLE_SECONDS,
         "cpuDefinition": "percentage of one logical CPU core; system percentage is normalized across all logical CPUs",

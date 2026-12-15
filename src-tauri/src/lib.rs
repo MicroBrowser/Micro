@@ -1,9 +1,9 @@
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::{
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WindowEvent,
     webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder},
     window::Color,
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WindowEvent,
 };
 
 // Must match the fixed chrome height in the frontend: h-11 tabs + h-12 toolbar.
@@ -105,6 +105,21 @@ fn webview_background(dark: bool) -> Color {
     } else {
         Color(250, 250, 250, 255)
     }
+}
+
+fn benchmark_url_from_args() -> Option<String> {
+    let args: Vec<String> = std::env::args().collect();
+    args.windows(2)
+        .find(|pair| pair[0] == "--benchmark-url")
+        .map(|pair| pair[1].clone())
+        .or_else(|| {
+            args.iter()
+                .find_map(|arg| arg.strip_prefix("--benchmark-url=").map(str::to_string))
+        })
+}
+
+fn io_error(error: impl std::fmt::Display) -> std::io::Error {
+    std::io::Error::other(error.to_string())
 }
 
 #[tauri::command]
@@ -287,13 +302,44 @@ fn webview_history(app: AppHandle, id: u32, delta: i32) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let benchmark_url = benchmark_url_from_args();
     tauri::Builder::default()
         .manage(ActiveTab(Mutex::new(None)))
         .plugin(tauri_plugin_opener::init())
+        .setup(move |app| {
+            if let Some(url) = benchmark_url {
+                let url = url.parse::<tauri::Url>().map_err(io_error)?;
+                let window = app
+                    .get_window("main")
+                    .ok_or_else(|| std::io::Error::other("main window not found"))?;
+                let main = app
+                    .get_webview("main")
+                    .ok_or_else(|| std::io::Error::other("main webview not found"))?;
+                let scale = window.scale_factor().map_err(io_error)?;
+                let size = window.inner_size().map_err(io_error)?;
+                let width = size.width as f64 / scale;
+                let height = size.height as f64 / scale;
+
+                window
+                    .add_child(
+                        WebviewBuilder::new("benchmark", WebviewUrl::External(url)),
+                        LogicalPosition::new(0.0, 0.0),
+                        LogicalSize::new(width, height),
+                    )
+                    .map_err(io_error)?;
+                main.hide().map_err(io_error)?;
+            }
+            Ok(())
+        })
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Resized(_)) {
                 let app = window.app_handle();
-                let active = app.state::<ActiveTab>().0.lock().ok().and_then(|guard| *guard);
+                let active = app
+                    .state::<ActiveTab>()
+                    .0
+                    .lock()
+                    .ok()
+                    .and_then(|guard| *guard);
                 if let Some(id) = active {
                     let _ = apply_bounds(window, id);
                 }

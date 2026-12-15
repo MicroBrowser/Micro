@@ -1,4 +1,9 @@
-<h1 align="center"><img src="public/mordo-logo.png" alt="" width="56" style="vertical-align: middle; margin-right: 12px" />Mordo</h1>
+<table align="center" border="0">
+  <tr>
+    <td valign="middle"><img src="public/mordo-logo.png" alt="Mordo logo" width="56" /></td>
+    <td valign="middle"><h1>Mordo</h1></td>
+  </tr>
+</table>
 
 A minimal desktop browser built with Tauri, React, TypeScript, and Tailwind CSS.
 
@@ -59,6 +64,9 @@ src/
 public/
   mordo-logo.png          App logo and favicon
   new-tab-background.png  New tab wallpaper
+benchmark/
+  run.py                  Local browser CPU, RAM, and speed benchmark
+  results/                Latest measured results in Markdown and JSON
 src-tauri/
   tauri.conf.json      Tauri app configuration
   src/                 Rust entry point

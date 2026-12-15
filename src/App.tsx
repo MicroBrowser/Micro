@@ -185,9 +185,9 @@ export default function App() {
                     e.preventDefault();
                     navigate(address);
                 }}
-                className="grid grid-cols-[4.25rem_minmax(0,1fr)_4.25rem] items-center gap-2 border-b border-zinc-800 bg-zinc-950 px-3 py-2"
+                className="flex items-center gap-2 border-b border-zinc-800 bg-zinc-950 px-3 py-2"
             >
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                     <button
                         type="button"
                         aria-label="Back"
@@ -208,8 +208,8 @@ export default function App() {
                     </button>
                 </div>
 
-                <div className="mx-auto w-full max-w-3xl min-w-0">
-                    <div className="relative">
+                <div className="flex min-w-0 flex-1 justify-center px-2">
+                    <div className="relative w-full max-w-6xl">
                         {active.url.startsWith("https://") ? (
                             <LockIcon className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-zinc-500" />
                         ) : (

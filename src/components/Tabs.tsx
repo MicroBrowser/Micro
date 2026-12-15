@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { CloseIcon, PlusIcon } from "./Icons.tsx";
 
 export type Tab = {
@@ -13,6 +14,25 @@ type Props = {
     onClose: (id: number) => void;
     onAdd: () => void;
 };
+
+function Favicon({ host }: { host: string }) {
+    const [failed, setFailed] = useState(false);
+    if (failed) {
+        return (
+            <span className="grid size-4 shrink-0 place-items-center rounded bg-zinc-700 text-[9px] font-semibold text-zinc-300">
+                {host[0]?.toUpperCase()}
+            </span>
+        );
+    }
+    return (
+        <img
+            src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
+            alt=""
+            onError={() => setFailed(true)}
+            className="size-4 shrink-0 rounded"
+        />
+    );
+}
 
 export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd }: Props) {
     return (
@@ -42,9 +62,7 @@ export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd }: Props
                             <span className="absolute inset-x-3 top-0 h-px rounded-full bg-zinc-400/60" />
                         )}
                         {host ? (
-                            <span className="grid size-4 shrink-0 place-items-center rounded bg-zinc-700 text-[9px] font-semibold text-zinc-300">
-                                {host[0]?.toUpperCase()}
-                            </span>
+                            <Favicon host={host} />
                         ) : (
                             <img
                                 src="/mordo-logo.png"

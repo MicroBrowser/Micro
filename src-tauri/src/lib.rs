@@ -1,6 +1,7 @@
 use serde::Serialize;
 use tauri::{
     webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder},
+    window::Color,
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl,
 };
 
@@ -71,6 +72,7 @@ fn load_page(
     let app_new_tab = app.clone();
 
     let builder = WebviewBuilder::new(&webview_label, WebviewUrl::External(parsed))
+        .background_color(Color(9, 9, 11, 255))
         .on_page_load(move |_webview, payload| {
             if matches!(payload.event(), PageLoadEvent::Started) {
                 let _ = app_nav.emit(
@@ -109,6 +111,12 @@ fn load_page(
 
     hide_other_tabs(&app, Some(id));
     if let Some(webview) = app.get_webview(&webview_label) {
+        webview
+            .set_position(LogicalPosition::new(x, y))
+            .map_err(|e| e.to_string())?;
+        webview
+            .set_size(LogicalSize::new(width, height))
+            .map_err(|e| e.to_string())?;
         webview.show().map_err(|e| e.to_string())?;
         webview.set_focus().map_err(|e| e.to_string())?;
     }

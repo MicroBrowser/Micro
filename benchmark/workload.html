@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mordo Browser Benchmark</title>
+    <style>
+      body { font: 14px system-ui, sans-serif; margin: 2rem; }
+      .card { border: 1px solid #bbb; border-radius: 8px; margin: 4px 0; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <h1>Mordo browser benchmark</h1>
+    <p id="status">Running local speed tests…</p>
+    <main id="results"></main>
+    <script>
+      (async () => {
+        const token = new URLSearchParams(location.search).get("run");
+        const startedAt = performance.now();
+        const iterations = 12_000_000;
+        let checksum = 0;
+
+        const jsStart = performance.now();
+        for (let i = 0; i < iterations; i += 1) {
+          checksum += Math.sqrt((i * 17) % 997);
+        }
+        const jsMs = performance.now() - jsStart;
+
+        const nodeCount = 2500;
+        const fragment = document.createDocumentFragment();
+        const domStart = performance.now();
+        for (let i = 0; i < nodeCount; i += 1) {
+          const card = document.createElement("article");
+          card.className = "card";
+          card.textContent = `Benchmark item ${i}: ${i % 17}`;
+          fragment.appendChild(card);
+        }
+        document.querySelector("#results").appendChild(fragment);
+        document.querySelector("#results").getBoundingClientRect();
+        const domMs = performance.now() - domStart;
+        await new Promise((resolve) => window.addEventListener("load", resolve, { once: true }));
+        await new Promise((resolve) => window.setTimeout(resolve, 0));
+        const navigation = performance.getEntriesByType("navigation")[0];
+
+        const report = {
+          loadToScriptMs: Math.round(startedAt * 100) / 100,
+          jsIterations: iterations,
+          jsMs: Math.round(jsMs * 100) / 100,
+          jsOpsPerSecond: Math.round(iterations / (jsMs / 1000)),
+          domNodes: nodeCount,
+          domMs: Math.round(domMs * 100) / 100,
+          domNodesPerSecond: Math.round(nodeCount / (domMs / 1000)),
+          navigationLoadMs: navigation ? Math.round(navigation.loadEventEnd * 100) / 100 : null,
+          heapMb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 100) / 100 : null,
+          checksum: Math.round(checksum),
+        };
+
+        document.querySelector("#status").textContent = "Finished. Waiting for the sampler…";
+        try {
+          await fetch(`/result/${token}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(report),
+          });
+        } finally {
+          document.title = `DONE:${token}`;
+          window.setTimeout(() => { document.querySelector("#status").textContent = "Benchmark complete."; }, 5000);
+        }
+      })();
+    </script>
+  </body>
+</html>

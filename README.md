@@ -1,20 +1,16 @@
-<p align="center">
-  <img src="assets/banner.png" alt="Mordo, a minimal desktop browser" width="100%" />
-</p>
-
-# Mordo
+<h1 align="center"><img src="public/mordo-logo.png" alt="" width="56" style="vertical-align: middle; margin-right: 12px" />Mordo</h1>
 
 A minimal desktop browser built with Tauri, React, TypeScript, and Tailwind CSS.
 
 ## Features
 
-- Tab bar at the top with new tab, switch, and close actions
-- Address bar with URL normalization, configurable search fallback, and reload
+- Tab bar with new tab, switch, and close actions
+- Address bar with URL normalization, configurable search engines, and reload
 - Real page rendering through native Tauri child webviews
 - Back and forward navigation, plus target blank links opening in new tabs
-- New tab screen with the Mordo logo
-- Settings overlay with theme, search engine, and tab behavior options
-- Light, dark, and system themes with SVG icons
+- New tab page with a starry mountain lake background
+- Settings for theme, search engine, and tab behavior
+- Light, dark, and system themes with SVG interface icons
 - Native desktop window via Tauri
 
 ## Stack
@@ -57,11 +53,12 @@ src/
   App.tsx              Browser shell, tab state, and address bar
   components/
     Tabs.tsx           Top tab bar
-    Screen.tsx         New tab page
-    Settings.tsx       Settings overlay
+    Screen.tsx         New tab background
+    Settings.tsx       Search, theme, and tab behavior settings
     Icons.tsx          Shared SVG icons
 public/
-  mordo-logo.png       App logo and favicon
+  mordo-logo.png          App logo and favicon
+  new-tab-background.png  New tab wallpaper
 src-tauri/
   tauri.conf.json      Tauri app configuration
   src/                 Rust entry point
@@ -69,4 +66,8 @@ src-tauri/
 
 ## Notes
 
-Each tab is a native child webview managed from Rust. Entering a non-URL query searches with the selected search engine. Pages load directly rather than through an iframe, so sites that block framing work normally.
+Entering a non-URL query searches with the selected search engine. Pages load directly rather than through an iframe, so sites that block framing work normally.
+
+## Benchmarks
+
+Run the local browser CPU, RAM, and speed comparisons with `python3 benchmark/run.py`. See the [benchmark guide](benchmark/README.md) and [latest results](benchmark/results/latest.md).

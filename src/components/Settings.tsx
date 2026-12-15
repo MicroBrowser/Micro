@@ -34,6 +34,14 @@ const SEARCH_LABELS: Record<SearchEngine, string> = {
     startpage: "Startpage",
 };
 
+const SEARCH_LOGOS: Record<SearchEngine, string> = {
+    duckduckgo: "https://www.google.com/s2/favicons?domain=duckduckgo.com&sz=64",
+    google: "https://www.google.com/s2/favicons?domain=google.com&sz=64",
+    bing: "https://www.google.com/s2/favicons?domain=bing.com&sz=64",
+    brave: "https://www.google.com/s2/favicons?domain=search.brave.com&sz=64",
+    startpage: "https://www.google.com/s2/favicons?domain=startpage.com&sz=64",
+};
+
 const THEME_LABELS: Record<Theme, string> = {
     light: "Light",
     dark: "Dark",
@@ -48,7 +56,7 @@ function Select<T extends string>({
 }: {
     id: string;
     value: T;
-    options: Array<{ value: T; label: string }>;
+    options: Array<{ value: T; label: string; icon?: string }>;
     onChange: (value: T) => void;
 }) {
     const [open, setOpen] = useState(false);
@@ -106,7 +114,12 @@ function Select<T extends string>({
                 }}
                 className="flex w-full items-center justify-between rounded-lg bg-zinc-100 px-3 py-2 text-left text-[13px] text-zinc-900 outline-none transition-colors hover:bg-zinc-200 focus-visible:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 dark:focus-visible:bg-zinc-700"
             >
-                <span>{current.label}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                    {current.icon && (
+                        <img src={current.icon} alt="" className="size-4 shrink-0 object-contain" />
+                    )}
+                    <span>{current.label}</span>
+                </span>
                 <ChevronDownIcon
                     className={`size-4 text-zinc-500 transition-transform ${open ? "rotate-180" : ""}`}
                 />
@@ -155,7 +168,16 @@ function Select<T extends string>({
                                             : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 focus-visible:bg-zinc-100 focus-visible:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-700 dark:hover:text-zinc-100 dark:focus-visible:bg-zinc-700 dark:focus-visible:text-zinc-100"
                                     }`}
                                 >
-                                    <span>{option.label}</span>
+                                    <span className="flex min-w-0 items-center gap-2">
+                                        {option.icon && (
+                                            <img
+                                                src={option.icon}
+                                                alt=""
+                                                className="size-4 shrink-0 object-contain"
+                                            />
+                                        )}
+                                        <span>{option.label}</span>
+                                    </span>
                                     {selected && <CheckIcon className="size-3.5 text-blue-500" />}
                                 </button>
                             </li>
@@ -201,12 +223,36 @@ type Props = {
 };
 
 export default function Settings({ open, settings, onChange, onClose }: Props) {
-    if (!open) return null;
+    const [mounted, setMounted] = useState(open);
+    const [visible, setVisible] = useState(false);
+
+    useEffect(() => {
+        if (open) {
+            setMounted(true);
+            const frame = requestAnimationFrame(() => setVisible(true));
+            return () => cancelAnimationFrame(frame);
+        }
+
+        setVisible(false);
+        const timer = window.setTimeout(() => setMounted(false), 320);
+        return () => window.clearTimeout(timer);
+    }, [open]);
+
+    if (!mounted) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex justify-end">
-            <div className="absolute inset-0 bg-black/40 dark:bg-black/50" onClick={onClose} />
-            <aside className="relative flex h-full w-full max-w-sm flex-col bg-white text-zinc-900 shadow-2xl dark:bg-zinc-900 dark:text-zinc-100">
+        <div
+            className={`fixed inset-0 z-50 flex justify-end transition-opacity duration-200 motion-reduce:transition-none ${visible ? "opacity-100" : "opacity-0"} ${open ? "" : "pointer-events-none"}`}
+        >
+            <div
+                className="absolute inset-0 bg-black/40 transition-opacity duration-200 dark:bg-black/50 motion-reduce:transition-none"
+                onClick={onClose}
+            />
+            <aside
+                aria-label="Settings"
+                aria-hidden={!open}
+                className={`relative flex h-full w-full max-w-sm flex-col bg-white text-zinc-900 shadow-2xl transition-transform duration-300 ease-out dark:bg-zinc-900 dark:text-zinc-100 motion-reduce:transition-none ${visible ? "translate-x-0" : "translate-x-full"}`}
+            >
                 <div className="flex items-center justify-between px-5 py-4">
                     <h2 className="text-[15px] font-medium">Settings</h2>
                     <button
@@ -249,6 +295,7 @@ export default function Settings({ open, settings, onChange, onClose }: Props) {
                                 (engine) => ({
                                     value: engine,
                                     label: SEARCH_LABELS[engine],
+                                    icon: SEARCH_LOGOS[engine],
                                 }),
                             )}
                             onChange={(searchEngine) =>

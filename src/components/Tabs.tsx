@@ -4,6 +4,8 @@ export type Tab = {
     id: number;
     title: string;
     url: string;
+    history: string[];
+    historyIndex: number;
 };
 
 type Props = {

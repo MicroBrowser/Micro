@@ -1,4 +1,4 @@
-<p align="center"><img src="public/mordo-logo.png" alt="Mordo logo" width="48" align="middle" /> <span style="font-size: 2em; font-weight: 700; vertical-align: middle">Mordo</span></p>
+<p align="center"><span style="display: inline-flex; align-items: center; justify-content: center; gap: 12px"><img src="public/mordo-logo.png" alt="Mordo logo" width="52" /><span style="font-size: 2.35em; font-weight: 800; line-height: 1">Mordo</span></span></p>
 
 A minimal desktop browser built with Tauri, React, TypeScript, and Tailwind CSS.
 
@@ -62,8 +62,6 @@ public/
 benchmark/
   run.py                  Local browser CPU, RAM, and speed benchmark
   results/                Latest measured results in Markdown and JSON
-docs/
-  README.md               Beginner-first guide to browsers and the web
 src-tauri/
   tauri.conf.json      Tauri app configuration
   src/                 Rust entry point
@@ -77,6 +75,3 @@ Entering a non-URL query searches with the selected search engine. Pages load di
 
 Run the local browser CPU, RAM, and speed comparisons with `python3 benchmark/run.py`. See the [benchmark guide](benchmark/README.md) and [latest results](benchmark/results/latest.md).
 
-## Browser learning guide
-
-Start with the [question-led browser and web guide](docs/README.md). It follows one page from a person's click through the internet, rendering, webviews, and browser automation, with diagrams and a glossary.

@@ -31,61 +31,70 @@ function resolveInput(input: string) {
 
 export default function App() {
     const nextId = useRef(2);
-    const contentRef = useRef<HTMLDivElement>(null);
+    const addressRef = useRef<HTMLInputElement>(null);
     const [tabs, setTabs] = useState<Tab[]>([NEW_TAB]);
     const [activeId, setActiveId] = useState(NEW_TAB.id);
     const [address, setAddress] = useState("");
 
     const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
 
-    const getBounds = useCallback(() => {
-        const rect = contentRef.current?.getBoundingClientRect();
-        if (!rect) return null;
-        return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+    const focusSearch = useCallback(() => {
+        addressRef.current?.focus();
+        addressRef.current?.select();
     }, []);
 
-    const loadPage = useCallback(
-        (id: number, url: string) => {
-            const bounds = getBounds();
-            if (!bounds) return;
-            invoke("load_page", { id, url, ...bounds }).catch(console.error);
-        },
-        [getBounds],
-    );
+    const loadPage = useCallback((id: number, url: string) => {
+        invoke("load_page", { id, url }).catch(console.error);
+    }, []);
+
+    const addTab = useCallback(() => {
+        const tab: Tab = { id: nextId.current++, title: "New Tab", url: "" };
+        setTabs((prev) => [...prev, tab]);
+        setActiveId(tab.id);
+    }, []);
 
     useEffect(() => {
         setAddress(active.url);
     }, [activeId, active.url]);
 
     useEffect(() => {
-        const bounds = getBounds();
-        if (!bounds) return;
-        invoke("activate_tab", { id: activeId, ...bounds }).catch(console.error);
-    }, [activeId, getBounds]);
+        if (active.url) return;
+        const frame = requestAnimationFrame(focusSearch);
+        return () => cancelAnimationFrame(frame);
+    }, [activeId, active.url, focusSearch]);
 
     useEffect(() => {
-        const element = contentRef.current;
-        if (!element) return;
-        let frame = 0;
-        const syncBounds = () => {
-            cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(() => {
-                if (!active.url) return;
-                const bounds = getBounds();
-                if (bounds) {
-                    invoke("set_bounds", { id: activeId, ...bounds }).catch(console.error);
+        invoke("activate_tab", { id: activeId }).catch(console.error);
+    }, [activeId]);
+
+    useEffect(() => {
+        function onKeyDown(event: KeyboardEvent) {
+            if (
+                (event.ctrlKey || event.metaKey) &&
+                !event.altKey &&
+                event.key.toLowerCase() === "n"
+            ) {
+                event.preventDefault();
+                addTab();
+                return;
+            }
+            if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                const target = event.target as HTMLElement | null;
+                const tag = target?.tagName;
+                const editable =
+                    tag === "INPUT" ||
+                    tag === "TEXTAREA" ||
+                    tag === "SELECT" ||
+                    target?.isContentEditable;
+                if (!editable) {
+                    event.preventDefault();
+                    focusSearch();
                 }
-            });
-        };
-        const observer = new ResizeObserver(syncBounds);
-        observer.observe(element);
-        window.addEventListener("resize", syncBounds);
-        return () => {
-            cancelAnimationFrame(frame);
-            observer.disconnect();
-            window.removeEventListener("resize", syncBounds);
-        };
-    }, [activeId, active.url, getBounds]);
+            }
+        }
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [addTab, focusSearch]);
 
     useEffect(() => {
         const cleanups: Array<() => void> = [];
@@ -119,14 +128,13 @@ export default function App() {
             loadPage(tab.id, url);
         }).then((unlisten) => cleanups.push(unlisten));
 
-        return () => cleanups.forEach((unlisten) => unlisten());
-    }, [loadPage]);
+        listen("shortcut-new-tab", addTab).then((unlisten) => cleanups.push(unlisten));
+        listen("shortcut-focus-search", focusSearch).then((unlisten) =>
+            cleanups.push(unlisten),
+        );
 
-    function addTab() {
-        const tab: Tab = { id: nextId.current++, title: "New Tab", url: "" };
-        setTabs((prev) => [...prev, tab]);
-        setActiveId(tab.id);
-    }
+        return () => cleanups.forEach((unlisten) => unlisten());
+    }, [loadPage, addTab, focusSearch]);
 
     function selectTab(id: number) {
         setActiveId(id);
@@ -185,7 +193,7 @@ export default function App() {
                     e.preventDefault();
                     navigate(address);
                 }}
-                className="flex items-center gap-2 bg-zinc-950 px-3 pb-3"
+                className="flex h-12 shrink-0 items-center gap-2 bg-zinc-950 px-3"
             >
                 <div className="flex shrink-0 items-center gap-1">
                     <button
@@ -216,6 +224,7 @@ export default function App() {
                             <GlobeIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-500" />
                         )}
                         <input
+                            ref={addressRef}
                             value={address}
                             onChange={(e) => setAddress(e.target.value)}
                             placeholder="Search or enter address"
@@ -236,7 +245,7 @@ export default function App() {
             </form>
 
             <main className="min-h-0 flex-1">
-                <div ref={contentRef} className="size-full overflow-hidden">
+                <div className="size-full overflow-hidden">
                     {!active.url && <Screen />}
                 </div>
             </main>

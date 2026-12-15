@@ -36,7 +36,7 @@ function Favicon({ host }: { host: string }) {
 
 export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd }: Props) {
     return (
-        <div className="flex items-center gap-1.5 bg-zinc-950 px-2 py-2 select-none">
+        <div className="flex h-11 shrink-0 items-center gap-1.5 bg-zinc-950 px-2 select-none">
             {tabs.map((tab) => {
                 const active = tab.id === activeId;
                 const host = tab.url
@@ -52,7 +52,7 @@ export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd }: Props
                         onKeyDown={(e) => {
                             if (e.key === "Enter" || e.key === " ") onSelect(tab.id);
                         }}
-                        className={`group flex min-w-0 max-w-52 flex-1 cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] transition-colors ${
+                        className={`group flex h-8 min-w-0 max-w-52 flex-1 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[13px] transition-colors ${
                             active
                                 ? "border-zinc-700 bg-zinc-800/80 text-zinc-100"
                                 : "border-transparent text-zinc-500 hover:bg-zinc-900 hover:text-zinc-300"
@@ -86,7 +86,7 @@ export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd }: Props
                 type="button"
                 aria-label="New tab"
                 onClick={onAdd}
-                className="grid size-7 shrink-0 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
+                className="grid size-8 shrink-0 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
             >
                 <PlusIcon className="size-4" />
             </button>

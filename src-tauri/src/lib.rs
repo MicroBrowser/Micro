@@ -1,9 +1,40 @@
 use serde::Serialize;
+use std::sync::Mutex;
 use tauri::{
     webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder},
     window::Color,
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewUrl, WindowEvent,
 };
+
+// Must match the fixed chrome height in the frontend: h-11 tabs + h-12 toolbar.
+const CHROME_HEIGHT: f64 = 92.0;
+
+const KEY_SCRIPT: &str = r#"
+(function () {
+  window.addEventListener("keydown", function (event) {
+    var target = event.target;
+    var editable = target && (
+      target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA" ||
+      target.tagName === "SELECT" ||
+      target.isContentEditable
+    );
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key && event.key.toLowerCase() === "n") {
+      event.preventDefault();
+      event.stopPropagation();
+      window.location.href = "https://mordo.invalid/new-tab";
+      return;
+    }
+    if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !editable) {
+      event.preventDefault();
+      event.stopPropagation();
+      window.location.href = "https://mordo.invalid/search";
+    }
+  }, true);
+})();
+"#;
+
+struct ActiveTab(Mutex<Option<u32>>);
 
 #[derive(Clone, Serialize)]
 struct NavigatedPayload {
@@ -26,6 +57,34 @@ fn label(id: u32) -> String {
     format!("tab-{id}")
 }
 
+fn content_bounds(window: &tauri::Window) -> Result<(f64, f64, f64, f64), String> {
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let size = window.inner_size().map_err(|e| e.to_string())?;
+    let width = size.width as f64 / scale;
+    let height = (size.height as f64 / scale - CHROME_HEIGHT).max(0.0);
+    Ok((0.0, CHROME_HEIGHT, width, height))
+}
+
+fn apply_bounds(window: &tauri::Window, id: u32) -> Result<(), String> {
+    let Some(webview) = window.app_handle().get_webview(&label(id)) else {
+        return Ok(());
+    };
+    let (x, y, width, height) = content_bounds(window)?;
+    webview
+        .set_position(LogicalPosition::new(x, y))
+        .map_err(|e| e.to_string())?;
+    webview
+        .set_size(LogicalSize::new(width, height))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn set_active(app: &AppHandle, id: Option<u32>) {
+    if let Ok(mut guard) = app.state::<ActiveTab>().0.lock() {
+        *guard = id;
+    }
+}
+
 fn hide_other_tabs(app: &AppHandle, active: Option<u32>) {
     for (webview_label, webview) in app.webviews() {
         if let Some(rest) = webview_label.strip_prefix("tab-") {
@@ -41,17 +100,14 @@ fn hide_other_tabs(app: &AppHandle, active: Option<u32>) {
 }
 
 #[tauri::command]
-fn load_page(
-    app: AppHandle,
-    id: u32,
-    url: String,
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-) -> Result<(), String> {
+fn load_page(app: AppHandle, id: u32, url: String) -> Result<(), String> {
     let webview_label = label(id);
     let parsed: tauri::Url = url.parse().map_err(|e| format!("invalid url: {e}"))?;
+    let window = app
+        .get_window("main")
+        .ok_or_else(|| "main window not found".to_string())?;
+    let (x, y, width, height) = content_bounds(&window)?;
+    set_active(&app, Some(id));
 
     if let Some(webview) = app.get_webview(&webview_label) {
         webview.navigate(parsed).map_err(|e| e.to_string())?;
@@ -68,11 +124,32 @@ fn load_page(
     }
 
     let app_nav = app.clone();
+    let app_keys = app.clone();
     let app_title = app.clone();
     let app_new_tab = app.clone();
 
     let builder = WebviewBuilder::new(&webview_label, WebviewUrl::External(parsed))
+        .initialization_script(KEY_SCRIPT)
         .background_color(Color(9, 9, 11, 255))
+        .on_navigation(move |url| {
+            if url.host_str() == Some("mordo.invalid") {
+                if let Some(main) = app_keys.get_webview("main") {
+                    let _ = main.set_focus();
+                }
+                match url.path() {
+                    "/new-tab" => {
+                        let _ = app_keys.emit("shortcut-new-tab", ());
+                    }
+                    "/search" => {
+                        let _ = app_keys.emit("shortcut-focus-search", ());
+                    }
+                    _ => {}
+                }
+                false
+            } else {
+                true
+            }
+        })
         .on_page_load(move |_webview, payload| {
             if matches!(payload.event(), PageLoadEvent::Started) {
                 let _ = app_nav.emit(
@@ -96,10 +173,6 @@ fn load_page(
             );
             NewWindowResponse::Deny
         });
-
-    let window = app
-        .get_window("main")
-        .ok_or_else(|| "main window not found".to_string())?;
 
     window
         .add_child(
@@ -125,50 +198,35 @@ fn load_page(
 }
 
 #[tauri::command]
-fn activate_tab(
-    app: AppHandle,
-    id: u32,
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-) -> Result<(), String> {
+fn activate_tab(app: AppHandle, id: u32) -> Result<(), String> {
+    set_active(&app, Some(id));
     hide_other_tabs(&app, Some(id));
-    if let Some(webview) = app.get_webview(&label(id)) {
-        webview
-            .set_position(LogicalPosition::new(x, y))
-            .map_err(|e| e.to_string())?;
-        webview
-            .set_size(LogicalSize::new(width, height))
-            .map_err(|e| e.to_string())?;
-        webview.show().map_err(|e| e.to_string())?;
-        webview.set_focus().map_err(|e| e.to_string())?;
-    }
-    Ok(())
-}
-
-#[tauri::command]
-fn set_bounds(
-    app: AppHandle,
-    id: u32,
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-) -> Result<(), String> {
-    if let Some(webview) = app.get_webview(&label(id)) {
-        webview
-            .set_position(LogicalPosition::new(x, y))
-            .map_err(|e| e.to_string())?;
-        webview
-            .set_size(LogicalSize::new(width, height))
-            .map_err(|e| e.to_string())?;
+    if app.get_webview(&label(id)).is_some() {
+        let window = app
+            .get_window("main")
+            .ok_or_else(|| "main window not found".to_string())?;
+        apply_bounds(&window, id)?;
+        if let Some(webview) = app.get_webview(&label(id)) {
+            webview.show().map_err(|e| e.to_string())?;
+            webview.set_focus().map_err(|e| e.to_string())?;
+        }
+    } else if let Some(main) = app.get_webview("main") {
+        main.set_focus().map_err(|e| e.to_string())?;
     }
     Ok(())
 }
 
 #[tauri::command]
 fn close_webview(app: AppHandle, id: u32) -> Result<(), String> {
+    let is_active = app
+        .state::<ActiveTab>()
+        .0
+        .lock()
+        .map(|guard| *guard == Some(id))
+        .unwrap_or(false);
+    if is_active {
+        set_active(&app, None);
+    }
     if let Some(webview) = app.get_webview(&label(id)) {
         webview.close().map_err(|e| e.to_string())?;
     }
@@ -199,11 +257,20 @@ fn webview_history(app: AppHandle, id: u32, delta: i32) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(ActiveTab(Mutex::new(None)))
         .plugin(tauri_plugin_opener::init())
+        .on_window_event(|window, event| {
+            if matches!(event, WindowEvent::Resized(_)) {
+                let app = window.app_handle();
+                let active = app.state::<ActiveTab>().0.lock().ok().and_then(|guard| *guard);
+                if let Some(id) = active {
+                    let _ = apply_bounds(window, id);
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             load_page,
             activate_tab,
-            set_bounds,
             close_webview,
             reload_page,
             webview_history

@@ -29,14 +29,14 @@ function Favicon({ host }: { host: string }) {
             src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
             alt=""
             onError={() => setFailed(true)}
-            className="size-4 shrink-0 rounded"
+            className="size-4 shrink-0 object-contain"
         />
     );
 }
 
 export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd }: Props) {
     return (
-        <div className="flex items-end gap-1 bg-zinc-950 px-2 pt-2 select-none">
+        <div className="flex items-center gap-1.5 bg-zinc-950 px-2 py-2 select-none">
             {tabs.map((tab) => {
                 const active = tab.id === activeId;
                 const host = tab.url
@@ -52,15 +52,12 @@ export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd }: Props
                         onKeyDown={(e) => {
                             if (e.key === "Enter" || e.key === " ") onSelect(tab.id);
                         }}
-                        className={`group relative flex min-w-0 max-w-52 flex-1 cursor-pointer items-center gap-2 rounded-t-lg px-3 py-2 text-[13px] transition-colors ${
+                        className={`group flex min-w-0 max-w-52 flex-1 cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] transition-colors ${
                             active
-                                ? "bg-zinc-900 text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                                : "bg-zinc-900/40 text-zinc-500 hover:bg-zinc-900 hover:text-zinc-300"
+                                ? "border-zinc-700 bg-zinc-800/80 text-zinc-100"
+                                : "border-transparent text-zinc-500 hover:bg-zinc-900 hover:text-zinc-300"
                         }`}
                     >
-                        {active && (
-                            <span className="absolute inset-x-3 top-0 h-px rounded-full bg-zinc-400/60" />
-                        )}
                         {host ? (
                             <Favicon host={host} />
                         ) : (
@@ -89,7 +86,7 @@ export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd }: Props
                 type="button"
                 aria-label="New tab"
                 onClick={onAdd}
-                className="mb-1 grid size-7 shrink-0 place-items-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                className="grid size-7 shrink-0 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
             >
                 <PlusIcon className="size-4" />
             </button>

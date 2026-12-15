@@ -185,7 +185,7 @@ export default function App() {
                     e.preventDefault();
                     navigate(address);
                 }}
-                className="flex items-center gap-2 border-b border-zinc-800 bg-zinc-950 px-3 py-2"
+                className="flex items-center gap-2 bg-zinc-950 px-3 pb-3"
             >
                 <div className="flex shrink-0 items-center gap-1">
                     <button
@@ -220,7 +220,7 @@ export default function App() {
                             onChange={(e) => setAddress(e.target.value)}
                             placeholder="Search or enter address"
                             aria-label="Address bar"
-                            className="h-9 w-full rounded-full border border-zinc-800 bg-zinc-900/80 pr-10 pl-9 text-[13px] text-zinc-100 placeholder:text-zinc-500 outline-none transition-colors focus:border-zinc-600 focus:bg-zinc-800"
+                            className="h-9 w-full rounded-full bg-zinc-900 pr-10 pl-9 text-[13px] text-zinc-100 placeholder:text-zinc-500 outline-none transition-colors focus:bg-zinc-800"
                         />
                         <button
                             type="button"
@@ -235,11 +235,8 @@ export default function App() {
                 </div>
             </form>
 
-            <main className="min-h-0 flex-1 p-2 pt-0">
-                <div
-                    ref={contentRef}
-                    className="size-full overflow-hidden rounded-b-xl border border-zinc-800"
-                >
+            <main className="min-h-0 flex-1">
+                <div ref={contentRef} className="size-full overflow-hidden">
                     {!active.url && <Screen />}
                 </div>
             </main>

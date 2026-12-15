@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/banner.png" alt="Mordo, a minimal desktop browser" width="100%" />
+</p>
+
 # Mordo
 
 A minimal desktop browser built with Tauri, React, TypeScript, and Tailwind CSS.

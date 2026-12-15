@@ -99,18 +99,39 @@ fn hide_other_tabs(app: &AppHandle, active: Option<u32>) {
     }
 }
 
+fn webview_background(dark: bool) -> Color {
+    if dark {
+        Color(9, 9, 11, 255)
+    } else {
+        Color(250, 250, 250, 255)
+    }
+}
+
 #[tauri::command]
-fn load_page(app: AppHandle, id: u32, url: String) -> Result<(), String> {
+fn set_webview_background(app: AppHandle, dark: bool) -> Result<(), String> {
+    let color = webview_background(dark);
+    for (webview_label, webview) in app.webviews() {
+        if webview_label.starts_with("tab-") {
+            let _ = webview.set_background_color(Some(color));
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn load_page(app: AppHandle, id: u32, url: String, dark: bool) -> Result<(), String> {
     let webview_label = label(id);
     let parsed: tauri::Url = url.parse().map_err(|e| format!("invalid url: {e}"))?;
     let window = app
         .get_window("main")
         .ok_or_else(|| "main window not found".to_string())?;
     let (x, y, width, height) = content_bounds(&window)?;
+    let background = webview_background(dark);
     set_active(&app, Some(id));
 
     if let Some(webview) = app.get_webview(&webview_label) {
         webview.navigate(parsed).map_err(|e| e.to_string())?;
+        let _ = webview.set_background_color(Some(background));
         webview
             .set_position(LogicalPosition::new(x, y))
             .map_err(|e| e.to_string())?;
@@ -130,7 +151,7 @@ fn load_page(app: AppHandle, id: u32, url: String) -> Result<(), String> {
 
     let builder = WebviewBuilder::new(&webview_label, WebviewUrl::External(parsed))
         .initialization_script(KEY_SCRIPT)
-        .background_color(Color(9, 9, 11, 255))
+        .background_color(background)
         .on_navigation(move |url| {
             if url.host_str() == Some("mordo.invalid") {
                 if let Some(main) = app_keys.get_webview("main") {
@@ -280,6 +301,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             load_page,
+            set_webview_background,
             activate_tab,
             hide_webviews,
             close_webview,

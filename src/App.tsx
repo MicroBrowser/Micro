@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import Tabs, { type Tab } from "./components/Tabs.tsx";
@@ -7,6 +7,7 @@ import Settings, {
     DEFAULT_SETTINGS,
     SEARCH_URLS,
     type BrowserSettings,
+    type Theme,
 } from "./components/Settings.tsx";
 import { ArrowLeftIcon, ArrowRightIcon, GlobeIcon, LockIcon, ReloadIcon, SettingsIcon } from "./components/Icons.tsx";
 
@@ -18,11 +19,14 @@ function loadSettings(): BrowserSettings {
         const raw = localStorage.getItem(SETTINGS_KEY);
         if (!raw) return DEFAULT_SETTINGS;
         const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return DEFAULT_SETTINGS;
+        const themes: Theme[] = ["light", "dark", "system"];
         return {
             searchEngine:
                 parsed.searchEngine in SEARCH_URLS
                     ? parsed.searchEngine
                     : DEFAULT_SETTINGS.searchEngine,
+            theme: themes.includes(parsed.theme) ? parsed.theme : DEFAULT_SETTINGS.theme,
             focusAddressOnNewTab:
                 typeof parsed.focusAddressOnNewTab === "boolean"
                     ? parsed.focusAddressOnNewTab
@@ -59,6 +63,13 @@ function resolveInput(input: string, searchEngine: BrowserSettings["searchEngine
     return `${SEARCH_URLS[searchEngine]}${encodeURIComponent(trimmed)}`;
 }
 
+function initialResolvedTheme(theme: Theme): "light" | "dark" {
+    if (theme === "system") {
+        return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    return theme;
+}
+
 export default function App() {
     const nextId = useRef(2);
     const addressRef = useRef<HTMLInputElement>(null);
@@ -67,17 +78,55 @@ export default function App() {
     const [address, setAddress] = useState("");
     const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">(() =>
+        initialResolvedTheme(settings.theme),
+    );
 
     const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
+
+    useEffect(() => {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    }, [settings]);
+
+    useLayoutEffect(() => {
+        const media = window.matchMedia("(prefers-color-scheme: dark)");
+        const apply = () => {
+            const resolved =
+                settings.theme === "system"
+                    ? media.matches
+                        ? "dark"
+                        : "light"
+                    : settings.theme;
+            setResolvedTheme(resolved);
+            document.documentElement.classList.toggle("dark", resolved === "dark");
+            document.documentElement.style.colorScheme = resolved;
+        };
+        apply();
+        if (settings.theme === "system") {
+            media.addEventListener("change", apply);
+            return () => media.removeEventListener("change", apply);
+        }
+    }, [settings.theme]);
+
+    useEffect(() => {
+        invoke("set_webview_background", { dark: resolvedTheme === "dark" }).catch(
+            console.error,
+        );
+    }, [resolvedTheme]);
 
     const focusSearch = useCallback(() => {
         addressRef.current?.focus();
         addressRef.current?.select();
     }, []);
 
-    const loadPage = useCallback((id: number, url: string) => {
-        invoke("load_page", { id, url }).catch(console.error);
-    }, []);
+    const loadPage = useCallback(
+        (id: number, url: string) => {
+            invoke("load_page", { id, url, dark: resolvedTheme === "dark" }).catch(
+                console.error,
+            );
+        },
+        [resolvedTheme],
+    );
 
     const addTab = useCallback(() => {
         const tab: Tab = { id: nextId.current++, title: "New Tab", url: "" };
@@ -88,10 +137,6 @@ export default function App() {
     useEffect(() => {
         setAddress(active.url);
     }, [activeId, active.url]);
-
-    useEffect(() => {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    }, [settings]);
 
     useEffect(() => {
         if (active.url || !settings.focusAddressOnNewTab || settingsOpen) return;
@@ -238,7 +283,7 @@ export default function App() {
     }
 
     return (
-        <div className="flex h-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100">
+        <div className="flex h-screen flex-col overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
             <Tabs
                 tabs={tabs}
                 activeId={activeId}
@@ -252,7 +297,7 @@ export default function App() {
                     e.preventDefault();
                     navigate(address);
                 }}
-                className="flex h-12 shrink-0 items-center gap-2 bg-zinc-950 px-3"
+                className="flex h-12 shrink-0 items-center gap-2 bg-zinc-100 px-3 dark:bg-zinc-950"
             >
                 <div className="flex shrink-0 items-center gap-1">
                     <button
@@ -260,7 +305,7 @@ export default function App() {
                         aria-label="Back"
                         disabled={!active.url}
                         onClick={() => goHistory(-1)}
-                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 disabled:pointer-events-none disabled:text-zinc-700"
+                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-200 hover:text-zinc-900 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
                     >
                         <ArrowLeftIcon className="size-4" />
                     </button>
@@ -269,7 +314,7 @@ export default function App() {
                         aria-label="Forward"
                         disabled={!active.url}
                         onClick={() => goHistory(1)}
-                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 disabled:pointer-events-none disabled:text-zinc-700"
+                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-200 hover:text-zinc-900 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
                     >
                         <ArrowRightIcon className="size-4" />
                     </button>
@@ -288,14 +333,14 @@ export default function App() {
                             onChange={(e) => setAddress(e.target.value)}
                             placeholder="Search or enter address"
                             aria-label="Address bar"
-                            className="h-9 w-full rounded-full bg-zinc-900 pr-10 pl-9 text-[13px] text-zinc-100 placeholder:text-zinc-500 outline-none transition-colors focus:bg-zinc-800"
+                            className="h-9 w-full rounded-full bg-zinc-200/70 pr-10 pl-9 text-[13px] text-zinc-900 placeholder:text-zinc-500 outline-none transition-colors focus:bg-zinc-200 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
                         />
                         <button
                             type="button"
                             aria-label="Reload"
                             disabled={!active.url}
                             onClick={reload}
-                            className="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-zinc-100 disabled:pointer-events-none disabled:text-zinc-700"
+                            className="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-300 hover:text-zinc-900 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
                         >
                             <ReloadIcon className="size-3.5" />
                         </button>
@@ -307,7 +352,7 @@ export default function App() {
                         type="button"
                         aria-label="Settings"
                         onClick={() => setSettingsOpen(true)}
-                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                     >
                         <SettingsIcon className="size-4" />
                     </button>

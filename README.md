@@ -9,11 +9,12 @@ A minimal desktop browser built with Tauri, React, TypeScript, and Tailwind CSS.
 ## Features
 
 - Tab bar at the top with new tab, switch, and close actions
-- Address bar with URL normalization, DuckDuckGo search fallback, and reload
+- Address bar with URL normalization, configurable search fallback, and reload
 - Real page rendering through native Tauri child webviews
 - Back and forward navigation, plus target blank links opening in new tabs
 - New tab screen with the Mordo logo
-- Dark interface with SVG icons
+- Settings overlay with theme, search engine, and tab behavior options
+- Light, dark, and system themes with SVG icons
 - Native desktop window via Tauri
 
 ## Stack
@@ -57,6 +58,7 @@ src/
   components/
     Tabs.tsx           Top tab bar
     Screen.tsx         New tab page
+    Settings.tsx       Settings overlay
     Icons.tsx          Shared SVG icons
 public/
   mordo-logo.png       App logo and favicon
@@ -67,4 +69,4 @@ src-tauri/
 
 ## Notes
 
-Each tab is a native child webview managed from Rust. Entering a non-URL query searches DuckDuckGo. Pages load directly rather than through an iframe, so sites that block framing work normally.
+Each tab is a native child webview managed from Rust. Entering a non-URL query searches with the selected search engine. Pages load directly rather than through an iframe, so sites that block framing work normally.

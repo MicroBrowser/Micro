@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import Tabs, { type Tab } from "./components/Tabs.tsx";
 import Screen from "./components/Screen.tsx";
 import { ArrowLeftIcon, ArrowRightIcon, GlobeIcon, ReloadIcon } from "./components/Icons.tsx";
 
-const NEW_TAB: Tab = { id: 1, title: "New Tab", url: "", history: [], historyIndex: -1 };
+const NEW_TAB: Tab = { id: 1, title: "New Tab", url: "" };
 
 function titleFor(url: string) {
     try {
@@ -13,69 +15,149 @@ function titleFor(url: string) {
     }
 }
 
+function resolveInput(input: string) {
+    const trimmed = input.trim();
+    if (/^[a-z][\w+.-]*:\/\//i.test(trimmed)) return trimmed;
+    if (
+        !/\s/.test(trimmed) &&
+        (/^localhost(:\d+)?(\/.*)?$/i.test(trimmed) ||
+            /^[^/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(trimmed) ||
+            /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/.*)?$/.test(trimmed))
+    ) {
+        return `https://${trimmed}`;
+    }
+    return `https://duckduckgo.com/?q=${encodeURIComponent(trimmed)}`;
+}
+
 export default function App() {
     const nextId = useRef(2);
+    const contentRef = useRef<HTMLDivElement>(null);
     const [tabs, setTabs] = useState<Tab[]>([NEW_TAB]);
     const [activeId, setActiveId] = useState(NEW_TAB.id);
     const [address, setAddress] = useState("");
-    const [reloadKey, setReloadKey] = useState(0);
 
     const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
-    const canBack = active.historyIndex > 0;
-    const canForward = active.historyIndex < active.history.length - 1;
+
+    const getBounds = useCallback(() => {
+        const rect = contentRef.current?.getBoundingClientRect();
+        if (!rect) return null;
+        return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+    }, []);
+
+    const loadPage = useCallback(
+        (id: number, url: string) => {
+            const bounds = getBounds();
+            if (!bounds) return;
+            invoke("load_page", { id, url, ...bounds }).catch(console.error);
+        },
+        [getBounds],
+    );
 
     useEffect(() => {
         setAddress(active.url);
     }, [activeId, active.url]);
 
+    useEffect(() => {
+        const bounds = getBounds();
+        if (!bounds) return;
+        invoke("activate_tab", { id: activeId, ...bounds }).catch(console.error);
+    }, [activeId, getBounds]);
+
+    useEffect(() => {
+        const element = contentRef.current;
+        if (!element) return;
+        const observer = new ResizeObserver(() => {
+            if (!active.url) return;
+            const bounds = getBounds();
+            if (bounds) {
+                invoke("set_bounds", { id: activeId, ...bounds }).catch(console.error);
+            }
+        });
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [activeId, active.url, getBounds]);
+
+    useEffect(() => {
+        const cleanups: Array<() => void> = [];
+
+        listen<{ id: number; url: string }>("tab-navigated", (event) => {
+            const { id, url } = event.payload;
+            setTabs((prev) =>
+                prev.map((tab) =>
+                    tab.id === id ? { ...tab, url, title: titleFor(url) } : tab,
+                ),
+            );
+        }).then((unlisten) => cleanups.push(unlisten));
+
+        listen<{ id: number; title: string }>("tab-title", (event) => {
+            const { id, title } = event.payload;
+            if (!title) return;
+            setTabs((prev) =>
+                prev.map((tab) => (tab.id === id ? { ...tab, title } : tab)),
+            );
+        }).then((unlisten) => cleanups.push(unlisten));
+
+        listen<{ url: string }>("tab-open-request", (event) => {
+            const { url } = event.payload;
+            const tab: Tab = {
+                id: nextId.current++,
+                title: titleFor(url),
+                url,
+            };
+            setTabs((prev) => [...prev, tab]);
+            setActiveId(tab.id);
+            loadPage(tab.id, url);
+        }).then((unlisten) => cleanups.push(unlisten));
+
+        return () => cleanups.forEach((unlisten) => unlisten());
+    }, [loadPage]);
+
     function addTab() {
-        const tab: Tab = { id: nextId.current++, title: "New Tab", url: "", history: [], historyIndex: -1 };
+        const tab: Tab = { id: nextId.current++, title: "New Tab", url: "" };
         setTabs((prev) => [...prev, tab]);
         setActiveId(tab.id);
     }
 
+    function selectTab(id: number) {
+        setActiveId(id);
+    }
+
     function closeTab(id: number) {
-        setTabs((prev) => {
-            const remaining = prev.filter((tab) => tab.id !== id);
-            if (remaining.length === 0) {
-                const fresh: Tab = { id: nextId.current++, title: "New Tab", url: "", history: [], historyIndex: -1 };
-                setActiveId(fresh.id);
-                return [fresh];
-            }
-            if (id === activeId) {
-                const index = prev.findIndex((tab) => tab.id === id);
-                setActiveId(remaining[Math.min(index, remaining.length - 1)].id);
-            }
-            return remaining;
-        });
+        invoke("close_webview", { id }).catch(console.error);
+        const remaining = tabs.filter((tab) => tab.id !== id);
+        if (remaining.length === 0) {
+            const fresh: Tab = { id: nextId.current++, title: "New Tab", url: "" };
+            setActiveId(fresh.id);
+            setTabs([fresh]);
+            return;
+        }
+        if (id === activeId) {
+            const index = tabs.findIndex((tab) => tab.id === id);
+            setActiveId(remaining[Math.min(index, remaining.length - 1)].id);
+        }
+        setTabs(remaining);
     }
 
     function navigate(raw: string) {
         const input = raw.trim();
         if (!input) return;
-        const url = /^[a-z][\w+.-]*:\/\//i.test(input) ? input : `https://${input}`;
-
+        const url = resolveInput(input);
+        const title = titleFor(url);
+        const id = activeId;
         setTabs((prev) =>
-            prev.map((tab) => {
-                if (tab.id !== activeId) return tab;
-                const history = [...tab.history.slice(0, tab.historyIndex + 1), url];
-                return { ...tab, title: titleFor(url), url, history, historyIndex: history.length - 1 };
-            }),
+            prev.map((tab) => (tab.id === id ? { ...tab, title, url } : tab)),
         );
-        setReloadKey((k) => k + 1);
+        loadPage(id, url);
     }
 
-    function goHistory(step: -1 | 1) {
-        setTabs((prev) =>
-            prev.map((tab) => {
-                if (tab.id !== activeId) return tab;
-                const historyIndex = tab.historyIndex + step;
-                const history = tab.history;
-                if (historyIndex < 0 || historyIndex >= history.length) return tab;
-                const url = history[historyIndex];
-                return { ...tab, title: titleFor(url), url, history, historyIndex };
-            }),
-        );
+    function goHistory(delta: -1 | 1) {
+        if (!active.url) return;
+        invoke("webview_history", { id: activeId, delta }).catch(console.error);
+    }
+
+    function reload() {
+        if (!active.url) return;
+        invoke("reload_page", { id: activeId }).catch(console.error);
     }
 
     return (
@@ -83,7 +165,7 @@ export default function App() {
             <Tabs
                 tabs={tabs}
                 activeId={activeId}
-                onSelect={setActiveId}
+                onSelect={selectTab}
                 onClose={closeTab}
                 onAdd={addTab}
             />
@@ -99,7 +181,7 @@ export default function App() {
                     <button
                         type="button"
                         aria-label="Back"
-                        disabled={!canBack}
+                        disabled={!active.url}
                         onClick={() => goHistory(-1)}
                         className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 disabled:pointer-events-none disabled:text-zinc-700"
                     >
@@ -108,7 +190,7 @@ export default function App() {
                     <button
                         type="button"
                         aria-label="Forward"
-                        disabled={!canForward}
+                        disabled={!active.url}
                         onClick={() => goHistory(1)}
                         className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 disabled:pointer-events-none disabled:text-zinc-700"
                     >
@@ -117,8 +199,9 @@ export default function App() {
                     <button
                         type="button"
                         aria-label="Reload"
-                        onClick={() => setReloadKey((k) => k + 1)}
-                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                        disabled={!active.url}
+                        onClick={reload}
+                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 disabled:pointer-events-none disabled:text-zinc-700"
                     >
                         <ReloadIcon className="size-4" />
                     </button>
@@ -137,8 +220,11 @@ export default function App() {
             </form>
 
             <main className="min-h-0 flex-1 p-2 pt-0">
-                <div className="size-full overflow-hidden rounded-b-xl border border-zinc-800">
-                    <Screen url={active.url} reloadKey={reloadKey} />
+                <div
+                    ref={contentRef}
+                    className="size-full overflow-hidden rounded-b-xl border border-zinc-800"
+                >
+                    {!active.url && <Screen />}
                 </div>
             </main>
         </div>

@@ -1,4 +1,9 @@
-<p align="center"><span style="display: inline-flex; align-items: center; justify-content: center; gap: 12px"><img src="public/mordo-logo.png" alt="Mordo logo" width="52" /><span style="font-size: 2.35em; font-weight: 800; line-height: 1">Mordo</span></span></p>
+<div align="left">
+  <div style="display: inline-flex; align-items: center; justify-content: center; gap: 12px">
+    <img src="public/mordo-logo.png" alt="Mordo logo" width="52" />
+    <h1 style="font-size: 2.35em; font-weight: 800; line-height: 1">Mordo</h1>
+  </div>
+</div>
 
 A minimal desktop browser built with Tauri, React, TypeScript, and Tailwind CSS.
 

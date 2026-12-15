@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import Tabs, { type Tab } from "./components/Tabs.tsx";
 import Screen from "./components/Screen.tsx";
-import { ArrowLeftIcon, ArrowRightIcon, GlobeIcon, ReloadIcon } from "./components/Icons.tsx";
+import { ArrowLeftIcon, ArrowRightIcon, GlobeIcon, LockIcon, ReloadIcon } from "./components/Icons.tsx";
 
 const NEW_TAB: Tab = { id: 1, title: "New Tab", url: "" };
 
@@ -66,15 +66,25 @@ export default function App() {
     useEffect(() => {
         const element = contentRef.current;
         if (!element) return;
-        const observer = new ResizeObserver(() => {
-            if (!active.url) return;
-            const bounds = getBounds();
-            if (bounds) {
-                invoke("set_bounds", { id: activeId, ...bounds }).catch(console.error);
-            }
-        });
+        let frame = 0;
+        const syncBounds = () => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => {
+                if (!active.url) return;
+                const bounds = getBounds();
+                if (bounds) {
+                    invoke("set_bounds", { id: activeId, ...bounds }).catch(console.error);
+                }
+            });
+        };
+        const observer = new ResizeObserver(syncBounds);
         observer.observe(element);
-        return () => observer.disconnect();
+        window.addEventListener("resize", syncBounds);
+        return () => {
+            cancelAnimationFrame(frame);
+            observer.disconnect();
+            window.removeEventListener("resize", syncBounds);
+        };
     }, [activeId, active.url, getBounds]);
 
     useEffect(() => {
@@ -175,7 +185,7 @@ export default function App() {
                     e.preventDefault();
                     navigate(address);
                 }}
-                className="grid grid-cols-[1fr_minmax(0,42rem)_1fr] items-center gap-2 border-b border-zinc-800 bg-zinc-950 px-3 py-2"
+                className="grid grid-cols-[4.25rem_minmax(0,1fr)_4.25rem] items-center gap-2 border-b border-zinc-800 bg-zinc-950 px-3 py-2"
             >
                 <div className="flex items-center gap-1">
                     <button
@@ -196,26 +206,32 @@ export default function App() {
                     >
                         <ArrowRightIcon className="size-4" />
                     </button>
-                    <button
-                        type="button"
-                        aria-label="Reload"
-                        disabled={!active.url}
-                        onClick={reload}
-                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 disabled:pointer-events-none disabled:text-zinc-700"
-                    >
-                        <ReloadIcon className="size-4" />
-                    </button>
                 </div>
 
-                <div className="relative min-w-0">
-                    <GlobeIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-zinc-500" />
-                    <input
-                        value={address}
-                        onChange={(e) => setAddress(e.target.value)}
-                        placeholder="Search or enter address"
-                        aria-label="Address bar"
-                        className="w-full rounded-full border border-zinc-800 bg-zinc-900 py-1.5 pr-4 pl-10 text-[13px] text-zinc-100 placeholder:text-zinc-500 outline-none transition-colors focus:border-zinc-600 focus:bg-zinc-800"
-                    />
+                <div className="mx-auto w-full max-w-3xl min-w-0">
+                    <div className="relative">
+                        {active.url.startsWith("https://") ? (
+                            <LockIcon className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-zinc-500" />
+                        ) : (
+                            <GlobeIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-500" />
+                        )}
+                        <input
+                            value={address}
+                            onChange={(e) => setAddress(e.target.value)}
+                            placeholder="Search or enter address"
+                            aria-label="Address bar"
+                            className="h-9 w-full rounded-full border border-zinc-800 bg-zinc-900/80 pr-10 pl-9 text-[13px] text-zinc-100 placeholder:text-zinc-500 outline-none transition-colors focus:border-zinc-600 focus:bg-zinc-800"
+                        />
+                        <button
+                            type="button"
+                            aria-label="Reload"
+                            disabled={!active.url}
+                            onClick={reload}
+                            className="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-zinc-100 disabled:pointer-events-none disabled:text-zinc-700"
+                        >
+                            <ReloadIcon className="size-3.5" />
+                        </button>
+                    </div>
                 </div>
             </form>
 

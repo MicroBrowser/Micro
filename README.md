@@ -1,72 +1,93 @@
-<div align="left">
-  <img src="public/micro-logo.png" alt="Micro logo" width="52" />
+<div align="center">
+  <img src="public/micro-logo.png" alt="Micro logo" width="84" />
   <h1>Micro</h1>
+  <p><strong>A minimal desktop browser for Windows.</strong></p>
+  <p>Fast, familiar browsing in a compact native app.</p>
 </div>
 
-A minimal Windows-first desktop browser built with Tauri, React, TypeScript, and Tailwind CSS.
+<p align="center">
+  <a href="https://github.com/MicroBrowser/Micro">Source</a>
+  · Tauri 2 · React 19 · TypeScript · Rust
+</p>
+
+## Overview
+
+Micro is a lightweight desktop browser built around practical browser chrome and native webviews. It keeps the everyday essentials close: tabs, address and search, navigation history, and a customizable new tab screen.
 
 ## Features
 
-- Horizontal tabs with create, switch, close, drag-to-reorder, and middle-click close
-- Address bar with URL detection, configurable search engines, and reload
-- Native Tauri webviews for real page rendering, navigation history, and links opened in new tabs
-- New-tab page with configurable solid-color or local-image wallpaper
-- Settings for appearance, search, and tab behavior
-- Light, dark, and system themes
-- Custom browser chrome with native window actions
+- Create, switch, close, and drag to reorder horizontal tabs
+- Middle-click a tab to close it
+- Enter a URL or search with the selected engine
+- Render pages in native Tauri child webviews
+- Navigate back and forward, reload pages, and open requested links in tabs
+- Choose DuckDuckGo, Google, Bing, Brave Search, or Startpage
+- Set Light, Dark, or System appearance
+- Customize the new-tab background with a solid color or a local image
+- Use custom window controls for minimize, maximize, and close
 
-## Stack
+## Preview
 
-- Tauri 2 and Rust
-- React 19 and TypeScript
-- Vite and Tailwind CSS v4
+The bundled wallpaper used by the new-tab screen:
 
-## Prerequisites
+![Micro bundled new-tab wallpaper](public/new-tab-background.png)
+
+## Get Started
+
+### Requirements
 
 - Node.js and pnpm
 - Rust toolchain
-- [Tauri system prerequisites](https://tauri.app/start/prerequisites/)
+- Platform dependencies listed in the [Tauri prerequisites](https://tauri.app/start/prerequisites/)
 
-## Development
+### Run locally
 
 ```bash
 pnpm install
 pnpm tauri dev
 ```
 
-## Build
+### Build
 
 ```bash
 pnpm tauri build
 ```
 
-Frontend-only build:
+For a frontend-only type check and production build:
 
 ```bash
 pnpm build
 ```
 
-## Project Structure
+## Project Layout
 
 ```text
 src/
-  App.tsx                 Browser shell, tab state, and address bar
+  App.tsx                 Browser shell, tab state, navigation, and preferences
   components/
-    Tabs.tsx              Horizontal tab strip
-    Screen.tsx            Customizable new-tab wallpaper
-    Settings.tsx          Browser settings
-    Icons.tsx             Shared SVG icons
+    Tabs.tsx              Horizontal tabs and tab interactions
+    Screen.tsx            New-tab wallpaper
+    Settings.tsx          Settings panel
+    Icons.tsx             Shared interface icons
+src-tauri/
+  src/lib.rs              Native webview and browser commands
+  tauri.conf.json         Desktop app configuration
 public/
   micro-logo.png          App logo and favicon
-  new-tab-background.png  Bundled wallpaper fallback
-benchmark/                Local browser performance benchmark
-src-tauri/                Native app configuration and Rust webviews
+  new-tab-background.png  Bundled wallpaper
+benchmark/                Local browser performance comparison
 ```
 
-## Browser Benchmark
+## Benchmark
 
-Run the local CPU, memory, and speed comparison with `python3 benchmark/run.py`. See the [benchmark guide](benchmark/README.md) and [latest results](benchmark/results/latest.md). Results are machine-specific and are not a general ranking of browser quality.
+Run the local benchmark with:
 
-## Screenshots
+```bash
+python3 benchmark/run.py
+```
 
-Add a current Micro app screenshot here once a clean application capture is available.
+See the [benchmark instructions](benchmark/README.md) and [latest results](benchmark/results/latest.md). Results describe the machine and test conditions; they are not a general browser ranking.
+
+## Project
+
+Micro is maintained by [MicroBrowser](https://github.com/MicroBrowser). Contributions and focused bug reports are welcome.

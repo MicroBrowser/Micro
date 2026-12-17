@@ -6,8 +6,8 @@ use tauri::{
     window::Color,
 };
 
-// Must match the fixed chrome height in the frontend: h-10 tabs + h-12 toolbar.
-const CHROME_HEIGHT: f64 = 88.0;
+// Must match the fixed chrome height in the frontend: h-10 tabs + h-9 toolbar.
+const CHROME_HEIGHT: f64 = 76.0;
 
 const KEY_SCRIPT: &str = r#"
 (function () {

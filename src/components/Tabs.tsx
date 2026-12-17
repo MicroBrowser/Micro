@@ -37,7 +37,7 @@ function Favicon({ host }: { host: string }) {
 
 export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd, onReorder }: Props) {
     return (
-        <div className="flex h-10 min-w-0 flex-1 items-end gap-1 bg-zinc-100 px-2 pt-0.5 select-none dark:bg-[#1f1f22]">
+        <div className="flex h-10 min-w-0 flex-1 items-center gap-1 bg-zinc-100 px-2 select-none dark:bg-[#1f1f22]">
             {tabs.map((tab) => {
                 const active = tab.id === activeId;
                 const host = tab.url

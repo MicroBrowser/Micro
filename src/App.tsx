@@ -245,6 +245,18 @@ export default function App() {
         setActiveId(id);
     }
 
+    function reorderTabs(sourceId: number, targetId: number) {
+        setTabs((current) => {
+            const sourceIndex = current.findIndex((tab) => tab.id === sourceId);
+            const targetIndex = current.findIndex((tab) => tab.id === targetId);
+            if (sourceIndex < 0 || targetIndex < 0) return current;
+            const reordered = [...current];
+            const [moved] = reordered.splice(sourceIndex, 1);
+            reordered.splice(targetIndex, 0, moved);
+            return reordered;
+        });
+    }
+
     function closeTab(id: number) {
         invoke("close_webview", { id }).catch(console.error);
         const remaining = tabs.filter((tab) => tab.id !== id);
@@ -292,6 +304,7 @@ export default function App() {
                 onSelect={selectTab}
                 onClose={closeTab}
                 onAdd={addTab}
+                onReorder={reorderTabs}
             />
             <div className="flex h-10 shrink-0" data-tauri-drag-region>
                 <button aria-label="Minimize" onClick={() => getCurrentWindow().minimize()} className="w-11 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800">−</button>
@@ -305,7 +318,7 @@ export default function App() {
                     e.preventDefault();
                     navigate(address);
                 }}
-                className="flex h-[50px] shrink-0 items-center gap-2 border-y border-zinc-300 bg-zinc-100 px-3 dark:border-[#3b3b3f] dark:bg-[#29292c]"
+                className="flex h-12 shrink-0 items-center gap-2 border-y border-zinc-200 bg-zinc-100 px-2 dark:border-[#38383c] dark:bg-[#29292c]"
             >
                 <div className="flex shrink-0 items-center gap-1">
                     <button
@@ -313,7 +326,8 @@ export default function App() {
                         aria-label="Back"
                         disabled={!active.url}
                         onClick={() => goHistory(-1)}
-                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-200 hover:text-zinc-900 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
+                            title="Back"
+                            className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
                     >
                         <ArrowLeftIcon className="size-4" />
                     </button>
@@ -322,7 +336,8 @@ export default function App() {
                         aria-label="Forward"
                         disabled={!active.url}
                         onClick={() => goHistory(1)}
-                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-200 hover:text-zinc-900 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
+                        title="Forward"
+                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
                     >
                         <ArrowRightIcon className="size-4" />
                     </button>
@@ -341,14 +356,15 @@ export default function App() {
                             onChange={(e) => setAddress(e.target.value)}
                             placeholder="Search or enter address"
                             aria-label="Address bar"
-                            className="h-10 w-full rounded-[10px] border border-transparent bg-zinc-200/70 pr-10 pl-9 text-[13px] text-zinc-900 placeholder:text-zinc-500 outline-none transition-colors focus:border-indigo-500 focus:bg-zinc-200 dark:border-[#37373b] dark:bg-[#303033] dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:border-indigo-400 dark:focus:bg-[#303033]"
+                            className="h-9 w-full rounded-[10px] border border-transparent bg-zinc-200/70 pr-10 pl-9 text-[13px] text-zinc-900 placeholder:text-zinc-500 outline-none transition-colors duration-150 focus:border-indigo-500/70 focus:bg-white dark:border-[#37373b] dark:bg-[#303033] dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:border-indigo-400/70 dark:focus:bg-[#303033]"
                         />
                         <button
                             type="button"
                             aria-label="Reload"
                             disabled={!active.url}
                             onClick={reload}
-                            className="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-300 hover:text-zinc-900 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
+                            title="Reload"
+                            className="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-zinc-300 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
                         >
                             <ReloadIcon className="size-3.5" />
                         </button>

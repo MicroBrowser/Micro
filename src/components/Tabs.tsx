@@ -36,7 +36,7 @@ function Favicon({ host }: { host: string }) {
 
 export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd }: Props) {
     return (
-        <div className="flex h-11 shrink-0 items-center gap-1.5 bg-zinc-100 px-2 select-none dark:bg-zinc-950">
+        <div className="flex h-10 min-w-0 flex-1 items-end gap-1 bg-zinc-100 px-1.5 pt-0.5 select-none dark:bg-[#1f1f22]">
             {tabs.map((tab) => {
                 const active = tab.id === activeId;
                 const host = tab.url
@@ -52,10 +52,10 @@ export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd }: Props
                         onKeyDown={(e) => {
                             if (e.key === "Enter" || e.key === " ") onSelect(tab.id);
                         }}
-                        className={`group flex h-8 min-w-0 max-w-52 flex-1 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[13px] transition-colors ${
+                        className={`group flex h-8 min-w-[7rem] max-w-72 flex-1 cursor-pointer items-center gap-2 rounded-t-[9px] rounded-b-none border border-b-0 px-3 text-[13px] transition-colors ${
                             active
-                                ? "border-zinc-300 bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-100"
-                                : "border-transparent text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:text-zinc-500 dark:hover:bg-zinc-900 dark:hover:text-zinc-300"
+                                ? "border-zinc-300 bg-white text-zinc-900 dark:border-[#414145] dark:bg-[#3b3b3f] dark:text-white"
+                                : "border-transparent text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:text-zinc-300 dark:hover:bg-[#303034] dark:hover:text-white"
                         }`}
                     >
                         {host ? (
@@ -75,7 +75,7 @@ export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd }: Props
                                 e.stopPropagation();
                                 onClose(tab.id);
                             }}
-                            className="ml-auto grid size-5 shrink-0 place-items-center rounded text-zinc-500 opacity-0 transition-opacity hover:bg-zinc-200 hover:text-zinc-900 group-hover:opacity-100 focus:opacity-100 dark:hover:bg-zinc-700 dark:hover:text-zinc-100"
+                            className="ml-auto grid size-6 shrink-0 place-items-center rounded-full text-zinc-500 opacity-0 transition-opacity hover:bg-zinc-200 hover:text-zinc-900 group-hover:opacity-100 focus:opacity-100 dark:text-zinc-300 dark:hover:bg-[#55555a] dark:hover:text-white"
                         >
                             <CloseIcon className="size-3.5" />
                         </button>
@@ -86,7 +86,7 @@ export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd }: Props
                 type="button"
                 aria-label="New tab"
                 onClick={onAdd}
-                className="grid size-8 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
+                className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-200 dark:hover:bg-[#38383c] dark:hover:text-white"
             >
                 <PlusIcon className="size-4" />
             </button>

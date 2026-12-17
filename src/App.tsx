@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import Tabs, { type Tab } from "./components/Tabs.tsx";
 import Screen from "./components/Screen.tsx";
@@ -283,7 +284,8 @@ export default function App() {
     }
 
     return (
-        <div className="flex h-screen flex-col overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+        <div className="flex h-screen flex-col overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-[#1f1f22] dark:text-zinc-100">
+            <div className="flex h-10 shrink-0 items-center bg-zinc-100 dark:bg-[#202124]" data-tauri-drag-region>
             <Tabs
                 tabs={tabs}
                 activeId={activeId}
@@ -291,13 +293,19 @@ export default function App() {
                 onClose={closeTab}
                 onAdd={addTab}
             />
+            <div className="flex h-10 shrink-0" data-tauri-drag-region>
+                <button aria-label="Minimize" onClick={() => getCurrentWindow().minimize()} className="w-11 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800">−</button>
+                <button aria-label="Maximize" onClick={() => getCurrentWindow().toggleMaximize()} className="w-11 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800">□</button>
+                <button aria-label="Close window" onClick={() => getCurrentWindow().close()} className="w-11 text-zinc-500 hover:bg-red-600 hover:text-white">×</button>
+            </div>
+            </div>
 
             <form
                 onSubmit={(e) => {
                     e.preventDefault();
                     navigate(address);
                 }}
-                className="flex h-12 shrink-0 items-center gap-2 bg-zinc-100 px-3 dark:bg-zinc-950"
+                className="flex h-[50px] shrink-0 items-center gap-2 border-y border-zinc-300 bg-zinc-100 px-3 dark:border-[#3b3b3f] dark:bg-[#29292c]"
             >
                 <div className="flex shrink-0 items-center gap-1">
                     <button
@@ -333,7 +341,7 @@ export default function App() {
                             onChange={(e) => setAddress(e.target.value)}
                             placeholder="Search or enter address"
                             aria-label="Address bar"
-                            className="h-9 w-full rounded-full bg-zinc-200/70 pr-10 pl-9 text-[13px] text-zinc-900 placeholder:text-zinc-500 outline-none transition-colors focus:bg-zinc-200 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
+                            className="h-10 w-full rounded-[10px] border border-transparent bg-zinc-200/70 pr-10 pl-9 text-[13px] text-zinc-900 placeholder:text-zinc-500 outline-none transition-colors focus:border-indigo-500 focus:bg-zinc-200 dark:border-[#37373b] dark:bg-[#303033] dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:border-indigo-400 dark:focus:bg-[#303033]"
                         />
                         <button
                             type="button"
@@ -359,8 +367,8 @@ export default function App() {
                 </div>
             </form>
 
-            <main className="min-h-0 flex-1">
-                <div className="size-full overflow-hidden">
+            <main className="min-h-0 flex-1 bg-zinc-200 p-[6px] dark:bg-[#303034]">
+                <div className="size-full overflow-hidden rounded-[8px] border border-zinc-300 bg-white dark:border-[#49494d] dark:bg-[#111113]">
                     {!active.url && <Screen />}
                 </div>
             </main>

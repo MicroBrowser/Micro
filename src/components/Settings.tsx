@@ -3,12 +3,16 @@ import { CheckIcon, ChevronDownIcon, CloseIcon } from "./Icons.tsx";
 
 export type SearchEngine = "duckduckgo" | "google" | "bing" | "brave" | "startpage";
 export type Theme = "light" | "dark" | "system";
+export type WallpaperMode = "color" | "image";
 
 export type BrowserSettings = {
     searchEngine: SearchEngine;
     theme: Theme;
     focusAddressOnNewTab: boolean;
     openLinksInNewTab: boolean;
+    wallpaperMode: WallpaperMode;
+    wallpaperColor: string;
+    wallpaperImage: string;
 };
 
 export const DEFAULT_SETTINGS: BrowserSettings = {
@@ -16,6 +20,9 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
     theme: "system",
     focusAddressOnNewTab: true,
     openLinksInNewTab: true,
+    wallpaperMode: "color",
+    wallpaperColor: "#111113",
+    wallpaperImage: "",
 };
 
 export const SEARCH_URLS: Record<SearchEngine, string> = {
@@ -225,6 +232,34 @@ type Props = {
 export default function Settings({ open, settings, onChange, onClose }: Props) {
     const [mounted, setMounted] = useState(open);
     const [visible, setVisible] = useState(false);
+    const [category, setCategory] = useState("General");
+    const [wallpaperError, setWallpaperError] = useState("");
+
+    async function selectWallpaper(file?: File) {
+        if (!file) return;
+        if (!file.type.startsWith("image/")) {
+            setWallpaperError("Choose an image file.");
+            return;
+        }
+        const image = new Image();
+        const objectUrl = URL.createObjectURL(file);
+        image.src = objectUrl;
+        try {
+            await image.decode();
+            const scale = Math.min(1, 1920 / image.width, 1080 / image.height);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(image.width * scale);
+            canvas.height = Math.round(image.height * scale);
+            canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+            const data = canvas.toDataURL("image/jpeg", 0.82);
+            onChange({ ...settings, wallpaperMode: "image", wallpaperImage: data });
+            setWallpaperError("");
+        } catch {
+            setWallpaperError("That image could not be loaded.");
+        } finally {
+            URL.revokeObjectURL(objectUrl);
+        }
+    }
 
     useEffect(() => {
         if (open) {
@@ -242,7 +277,7 @@ export default function Settings({ open, settings, onChange, onClose }: Props) {
 
     return (
         <div
-            className={`fixed inset-0 z-50 flex justify-end transition-opacity duration-200 motion-reduce:transition-none ${visible ? "opacity-100" : "opacity-0"} ${open ? "" : "pointer-events-none"}`}
+            className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-opacity duration-200 motion-reduce:transition-none ${visible ? "opacity-100" : "opacity-0"} ${open ? "" : "pointer-events-none"}`}
         >
             <div
                 className="absolute inset-0 bg-black/40 transition-opacity duration-200 dark:bg-black/50 motion-reduce:transition-none"
@@ -251,10 +286,10 @@ export default function Settings({ open, settings, onChange, onClose }: Props) {
             <aside
                 aria-label="Settings"
                 aria-hidden={!open}
-                className={`relative flex h-full w-full max-w-sm flex-col bg-white text-zinc-900 shadow-2xl transition-transform duration-300 ease-out dark:bg-zinc-900 dark:text-zinc-100 motion-reduce:transition-none ${visible ? "translate-x-0" : "translate-x-full"}`}
+                className={`relative flex h-[min(42rem,88vh)] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white text-zinc-900 shadow-2xl transition-transform duration-200 ease-out dark:border-white/10 dark:bg-[#202124] dark:text-zinc-100 motion-reduce:transition-none ${visible ? "scale-100" : "scale-[0.98]"}`}
             >
-                <div className="flex items-center justify-between px-5 py-4">
-                    <h2 className="text-[15px] font-medium">Settings</h2>
+                <div className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-200 px-6 dark:border-white/10">
+                    <div><h2 className="text-[15px] font-semibold">Settings</h2><p className="text-[11px] text-zinc-500">Mordo preferences</p></div>
                     <button
                         type="button"
                         aria-label="Close settings"
@@ -265,23 +300,26 @@ export default function Settings({ open, settings, onChange, onClose }: Props) {
                     </button>
                 </div>
 
-                <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-5">
-                    <section className="space-y-2">
-                        <label htmlFor="theme" className="block text-[12px] text-zinc-500">
-                            Theme
-                        </label>
-                        <Select
-                            id="theme"
-                            value={settings.theme}
-                            options={(Object.keys(THEME_LABELS) as Theme[]).map((theme) => ({
-                                value: theme,
-                                label: THEME_LABELS[theme],
-                            }))}
-                            onChange={(theme) => onChange({ ...settings, theme })}
-                        />
-                    </section>
+                <div className="flex min-h-0 flex-1">
+                <nav aria-label="Settings categories" className="w-48 shrink-0 space-y-1 border-r border-zinc-200 p-3 dark:border-white/10">
+                    {["General", "Appearance", "Tabs", "Search", "Privacy", "About Mordo"].map((item) => <button key={item} onClick={() => setCategory(item)} className={`w-full rounded-md px-3 py-2 text-left text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-indigo-500 ${category === item ? "bg-zinc-100 font-medium text-zinc-900 dark:bg-white/10 dark:text-white" : "text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-white/5"}`}>{item}</button>)}
+                </nav>
+                <div className="min-w-0 flex-1 space-y-7 overflow-y-auto px-7 py-6">
+                    <div><h3 className="text-lg font-semibold">{category}</h3><p className="mt-1 text-xs text-zinc-500">Configure Mordo {category.toLowerCase()} preferences.</p></div>
+                    {category === "General" && <section className="flex items-center justify-between gap-5 border-t border-zinc-200 pt-5 dark:border-white/10"><div><p className="text-[13px] font-medium">Focus address bar on new tab</p><p className="mt-1 text-xs text-zinc-500">Place the cursor in the address field when a new tab opens.</p></div><Toggle checked={settings.focusAddressOnNewTab} onChange={(focusAddressOnNewTab) => onChange({ ...settings, focusAddressOnNewTab })} /></section>}
+                    {category === "Appearance" && <section className="max-w-sm space-y-2"><label htmlFor="theme" className="block text-[12px] text-zinc-500">Theme</label><Select id="theme" value={settings.theme} options={(Object.keys(THEME_LABELS) as Theme[]).map((theme) => ({ value: theme, label: THEME_LABELS[theme] }))} onChange={(theme) => onChange({ ...settings, theme })} /></section>}
+                    {category === "Appearance" && <section className="max-w-lg space-y-4 border-t border-zinc-200 pt-5 dark:border-white/10">
+                        <div><h4 className="text-sm font-medium">New-tab wallpaper</h4><p className="mt-1 text-xs text-zinc-500">Choose a solid color or an image stored on this device.</p></div>
+                        <div className="flex gap-2" role="group" aria-label="Wallpaper type">
+                            {[{ mode: "color" as const, label: "Solid color" }, { mode: "image" as const, label: "Image" }].map(({ mode, label }) => <button key={mode} type="button" aria-pressed={settings.wallpaperMode === mode} onClick={() => onChange({ ...settings, wallpaperMode: mode })} className={`rounded-md border px-3 py-2 text-xs focus-visible:outline-2 focus-visible:outline-indigo-500 ${settings.wallpaperMode === mode ? "border-indigo-500 bg-indigo-500/10 text-indigo-700 dark:text-indigo-200" : "border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/5"}`}>{label}</button>)}
+                        </div>
+                        {settings.wallpaperMode === "color" ? <label className="flex items-center gap-3 text-xs text-zinc-500">Background color<input aria-label="New-tab background color" type="color" value={settings.wallpaperColor} onChange={(event) => onChange({ ...settings, wallpaperColor: event.target.value })} className="size-9 cursor-pointer rounded border-0 bg-transparent" /></label> : <div className="space-y-2"><label className="inline-flex cursor-pointer rounded-md border border-zinc-200 px-3 py-2 text-xs text-zinc-700 hover:bg-zinc-100 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/5">Choose image<input type="file" accept="image/*" className="sr-only" onChange={(event) => void selectWallpaper(event.target.files?.[0])} /></label>{settings.wallpaperImage && <img src={settings.wallpaperImage} alt="Wallpaper preview" className="h-28 w-full rounded-md border border-zinc-200 object-cover dark:border-white/10" />}{wallpaperError && <p role="alert" className="text-xs text-red-500">{wallpaperError}</p>}</div>}
+                    </section>}
+                    {category === "Tabs" && <section className="flex items-center justify-between gap-5 border-t border-zinc-200 pt-5 dark:border-white/10"><div><p className="text-[13px] font-medium">Open links in new tab</p><p className="mt-1 text-xs text-zinc-500">Open links requested by websites in a separate tab.</p></div><Toggle checked={settings.openLinksInNewTab} onChange={(openLinksInNewTab) => onChange({ ...settings, openLinksInNewTab })} /></section>}
+                    {category === "Privacy" && <p className="max-w-lg text-sm leading-6 text-zinc-500">Mordo does not currently provide configurable privacy controls.</p>}
+                    {category === "About Mordo" && <div className="space-y-2"><p className="text-sm font-medium">Mordo Browser</p><p className="text-xs text-zinc-500">A minimal desktop browser.</p><p className="text-xs text-zinc-500">Version 0.1.0</p></div>}
 
-                    <section className="space-y-2">
+                    {category === "Search" && <section className="max-w-sm space-y-2">
                         <label
                             htmlFor="search-engine"
                             className="block text-[12px] text-zinc-500"
@@ -302,49 +340,18 @@ export default function Settings({ open, settings, onChange, onClose }: Props) {
                                 onChange({ ...settings, searchEngine })
                             }
                         />
-                    </section>
+                    </section>}
 
-                    <section className="flex items-center justify-between gap-4">
-                        <div>
-                            <p className="text-[13px] text-zinc-800 dark:text-zinc-200">
-                                Focus address bar on new tab
-                            </p>
-                            <p className="text-[12px] text-zinc-500">
-                                Select the search field automatically when a new tab opens.
-                            </p>
-                        </div>
-                        <Toggle
-                            checked={settings.focusAddressOnNewTab}
-                            onChange={(focusAddressOnNewTab) =>
-                                onChange({ ...settings, focusAddressOnNewTab })
-                            }
-                        />
-                    </section>
-
-                    <section className="flex items-center justify-between gap-4">
-                        <div>
-                            <p className="text-[13px] text-zinc-800 dark:text-zinc-200">
-                                Open links in new tab
-                            </p>
-                            <p className="text-[12px] text-zinc-500">
-                                Open target blank links in a new tab instead of the current one.
-                            </p>
-                        </div>
-                        <Toggle
-                            checked={settings.openLinksInNewTab}
-                            onChange={(openLinksInNewTab) =>
-                                onChange({ ...settings, openLinksInNewTab })
-                            }
-                        />
-                    </section>
-
+                    <div className="border-t border-zinc-200 pt-5 dark:border-white/10">
                     <button
+                        className="mt-8 rounded-md border border-zinc-200 px-3 py-2 text-xs text-zinc-600 transition-colors hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/5"
                         type="button"
                         onClick={() => onChange(DEFAULT_SETTINGS)}
-                        className="rounded-lg bg-zinc-100 px-3 py-2 text-[12px] text-zinc-700 hover:bg-zinc-200 hover:text-zinc-900 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 dark:hover:text-zinc-100"
                     >
                         Reset to defaults
                     </button>
+                    </div>
+                </div>
                 </div>
             </aside>
         </div>

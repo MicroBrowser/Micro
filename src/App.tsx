@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import Tabs, { type Tab } from "./components/Tabs.tsx";
 import Screen from "./components/Screen.tsx";
@@ -35,6 +36,14 @@ function loadSettings(): BrowserSettings {
                 typeof parsed.openLinksInNewTab === "boolean"
                     ? parsed.openLinksInNewTab
                     : DEFAULT_SETTINGS.openLinksInNewTab,
+            wallpaperMode: parsed.wallpaperMode === "image" ? "image" : "color",
+            wallpaperColor: /^#[0-9a-f]{6}$/i.test(parsed.wallpaperColor)
+                ? parsed.wallpaperColor
+                : DEFAULT_SETTINGS.wallpaperColor,
+            wallpaperImage:
+                typeof parsed.wallpaperImage === "string" && parsed.wallpaperImage.startsWith("data:image/")
+                    ? parsed.wallpaperImage
+                    : DEFAULT_SETTINGS.wallpaperImage,
         };
     } catch {
         return DEFAULT_SETTINGS;
@@ -244,6 +253,18 @@ export default function App() {
         setActiveId(id);
     }
 
+    function reorderTabs(sourceId: number, targetId: number) {
+        setTabs((current) => {
+            const sourceIndex = current.findIndex((tab) => tab.id === sourceId);
+            const targetIndex = current.findIndex((tab) => tab.id === targetId);
+            if (sourceIndex < 0 || targetIndex < 0) return current;
+            const reordered = [...current];
+            const [moved] = reordered.splice(sourceIndex, 1);
+            reordered.splice(targetIndex, 0, moved);
+            return reordered;
+        });
+    }
+
     function closeTab(id: number) {
         invoke("close_webview", { id }).catch(console.error);
         const remaining = tabs.filter((tab) => tab.id !== id);
@@ -283,21 +304,29 @@ export default function App() {
     }
 
     return (
-        <div className="flex h-screen flex-col overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+        <div className="flex h-screen flex-col overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-[#1f1f22] dark:text-zinc-100">
+            <div className="flex h-10 shrink-0 items-center bg-zinc-100 dark:bg-[#202124]" data-tauri-drag-region>
             <Tabs
                 tabs={tabs}
                 activeId={activeId}
                 onSelect={selectTab}
                 onClose={closeTab}
                 onAdd={addTab}
+                onReorder={reorderTabs}
             />
+            <div className="flex h-10 shrink-0" data-tauri-drag-region>
+                <button aria-label="Minimize" onClick={() => getCurrentWindow().minimize()} className="w-11 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800">−</button>
+                <button aria-label="Maximize" onClick={() => getCurrentWindow().toggleMaximize()} className="w-11 text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800">□</button>
+                <button aria-label="Close window" onClick={() => getCurrentWindow().close()} className="w-11 text-zinc-500 hover:bg-red-600 hover:text-white">×</button>
+            </div>
+            </div>
 
             <form
                 onSubmit={(e) => {
                     e.preventDefault();
                     navigate(address);
                 }}
-                className="flex h-12 shrink-0 items-center gap-2 bg-zinc-100 px-3 dark:bg-zinc-950"
+                className="flex h-10 shrink-0 items-center gap-2 rounded-tl-[10px] bg-zinc-200 px-2 dark:bg-[#303034]"
             >
                 <div className="flex shrink-0 items-center gap-1">
                     <button
@@ -305,7 +334,8 @@ export default function App() {
                         aria-label="Back"
                         disabled={!active.url}
                         onClick={() => goHistory(-1)}
-                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-200 hover:text-zinc-900 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
+                            title="Back"
+                            className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:pointer-events-none disabled:text-zinc-400 dark:text-[#b8b8bd] dark:hover:bg-zinc-800 dark:hover:text-white dark:disabled:text-zinc-700"
                     >
                         <ArrowLeftIcon className="size-4" />
                     </button>
@@ -314,7 +344,8 @@ export default function App() {
                         aria-label="Forward"
                         disabled={!active.url}
                         onClick={() => goHistory(1)}
-                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-200 hover:text-zinc-900 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
+                        title="Forward"
+                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:pointer-events-none disabled:text-zinc-400 dark:text-[#b8b8bd] dark:hover:bg-zinc-800 dark:hover:text-white dark:disabled:text-zinc-700"
                     >
                         <ArrowRightIcon className="size-4" />
                     </button>
@@ -331,16 +362,17 @@ export default function App() {
                             ref={addressRef}
                             value={address}
                             onChange={(e) => setAddress(e.target.value)}
-                            placeholder="Search or enter address"
+                            placeholder={`Search ${settings.searchEngine === "brave" ? "Brave" : settings.searchEngine === "duckduckgo" ? "DuckDuckGo" : settings.searchEngine === "google" ? "Google" : settings.searchEngine === "bing" ? "Bing" : "Startpage"} or type a URL`}
                             aria-label="Address bar"
-                            className="h-9 w-full rounded-full bg-zinc-200/70 pr-10 pl-9 text-[13px] text-zinc-900 placeholder:text-zinc-500 outline-none transition-colors focus:bg-zinc-200 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-800"
+                            className="h-9 w-full rounded-[10px] border border-transparent bg-zinc-100 pr-10 pl-9 text-[15px] font-medium text-zinc-900 placeholder:font-normal placeholder:text-zinc-500 outline-none transition-colors duration-150 focus:bg-white dark:bg-[#1f1f21] dark:text-zinc-100 dark:placeholder:text-zinc-300 dark:focus:bg-[#1f1f21]"
                         />
                         <button
                             type="button"
                             aria-label="Reload"
                             disabled={!active.url}
                             onClick={reload}
-                            className="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-300 hover:text-zinc-900 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
+                            title="Reload"
+                            className="absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-zinc-300 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
                         >
                             <ReloadIcon className="size-3.5" />
                         </button>
@@ -359,9 +391,9 @@ export default function App() {
                 </div>
             </form>
 
-            <main className="min-h-0 flex-1">
-                <div className="size-full overflow-hidden">
-                    {!active.url && <Screen />}
+            <main className="min-h-0 flex-1 bg-zinc-200 p-[6px] dark:bg-[#303034]">
+                <div className="size-full overflow-hidden rounded-[8px] border border-zinc-300 bg-white dark:border-[#49494d] dark:bg-[#111113]">
+                    {!active.url && <Screen wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor} wallpaperImage={settings.wallpaperImage} />}
                 </div>
             </main>
 

@@ -326,7 +326,7 @@ export default function App() {
                     e.preventDefault();
                     navigate(address);
                 }}
-                className="flex h-9 shrink-0 items-center gap-2 rounded-l-[10px] bg-zinc-200 px-2 dark:bg-[#303034]"
+                className="flex h-10 shrink-0 items-center gap-2 rounded-tl-[10px] bg-zinc-200 px-2 dark:bg-[#303034]"
             >
                 <div className="flex shrink-0 items-center gap-1">
                     <button
@@ -335,7 +335,7 @@ export default function App() {
                         disabled={!active.url}
                         onClick={() => goHistory(-1)}
                             title="Back"
-                            className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
+                            className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:pointer-events-none disabled:text-zinc-400 dark:text-[#b8b8bd] dark:hover:bg-zinc-800 dark:hover:text-white dark:disabled:text-zinc-700"
                     >
                         <ArrowLeftIcon className="size-4" />
                     </button>
@@ -345,7 +345,7 @@ export default function App() {
                         disabled={!active.url}
                         onClick={() => goHistory(1)}
                         title="Forward"
-                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:pointer-events-none disabled:text-zinc-400 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 dark:disabled:text-zinc-700"
+                        className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:pointer-events-none disabled:text-zinc-400 dark:text-[#b8b8bd] dark:hover:bg-zinc-800 dark:hover:text-white dark:disabled:text-zinc-700"
                     >
                         <ArrowRightIcon className="size-4" />
                     </button>
@@ -362,9 +362,9 @@ export default function App() {
                             ref={addressRef}
                             value={address}
                             onChange={(e) => setAddress(e.target.value)}
-                            placeholder="Search or enter address"
+                            placeholder={`Search ${settings.searchEngine === "brave" ? "Brave" : settings.searchEngine === "duckduckgo" ? "DuckDuckGo" : settings.searchEngine === "google" ? "Google" : settings.searchEngine === "bing" ? "Bing" : "Startpage"} or type a URL`}
                             aria-label="Address bar"
-                            className="h-8 w-full rounded-[10px] border border-transparent bg-zinc-200/70 pr-10 pl-9 text-[13px] text-zinc-900 placeholder:text-zinc-500 outline-none transition-colors duration-150 focus:border-indigo-500/70 focus:bg-white dark:border-[#37373b] dark:bg-[#303033] dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:border-indigo-400/70 dark:focus:bg-[#303033]"
+                            className="h-9 w-full rounded-[10px] border border-transparent bg-zinc-100 pr-10 pl-9 text-[15px] font-medium text-zinc-900 placeholder:font-normal placeholder:text-zinc-500 outline-none transition-colors duration-150 focus:bg-white dark:bg-[#1f1f21] dark:text-zinc-100 dark:placeholder:text-zinc-300 dark:focus:bg-[#1f1f21]"
                         />
                         <button
                             type="button"

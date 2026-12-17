@@ -1,36 +1,31 @@
 <div align="left">
-  <div style="display: inline-flex; align-items: center; justify-content: center; gap: 12px">
-    <img src="public/mordo-logo.png" alt="Mordo logo" width="52" />
-    <h1 style="font-size: 2.35em; font-weight: 800; line-height: 1">Mordo</h1>
-  </div>
+  <img src="public/micro-logo.png" alt="Micro logo" width="52" />
+  <h1>Micro</h1>
 </div>
 
-A minimal desktop browser built with Tauri, React, TypeScript, and Tailwind CSS.
+A minimal Windows-first desktop browser built with Tauri, React, TypeScript, and Tailwind CSS.
 
 ## Features
 
-- Tab bar with new tab, switch, and close actions
-- Address bar with URL normalization, configurable search engines, and reload
-- Real page rendering through native Tauri child webviews
-- Back and forward navigation, plus target blank links opening in new tabs
-- New tab page with a starry mountain lake background
-- Settings for theme, search engine, and tab behavior
-- Light, dark, and system themes with SVG interface icons
-- Native desktop window via Tauri
+- Horizontal tabs with create, switch, close, drag-to-reorder, and middle-click close
+- Address bar with URL detection, configurable search engines, and reload
+- Native Tauri webviews for real page rendering, navigation history, and links opened in new tabs
+- New-tab page with configurable solid-color or local-image wallpaper
+- Settings for appearance, search, and tab behavior
+- Light, dark, and system themes
+- Custom browser chrome with native window actions
 
 ## Stack
 
-- Tauri 2
-- React 19
-- TypeScript
-- Vite
-- Tailwind CSS v4
+- Tauri 2 and Rust
+- React 19 and TypeScript
+- Vite and Tailwind CSS v4
 
 ## Prerequisites
 
 - Node.js and pnpm
 - Rust toolchain
-- Tauri system dependencies for your platform: https://tauri.app/start/prerequisites/
+- [Tauri system prerequisites](https://tauri.app/start/prerequisites/)
 
 ## Development
 
@@ -55,28 +50,23 @@ pnpm build
 
 ```text
 src/
-  App.tsx              Browser shell, tab state, and address bar
+  App.tsx                 Browser shell, tab state, and address bar
   components/
-    Tabs.tsx           Top tab bar
-    Screen.tsx         New tab background
-    Settings.tsx       Search, theme, and tab behavior settings
-    Icons.tsx          Shared SVG icons
+    Tabs.tsx              Horizontal tab strip
+    Screen.tsx            Customizable new-tab wallpaper
+    Settings.tsx          Browser settings
+    Icons.tsx             Shared SVG icons
 public/
-  mordo-logo.png          App logo and favicon
-  new-tab-background.png  New tab wallpaper
-benchmark/
-  run.py                  Local browser CPU, RAM, and speed benchmark
-  results/                Latest measured results in Markdown and JSON
-src-tauri/
-  tauri.conf.json      Tauri app configuration
-  src/                 Rust entry point
+  micro-logo.png          App logo and favicon
+  new-tab-background.png  Bundled wallpaper fallback
+benchmark/                Local browser performance benchmark
+src-tauri/                Native app configuration and Rust webviews
 ```
 
-## Notes
+## Browser Benchmark
 
-Entering a non-URL query searches with the selected search engine. Pages load directly rather than through an iframe, so sites that block framing work normally.
+Run the local CPU, memory, and speed comparison with `python3 benchmark/run.py`. See the [benchmark guide](benchmark/README.md) and [latest results](benchmark/results/latest.md). Results are machine-specific and are not a general ranking of browser quality.
 
-## Benchmarks
+## Screenshots
 
-Run the local browser CPU, RAM, and speed comparisons with `python3 benchmark/run.py`. See the [benchmark guide](benchmark/README.md) and [latest results](benchmark/results/latest.md).
-
+Add a current Micro app screenshot here once a clean application capture is available.

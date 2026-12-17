@@ -76,7 +76,7 @@ export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd, onReord
                             <Favicon host={host} />
                         ) : (
                             <img
-                                src="/mordo-logo.png"
+                                src="/micro-logo.png"
                                 alt=""
                                 className="size-4 shrink-0 rounded object-cover"
                             />

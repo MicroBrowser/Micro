@@ -1,0 +1,37 @@
+﻿use tauri::{LogicalPosition, LogicalSize, Manager, Window, window::Color};
+
+use super::constants::CHROME_HEIGHT;
+
+pub fn tab_label(id: u32) -> String {
+    format!("tab-{id}")
+}
+
+pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let size = window.inner_size().map_err(|e| e.to_string())?;
+    let width = size.width as f64 / scale;
+    let height = (size.height as f64 / scale - CHROME_HEIGHT).max(0.0);
+    Ok((0.0, CHROME_HEIGHT, width, height))
+}
+
+pub fn apply_bounds(window: &Window, id: u32) -> Result<(), String> {
+    let Some(webview) = window.app_handle().get_webview(&tab_label(id)) else {
+        return Ok(());
+    };
+    let (x, y, width, height) = content_bounds(window)?;
+    webview
+        .set_position(LogicalPosition::new(x, y))
+        .map_err(|e| e.to_string())?;
+    webview
+        .set_size(LogicalSize::new(width, height))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn webview_background(dark: bool) -> Color {
+    if dark {
+        Color(9, 9, 11, 255)
+    } else {
+        Color(250, 250, 250, 255)
+    }
+}

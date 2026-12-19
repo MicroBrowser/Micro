@@ -1,46 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { CheckIcon, ChevronDownIcon, CloseIcon } from "./Icons.tsx";
+import { CheckIcon, ChevronDownIcon, CloseIcon } from "./Icons";
 
-export type SearchEngine = "duckduckgo" | "google" | "bing" | "brave" | "startpage";
-export type Theme = "light" | "dark" | "system";
-export type WallpaperMode = "color" | "image";
-
-export type BrowserSettings = {
-    searchEngine: SearchEngine;
-    theme: Theme;
-    focusAddressOnNewTab: boolean;
-    openLinksInNewTab: boolean;
-    wallpaperMode: WallpaperMode;
-    wallpaperColor: string;
-    wallpaperImage: string;
-};
-
-export const DEFAULT_SETTINGS: BrowserSettings = {
-    searchEngine: "duckduckgo",
-    theme: "system",
-    focusAddressOnNewTab: true,
-    openLinksInNewTab: true,
-    wallpaperMode: "color",
-    wallpaperColor: "#111113",
-    wallpaperImage: "",
-};
-
-export const SEARCH_URLS: Record<SearchEngine, string> = {
-    duckduckgo: "https://duckduckgo.com/?q=",
-    google: "https://www.google.com/search?q=",
-    bing: "https://www.bing.com/search?q=",
-    brave: "https://search.brave.com/search?q=",
-    startpage: "https://www.startpage.com/sp/search?query=",
-};
-
-const SEARCH_LABELS: Record<SearchEngine, string> = {
-    duckduckgo: "DuckDuckGo",
-    google: "Google",
-    bing: "Bing",
-    brave: "Brave Search",
-    startpage: "Startpage",
-};
-
+import { DEFAULT_SETTINGS, SEARCH_LABELS, type BrowserSettings, type SearchEngine, type Theme } from "../../browser/types";
 const SEARCH_LOGOS: Record<SearchEngine, string> = {
     duckduckgo: "https://www.google.com/s2/favicons?domain=duckduckgo.com&sz=64",
     google: "https://www.google.com/s2/favicons?domain=google.com&sz=64",

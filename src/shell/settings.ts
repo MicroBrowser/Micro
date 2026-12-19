@@ -1,0 +1,46 @@
+﻿import type { BrowserSettings, SearchEngine, Theme } from "../browser/types";
+import { DEFAULT_SETTINGS, SEARCH_URLS } from "../browser/types";
+
+export { DEFAULT_SETTINGS, SEARCH_URLS };
+
+const SETTINGS_KEY = "micro-settings";
+const LEGACY_SETTINGS_KEY = "mordo-settings";
+
+export function loadSettings(): BrowserSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY) ?? localStorage.getItem(LEGACY_SETTINGS_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return DEFAULT_SETTINGS;
+    const themes: Theme[] = ["light", "dark", "system"];
+    return {
+      searchEngine:
+        parsed.searchEngine in SEARCH_URLS
+          ? (parsed.searchEngine as SearchEngine)
+          : DEFAULT_SETTINGS.searchEngine,
+      theme: themes.includes(parsed.theme) ? (parsed.theme as Theme) : DEFAULT_SETTINGS.theme,
+      focusAddressOnNewTab:
+        typeof parsed.focusAddressOnNewTab === "boolean"
+          ? parsed.focusAddressOnNewTab
+          : DEFAULT_SETTINGS.focusAddressOnNewTab,
+      openLinksInNewTab:
+        typeof parsed.openLinksInNewTab === "boolean"
+          ? parsed.openLinksInNewTab
+          : DEFAULT_SETTINGS.openLinksInNewTab,
+      wallpaperMode: parsed.wallpaperMode === "image" ? "image" : "color",
+      wallpaperColor: /^#[0-9a-f]{6}$/i.test(parsed.wallpaperColor)
+        ? parsed.wallpaperColor
+        : DEFAULT_SETTINGS.wallpaperColor,
+      wallpaperImage:
+        typeof parsed.wallpaperImage === "string" && parsed.wallpaperImage.startsWith("data:image/")
+          ? parsed.wallpaperImage
+          : DEFAULT_SETTINGS.wallpaperImage,
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export function saveSettings(settings: BrowserSettings): void {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}

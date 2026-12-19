@@ -2,11 +2,12 @@ import { actions, actionNames, defaults, chord, loadShortcuts, type Action } fro
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, SEARCH_LABELS, type BrowserSettings, type SearchEngine } from "../../browser/types";
 
+import BlockingSettings from "./BlockingSettings";
 import PerformanceSettings from "./Performance";
 import Privacy, { type Profile } from "./Privacy";
 
 type Props = {
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "manageDownloads"|"downloadList">;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "manageDownloads"|"downloadList"|"blockerSettings">;
   request: {page:"Downloads"|"General"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
@@ -20,6 +21,7 @@ const descriptions = {
   "New tab": "Time, date, wallpaper and favorites.",
   Search: "Default search engine and search shortcuts.",
   Privacy: "Clear browsing data, manage site data, cookies, history, cache and pop-ups.",
+  "Ads & trackers": "Block advertising and tracking requests, or allow specific websites.",
   Performance: "Keep the browser responsive with automatic tab sleep and site exceptions.",
   Downloads: "Choose a download folder and find saved files.",
   Bookmarks: "Search and manage saved pages.",
@@ -219,6 +221,7 @@ export default function Settings({ request, profile, settings, onChange, onNavig
                 </label>
 
               </>}
+              {category === "Ads & trackers" && <BlockingSettings configure={profile.blockerSettings}/>}
               {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
               {category === "Privacy" && <>
                 <Privacy profile={profile} />

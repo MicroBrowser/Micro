@@ -25,12 +25,18 @@ export async function splitTabs(firstId: number, secondId: number): Promise<Brow
   return invoke("split_tabs", { firstId, secondId });
 }
 
-export async function splitNewTab(): Promise<BrowserState> {
-  return invoke("split_new_tab");
-}
-
 export async function unsplitTabs(): Promise<BrowserState> {
   return invoke("unsplit_tabs");
+}
+
+export async function reverseSplit(): Promise<BrowserState> {
+  return invoke("reverse_split");
+}
+
+export async function setSplitOrientation(
+  orientation: "sideBySide" | "stacked",
+): Promise<BrowserState> {
+  return invoke("set_split_orientation", { orientation });
 }
 
 export async function navigate(id: number, url: string, dark: boolean): Promise<BrowserState> {

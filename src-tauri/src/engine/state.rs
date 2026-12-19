@@ -34,6 +34,16 @@ pub struct SplitView {
     pub first_id: u32,
     pub second_id: u32,
     pub ratio: f64,
+    #[serde(default)]
+    pub orientation: SplitOrientation,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum SplitOrientation {
+    #[default]
+    SideBySide,
+    Stacked,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -135,6 +145,7 @@ impl BrowserInner {
             first_id,
             second_id,
             ratio: 0.5,
+            orientation: SplitOrientation::SideBySide,
         });
         self.active_id = second_id;
         true
@@ -142,6 +153,22 @@ impl BrowserInner {
 
     fn unsplit(&mut self) {
         self.split = None;
+    }
+
+    fn reverse_split(&mut self) -> bool {
+        let Some(split) = self.split.as_mut() else {
+            return false;
+        };
+        std::mem::swap(&mut split.first_id, &mut split.second_id);
+        true
+    }
+
+    fn set_split_orientation(&mut self, orientation: SplitOrientation) -> bool {
+        let Some(split) = self.split.as_mut() else {
+            return false;
+        };
+        split.orientation = orientation;
+        true
     }
 
     fn reorder_tab(&mut self, source_id: u32, target_id: u32) {
@@ -250,6 +277,17 @@ pub fn split_tabs(app: &AppHandle, first_id: u32, second_id: u32) -> Result<bool
 
 pub fn unsplit_tabs(app: &AppHandle) -> Result<(), String> {
     with_browser_store(app, |store| store.unsplit())
+}
+
+pub fn reverse_split(app: &AppHandle) -> Result<bool, String> {
+    with_browser_store(app, |store| store.reverse_split())
+}
+
+pub fn set_split_orientation(
+    app: &AppHandle,
+    orientation: SplitOrientation,
+) -> Result<bool, String> {
+    with_browser_store(app, |store| store.set_split_orientation(orientation))
 }
 
 pub fn close_tab(app: &AppHandle, id: u32) -> Result<(), String> {

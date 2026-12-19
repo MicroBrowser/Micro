@@ -64,18 +64,30 @@ pub fn split(app: &AppHandle, first_id: u32, second_id: u32) -> Result<BrowserSt
     finish(app)
 }
 
-pub fn split_new(app: &AppHandle) -> Result<BrowserState, String> {
-    let first_id = state::active_id(app).ok_or_else(|| "no active tab".to_string())?;
-    let second_id = state::add_tab(app, "New Tab".to_string(), String::new())?;
-    if !state::split_tabs(app, first_id, second_id)? {
-        return Err("could not create split view".into());
-    }
+pub fn unsplit(app: &AppHandle) -> Result<BrowserState, String> {
+    state::unsplit_tabs(app)?;
     webviews::sync_visible(app)?;
     finish(app)
 }
 
-pub fn unsplit(app: &AppHandle) -> Result<BrowserState, String> {
-    state::unsplit_tabs(app)?;
+pub fn reverse_split(app: &AppHandle) -> Result<BrowserState, String> {
+    if !state::reverse_split(app)? {
+        return Err("no split view to reverse".into());
+    }
+    webviews::sync_visible(app)?;
+    if let Some(id) = state::active_id(app) {
+        webviews::activate(app, id)?;
+    }
+    finish(app)
+}
+
+pub fn set_split_orientation(
+    app: &AppHandle,
+    orientation: state::SplitOrientation,
+) -> Result<BrowserState, String> {
+    if !state::set_split_orientation(app, orientation)? {
+        return Err("no split view to arrange".into());
+    }
     webviews::sync_visible(app)?;
     finish(app)
 }

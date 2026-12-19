@@ -39,13 +39,21 @@ fn split_tabs(app: AppHandle, first_id: u32, second_id: u32) -> Result<BrowserSt
 }
 
 #[tauri::command]
-fn split_new_tab(app: AppHandle) -> Result<BrowserState, String> {
-    engine::split_new(&app)
+fn unsplit_tabs(app: AppHandle) -> Result<BrowserState, String> {
+    engine::unsplit(&app)
 }
 
 #[tauri::command]
-fn unsplit_tabs(app: AppHandle) -> Result<BrowserState, String> {
-    engine::unsplit(&app)
+fn reverse_split(app: AppHandle) -> Result<BrowserState, String> {
+    engine::reverse_split(&app)
+}
+
+#[tauri::command]
+fn set_split_orientation(
+    app: AppHandle,
+    orientation: engine::SplitOrientation,
+) -> Result<BrowserState, String> {
+    engine::set_split_orientation(&app, orientation)
 }
 
 #[tauri::command]
@@ -154,8 +162,9 @@ pub fn run() {
             activate_tab,
             reorder_tab,
             split_tabs,
-            split_new_tab,
             unsplit_tabs,
+            reverse_split,
+            set_split_orientation,
             navigate,
             open_url,
             set_webview_background,

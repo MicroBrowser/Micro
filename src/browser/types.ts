@@ -7,7 +7,12 @@
 export type BrowserState = {
   tabs: Tab[];
   activeId: number;
-  split: { firstId: number; secondId: number; ratio: number } | null;
+  split: {
+    firstId: number;
+    secondId: number;
+    ratio: number;
+    orientation: "sideBySide" | "stacked";
+  } | null;
 };
 
 export type SearchEngine = "duckduckgo" | "google" | "bing" | "brave" | "startpage";

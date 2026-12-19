@@ -10,8 +10,9 @@ import {
   reloadPage,
   reorderTab,
   splitTabs,
-  splitNewTab,
+  reverseSplit,
   unsplitTabs,
+  setSplitOrientation,
   setWebviewBackground,
   webviewHistory,
 } from "../browser/api";
@@ -111,16 +112,21 @@ export function useBrowser() {
     [applyState],
   );
 
-  const splitWithTab = useCallback((id: number) => {
-    splitTabs(activeId, id).then(applyState).catch(console.error);
-  }, [activeId, applyState]);
-
-  const splitWithNewTab = useCallback(() => {
-    splitNewTab().then(applyState).catch(console.error);
+  const splitSelectedTabs = useCallback((ids: number[]) => {
+    if (ids.length !== 2) return;
+    splitTabs(ids[0], ids[1]).then(applyState).catch(console.error);
   }, [applyState]);
 
   const unsplit = useCallback(() => {
     unsplitTabs().then(applyState).catch(console.error);
+  }, [applyState]);
+
+  const reverseSplitView = useCallback(() => {
+    reverseSplit().then(applyState).catch(console.error);
+  }, [applyState]);
+
+  const arrangeSplitView = useCallback((orientation: "sideBySide" | "stacked") => {
+    setSplitOrientation(orientation).then(applyState).catch(console.error);
   }, [applyState]);
 
   const closeTabAt = useCallback(
@@ -244,9 +250,10 @@ export function useBrowser() {
     closeTab: closeTabAt,
     reorderTabs,
     split: browserState.split,
-    splitWithTab,
-    splitWithNewTab,
+    splitSelectedTabs,
     unsplit,
+    reverseSplitView,
+    arrangeSplitView,
     navigate,
     goHistory,
     reload,

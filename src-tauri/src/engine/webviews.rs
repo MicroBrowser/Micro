@@ -180,6 +180,7 @@ fn load_page_with_activation(
                 state::emit_snapshot(&app_title);
             }
         })
+        .on_download(super::downloads::event)
         .on_new_window(move |url, _features| {
             let _ = app_new_tab.emit(
                 "tab-open-request",

@@ -117,3 +117,7 @@ export type SiteData = Record<string, { cookies: number; storage: boolean }>;
 export type DataChoice = { history: boolean; cache: boolean; cookies: boolean; storage: boolean };
 export const siteData = () => invoke<SiteData>("site_data");
 export const clearProfile = (options: DataChoice & {site?: string}) => invoke<void>("clear_profile", {options});
+
+export type Downloads = {separate: boolean; entries: {path: string;status:string}[]};
+export const downloads = (action: "list"|"folder"|"show"|"clear"|"separate"|"default",index?:number) =>
+  invoke<Downloads>("downloads",{action,index});

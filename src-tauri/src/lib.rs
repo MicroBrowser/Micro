@@ -9,6 +9,15 @@ use tauri::{
 use engine::BrowserState;
 
 #[tauri::command]
+fn downloads(
+    app: AppHandle,
+    action: String,
+    index: Option<usize>,
+) -> Result<engine::downloads::Downloads, String> {
+    engine::downloads::manage(&app, action, index)
+}
+
+#[tauri::command]
 async fn site_data(
     app: AppHandle,
 ) -> Result<std::collections::BTreeMap<String, engine::profile::Site>, String> {
@@ -191,6 +200,7 @@ pub fn run() {
         .setup(move |app| {
             let app_data_dir = app.path().app_data_dir().map_err(io_error)?;
             fs::create_dir_all(&app_data_dir).map_err(io_error)?;
+            app.manage(engine::downloads::init(app.handle()).map_err(io_error)?);
             let browser_store =
                 engine::BrowserStore::open(app_data_dir.join("browser-session.json"))
                     .map_err(io_error)?;
@@ -237,6 +247,7 @@ pub fn run() {
             set_insets,
             configure_pages,
             set_startup,
+            downloads,
             site_data,
             clear_profile,
             create_tab,

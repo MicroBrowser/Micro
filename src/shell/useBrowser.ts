@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,
   getBrowserState,
@@ -226,9 +226,20 @@ export function useBrowser() {
     showSplitMenu(x, y, selectedIds, targetId, vertical, saved).catch(console.error);
   }, [settings.bookmarks, vertical]);
 
+  const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
+  const [settingsRequest, setSettingsRequest] = useState<{page:"Downloads"|"General"}>({page:"General"});
   const openSettings = useCallback(() => {
+    setSettingsRequest({page:"General"});
     openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
   }, [dark, applyState]);
+
+  const openDownloads = () => {
+    openSettings();
+    setSettingsRequest({page:"Downloads"});
+  };
+  const manageDownloads = useCallback(async (...args:Parameters<typeof downloads>)=>{
+    setDownloadList(await downloads(...args));
+  },[]);
 
   const closeTabAt = useCallback(
     (id: number) => {
@@ -323,6 +334,7 @@ export function useBrowser() {
         case "back": return goHistory(-1);
         case "forward": return goHistory(1);
         case "bookmark": return toggleBookmark();
+        case "downloads": return openDownloads();
         case "settings": return openSettings();
         case "next": case "previous":
           return selectTab(tabs[(index + (action === "next" ? 1 : -1) + tabs.length) % tabs.length].id);
@@ -365,6 +377,7 @@ export function useBrowser() {
     let disposed = false;
     let unlisten: (() => void) | undefined;
     void listenBrowserEvents({
+      onDownloads: setDownloadList,
       onBookmark: bookmarkTab,
       onVerticalTabs: (enabled) => setSettings((current) => ({
         ...current, tabLayout: enabled ? "expanded" : "horizontal",
@@ -386,6 +399,7 @@ export function useBrowser() {
   }, [bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
 
   return {
+    manageDownloads, downloadList, openDownloads, settingsRequest,
     siteData, clearProfile,
     vertical,
     autoHide,

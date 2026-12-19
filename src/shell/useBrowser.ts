@@ -1,19 +1,26 @@
 ﻿import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   activateTab,
-  closeWebview,
+  closeTab,
+  createTab,
+  getBrowserState,
   hideWebviews,
-  loadPage,
+  navigate as navigateEngine,
+  openUrl,
   reloadPage,
+  reorderTab,
   setWebviewBackground,
   webviewHistory,
 } from "../browser/api";
 import { listenBrowserEvents } from "../browser/events";
-import { resolveInput, titleFor } from "../browser/url";
-import type { BrowserSettings, Tab } from "../browser/types";
+import { resolveInput } from "../browser/url";
+import type { BrowserSettings, BrowserState } from "../browser/types";
 import { loadSettings, saveSettings } from "./settings";
 
-const FIRST_TAB: Tab = { id: 1, title: "New Tab", url: "" };
+const INITIAL_STATE: BrowserState = {
+  tabs: [{ id: 1, title: "New Tab", url: "" }],
+  activeId: 1,
+};
 
 export function initialResolvedTheme(theme: BrowserSettings["theme"]): "light" | "dark" {
   if (theme === "system") {
@@ -23,10 +30,8 @@ export function initialResolvedTheme(theme: BrowserSettings["theme"]): "light" |
 }
 
 export function useBrowser() {
-  const nextId = useRef(2);
   const addressRef = useRef<HTMLInputElement>(null);
-  const [tabs, setTabs] = useState<Tab[]>([FIRST_TAB]);
-  const [activeId, setActiveId] = useState(FIRST_TAB.id);
+  const [browserState, setBrowserState] = useState<BrowserState>(INITIAL_STATE);
   const [address, setAddress] = useState("");
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -34,9 +39,18 @@ export function useBrowser() {
     initialResolvedTheme(settings.theme),
   );
 
+  const tabs = browserState.tabs;
+  const activeId = browserState.activeId;
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
+  const dark = resolvedTheme === "dark";
   const openLinksInNewTab = settings.openLinksInNewTab;
   const focusOnNewTab = settings.focusAddressOnNewTab;
+
+  const applyState = useCallback((state: BrowserState) => setBrowserState(state), []);
+
+  useEffect(() => {
+    getBrowserState().then(applyState).catch(console.error);
+  }, [applyState]);
 
   useEffect(() => saveSettings(settings), [settings]);
 
@@ -61,56 +75,37 @@ export function useBrowser() {
   }, [settings.theme]);
 
   useEffect(() => {
-    setWebviewBackground(resolvedTheme === "dark").catch(console.error);
-  }, [resolvedTheme]);
+    setWebviewBackground(dark).catch(console.error);
+  }, [dark]);
 
   const focusSearch = useCallback(() => {
     addressRef.current?.focus();
     addressRef.current?.select();
   }, []);
 
-  const load = useCallback(
-    (id: number, url: string) => loadPage(id, url, resolvedTheme === "dark"),
-    [resolvedTheme],
+  const addTab = useCallback(() => {
+    createTab().then(applyState).catch(console.error);
+  }, [applyState]);
+
+  const selectTab = useCallback(
+    (id: number) => {
+      activateTab(id).then(applyState).catch(console.error);
+    },
+    [applyState],
   );
 
-  const addTab = useCallback(() => {
-    const tab = { id: nextId.current++, title: "New Tab", url: "" };
-    setTabs((prev) => [...prev, tab]);
-    setActiveId(tab.id);
-  }, []);
-
-  const selectTab = useCallback((id: number) => setActiveId(id), []);
-
-  const reorderTabs = useCallback((sourceId: number, targetId: number) => {
-    setTabs((current) => {
-      const sourceIndex = current.findIndex((tab) => tab.id === sourceId);
-      const targetIndex = current.findIndex((tab) => tab.id === targetId);
-      if (sourceIndex < 0 || targetIndex < 0) return current;
-      const reordered = [...current];
-      const [moved] = reordered.splice(sourceIndex, 1);
-      reordered.splice(targetIndex, 0, moved);
-      return reordered;
-    });
-  }, []);
-
-  const closeTab = useCallback(
-    (id: number) => {
-      closeWebview(id).catch(console.error);
-      const remaining = tabs.filter((tab) => tab.id !== id);
-      if (remaining.length === 0) {
-        const fresh = { id: nextId.current++, title: "New Tab", url: "" };
-        setActiveId(fresh.id);
-        setTabs([fresh]);
-        return;
-      }
-      if (id === activeId) {
-        const index = tabs.findIndex((tab) => tab.id === id);
-        setActiveId(remaining[Math.min(index, remaining.length - 1)].id);
-      }
-      setTabs(remaining);
+  const reorderTabs = useCallback(
+    (sourceId: number, targetId: number) => {
+      reorderTab(sourceId, targetId).then(applyState).catch(console.error);
     },
-    [activeId, tabs],
+    [applyState],
+  );
+
+  const closeTabAt = useCallback(
+    (id: number) => {
+      closeTab(id).then(applyState).catch(console.error);
+    },
+    [applyState],
   );
 
   const navigate = useCallback(
@@ -118,12 +113,9 @@ export function useBrowser() {
       const input = raw.trim();
       if (!input) return;
       const url = resolveInput(input, settings.searchEngine);
-      const title = titleFor(url);
-      const id = activeId;
-      setTabs((prev) => prev.map((tab) => (tab.id === id ? { ...tab, title, url } : tab)));
-      load(id, url);
+      navigateEngine(activeId, url, dark).then(applyState).catch(console.error);
     },
-    [activeId, load, settings.searchEngine],
+    [activeId, applyState, dark, settings.searchEngine],
   );
 
   const goHistory = useCallback(
@@ -151,9 +143,9 @@ export function useBrowser() {
     if (settingsOpen) {
       hideWebviews().catch(console.error);
     } else {
-      activateTab(activeId).catch(console.error);
+      activateTab(activeId).then(applyState).catch(console.error);
     }
-  }, [activeId, settingsOpen]);
+  }, [activeId, applyState, settingsOpen]);
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -195,27 +187,9 @@ export function useBrowser() {
     let disposed = false;
     let unlisten: (() => void) | undefined;
     void listenBrowserEvents({
-      onNavigated: ({ id, url }) => {
-        setTabs((prev) =>
-          prev.map((tab) => (tab.id === id ? { ...tab, url, title: titleFor(url) } : tab)),
-        );
-      },
-      onTitle: ({ id, title }) => {
-        if (!title) return;
-        setTabs((prev) => prev.map((tab) => (tab.id === id ? { ...tab, title } : tab)));
-      },
+      onBrowserState: applyState,
       onOpenRequest: ({ url }) => {
-        if (!openLinksInNewTab) {
-          setTabs((prev) =>
-            prev.map((tab) => (tab.id === activeId ? { ...tab, title: titleFor(url), url } : tab)),
-          );
-          load(activeId, url);
-          return;
-        }
-        const tab = { id: nextId.current++, title: titleFor(url), url };
-        setTabs((prev) => [...prev, tab]);
-        setActiveId(tab.id);
-        load(tab.id, url);
+        openUrl(url, dark, openLinksInNewTab).then(applyState).catch(console.error);
       },
       onShortcutNewTab: addTab,
       onShortcutFocusSearch: focusSearch,
@@ -227,7 +201,7 @@ export function useBrowser() {
       disposed = true;
       unlisten?.();
     };
-  }, [activeId, addTab, focusSearch, load, openLinksInNewTab]);
+  }, [addTab, applyState, dark, focusSearch, openLinksInNewTab]);
 
   return {
     tabs,
@@ -244,7 +218,7 @@ export function useBrowser() {
     focusSearch,
     addTab,
     selectTab,
-    closeTab,
+    closeTab: closeTabAt,
     reorderTabs,
     navigate,
     goHistory,

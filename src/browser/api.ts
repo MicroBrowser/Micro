@@ -1,5 +1,5 @@
 ﻿import { invoke } from "@tauri-apps/api/core";
-import type { BrowserState, Tab } from "./types";
+import type { BrowserState } from "./types";
 
 export async function getBrowserState(): Promise<BrowserState> {
   return invoke("get_browser_state");
@@ -43,18 +43,4 @@ export async function reloadPage(id: number): Promise<void> {
 
 export async function webviewHistory(id: number, delta: -1 | 1): Promise<void> {
   await invoke("webview_history", { id, delta });
-}
-
-// Legacy wrappers kept until the shell switches to engine-owned tab state.
-export async function loadPage(id: number, url: string, dark: boolean): Promise<void> {
-  await invoke("load_page", { id, url, dark });
-}
-
-export async function closeWebview(id: number): Promise<void> {
-  await invoke("close_webview", { id });
-}
-
-/** Helper to create a local tab record (engine owns webviews; shell owns tab list for now). */
-export function createTabRecord(id: number, url = "", title = "New Tab"): Tab {
-  return { id, title, url };
 }

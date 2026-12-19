@@ -49,8 +49,6 @@ export const SEARCH_LABELS: Record<SearchEngine, string> = {
   startpage: "Startpage",
 };
 
-export type NavigatedPayload = { id: number; url: string };
-export type TitlePayload = { id: number; title: string };
 export type OpenTabPayload = { url: string };
 
 export const ENGINE = {

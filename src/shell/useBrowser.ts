@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,
   getBrowserState,
@@ -171,12 +171,12 @@ export function useBrowser() {
   }, [settings.startup]);
 
   useEffect(() => {
-    if (!navigator.userAgent.includes("Windows") || tabs.length < 2) return;
+    if (!navigator.userAgent.includes("Windows") || browserState.tabs.length < 2) return;
     const timer = window.setInterval(() => {
       checkInactiveTabs(settings.sleep).catch(console.error);
     }, 30000);
     return () => window.clearInterval(timer);
-  }, [settings.sleep, tabs.length]);
+  }, [settings.sleep, browserState.tabs.length]);
 
   useEffect(() => saveSettings(settings), [settings]);
 
@@ -380,7 +380,7 @@ export function useBrowser() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.getModifierState("AltGraph")) return;
-      if (panel) return;
+      if (panel || (event.target instanceof HTMLInputElement && event.target.getAttribute("role")==="combobox" && event.key==="Escape")) return;
       if (searchOpen && event.key === "Escape") {
         event.preventDefault();
         dismissSearch();
@@ -429,6 +429,8 @@ export function useBrowser() {
 
   return {
     manageDownloads, downloadList, openDownloads, settingsRequest,
+    suggestions: { recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:settings.bookmarks,
+      switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     sitePermissions, siteData, clearProfile,
     vertical,
     autoHide,

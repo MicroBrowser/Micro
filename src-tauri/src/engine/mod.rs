@@ -3,6 +3,7 @@ pub mod downloads;
 pub mod layout;
 mod payloads;
 pub mod profile;
+pub mod recent;
 pub mod sleep;
 mod state;
 mod tabs;

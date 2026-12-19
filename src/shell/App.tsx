@@ -1,5 +1,6 @@
 import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
-import { useState, type MouseEvent } from "react";
+import AddressInput,{ displayUrl } from "./components/AddressInput";
+import { type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
 import SidebarGrip from "./components/SidebarGrip";
@@ -78,19 +79,15 @@ export default function App() {
       <svg className="engine-choice" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
     </button>
   );
-  const [focused, setFocused] = useState(false);
-  const display = (url:string) => url.replace(/^https?:\/\//i, "");
   const address = (
     <form onSubmit={(event) => { event.preventDefault(); browser.navigate(browser.address); }}
-      className="engine-picker flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-transparent bg-black/5 px-2.5 focus-within:border-indigo-400 focus-within:bg-white dark:bg-white/10 dark:focus-within:bg-zinc-900">
+      className="engine-picker relative z-40 flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-transparent bg-black/5 px-2.5 focus-within:border-indigo-400 focus-within:bg-white dark:bg-white/10 dark:focus-within:bg-zinc-900">
       {picker}
       {active.url && (active.url.startsWith("https://") ? <LockIcon className="size-3.5 shrink-0 opacity-60" /> : <GlobeIcon className="size-4 shrink-0 opacity-60" />)}
-      <input ref={browser.addressRef} value={focused ? browser.address : display(browser.address)} title={active.url}
-        onChange={(event) => browser.setAddress(event.target.value)}
-        onBlur={() => setFocused(false)} onFocus={() => { setFocused(true); requestAnimationFrame(() => browser.addressRef.current?.select()); }}
-        onKeyDown={(event) => { if (event.key === "Escape") { browser.dismissSearch(); event.currentTarget.blur(); } }}
-        placeholder={vertical ? "Search or enter URL" : "Search " + SEARCH_LABEL[settings.searchEngine] + " or type a URL"}
-        aria-label="Address bar" className="min-w-0 flex-1 truncate bg-transparent text-[13px] outline-none" />
+      <AddressInput sources={browser.suggestions} inputRef={browser.addressRef} address={browser.address}
+        current={active.url} setAddress={browser.setAddress} onNavigate={browser.navigate}
+        dismiss={vertical ? browser.dismissSearch : undefined}
+        placeholder={vertical ? "Search or enter URL" : "Search " + SEARCH_LABEL[settings.searchEngine] + " or type a URL"} />
     </form>
   );
   const siteControls = page && /^https?:/.test(active.url) && <button type="button" className={button}
@@ -172,7 +169,7 @@ export default function App() {
           <button className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg bg-black/5 px-2.5 text-[13px] hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15"
             title={active.url || "Search or enter URL"} aria-label="Search or edit address" onClick={browser.focusSearch}>
             <SearchIcon className="size-4 shrink-0 opacity-60" />
-            <span className="truncate">{display(active.url) || "Search or enter URL"}</span>
+            <span className="truncate">{displayUrl(active.url) || "Search or enter URL"}</span>
           </button>
           {siteControls}</div>
           {spaces}{tabList}
@@ -241,7 +238,7 @@ export default function App() {
             const tab = browser.tabs.find(item => item.id === id);
             return <div key={id} className="min-h-0 min-w-0 overflow-hidden rounded-[9px]"
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
-              {tab && !tab.url && <Screen preferences={settings} siteIcons={settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
+              {tab && !tab.url && <Screen sources={browser.suggestions} preferences={settings} siteIcons={settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
                 wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
                 wallpaperImage={settings.wallpaperImage} showFavorites={settings.showFavorites} bookmarks={browser.bookmarks}
                 onNavigate={raw => browser.navigate(raw, id)} />}

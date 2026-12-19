@@ -112,13 +112,23 @@ fn load_page_with_activation(
     // Only accept shortcut navigations issued by this view's injected listener.
     let key_path = format!("/{}/", uuid::Uuid::new_v4());
     let script = KEY_SCRIPT.replace("/__TOKEN__/", &key_path);
+    let storage_path = format!("{key_path}storage");
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(parsed))
         .initialization_script(&script)
+        .initialization_script(&format!(r#"
+          window.addEventListener('load', async () => {{
+            try {{
+              if (localStorage.length || (await navigator.storage.estimate()).usage > 0)
+                location.href = 'https://micro.internal{storage_path}';
+            }} catch {{}}
+          }}, {{ once: true }});
+        "#))
         .initialization_script(&format!(r#"window.addEventListener("pointerdown",function(){{window.location.href="https://micro.internal/activate/{id}"}},true);"#))
         .background_color(background)
         .on_navigation(move |url| {
             if url.host_str() == Some(INTERNAL_HOST) {
                 match url.path() {
+                    path if path == storage_path => super::profile::record(&app_keys,id),
                     path if path.starts_with(&key_path) => {
                         if state::active_id(&app_keys) == Some(id) {
                             let action = &path[key_path.len()..];

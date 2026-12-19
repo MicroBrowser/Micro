@@ -112,3 +112,8 @@ export async function chooseEngine(x: number, y: number, select: (engine: Search
 }
 
 export const setStartup = (fresh: boolean) => invoke<void>("set_startup", { fresh });
+
+export type SiteData = Record<string, { cookies: number; storage: boolean }>;
+export type DataChoice = { history: boolean; cache: boolean; cookies: boolean; storage: boolean };
+export const siteData = () => invoke<SiteData>("site_data");
+export const clearProfile = (options: DataChoice & {site?: string}) => invoke<void>("clear_profile", {options});

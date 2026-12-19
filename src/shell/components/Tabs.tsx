@@ -18,16 +18,8 @@ type Props = {
   onAdd: () => void;
   onReorder: (sourceId: number, targetId: number) => void;
   split: SplitView | null;
-  onSplitSelected: (ids: number[]) => void;
-  onUnsplit: () => void;
-  onReverseSplit: () => void;
-  onArrangeSplit: (orientation: "sideBySide" | "stacked") => void;
+  onOpenSplitMenu: (x: number, y: number, selectedIds: number[]) => void;
 };
-
-type MenuPosition = { x: number; y: number };
-
-const MENU_ACTION_CLASS =
-  "w-full px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-[#3b3b3f]";
 
 function Favicon({ host }: { host: string }) {
   const [failed, setFailed] = useState(false);
@@ -56,32 +48,18 @@ export default function Tabs({
   onAdd,
   onReorder,
   split,
-  onSplitSelected,
-  onUnsplit,
-  onReverseSplit,
-  onArrangeSplit,
+  onOpenSplitMenu,
 }: Props) {
   const [selectedIds, setSelectedIds] = useState<number[]>([activeId]);
-  const [menuPosition, setMenuPosition] = useState<MenuPosition | null>(null);
-  const [submenuOpen, setSubmenuOpen] = useState(false);
   const anchorId = useRef(activeId);
 
   useEffect(() => {
-    if (!menuPosition) return;
-    const closeMenu = () => {
-      setMenuPosition(null);
-      setSubmenuOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMenu();
-    };
-    document.addEventListener("click", closeMenu);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("click", closeMenu);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menuPosition]);
+    const openIds = new Set(tabs.map((tab) => tab.id));
+    setSelectedIds((current) => {
+      const valid = current.filter((id) => openIds.has(id));
+      return valid.includes(activeId) ? valid : [activeId];
+    });
+  }, [activeId, tabs]);
 
   function selectTab(tabId: number, event: MouseEvent<HTMLDivElement>) {
     const multiSelect = event.ctrlKey || event.metaKey;
@@ -114,29 +92,12 @@ export default function Tabs({
 
   function openTabMenu(tabId: number, event: MouseEvent<HTMLDivElement>) {
     event.preventDefault();
+    const menuSelectedIds = selectedIds.includes(tabId) ? selectedIds : [tabId];
     if (!selectedIds.includes(tabId)) {
       setSelectedIds([tabId]);
       anchorId.current = tabId;
     }
-    setSubmenuOpen(false);
-    setMenuPosition({ x: event.clientX, y: event.clientY });
-  }
-
-  const selectedInTabOrder = tabs
-    .filter((tab) => selectedIds.includes(tab.id))
-    .map((tab) => tab.id);
-  const menuLeft = menuPosition
-    ? Math.max(8, Math.min(menuPosition.x, window.innerWidth - 240))
-    : 0;
-  const menuTop = menuPosition
-    ? Math.max(8, Math.min(menuPosition.y, window.innerHeight - 220))
-    : 0;
-  const submenuLeft = Math.max(8, Math.min(menuLeft + 224, window.innerWidth - 232));
-
-  function runMenuAction(action: () => void) {
-    setMenuPosition(null);
-    setSubmenuOpen(false);
-    action();
+    onOpenSplitMenu(event.clientX, event.clientY, menuSelectedIds);
   }
 
   return (
@@ -185,7 +146,7 @@ export default function Tabs({
               {host ? (
                 <Favicon host={host} />
               ) : (
-                <img src="/micro-logo.png" alt="" className="size-4 shrink-0 rounded object-cover" />
+                <img src="/micro-logo.png" alt="" className="size-4 shrink-0 rounded-md object-contain" />
               )}
               <span className="truncate">{tab.title}</span>
               {inSplit && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-indigo-500" />}
@@ -213,81 +174,6 @@ export default function Tabs({
         </button>
       </div>
 
-      {menuPosition && (
-        <>
-          <div
-            role="menu"
-            aria-label="Tab actions"
-            onClick={(event) => event.stopPropagation()}
-            className="fixed z-[100] w-56 rounded-md border border-zinc-200 bg-white py-1 text-sm text-zinc-800 shadow-xl dark:border-[#45454a] dark:bg-[#27272a] dark:text-zinc-100"
-            style={{ left: menuLeft, top: menuTop }}
-          >
-            <button
-              type="button"
-              role="menuitem"
-              aria-haspopup="menu"
-              aria-expanded={submenuOpen}
-              onMouseEnter={() => setSubmenuOpen(true)}
-              onClick={() => setSubmenuOpen((open) => !open)}
-              className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-[#3b3b3f]"
-            >
-              <span>Arrange split view</span>
-              <span aria-hidden="true">›</span>
-            </button>
-          </div>
-
-          {submenuOpen && (
-            <div
-              role="menu"
-              aria-label="Arrange split view"
-              onMouseLeave={() => setSubmenuOpen(false)}
-              onClick={(event) => event.stopPropagation()}
-              className="fixed z-[101] w-56 rounded-md border border-zinc-200 bg-white py-1 text-sm text-zinc-800 shadow-xl dark:border-[#45454a] dark:bg-[#27272a] dark:text-zinc-100"
-              style={{ left: submenuLeft, top: menuTop }}
-            >
-              {split ? (
-                <>
-                  <button type="button" role="menuitem" onClick={() => runMenuAction(onUnsplit)} className={MENU_ACTION_CLASS}>
-                    Unsplit tabs
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => runMenuAction(() => onClose(split.firstId))} className={MENU_ACTION_CLASS}>
-                    {split.orientation === "stacked" ? "Close top view" : "Close left view"}
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => runMenuAction(() => onClose(split.secondId))} className={MENU_ACTION_CLASS}>
-                    {split.orientation === "stacked" ? "Close bottom view" : "Close right view"}
-                  </button>
-                  <div className="my-1 border-t border-zinc-200 dark:border-[#45454a]" />
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={split.orientation === "stacked"}
-                    onClick={() => runMenuAction(() => onArrangeSplit(split.orientation === "stacked" ? "sideBySide" : "stacked"))}
-                    className={MENU_ACTION_CLASS}
-                  >
-                    {split.orientation === "stacked" ? "Show side by side" : "Show stacked"}
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => runMenuAction(onReverseSplit)} className={MENU_ACTION_CLASS}>
-                    Swap tab positions
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={selectedInTabOrder.length !== 2}
-                  onClick={() => runMenuAction(() => onSplitSelected(selectedInTabOrder))}
-                  className={`${MENU_ACTION_CLASS} disabled:cursor-not-allowed disabled:opacity-50`}
-                >
-                  Add tabs to split view
-                  {selectedInTabOrder.length !== 2 && (
-                    <span className="block text-xs text-zinc-500 dark:text-zinc-400">Select two tabs first</span>
-                  )}
-                </button>
-              )}
-            </div>
-          )}
-        </>
-      )}
     </>
   );
 }

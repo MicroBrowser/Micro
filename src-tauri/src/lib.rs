@@ -57,6 +57,11 @@ fn set_split_orientation(
 }
 
 #[tauri::command]
+fn show_split_menu(app: AppHandle, x: f64, y: f64, selected_ids: Vec<u32>) -> Result<(), String> {
+    engine::show_split_menu(&app, x, y, selected_ids)
+}
+
+#[tauri::command]
 fn navigate(app: AppHandle, id: u32, url: String, dark: bool) -> Result<BrowserState, String> {
     engine::navigate(&app, id, url, dark)
 }
@@ -165,6 +170,7 @@ pub fn run() {
             unsplit_tabs,
             reverse_split,
             set_split_orientation,
+            show_split_menu,
             navigate,
             open_url,
             set_webview_background,

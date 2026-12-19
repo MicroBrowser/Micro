@@ -1,5 +1,6 @@
 <div align="center">
-  <img src="public/micro-logo.png" alt="MicroBrowser organization logo" width="88" />
+  <img src="public/micro-logo.png" alt="MicroBrowser logo" width="112" />
+  <br />
   <h1>Micro</h1>
   <p><strong>A minimal desktop browser for Windows.</strong></p>
   <p>Fast, familiar browsing in a compact native app.</p>

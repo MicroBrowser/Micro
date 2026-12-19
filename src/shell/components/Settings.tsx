@@ -1,11 +1,12 @@
 import { actions, actionNames, defaults, chord, loadShortcuts, type Action } from "../../browser/shortcuts";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, SEARCH_LABELS, type BrowserSettings, type SearchEngine } from "../../browser/types";
 
 import Privacy, { type Profile } from "./Privacy";
 
 type Props = {
-  profile: Profile;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "manageDownloads"|"downloadList">;
+  request: {page:"Downloads"|"General"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
   onNavigate: (url: string) => void;
@@ -18,6 +19,7 @@ const descriptions = {
   Appearance: "Browser font, theme and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
   Privacy: "Clear browsing data, manage site data, cookies, history, cache and pop-ups.",
+  Downloads: "Choose a download folder and find saved files.",
   Bookmarks: "Search and manage saved pages.",
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
 };
@@ -25,9 +27,19 @@ const sections = Object.keys(descriptions) as (keyof typeof descriptions)[];
 const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-zinc-800";
 const row = "flex flex-wrap items-center justify-between gap-3 border-b border-black/10 py-4 text-sm last:border-0 dark:border-white/10 [&_input]:accent-indigo-500";
 
-export default function Settings({ profile, settings, onChange, onNavigate }: Props) {
+export default function Settings({ request, profile, settings, onChange, onNavigate }: Props) {
     const scroller = useRef<HTMLDivElement>(null);
-    const [category, setCategory] = useState<typeof sections[number]>("General");
+    const [category, setCategory] = useState<typeof sections[number]>(request.page);
+    const [downloadError,setDownloadError] = useState("");
+    const {downloadList,manageDownloads}=profile;
+    useEffect(()=>{setCategory(request.page);setQuery("");scroller.current?.scrollTo(0,0);},[request]);
+    useEffect(()=>{
+      if (category==="Downloads") manageDownloads("list").catch(e=>setDownloadError(String(e)));
+    },[category,manageDownloads]);
+    function downloadAction(...args:Parameters<typeof manageDownloads>) {
+      setDownloadError("");
+      manageDownloads(...args).catch(e=>setDownloadError(String(e)));
+    }
     const [query, setQuery] = useState("");
     const [recording, setRecording] = useState<Action | null>(null);
     const [error, setError] = useState("");
@@ -198,6 +210,23 @@ export default function Settings({ profile, settings, onChange, onNavigate }: Pr
                 <label className={row}>Open pop-up links in a new tab
                   <input type="checkbox" checked={settings.openLinksInNewTab} onChange={(e) => update({openLinksInNewTab: e.target.checked})} />
                 </label>
+              </>}
+              {category === "Downloads" && <>
+                <label className={row}>Save files to
+                  <select value={downloadList.separate ? "separate":"default"} className={field}
+                    onChange={e=>downloadAction(e.target.value==="separate"?"separate":"default")}>
+                    <option value="default">Downloads</option><option value="separate">Downloads / Micro</option>
+                  </select>
+                </label>
+                <div className={row}><button className={field} onClick={()=>downloadAction("folder")}>Open folder</button>
+                  <button disabled={!downloadList.entries.length} className="text-xs disabled:opacity-50" onClick={()=>downloadAction("clear")}>Clear list and keep files</button>
+                </div>
+                {downloadError && <p role="alert" className={row}>{downloadError}</p>}
+                {!downloadList.entries.length && <p className={row}>New downloads will appear here.</p>}
+                {downloadList.entries.map(({path,status},index)=><div key={index} className={row}>
+                  <span className="min-w-0 flex-1 truncate" title={path}>{path.split(/[\\/]/).pop()}<small className="block opacity-70">{status}</small></span>
+                  {status==="Completed" && <button className={field} onClick={()=>downloadAction("show",index)}>Show in folder</button>}
+                </div>)}
               </>}
               {category === "Bookmarks" && <>
                 <input type="search" aria-label="Search bookmarks" placeholder="Search bookmarks" className={field + " mt-4 w-full"}

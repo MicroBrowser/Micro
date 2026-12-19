@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { BrowserState, OpenTabPayload, Tab } from "./types";
 
 export type BrowserEventHandlers = {
+  onDownloads: (value: import("./api").Downloads) => void;
   onShortcut: (action: Action) => void;
   onVerticalTabs: (enabled: boolean) => void;
   onBookmark: (tab: Tab) => void;
@@ -13,6 +14,7 @@ export type BrowserEventHandlers = {
 
 export async function listenBrowserEvents(handlers: BrowserEventHandlers): Promise<UnlistenFn> {
   const unlistenFns = await Promise.all([
+    listen<import("./api").Downloads>("downloads-changed", ({payload})=>handlers.onDownloads(payload)),
     listen<Action>("browser-shortcut", ({ payload }) => handlers.onShortcut(payload)),
     listen<boolean>("vertical-tabs", ({ payload }) => handlers.onVerticalTabs(payload)),
     listen<Tab>("bookmark-tab", ({ payload }) => handlers.onBookmark(payload)),

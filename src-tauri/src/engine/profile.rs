@@ -184,3 +184,143 @@ fn native(
     rx.recv_timeout(std::time::Duration::from_secs(15))
         .map_err(|e| e.to_string())?
 }
+
+#[derive(serde::Deserialize)]
+pub struct PermissionChange {
+    kind: String,
+    value: String,
+}
+
+type Permissions = BTreeMap<String, String>;
+
+pub fn permissions(
+    app: &AppHandle,
+    origin: String,
+    change: Option<PermissionChange>,
+) -> Result<Permissions, String> {
+    let active = super::state::active_id(app).ok_or("No active tab")?;
+    let page = app
+        .get_webview(&super::layout::tab_label(active))
+        .ok_or("Missing page")?;
+    let url = page.url().map_err(|e| e.to_string())?;
+    if host(&origin).is_none() || url.origin().ascii_serialization() != origin {
+        return Err("Page changed. Reopen site controls.".into());
+    }
+    permission_settings(&page, origin, change)
+}
+
+#[cfg(not(windows))]
+fn permission_settings(
+    _: &tauri::Webview,
+    _: String,
+    _: Option<PermissionChange>,
+) -> Result<Permissions, String> {
+    Err("Permission controls require WebView2.".into())
+}
+
+#[cfg(windows)]
+fn permission_settings(
+    page: &tauri::Webview,
+    origin: String,
+    change: Option<PermissionChange>,
+) -> Result<Permissions, String> {
+    use webview2_com::{
+        GetNonDefaultPermissionSettingsCompletedHandler, Microsoft::Web::WebView2::Win32::*,
+        SetPermissionStateCompletedHandler, take_pwstr,
+    };
+    use windows::core::{HSTRING, Interface, PWSTR};
+    const KINDS: [(&str, COREWEBVIEW2_PERMISSION_KIND); 4] = [
+        ("Camera", COREWEBVIEW2_PERMISSION_KIND_CAMERA),
+        ("Microphone", COREWEBVIEW2_PERMISSION_KIND_MICROPHONE),
+        ("Location", COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION),
+        ("Notifications", COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS),
+    ];
+    let change = change
+        .map(|change| {
+            let kind = KINDS
+                .iter()
+                .find(|(name, _)| *name == change.kind)
+                .ok_or("Unknown permission")?
+                .1;
+            let state = match change.value.as_str() {
+                "Allow" => COREWEBVIEW2_PERMISSION_STATE_ALLOW,
+                "Block" => COREWEBVIEW2_PERMISSION_STATE_DENY,
+                "Ask" => COREWEBVIEW2_PERMISSION_STATE_DEFAULT,
+                _ => return Err("Unknown state"),
+            };
+            Ok((kind, state))
+        })
+        .transpose()?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    page.with_webview(move |view| {
+        let report = tx.clone();
+        let start = || -> windows::core::Result<()> {
+            unsafe {
+                let profile = view
+                    .controller()
+                    .CoreWebView2()?
+                    .cast::<ICoreWebView2_13>()?
+                    .Profile()?
+                    .cast::<ICoreWebView2Profile4>()?;
+                if let Some((kind, state)) = change {
+                    return profile.SetPermissionState(
+                        kind,
+                        &HSTRING::from(origin),
+                        state,
+                        &SetPermissionStateCompletedHandler::create(Box::new(move |result| {
+                            let _ = tx.send(
+                                result
+                                    .map(|_| Permissions::new())
+                                    .map_err(|e| e.to_string()),
+                            );
+                            Ok(())
+                        })),
+                    );
+                }
+                profile.GetNonDefaultPermissionSettings(
+                    &GetNonDefaultPermissionSettingsCompletedHandler::create(Box::new(
+                        move |result, list| {
+                            let read = || -> windows::core::Result<Permissions> {
+                                result?;
+                                let mut values = Permissions::new();
+                                let Some(list) = list else { return Ok(values) };
+                                let mut count = 0;
+                                list.Count(&mut count)?;
+                                for i in 0..count {
+                                    let item = list.GetValueAtIndex(i)?;
+                                    let mut address = PWSTR::null();
+                                    item.PermissionOrigin(&mut address)?;
+                                    if take_pwstr(address).trim_end_matches('/') != origin {
+                                        continue;
+                                    }
+                                    let mut kind = COREWEBVIEW2_PERMISSION_KIND(0);
+                                    item.PermissionKind(&mut kind)?;
+                                    if let Some((name, _)) = KINDS.iter().find(|(_, v)| *v == kind)
+                                    {
+                                        let mut state = COREWEBVIEW2_PERMISSION_STATE_DEFAULT;
+                                        item.PermissionState(&mut state)?;
+                                        let value = match state {
+                                            COREWEBVIEW2_PERMISSION_STATE_ALLOW => "Allow",
+                                            COREWEBVIEW2_PERMISSION_STATE_DENY => "Block",
+                                            _ => "Ask",
+                                        };
+                                        values.insert(name.to_string(), value.into());
+                                    }
+                                }
+                                Ok(values)
+                            };
+                            let _ = tx.send(read().map_err(|e| e.to_string()));
+                            Ok(())
+                        },
+                    )),
+                )
+            }
+        };
+        if let Err(err) = start() {
+            let _ = report.send(Err(err.to_string()));
+        }
+    })
+    .map_err(|e| e.to_string())?;
+    rx.recv_timeout(std::time::Duration::from_secs(15))
+        .map_err(|e| e.to_string())?
+}

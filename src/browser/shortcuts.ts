@@ -6,6 +6,7 @@ export const actions = {
   address: ["Address bar", "Ctrl+L"],
   find: ["Find in page", "Ctrl+F"],
   reload: ["Reload", "Ctrl+R"],
+  hardReload: ["Reload without cache", "Ctrl+Shift+R"],
   back: ["Back", "Alt+ArrowLeft"],
   forward: ["Forward", "Alt+ArrowRight"],
   bookmark: ["Bookmark page", "Ctrl+D"],

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Bookmark, WallpaperMode, BrowserSettings } from "../../browser/types";
 
-function Clock({ clock, clockStyle, showDate }: BrowserSettings) {
+function Clock({ wordmark,greeting,showTime,clock, clockStyle, showDate }: BrowserSettings) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     let timer: number;
@@ -13,11 +13,14 @@ function Clock({ clock, clockStyle, showDate }: BrowserSettings) {
     return () => clearTimeout(timer);
   }, []);
   return <div className="text-white drop-shadow-lg">
-    {clock !== "off" && <time className={"block text-[clamp(3rem,7vw,6rem)] leading-none tracking-tight tabular-nums " +
+    {wordmark && <h1 className="mb-2 text-[clamp(3rem,8vw,6rem)] font-semibold leading-none tracking-[-0.065em]">Micro</h1>}
+    {greeting && <p className="mb-3 text-lg font-medium">Good {now.getHours()<12?"morning":now.getHours()<18?"afternoon":"evening"}</p>}
+    {showTime && <time className={"block leading-none tracking-tight tabular-nums " +
+      (wordmark?"text-3xl ":"text-[clamp(3rem,7vw,6rem)] ") +
       (clockStyle === "classic" ? "font-serif" : "font-light")}>
       {now.toLocaleTimeString(undefined, {hour:"2-digit", minute:"2-digit", hour12: clock === "system" ? undefined : clock === "12"})}
     </time>}
-    {showDate && <div className="mt-3 text-sm font-medium tracking-wide">{now.toLocaleDateString(undefined,
+    {showTime && showDate && <div className="mt-3 text-sm font-medium tracking-wide">{now.toLocaleDateString(undefined,
       {weekday:"long", month:"long", day:"numeric"})}</div>}
   </div>;
 }
@@ -47,8 +50,7 @@ export default function Screen({ preferences, showFavorites, siteIcons, picker, 
       <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/25 to-black/40" />
       <section className="relative z-10 grid min-h-full w-full max-w-2xl grid-rows-[1fr_auto_1fr] text-center">
         <div className="self-end pb-7">
-          {preferences.clock !== "off" || preferences.showDate ? <Clock {...preferences} /> :
-            <img src="/micro-logo.png" alt="Micro" className="mx-auto size-16 rounded-2xl shadow-lg" />}
+          <Clock {...preferences} />
         </div>
         <form onSubmit={(event) => {
           event.preventDefault();

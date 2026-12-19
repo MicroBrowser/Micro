@@ -330,8 +330,35 @@ pub fn hide_all(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-pub fn reload(app: &AppHandle, id: u32) -> Result<(), String> {
+pub fn reload(app: &AppHandle, id: u32, hard: bool) -> Result<(), String> {
     if let Some(webview) = app.get_webview(&tab_label(id)) {
+        #[cfg(windows)]
+        if hard {
+            use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+            use windows::core::w;
+            return webview
+                .with_webview(|view| unsafe {
+                    let result = view.controller().CoreWebView2().and_then(|core| {
+                        core.CallDevToolsProtocolMethod(
+                            w!("Page.reload"),
+                            w!(r#"{"ignoreCache":true}"#),
+                            &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(
+                                |status, _| status,
+                            )),
+                        )
+                    });
+                    if let Err(e) = result {
+                        eprintln!("Reload without cache failed: {e}");
+                    }
+                })
+                .map_err(|e| e.to_string());
+        }
+        #[cfg(not(windows))]
+        if hard {
+            return webview
+                .eval("location.reload(true)")
+                .map_err(|e| e.to_string());
+        }
         webview.reload().map_err(|e| e.to_string())?;
     }
     Ok(())

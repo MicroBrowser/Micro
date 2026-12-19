@@ -26,12 +26,6 @@ Micro is a lightweight Windows desktop browser built around practical browser ch
 - Customize the new-tab background with a solid color or a local image
 - Use custom window controls for minimize, maximize, and close
 
-## Preview
-
-The bundled wallpaper used by the new-tab screen:
-
-![Micro bundled new-tab wallpaper](public/new-tab-background.png)
-
 ## Get Started
 
 ### Requirements

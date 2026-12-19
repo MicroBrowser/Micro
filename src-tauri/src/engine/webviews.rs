@@ -2,10 +2,9 @@ use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, webview::WebviewBuilder};
 
 use super::constants::INTERNAL_HOST;
-use super::layout::{content_bounds, tab_label, webview_background};
+use super::layout::{apply_browser_bounds, content_bounds, tab_label, webview_background};
 use super::payloads::OpenTabPayload;
 use super::state;
-use super::tabs::hide_other_tabs;
 use super::url::title_for;
 
 pub const KEY_SCRIPT: &str = r#"
@@ -34,6 +33,20 @@ pub const KEY_SCRIPT: &str = r#"
 "#;
 
 pub fn load_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<(), String> {
+    load_page_with_activation(app, id, url, dark, true)
+}
+
+pub fn restore_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<(), String> {
+    load_page_with_activation(app, id, url, dark, false)
+}
+
+fn load_page_with_activation(
+    app: &AppHandle,
+    id: u32,
+    url: String,
+    dark: bool,
+    activate: bool,
+) -> Result<(), String> {
     let label = tab_label(id);
     let parsed: tauri::Url = url.parse().map_err(|e| format!("invalid url: {e}"))?;
     let window = app
@@ -41,7 +54,9 @@ pub fn load_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<()
         .ok_or_else(|| "main window not found".to_string())?;
     let (x, y, width, height) = content_bounds(&window)?;
     let background = webview_background(dark);
-    state::activate_tab(app, id)?;
+    if activate {
+        state::activate_tab(app, id)?;
+    }
 
     if let Some(webview) = app.get_webview(&label) {
         webview.navigate(parsed).map_err(|e| e.to_string())?;
@@ -52,9 +67,10 @@ pub fn load_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<()
         webview
             .set_size(tauri::LogicalSize::new(width, height))
             .map_err(|e| e.to_string())?;
-        hide_other_tabs(app, Some(id));
-        webview.show().map_err(|e| e.to_string())?;
-        webview.set_focus().map_err(|e| e.to_string())?;
+        sync_visible(app)?;
+        if activate {
+            webview.set_focus().map_err(|e| e.to_string())?;
+        }
         return Ok(());
     }
 
@@ -62,21 +78,30 @@ pub fn load_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<()
     let app_keys = app.clone();
     let app_title = app.clone();
     let app_new_tab = app.clone();
+    let app_focus = app.clone();
 
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(parsed))
         .initialization_script(KEY_SCRIPT)
+        .initialization_script(&format!(r#"window.addEventListener("pointerdown",function(){{window.location.href="https://micro.internal/activate/{id}"}},true);"#))
         .background_color(background)
         .on_navigation(move |url| {
             if url.host_str() == Some(INTERNAL_HOST) {
-                if let Some(main) = app_keys.get_webview("main") {
-                    let _ = main.set_focus();
-                }
                 match url.path() {
                     "/new-tab" => {
+                        if let Some(main) = app_keys.get_webview("main") { let _ = main.set_focus(); }
                         let _ = app_keys.emit("shortcut-new-tab", ());
                     }
                     "/search" => {
+                        if let Some(main) = app_keys.get_webview("main") { let _ = main.set_focus(); }
                         let _ = app_keys.emit("shortcut-focus-search", ());
+                    }
+                    path if path.starts_with("/activate/") => {
+                        if let Ok(focused_id) = path.trim_start_matches("/activate/").parse::<u32>() {
+                            let _ = state::activate_tab(&app_focus, focused_id);
+                            if let Ok(snapshot) = state::snapshot(&app_focus) {
+                                let _ = app_focus.emit("browser-state", snapshot);
+                            }
+                        }
                     }
                     _ => {}
                 }
@@ -120,16 +145,11 @@ pub fn load_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<()
         )
         .map_err(|e| e.to_string())?;
 
-    hide_other_tabs(app, Some(id));
     if let Some(webview) = app.get_webview(&label) {
-        webview
-            .set_position(tauri::LogicalPosition::new(x, y))
-            .map_err(|e| e.to_string())?;
-        webview
-            .set_size(tauri::LogicalSize::new(width, height))
-            .map_err(|e| e.to_string())?;
-        webview.show().map_err(|e| e.to_string())?;
-        webview.set_focus().map_err(|e| e.to_string())?;
+        sync_visible(app)?;
+        if activate {
+            webview.set_focus().map_err(|e| e.to_string())?;
+        }
     }
 
     Ok(())
@@ -137,18 +157,37 @@ pub fn load_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<()
 
 pub fn activate(app: &AppHandle, id: u32) -> Result<(), String> {
     state::activate_tab(app, id)?;
-    hide_other_tabs(app, Some(id));
+    sync_visible(app)?;
     if app.get_webview(&tab_label(id)).is_some() {
-        let window = app
-            .get_window("main")
-            .ok_or_else(|| "main window not found".to_string())?;
-        super::layout::apply_bounds(&window, id)?;
         if let Some(webview) = app.get_webview(&tab_label(id)) {
-            webview.show().map_err(|e| e.to_string())?;
             webview.set_focus().map_err(|e| e.to_string())?;
         }
     } else if let Some(main) = app.get_webview("main") {
         main.set_focus().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
+    let state = state::snapshot(app)?;
+    let visible: Vec<u32> = state.split.as_ref().map_or_else(
+        || vec![state.active_id],
+        |split| vec![split.first_id, split.second_id],
+    );
+    for (label, view) in app.webviews() {
+        if let Some(id) = label
+            .strip_prefix("tab-")
+            .and_then(|value| value.parse::<u32>().ok())
+        {
+            if visible.contains(&id) {
+                view.show().map_err(|e| e.to_string())?;
+            } else {
+                view.hide().map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    if let Some(window) = app.get_window("main") {
+        apply_browser_bounds(&window, &state)?;
     }
     Ok(())
 }

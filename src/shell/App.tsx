@@ -38,6 +38,11 @@ export default function App() {
           onClose={browser.closeTab}
           onAdd={browser.addTab}
           onReorder={browser.reorderTabs}
+          split={browser.split}
+          onSplitSelected={browser.splitSelectedTabs}
+          onUnsplit={browser.unsplit}
+          onReverseSplit={browser.reverseSplitView}
+          onArrangeSplit={browser.arrangeSplitView}
         />
         <div className="flex h-10 shrink-0" data-tauri-drag-region>
           <button

@@ -22,7 +22,7 @@ Examples:
 
 The engine owns the canonical tab store: ids, order, active tab, titles, and URLs. React renders `browser-state` snapshots and sends intent commands through `src/browser/`; it does not generate tab ids or mutate tab records locally.
 
-The engine persists that tab session in the app data directory and restores its tabs and active selection when Micro starts. Webview history stacks and shell preferences remain outside this session file.
+The engine persists that tab session in the app data directory and restores its tabs, active selection, and optional two-tab split when Micro starts. Webview history stacks and shell preferences remain outside this session file.
 
 ## Why this split
 
@@ -45,10 +45,10 @@ src-tauri/src/
   lib.rs                 Tauri setup + command registration only
   engine/
     constants.rs         Chrome height and internal host
-    layout.rs            Bounds calculation and webview sizing
+    layout.rs            Bounds calculation and single/split webview sizing
     payloads.rs          Serde payload structs for events
-    state.rs             Canonical browser state, persistence, and snapshots
-    tabs.rs              Tab commands and active selection
+    state.rs             Canonical tabs/split state, persistence, and snapshots
+    tabs.rs              Tab and split commands, active selection
     url.rs               URL-to-title derivation
     webviews.rs          Create/navigate/activate/reload/history
 ```

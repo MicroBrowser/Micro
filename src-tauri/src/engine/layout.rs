@@ -1,6 +1,6 @@
-﻿use tauri::{LogicalPosition, LogicalSize, Manager, Window, window::Color};
+use tauri::{LogicalPosition, LogicalSize, Manager, Window, window::Color};
 
-use super::constants::CHROME_HEIGHT;
+use super::{BrowserState, constants::CHROME_HEIGHT, state::SplitOrientation};
 
 pub fn tab_label(id: u32) -> String {
     format!("tab-{id}")
@@ -25,6 +25,58 @@ pub fn apply_bounds(window: &Window, id: u32) -> Result<(), String> {
     webview
         .set_size(LogicalSize::new(width, height))
         .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn apply_browser_bounds(window: &Window, state: &BrowserState) -> Result<(), String> {
+    let Some(split) = state.split.as_ref() else {
+        return apply_bounds(window, state.active_id);
+    };
+    let (x, y, width, height) = content_bounds(window)?;
+    let ratio = split.ratio.clamp(0.2, 0.8);
+    let gap = 6.0_f64.min(if matches!(split.orientation, SplitOrientation::Stacked) {
+        height
+    } else {
+        width
+    });
+    let panes = match split.orientation {
+        SplitOrientation::SideBySide => {
+            let first_width = ((width - gap) * ratio).max(0.0);
+            [
+                (split.first_id, x, y, first_width, height),
+                (
+                    split.second_id,
+                    x + first_width + gap,
+                    y,
+                    (width - gap - first_width).max(0.0),
+                    height,
+                ),
+            ]
+        }
+        SplitOrientation::Stacked => {
+            let first_height = ((height - gap) * ratio).max(0.0);
+            [
+                (split.first_id, x, y, width, first_height),
+                (
+                    split.second_id,
+                    x,
+                    y + first_height + gap,
+                    width,
+                    (height - gap - first_height).max(0.0),
+                ),
+            ]
+        }
+    };
+    for (id, pane_x, pane_y, pane_width, pane_height) in panes {
+        if let Some(webview) = window.app_handle().get_webview(&tab_label(id)) {
+            webview
+                .set_position(LogicalPosition::new(pane_x, pane_y))
+                .map_err(|e| e.to_string())?;
+            webview
+                .set_size(LogicalSize::new(pane_width, pane_height))
+                .map_err(|e| e.to_string())?;
+        }
+    }
     Ok(())
 }
 

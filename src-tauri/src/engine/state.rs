@@ -25,6 +25,25 @@ impl TabState {
 pub struct BrowserState {
     pub tabs: Vec<TabState>,
     pub active_id: u32,
+    pub split: Option<SplitView>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SplitView {
+    pub first_id: u32,
+    pub second_id: u32,
+    pub ratio: f64,
+    #[serde(default)]
+    pub orientation: SplitOrientation,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum SplitOrientation {
+    #[default]
+    SideBySide,
+    Stacked,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -32,6 +51,8 @@ struct BrowserInner {
     next_id: u32,
     tabs: Vec<TabState>,
     active_id: u32,
+    #[serde(default)]
+    split: Option<SplitView>,
 }
 
 impl BrowserInner {
@@ -40,6 +61,7 @@ impl BrowserInner {
             next_id: 2,
             tabs: vec![TabState::new(1)],
             active_id: 1,
+            split: None,
         }
     }
 
@@ -47,6 +69,12 @@ impl BrowserInner {
         !self.tabs.is_empty()
             && self.tabs.iter().any(|tab| tab.id == self.active_id)
             && self.next_id > self.tabs.iter().map(|tab| tab.id).max().unwrap_or_default()
+            && self.split.as_ref().is_none_or(|split| {
+                split.first_id != split.second_id
+                    && self.tabs.iter().any(|tab| tab.id == split.first_id)
+                    && self.tabs.iter().any(|tab| tab.id == split.second_id)
+                    && (0.2..=0.8).contains(&split.ratio)
+            })
     }
 
     fn active_id(&self) -> u32 {
@@ -57,6 +85,7 @@ impl BrowserInner {
         BrowserState {
             tabs: self.tabs.clone(),
             active_id: self.active_id,
+            split: self.split.clone(),
         }
     }
 
@@ -65,6 +94,7 @@ impl BrowserInner {
         self.next_id += 1;
         self.tabs.push(TabState { id, title, url });
         self.active_id = id;
+        self.split = None;
         id
     }
 
@@ -73,6 +103,13 @@ impl BrowserInner {
             return;
         };
         let was_active = self.active_id == id;
+        if self
+            .split
+            .as_ref()
+            .is_some_and(|split| split.first_id == id || split.second_id == id)
+        {
+            self.split = None;
+        }
         self.tabs.remove(index);
         if self.tabs.is_empty() {
             let id = self.next_id;
@@ -86,8 +123,52 @@ impl BrowserInner {
 
     fn activate_tab(&mut self, id: u32) {
         if self.tabs.iter().any(|tab| tab.id == id) {
+            if self
+                .split
+                .as_ref()
+                .is_some_and(|split| split.first_id != id && split.second_id != id)
+            {
+                self.split = None;
+            }
             self.active_id = id;
         }
+    }
+
+    fn split_tabs(&mut self, first_id: u32, second_id: u32) -> bool {
+        if first_id == second_id
+            || !self.tabs.iter().any(|tab| tab.id == first_id)
+            || !self.tabs.iter().any(|tab| tab.id == second_id)
+        {
+            return false;
+        }
+        self.split = Some(SplitView {
+            first_id,
+            second_id,
+            ratio: 0.5,
+            orientation: SplitOrientation::SideBySide,
+        });
+        self.active_id = second_id;
+        true
+    }
+
+    fn unsplit(&mut self) {
+        self.split = None;
+    }
+
+    fn reverse_split(&mut self) -> bool {
+        let Some(split) = self.split.as_mut() else {
+            return false;
+        };
+        std::mem::swap(&mut split.first_id, &mut split.second_id);
+        true
+    }
+
+    fn set_split_orientation(&mut self, orientation: SplitOrientation) -> bool {
+        let Some(split) = self.split.as_mut() else {
+            return false;
+        };
+        split.orientation = orientation;
+        true
     }
 
     fn reorder_tab(&mut self, source_id: u32, target_id: u32) {
@@ -188,6 +269,25 @@ pub fn active_id(app: &AppHandle) -> Option<u32> {
 
 pub fn add_tab(app: &AppHandle, title: String, url: String) -> Result<u32, String> {
     with_browser_store(app, |store| store.add_tab(title, url))
+}
+
+pub fn split_tabs(app: &AppHandle, first_id: u32, second_id: u32) -> Result<bool, String> {
+    with_browser_store(app, |store| store.split_tabs(first_id, second_id))
+}
+
+pub fn unsplit_tabs(app: &AppHandle) -> Result<(), String> {
+    with_browser_store(app, |store| store.unsplit())
+}
+
+pub fn reverse_split(app: &AppHandle) -> Result<bool, String> {
+    with_browser_store(app, |store| store.reverse_split())
+}
+
+pub fn set_split_orientation(
+    app: &AppHandle,
+    orientation: SplitOrientation,
+) -> Result<bool, String> {
+    with_browser_store(app, |store| store.set_split_orientation(orientation))
 }
 
 pub fn close_tab(app: &AppHandle, id: u32) -> Result<(), String> {

@@ -2,20 +2,6 @@ use tauri::{AppHandle, Manager};
 
 use super::{BrowserState, state, url::title_for, webviews};
 
-pub fn hide_other_tabs(app: &AppHandle, active: Option<u32>) {
-    for (webview_label, webview) in app.webviews() {
-        if let Some(rest) = webview_label.strip_prefix("tab-") {
-            if let Ok(tab_id) = rest.parse::<u32>() {
-                if Some(tab_id) == active {
-                    let _ = webview.show();
-                } else {
-                    let _ = webview.hide();
-                }
-            }
-        }
-    }
-}
-
 fn finish(app: &AppHandle) -> Result<BrowserState, String> {
     let state = state::snapshot(app)?;
     state::emit(app, &state);
@@ -53,17 +39,57 @@ pub fn open_url(
 }
 
 pub fn close(app: &AppHandle, id: u32) -> Result<BrowserState, String> {
-    let was_active = state::active_id(app) == Some(id);
     state::close_tab(app, id)?;
     webviews::close_webview(app, id)?;
 
     let state = state::snapshot(app)?;
-    if was_active {
+    webviews::sync_visible(app)?;
+    if app
+        .get_webview(&super::layout::tab_label(state.active_id))
+        .is_some()
+    {
         webviews::activate(app, state.active_id)?;
     }
 
     state::emit(app, &state);
     Ok(state)
+}
+
+pub fn split(app: &AppHandle, first_id: u32, second_id: u32) -> Result<BrowserState, String> {
+    if !state::split_tabs(app, first_id, second_id)? {
+        return Err("split requires two different open tabs".into());
+    }
+    webviews::sync_visible(app)?;
+    webviews::activate(app, second_id)?;
+    finish(app)
+}
+
+pub fn unsplit(app: &AppHandle) -> Result<BrowserState, String> {
+    state::unsplit_tabs(app)?;
+    webviews::sync_visible(app)?;
+    finish(app)
+}
+
+pub fn reverse_split(app: &AppHandle) -> Result<BrowserState, String> {
+    if !state::reverse_split(app)? {
+        return Err("no split view to reverse".into());
+    }
+    webviews::sync_visible(app)?;
+    if let Some(id) = state::active_id(app) {
+        webviews::activate(app, id)?;
+    }
+    finish(app)
+}
+
+pub fn set_split_orientation(
+    app: &AppHandle,
+    orientation: state::SplitOrientation,
+) -> Result<BrowserState, String> {
+    if !state::set_split_orientation(app, orientation)? {
+        return Err("no split view to arrange".into());
+    }
+    webviews::sync_visible(app)?;
+    finish(app)
 }
 
 pub fn activate(app: &AppHandle, id: u32) -> Result<BrowserState, String> {
@@ -77,21 +103,18 @@ pub fn reorder(app: &AppHandle, source_id: u32, target_id: u32) -> Result<Browse
     finish(app)
 }
 
-pub fn active_id(app: &AppHandle) -> Option<u32> {
-    state::active_id(app)
-}
-
 pub fn restore(app: &AppHandle) -> Result<(), String> {
     let tabs = state::tabs(app)?;
     let active_id = state::active_id(app).ok_or_else(|| "no active tab".to_string())?;
 
     for tab in tabs {
         if !tab.url.is_empty() {
-            if let Err(error) = webviews::load_page(app, tab.id, tab.url, false) {
+            if let Err(error) = webviews::restore_page(app, tab.id, tab.url, false) {
                 eprintln!("restore tab {}: {error}", tab.id);
             }
         }
     }
 
+    webviews::sync_visible(app)?;
     webviews::activate(app, active_id)
 }

@@ -3,9 +3,10 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, webview::WebviewBuilder};
 
 use super::constants::INTERNAL_HOST;
 use super::layout::{content_bounds, tab_label, webview_background};
-use super::payloads::{NavigatedPayload, OpenTabPayload, TitlePayload};
-use super::state::set_active;
+use super::payloads::OpenTabPayload;
+use super::state;
 use super::tabs::hide_other_tabs;
+use super::url::title_for;
 
 pub const KEY_SCRIPT: &str = r#"
 (function () {
@@ -32,7 +33,7 @@ pub const KEY_SCRIPT: &str = r#"
 })();
 "#;
 
-pub fn load_page(app: AppHandle, id: u32, url: String, dark: bool) -> Result<(), String> {
+pub fn load_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<(), String> {
     let label = tab_label(id);
     let parsed: tauri::Url = url.parse().map_err(|e| format!("invalid url: {e}"))?;
     let window = app
@@ -40,7 +41,7 @@ pub fn load_page(app: AppHandle, id: u32, url: String, dark: bool) -> Result<(),
         .ok_or_else(|| "main window not found".to_string())?;
     let (x, y, width, height) = content_bounds(&window)?;
     let background = webview_background(dark);
-    set_active(&app, Some(id));
+    state::activate_tab(app, id)?;
 
     if let Some(webview) = app.get_webview(&label) {
         webview.navigate(parsed).map_err(|e| e.to_string())?;
@@ -51,7 +52,7 @@ pub fn load_page(app: AppHandle, id: u32, url: String, dark: bool) -> Result<(),
         webview
             .set_size(tauri::LogicalSize::new(width, height))
             .map_err(|e| e.to_string())?;
-        hide_other_tabs(&app, Some(id));
+        hide_other_tabs(app, Some(id));
         webview.show().map_err(|e| e.to_string())?;
         webview.set_focus().map_err(|e| e.to_string())?;
         return Ok(());
@@ -86,17 +87,20 @@ pub fn load_page(app: AppHandle, id: u32, url: String, dark: bool) -> Result<(),
         })
         .on_page_load(move |_webview, payload| {
             if matches!(payload.event(), PageLoadEvent::Started) {
-                let _ = app_nav.emit(
-                    "tab-navigated",
-                    NavigatedPayload {
-                        id,
-                        url: payload.url().to_string(),
-                    },
-                );
+                let url = payload.url().to_string();
+                let title = title_for(&url);
+                if state::set_url(&app_nav, id, url, title).is_ok() {
+                    state::emit_snapshot(&app_nav);
+                }
             }
         })
         .on_document_title_changed(move |_webview, title| {
-            let _ = app_title.emit("tab-title", TitlePayload { id, title });
+            if title.is_empty() {
+                return;
+            }
+            if state::set_title(&app_title, id, title).is_ok() {
+                state::emit_snapshot(&app_title);
+            }
         })
         .on_new_window(move |url, _features| {
             let _ = app_new_tab.emit(
@@ -116,7 +120,7 @@ pub fn load_page(app: AppHandle, id: u32, url: String, dark: bool) -> Result<(),
         )
         .map_err(|e| e.to_string())?;
 
-    hide_other_tabs(&app, Some(id));
+    hide_other_tabs(app, Some(id));
     if let Some(webview) = app.get_webview(&label) {
         webview
             .set_position(tauri::LogicalPosition::new(x, y))
@@ -132,7 +136,7 @@ pub fn load_page(app: AppHandle, id: u32, url: String, dark: bool) -> Result<(),
 }
 
 pub fn activate(app: &AppHandle, id: u32) -> Result<(), String> {
-    set_active(app, Some(id));
+    state::activate_tab(app, id)?;
     hide_other_tabs(app, Some(id));
     if app.get_webview(&tab_label(id)).is_some() {
         let window = app
@@ -145,6 +149,13 @@ pub fn activate(app: &AppHandle, id: u32) -> Result<(), String> {
         }
     } else if let Some(main) = app.get_webview("main") {
         main.set_focus().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+pub fn close_webview(app: &AppHandle, id: u32) -> Result<(), String> {
+    if let Some(webview) = app.get_webview(&tab_label(id)) {
+        webview.close().map_err(|e| e.to_string())?;
     }
     Ok(())
 }

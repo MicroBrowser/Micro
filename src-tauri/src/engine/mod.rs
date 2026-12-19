@@ -1,10 +1,11 @@
-﻿mod constants;
+mod constants;
 pub mod layout;
 mod payloads;
 mod state;
 mod tabs;
+pub mod url;
 mod webviews;
 
-pub use state::ActiveTab;
-pub use tabs::close;
-pub use webviews::{activate, hide_all, history, load_page, reload, set_background};
+pub use state::{BrowserState, BrowserStore, snapshot};
+pub use tabs::{activate, active_id, close, create, navigate, open_url, reorder};
+pub use webviews::{hide_all, history, reload, set_background};

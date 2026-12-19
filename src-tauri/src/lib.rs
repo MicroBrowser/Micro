@@ -9,6 +9,11 @@ use tauri::{
 use engine::BrowserState;
 
 #[tauri::command]
+fn check_inactive_tabs(app: AppHandle, policy: engine::sleep::Policy) -> Result<(), String> {
+    engine::sleep::check(&app, policy)
+}
+
+#[tauri::command]
 fn downloads(
     app: AppHandle,
     action: String,
@@ -192,6 +197,7 @@ fn io_error(error: impl std::fmt::Display) -> io::Error {
 pub fn run() {
     let benchmark_url = benchmark_url_from_args();
     tauri::Builder::default()
+        .manage(engine::sleep::Activity::default())
         .manage(engine::profile::Sites::default())
         .manage(engine::PagePreferences::default())
         .manage(engine::TabMenu::default())
@@ -247,6 +253,7 @@ pub fn run() {
             set_insets,
             configure_pages,
             set_startup,
+            check_inactive_tabs,
             downloads,
             site_data,
             clear_profile,

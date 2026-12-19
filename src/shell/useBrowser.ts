@@ -9,10 +9,7 @@ import {
   openUrl,
   reloadPage,
   reorderTab,
-  splitTabs,
-  reverseSplit,
-  unsplitTabs,
-  setSplitOrientation,
+  showSplitMenu,
   setWebviewBackground,
   webviewHistory,
 } from "../browser/api";
@@ -100,7 +97,10 @@ export function useBrowser() {
 
   const selectTab = useCallback(
     (id: number) => {
-      activateTab(id).then(applyState).catch(console.error);
+      activateTab(id).then((state) => {
+        setBrowserState(state);
+        setAddress(state.tabs.find((tab) => tab.id === state.activeId)?.url ?? "");
+      }).catch(console.error);
     },
     [applyState],
   );
@@ -112,22 +112,9 @@ export function useBrowser() {
     [applyState],
   );
 
-  const splitSelectedTabs = useCallback((ids: number[]) => {
-    if (ids.length !== 2) return;
-    splitTabs(ids[0], ids[1]).then(applyState).catch(console.error);
-  }, [applyState]);
-
-  const unsplit = useCallback(() => {
-    unsplitTabs().then(applyState).catch(console.error);
-  }, [applyState]);
-
-  const reverseSplitView = useCallback(() => {
-    reverseSplit().then(applyState).catch(console.error);
-  }, [applyState]);
-
-  const arrangeSplitView = useCallback((orientation: "sideBySide" | "stacked") => {
-    setSplitOrientation(orientation).then(applyState).catch(console.error);
-  }, [applyState]);
+  const openSplitMenu = useCallback((x: number, y: number, selectedIds: number[]) => {
+    showSplitMenu(x, y, selectedIds).catch(console.error);
+  }, []);
 
   const closeTabAt = useCallback(
     (id: number) => {
@@ -174,7 +161,7 @@ export function useBrowser() {
     } else {
       activateTab(activeId).then(applyState).catch(console.error);
     }
-  }, [activeId, applyState, hasLoadedBrowserState, settingsOpen]);
+  }, [activeId, applyState, browserState.split, hasLoadedBrowserState, settingsOpen]);
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -250,10 +237,7 @@ export function useBrowser() {
     closeTab: closeTabAt,
     reorderTabs,
     split: browserState.split,
-    splitSelectedTabs,
-    unsplit,
-    reverseSplitView,
-    arrangeSplitView,
+    openSplitMenu,
     navigate,
     goHistory,
     reload,

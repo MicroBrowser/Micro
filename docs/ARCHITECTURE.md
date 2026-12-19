@@ -22,6 +22,8 @@ Examples:
 
 The engine owns the canonical tab store: ids, order, active tab, titles, and URLs. React renders `browser-state` snapshots and sends intent commands through `src/browser/`; it does not generate tab ids or mutate tab records locally.
 
+The engine persists that tab session in the app data directory and restores its tabs and active selection when Micro starts. Webview history stacks and shell preferences remain outside this session file.
+
 ## Why this split
 
 The pattern matches larger open-source browsers at a much smaller scale:
@@ -45,7 +47,7 @@ src-tauri/src/
     constants.rs         Chrome height and internal host
     layout.rs            Bounds calculation and webview sizing
     payloads.rs          Serde payload structs for events
-    state.rs             Canonical browser state and snapshots
+    state.rs             Canonical browser state, persistence, and snapshots
     tabs.rs              Tab commands and active selection
     url.rs               URL-to-title derivation
     webviews.rs          Create/navigate/activate/reload/history

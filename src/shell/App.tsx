@@ -31,7 +31,7 @@ export default function App() {
   const { active, settings } = browser;
 
   const tabList = (
-    <Tabs vertical={browser.vertical} compact={browser.compact}
+    <Tabs vertical={browser.vertical} hidden={browser.sidebarHidden}
           tabs={browser.tabs}
           activeId={browser.activeId}
           onSelect={browser.selectTab}
@@ -46,7 +46,7 @@ export default function App() {
     browser.setSettings({ ...settings, tabLayout });
 
 
-  const { vertical, compact, settingsOpen } = browser;
+  const { vertical, autoHide, sidebarHidden, sidebar, caption, settingsOpen } = browser;
   const page = Boolean(active.url) && !settingsOpen;
   const button = "grid size-8 shrink-0 place-items-center rounded-lg text-zinc-600 hover:bg-black/5 disabled:opacity-35 dark:text-zinc-300 dark:hover:bg-white/10";
   function contextMenu(event: MouseEvent) {
@@ -71,7 +71,7 @@ export default function App() {
       <input ref={browser.addressRef} value={browser.address} title={active.url}
         onChange={(event) => browser.setAddress(event.target.value)}
         onFocus={(event) => event.target.select()}
-        onKeyDown={(event) => { if (event.key === "Escape") { browser.setAddress(active.url); event.currentTarget.blur(); } }}
+        onKeyDown={(event) => { if (event.key === "Escape") { browser.dismissSearch(); event.currentTarget.blur(); } }}
         placeholder={vertical ? "Search or enter URL" : "Search " + SEARCH_LABEL[settings.searchEngine] + " or type a URL"}
         aria-label="Address bar" className="min-w-0 flex-1 truncate bg-transparent text-[13px] outline-none" />
     </form>
@@ -115,37 +115,51 @@ export default function App() {
     <div className="flex h-screen overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-[#202124] dark:text-zinc-100">
       {vertical && (
         <aside aria-label="Tabs" onContextMenu={contextMenu} style={{ width: browser.sidebarWidth }}
+          onPointerEnter={autoHide ? sidebar.onPointerEnter : undefined}
+          onPointerDown={autoHide ? sidebar.onPointerDown : undefined}
+          onPointerLeave={sidebar.onPointerLeave}
+          onFocus={autoHide ? sidebar.onPointerEnter : undefined}
+          onBlur={(event) => { if (!event.currentTarget.matches(":hover")) sidebar.onPointerLeave(); }}
           className="relative flex shrink-0 flex-col border-r border-zinc-200 dark:border-white/10">
-          <div data-tauri-drag-region className={compact ? "flex flex-col items-center gap-1 py-1" : "flex h-10 shrink-0 items-center px-2"}>
-            <button disabled={browser.narrow} aria-label={compact ? "Expand tabs" : "Collapse tabs"}
-              title={browser.narrow ? "Widen window to expand tabs" : compact ? "Expand tabs" : "Collapse tabs"}
-              className={button} onClick={() => changeLayout(compact ? "expanded" : "compact")}>
+          {sidebarHidden && <button aria-label="Show sidebar" className="h-full w-full cursor-e-resize" onClick={sidebar.onPointerEnter} />}
+          <div className={sidebarHidden ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
+          <div data-tauri-drag-region className="flex h-10 shrink-0 items-center px-2">
+            <button disabled={browser.narrow} aria-label={autoHide ? "Pin sidebar" : "Hide sidebar"}
+              title={browser.narrow ? "Widen window to expand tabs" : autoHide ? "Pin sidebar" : "Hide sidebar"}
+              className={button} onClick={() => { sidebar.onPointerLeave(); changeLayout(autoHide ? "expanded" : "compact"); }}>
               <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5">
                 <rect x="1" y="2" width="18" height="16" rx="3" /><path d="M7 2v16" />
               </svg>
             </button>
-            {!compact && <div className="h-full flex-1" data-tauri-drag-region />}
+            <div className="h-full flex-1" data-tauri-drag-region />
             {navigation}
-            {compact && <button className={button} title={active.url || "Address bar (Ctrl+L)"}
-              aria-label="Edit address" onClick={browser.focusSearch}>
-              {active.url.startsWith("https://") ? <LockIcon className="size-4" /> : <GlobeIcon className="size-4" />}
-            </button>}
           </div>
-          {!compact && <div className="mx-2 mb-2 mt-1">{address}</div>}
-          {!compact && bookmarks.length > 0 && <div className="mx-2 flex max-h-24 flex-wrap overflow-y-auto border-b border-black/10 pb-2 dark:border-white/10">{bookmarks}</div>}
+          <button className="mx-2 mb-2 mt-1 flex h-8 shrink-0 items-center gap-2 rounded-lg bg-black/5 px-2.5 text-[13px] hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15"
+            title={active.url || "Search or enter URL"} aria-label="Search or edit address" onClick={browser.focusSearch}>
+            <SearchIcon className="size-4 shrink-0 opacity-60" />
+            <span className="truncate">{active.url || "Search or enter URL"}</span>
+          </button>
+          {bookmarks.length > 0 && <div className="mx-2 flex max-h-24 flex-wrap overflow-y-auto border-b border-black/10 pb-2 dark:border-white/10">{bookmarks}</div>}
           {tabList}
-          <div className={compact ? "flex flex-col items-center py-2" : "mx-2 flex shrink-0 items-center gap-1 border-t border-black/10 py-2 dark:border-white/10"}>
-            {!compact && <span className="mr-auto pl-1 text-xs text-zinc-500">{browser.tabs.length} {browser.tabs.length === 1 ? "tab" : "tabs"}</span>}
+          <div className="mx-2 flex shrink-0 items-center gap-1 border-t border-black/10 py-2 dark:border-white/10">
+            <span className="mr-auto pl-1 text-xs text-zinc-500">{browser.tabs.length} {browser.tabs.length === 1 ? "tab" : "tabs"}</span>
             {tools}
           </div>
-          {!compact && <SidebarGrip width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
+          {!autoHide && <SidebarGrip width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
+          </div>
         </aside>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header onContextMenu={contextMenu} className="flex h-10 shrink-0 items-center pl-2" data-tauri-drag-region>
-          {!vertical ? tabList : browser.findOpen ? findBar : compact ? address : null}
+        <header onContextMenu={contextMenu} data-tauri-drag-region
+          onPointerEnter={caption.onPointerEnter} onPointerLeave={caption.onPointerLeave}
+          onPointerDown={caption.onPointerDown} onFocus={caption.onPointerEnter}
+          onBlur={(event) => { if (!event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
+          style={{ height: vertical ? browser.headerHeight : 40 }}
+          className="group flex shrink-0 items-center overflow-hidden pl-2">
+          {!vertical ? tabList : browser.findOpen ? findBar : null}
           <div className="h-full min-w-8 flex-1" data-tauri-drag-region />
-        <div className="flex h-10 shrink-0" data-tauri-drag-region>
+        <div style={{ visibility: vertical && browser.headerHeight < 40 ? "hidden" : "visible" }}
+          className="pointer-events-none flex h-10 shrink-0 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none" data-tauri-drag-region>
           <button
             aria-label="Minimize"
             onClick={() => getCurrentWindow().minimize()}
@@ -177,9 +191,20 @@ export default function App() {
         </>}
         <main className="min-h-0 flex-1 overflow-hidden rounded-tl-xl bg-white dark:bg-[#151517]">
           {settingsOpen && <Settings settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
-          {!active.url && <Screen key={active.id} wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
+          {!active.url && <Screen inputRef={browser.homeRef} key={active.id} wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
             wallpaperImage={settings.wallpaperImage} bookmarks={browser.bookmarks} onNavigate={browser.navigate} />}
         </main>
+        {browser.searchOpen && (
+          <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-5 backdrop-blur-sm"
+            onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}
+            onKeyDown={(event) => { if (event.key === "Tab") browser.dismissSearch(); }}>
+            <div role="dialog" aria-modal="true" aria-label="Search or enter URL"
+              className="w-full max-w-xl rounded-2xl border border-black/10 bg-white p-3 shadow-2xl dark:border-white/10 dark:bg-zinc-800 [&_form]:h-12 [&_input]:text-base">
+              {address}
+            </div>
+          </div>
+        )}
+
       </div>
     </div>
   );

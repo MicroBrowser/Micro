@@ -1,14 +1,14 @@
 use tauri::{LogicalPosition, LogicalSize, Manager, Window, window::Color};
 
 use super::{BrowserState, constants::CHROME_HEIGHT, state::SplitOrientation};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Mutex;
 
 #[derive(Default)]
-pub struct SidebarWidth(AtomicU32);
+pub struct Insets(Mutex<(u32, u32)>);
 
-pub fn set_sidebar_width(window: &Window, width: u32) -> Result<(), String> {
-    let inset = window.state::<SidebarWidth>();
-    inset.0.store(width.min(360), Ordering::Relaxed);
+pub fn set_insets(window: &Window, left: u32, top: u32) -> Result<(), String> {
+    let inset = window.state::<Insets>();
+    *inset.0.lock().map_err(|e| e.to_string())? = (left.min(360), top.min(108));
     let state = super::snapshot(window.app_handle())?;
     apply_browser_bounds(window, &state)
 }
@@ -21,8 +21,13 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
     let size = window.inner_size().map_err(|e| e.to_string())?;
     let width = size.width as f64 / scale;
-    let left = window.state::<SidebarWidth>().0.load(Ordering::Relaxed) as f64;
-    let top = if left > 0.0 { 40.0 } else { CHROME_HEIGHT };
+    let (left, top) = *window
+        .state::<Insets>()
+        .0
+        .lock()
+        .map_err(|e| e.to_string())?;
+    let left = left as f64;
+    let top = if top == 0 { CHROME_HEIGHT } else { top as f64 };
     let height = (size.height as f64 / scale - top).max(1.0);
     Ok((left, top, (width - left).max(1.0), height))
 }

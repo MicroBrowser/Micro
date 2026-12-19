@@ -55,12 +55,12 @@ export async function setWebviewBackground(dark: boolean): Promise<void> {
   await invoke("set_webview_background", { dark });
 }
 
-export async function hideWebviews(): Promise<void> {
-  await invoke("hide_webviews");
+export async function setSearchOpen(open: boolean): Promise<void> {
+  await invoke("set_search_open", { open });
 }
 
-export async function setSidebarWidth(width: number): Promise<void> {
-  await invoke("set_sidebar_width", { width });
+export async function setInsets(left: number, top: number): Promise<void> {
+  await invoke("set_insets", { left, top });
 }
 
 export async function reloadPage(id: number): Promise<void> {

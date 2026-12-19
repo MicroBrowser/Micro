@@ -99,7 +99,7 @@ export default function Settings({ settings, onChange, onNavigate }: Props) {
               {category === "Tabs" && <>
                 <label className={row}>Tab layout
                   <select className={field} value={settings.tabLayout} onChange={(e) => update({tabLayout: e.target.value as BrowserSettings["tabLayout"]})}>
-                    <option value="horizontal">Horizontal</option><option value="expanded">Vertical</option><option value="compact">Icons only</option>
+                    <option value="horizontal">Horizontal</option><option value="expanded">Vertical</option><option value="compact">Vertical · Auto-hide</option>
                   </select>
                 </label>
                 <label className={row}>Open pop-up links in a new tab

@@ -9,8 +9,8 @@ use tauri::{
 use engine::BrowserState;
 
 #[tauri::command]
-fn set_sidebar_width(window: tauri::Window, width: u32) -> Result<(), String> {
-    engine::layout::set_sidebar_width(&window, width)
+fn set_insets(window: tauri::Window, left: u32, top: u32) -> Result<(), String> {
+    engine::layout::set_insets(&window, left, top)
 }
 
 #[tauri::command]
@@ -100,8 +100,12 @@ fn set_webview_background(app: AppHandle, dark: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn hide_webviews(app: AppHandle) -> Result<(), String> {
-    engine::hide_all(&app)
+fn set_search_open(app: AppHandle, open: bool) -> Result<(), String> {
+    if open {
+        engine::hide_all(&app)
+    } else {
+        engine::sync_visible(&app)
+    }
 }
 
 #[tauri::command]
@@ -144,7 +148,7 @@ pub fn run() {
     let benchmark_url = benchmark_url_from_args();
     tauri::Builder::default()
         .manage(engine::TabMenu::default())
-        .manage(engine::layout::SidebarWidth::default())
+        .manage(engine::layout::Insets::default())
         .plugin(tauri_plugin_opener::init())
         .setup(move |app| {
             let app_data_dir = app.path().app_data_dir().map_err(io_error)?;
@@ -192,7 +196,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_browser_state,
-            set_sidebar_width,
+            set_insets,
             create_tab,
             close_tab,
             activate_tab,
@@ -205,7 +209,7 @@ pub fn run() {
             navigate,
             open_url,
             set_webview_background,
-            hide_webviews,
+            set_search_open,
             reload_page,
             stop_page,
             find_in_page,

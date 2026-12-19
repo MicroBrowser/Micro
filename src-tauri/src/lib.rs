@@ -6,29 +6,56 @@ use tauri::{
     AppHandle, LogicalPosition, Manager, WebviewUrl, WindowEvent, webview::WebviewBuilder,
 };
 
+use engine::BrowserState;
+
+#[tauri::command]
+fn get_browser_state(app: AppHandle) -> Result<BrowserState, String> {
+    engine::snapshot(&app)
+}
+
+#[tauri::command]
+fn create_tab(app: AppHandle) -> Result<BrowserState, String> {
+    engine::create(&app)
+}
+
+#[tauri::command]
+fn close_tab(app: AppHandle, id: u32) -> Result<BrowserState, String> {
+    engine::close(&app, id)
+}
+
+#[tauri::command]
+fn activate_tab(app: AppHandle, id: u32) -> Result<BrowserState, String> {
+    engine::activate(&app, id)
+}
+
+#[tauri::command]
+fn reorder_tab(app: AppHandle, source_id: u32, target_id: u32) -> Result<BrowserState, String> {
+    engine::reorder(&app, source_id, target_id)
+}
+
+#[tauri::command]
+fn navigate(app: AppHandle, id: u32, url: String, dark: bool) -> Result<BrowserState, String> {
+    engine::navigate(&app, id, url, dark)
+}
+
+#[tauri::command]
+fn open_url(
+    app: AppHandle,
+    url: String,
+    dark: bool,
+    new_tab: bool,
+) -> Result<BrowserState, String> {
+    engine::open_url(&app, url, dark, new_tab)
+}
+
 #[tauri::command]
 fn set_webview_background(app: AppHandle, dark: bool) -> Result<(), String> {
     engine::set_background(&app, dark)
 }
 
 #[tauri::command]
-fn load_page(app: AppHandle, id: u32, url: String, dark: bool) -> Result<(), String> {
-    engine::load_page(app, id, url, dark)
-}
-
-#[tauri::command]
-fn activate_tab(app: AppHandle, id: u32) -> Result<(), String> {
-    engine::activate(&app, id)
-}
-
-#[tauri::command]
 fn hide_webviews(app: AppHandle) -> Result<(), String> {
     engine::hide_all(&app)
-}
-
-#[tauri::command]
-fn close_webview(app: AppHandle, id: u32) -> Result<(), String> {
-    engine::close(&app, id)
 }
 
 #[tauri::command]
@@ -60,7 +87,7 @@ fn io_error(error: impl std::fmt::Display) -> io::Error {
 pub fn run() {
     let benchmark_url = benchmark_url_from_args();
     tauri::Builder::default()
-        .manage(engine::ActiveTab::default())
+        .manage(engine::BrowserStore::default())
         .plugin(tauri_plugin_opener::init())
         .setup(move |app| {
             if let Some(url) = benchmark_url {
@@ -90,23 +117,21 @@ pub fn run() {
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Resized(_)) {
                 let app = window.app_handle();
-                let active = app
-                    .state::<engine::ActiveTab>()
-                    .0
-                    .lock()
-                    .ok()
-                    .and_then(|guard| *guard);
-                if let Some(id) = active {
+                if let Some(id) = engine::active_id(app) {
                     let _ = engine::layout::apply_bounds(window, id);
                 }
             }
         })
         .invoke_handler(tauri::generate_handler![
-            load_page,
-            set_webview_background,
+            get_browser_state,
+            create_tab,
+            close_tab,
             activate_tab,
+            reorder_tab,
+            navigate,
+            open_url,
+            set_webview_background,
             hide_webviews,
-            close_webview,
             reload_page,
             webview_history
         ])

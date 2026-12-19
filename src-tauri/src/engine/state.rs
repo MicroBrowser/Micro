@@ -3,15 +3,6 @@
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-#[derive(Default)]
-pub struct ActiveTab(pub Mutex<Option<u32>>);
-
-pub fn set_active(app: &tauri::AppHandle, id: Option<u32>) {
-    if let Ok(mut guard) = app.state::<ActiveTab>().0.lock() {
-        *guard = id;
-    }
-}
-
 #[derive(Clone, Serialize)]
 pub struct TabState {
     pub id: u32,
@@ -135,44 +126,44 @@ fn with_browser_store<R>(
     Ok(action(&mut store))
 }
 
-pub fn browser_snapshot(app: &AppHandle) -> Result<BrowserState, String> {
+pub fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
     with_browser_store(app, |store| store.snapshot())
 }
 
-pub fn browser_emit(app: &AppHandle, state: &BrowserState) {
+pub fn emit(app: &AppHandle, state: &BrowserState) {
     let _ = app.emit("browser-state", state);
 }
 
-pub fn browser_emit_snapshot(app: &AppHandle) {
-    if let Ok(state) = browser_snapshot(app) {
-        browser_emit(app, &state);
+pub fn emit_snapshot(app: &AppHandle) {
+    if let Ok(state) = snapshot(app) {
+        emit(app, &state);
     }
 }
 
-pub fn browser_active_id(app: &AppHandle) -> Option<u32> {
+pub fn active_id(app: &AppHandle) -> Option<u32> {
     with_browser_store(app, |store| store.active_id()).ok()
 }
 
-pub fn browser_add_tab(app: &AppHandle, title: String, url: String) -> Result<u32, String> {
+pub fn add_tab(app: &AppHandle, title: String, url: String) -> Result<u32, String> {
     with_browser_store(app, |store| store.add_tab(title, url))
 }
 
-pub fn browser_close_tab(app: &AppHandle, id: u32) -> Result<(), String> {
+pub fn close_tab(app: &AppHandle, id: u32) -> Result<(), String> {
     with_browser_store(app, |store| store.close_tab(id))
 }
 
-pub fn browser_activate_tab(app: &AppHandle, id: u32) -> Result<(), String> {
+pub fn activate_tab(app: &AppHandle, id: u32) -> Result<(), String> {
     with_browser_store(app, |store| store.activate_tab(id))
 }
 
-pub fn browser_reorder_tab(app: &AppHandle, source_id: u32, target_id: u32) -> Result<(), String> {
+pub fn reorder_tab(app: &AppHandle, source_id: u32, target_id: u32) -> Result<(), String> {
     with_browser_store(app, |store| store.reorder_tab(source_id, target_id))
 }
 
-pub fn browser_set_url(app: &AppHandle, id: u32, url: String, title: String) -> Result<(), String> {
+pub fn set_url(app: &AppHandle, id: u32, url: String, title: String) -> Result<(), String> {
     with_browser_store(app, |store| store.set_url(id, url, title))
 }
 
-pub fn browser_set_title(app: &AppHandle, id: u32, title: String) -> Result<(), String> {
+pub fn set_title(app: &AppHandle, id: u32, title: String) -> Result<(), String> {
     with_browser_store(app, |store| store.set_title(id, title))
 }

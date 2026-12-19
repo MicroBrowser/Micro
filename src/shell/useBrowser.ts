@@ -71,7 +71,9 @@ export function useBrowser() {
   const sidebar = useEdgeReveal();
   const caption = useEdgeReveal();
   const sidebarHidden = autoHide && !sidebar.shown;
-  const sidebarWidth = !vertical ? 0 : sidebarHidden ? 6 : settings.sidebarWidth;
+  const cardRef = useRef<HTMLDivElement>(null);
+  const nativeOverlay = navigator.userAgent.includes("Windows");
+  const sidebarWidth = !vertical ? 0 : autoHide && (nativeOverlay || sidebarHidden) ? 6 : settings.sidebarWidth + 6;
   const [editing, setEditing] = useState(false);
   const homeRef = useRef<HTMLInputElement>(null);
 
@@ -88,10 +90,26 @@ export function useBrowser() {
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
   const settingsOpen = active.url === "micro://settings";
   const searchOpen = editing && vertical && Boolean(active.url);
-  const headerHeight = !vertical ? ENGINE.CHROME_HEIGHT : caption.shown || findOpen ? 40 : 6;
+  const headerHeight = !vertical ? ENGINE.CHROME_HEIGHT : findOpen || (!nativeOverlay && caption.shown) ? 40 : 6;
   useLayoutEffect(() => {
-    setInsets(sidebarWidth, headerHeight).catch(console.error);
-  }, [sidebarWidth, headerHeight]);
+    const card = cardRef.current;
+    let frame = 0;
+    let previous = -1;
+    const sync = () => {
+      const right = autoHide && nativeOverlay && card
+        ? Math.max(0, Math.round(card.getBoundingClientRect().right)) : 0;
+      if (right !== previous) {
+        previous = right;
+        setInsets(sidebarWidth, headerHeight, right, vertical && caption.shown).catch(console.error);
+      }
+      // Only track the card while its CSS transition is actually running.
+      if (autoHide && nativeOverlay && card?.getAnimations().some((a) => a.playState === "running")) {
+        frame = requestAnimationFrame(sync);
+      }
+    };
+    sync();
+    return () => cancelAnimationFrame(frame);
+  }, [sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, caption.shown, settings.sidebarWidth]);
 
   useLayoutEffect(() => {
     if (!searchOpen) return;
@@ -343,6 +361,7 @@ export function useBrowser() {
     sidebar,
     caption,
     sidebarHidden,
+    cardRef,
     headerHeight,
     searchOpen,
     dismissSearch,

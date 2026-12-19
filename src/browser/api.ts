@@ -59,8 +59,8 @@ export async function setSearchOpen(open: boolean): Promise<void> {
   await invoke("set_search_open", { open });
 }
 
-export async function setInsets(left: number, top: number): Promise<void> {
-  await invoke("set_insets", { left, top });
+export async function setInsets(left: number, top: number, overlay: number, controls: boolean): Promise<void> {
+  await invoke("set_insets", { left, top, overlay, controls });
 }
 
 export async function reloadPage(id: number): Promise<void> {

@@ -4,13 +4,32 @@ use super::{BrowserState, constants::CHROME_HEIGHT, state::SplitOrientation};
 use std::sync::Mutex;
 
 #[derive(Default)]
-pub struct Insets(Mutex<(u32, u32)>);
+pub struct Insets(Mutex<(u32, u32, u32, bool)>);
 
-pub fn set_insets(window: &Window, left: u32, top: u32) -> Result<(), String> {
+pub fn set_insets(
+    window: &Window,
+    left: u32,
+    top: u32,
+    overlay: u32,
+    controls: bool,
+) -> Result<(), String> {
     let inset = window.state::<Insets>();
-    *inset.0.lock().map_err(|e| e.to_string())? = (left.min(360), top.min(108));
+    let resized = {
+        let mut value = inset.0.lock().map_err(|e| e.to_string())?;
+        let next = (left.min(376), top.min(108), overlay.min(376), controls);
+        if *value == next {
+            return Ok(());
+        }
+        let resized = (value.0, value.1) != (next.0, next.1);
+        *value = next;
+        resized
+    };
     let state = super::snapshot(window.app_handle())?;
-    apply_browser_bounds(window, &state)
+    if resized {
+        apply_browser_bounds(window, &state)
+    } else {
+        clip_pages(window, &state)
+    }
 }
 
 pub fn tab_label(id: u32) -> String {
@@ -21,15 +40,16 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
     let size = window.inner_size().map_err(|e| e.to_string())?;
     let width = size.width as f64 / scale;
-    let (left, top) = *window
+    let (left, top, _, _) = *window
         .state::<Insets>()
         .0
         .lock()
         .map_err(|e| e.to_string())?;
+    let edge = if left > 0 { 6.0 } else { 0.0 };
     let left = left as f64;
     let top = if top == 0 { CHROME_HEIGHT } else { top as f64 };
-    let height = (size.height as f64 / scale - top).max(1.0);
-    Ok((left, top, (width - left).max(1.0), height))
+    let height = (size.height as f64 / scale - top - edge).max(1.0);
+    Ok((left, top, (width - left - edge).max(1.0), height))
 }
 
 pub fn apply_bounds(window: &Window, id: u32) -> Result<(), String> {
@@ -47,6 +67,11 @@ pub fn apply_bounds(window: &Window, id: u32) -> Result<(), String> {
 }
 
 pub fn apply_browser_bounds(window: &Window, state: &BrowserState) -> Result<(), String> {
+    position_pages(window, state)?;
+    clip_pages(window, state)
+}
+
+fn position_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
     let Some(split) = state.split.as_ref() else {
         return apply_bounds(window, state.active_id);
     };
@@ -104,4 +129,91 @@ pub fn webview_background(dark: bool) -> Color {
     } else {
         Color(250, 250, 250, 255)
     }
+}
+
+#[cfg(not(windows))]
+fn clip_pages(_: &Window, _: &BrowserState) -> Result<(), String> {
+    Ok(())
+}
+
+#[cfg(windows)]
+fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
+    let (left, top, overlay, controls) = *window
+        .state::<Insets>()
+        .0
+        .lock()
+        .map_err(|e| e.to_string())?;
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let ids = match &state.split {
+        Some(split) => [Some(split.first_id), Some(split.second_id)],
+        None => [Some(state.active_id), None],
+    };
+    for id in ids.into_iter().flatten() {
+        if let Some(page) = window.get_webview(&tab_label(id)) {
+            page.with_webview(move |view| {
+                use windows::Win32::{
+                    Foundation::{HWND, POINT, RECT},
+                    Graphics::Gdi::{
+                        CombineRgn, CreateRoundRectRgn, DeleteObject, MapWindowPoints, RGN_DIFF,
+                        SetWindowRgn,
+                    },
+                    UI::WindowsAndMessaging::{GetClientRect, GetParent},
+                };
+                // The controller owns this page's child HWND. Keep every handle on
+                // the UI thread and transfer only the final region to Windows.
+                unsafe {
+                    let mut host = HWND::default();
+                    if view.controller().ParentWindow(&mut host).is_err() || host.is_invalid() {
+                        return;
+                    }
+                    if left == 0 {
+                        SetWindowRgn(host, None, true);
+                        return;
+                    }
+                    let Ok(parent) = GetParent(host) else { return };
+                    let mut frame = RECT::default();
+                    let mut bounds = RECT::default();
+                    if GetClientRect(parent, &mut frame).is_err()
+                        || GetClientRect(host, &mut bounds).is_err()
+                    {
+                        return;
+                    }
+                    let mut origin = [POINT::default()];
+                    MapWindowPoints(Some(parent), Some(host), &mut origin);
+                    let POINT { x, y } = origin[0];
+                    let px = |v: u32| (v as f64 * scale).round() as i32;
+                    let page = CreateRoundRectRgn(
+                        0,
+                        0,
+                        bounds.right + 1,
+                        bounds.bottom + 1,
+                        px(18),
+                        px(18),
+                    );
+                    if page.is_invalid() {
+                        return;
+                    }
+                    let exclude = |l, t, r, b, radius| {
+                        let mask =
+                            CreateRoundRectRgn(x + l, y + t, x + r + 1, y + b + 1, radius, radius);
+                        if !mask.is_invalid() {
+                            CombineRgn(Some(page), Some(page), Some(mask), RGN_DIFF);
+                            let _ = DeleteObject(mask.into());
+                        }
+                    };
+                    if overlay > 6 {
+                        exclude(0, px(6), px(overlay), frame.bottom - px(6), px(22));
+                    }
+                    if controls && top < 40 {
+                        exclude(frame.right - px(138), 0, frame.right, px(40), px(16));
+                    }
+                    if SetWindowRgn(host, Some(page), true) == 0 {
+                        let _ = DeleteObject(page.into());
+                    }
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
 }

@@ -136,6 +136,7 @@ fn load_page_with_activation(
         return Ok(());
     }
 
+    let restored = std::sync::atomic::AtomicBool::new(!activate);
     let app_nav = app.clone();
     let app_keys = app.clone();
     let app_title = app.clone();
@@ -192,6 +193,9 @@ fn load_page_with_activation(
                     }
                 }
                 PageLoadEvent::Finished => {
+                    if !restored.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                        super::recent::record(&app_nav, id, payload.url());
+                    }
                     let _ = apply_preferences(&webview);
                     let _ = app_nav.emit("tab-load-state", (id, false));
                 }

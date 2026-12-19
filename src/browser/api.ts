@@ -132,3 +132,6 @@ export const checkInactiveTabs = (policy: import("./types").BrowserSettings["sle
 export function sitePermissions(origin:string,change?:{kind:string;value:string}){
   return invoke<Record<string,string>>("site_permissions",{origin,change:change??null});
 }
+
+export const recentVisits = () => invoke<import("./suggestions").Visit[]>("recent_visits");
+export const suggestionBounds = (rect:number[]|null) => invoke<void>("suggestion_bounds",{rect});

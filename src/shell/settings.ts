@@ -45,7 +45,7 @@ export function loadSettings(): BrowserSettings {
             typeof (item as { title?: unknown }).title === "string" &&
             typeof (item as { url?: unknown }).url === "string" &&
             /^https?:\/\//.test((item as { url: string }).url),
-          ).slice(0, 50)
+          )
         : DEFAULT_SETTINGS.bookmarks,
     };
   } catch {

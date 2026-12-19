@@ -121,6 +121,9 @@ fn load_page_with_activation(
                     }
                     path if path.starts_with("/activate/") => {
                         if let Ok(focused_id) = path.trim_start_matches("/activate/").parse::<u32>() {
+                            if focused_id != id || state::active_id(&app_focus) == Some(id) {
+                                return false;
+                            }
                             let _ = state::activate_tab(&app_focus, focused_id);
                             if let Ok(snapshot) = state::snapshot(&app_focus) {
                                 let _ = app_focus.emit("browser-state", snapshot);

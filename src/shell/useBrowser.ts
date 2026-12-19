@@ -4,7 +4,6 @@ import {
   closeTab,
   createTab,
   getBrowserState,
-  hideWebviews,
   navigate as navigateEngine,
   openUrl,
   reloadPage,
@@ -18,7 +17,7 @@ import {
 } from "../browser/api";
 import { listenBrowserEvents } from "../browser/events";
 import { resolveInput } from "../browser/url";
-import type { BrowserSettings, BrowserState } from "../browser/types";
+import type { BrowserSettings, BrowserState, Tab } from "../browser/types";
 import { loadSettings, saveSettings } from "./settings";
 
 const INITIAL_STATE: BrowserState = {
@@ -54,7 +53,7 @@ export function useBrowser() {
   useLayoutEffect(() => {
     setSidebarWidth(sidebarWidth).catch(console.error);
   }, [sidebarWidth]);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+
   const [loadingTabs, setLoadingTabs] = useState<Record<number, boolean>>({});
   const [findOpen, setFindOpen] = useState(false);
   const [findQuery, setFindQuery] = useState("");
@@ -66,6 +65,7 @@ export function useBrowser() {
   const tabs = browserState.tabs;
   const activeId = browserState.activeId;
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
+  const settingsOpen = active.url === "micro://settings";
   const dark = resolvedTheme === "dark";
   const openLinksInNewTab = settings.openLinksInNewTab;
   const focusOnNewTab = settings.focusAddressOnNewTab;
@@ -107,8 +107,8 @@ export function useBrowser() {
   }, [dark]);
 
   const focusSearch = useCallback(() => {
-    addressRef.current?.focus();
-    addressRef.current?.select();
+    setFindOpen(false);
+    requestAnimationFrame(() => { addressRef.current?.focus(); addressRef.current?.select(); });
   }, []);
 
   const addTab = useCallback(() => {
@@ -132,9 +132,15 @@ export function useBrowser() {
     [applyState],
   );
 
-  const openSplitMenu = useCallback((x: number, y: number, selectedIds: number[]) => {
-    showSplitMenu(x, y, selectedIds).catch(console.error);
-  }, []);
+  const openSplitMenu = useCallback((x: number, y: number, selectedIds: number[], targetId = latest.current.activeId) => {
+    const url = latest.current.tabs.find((tab) => tab.id === targetId)?.url;
+    const saved = settings.bookmarks.some((item) => item.url === url);
+    showSplitMenu(x, y, selectedIds, targetId, vertical, saved).catch(console.error);
+  }, [settings.bookmarks, vertical]);
+
+  const openSettings = useCallback(() => {
+    openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
+  }, [dark, applyState]);
 
   const closeTabAt = useCallback(
     (id: number) => {
@@ -169,6 +175,9 @@ export function useBrowser() {
   const loading = Boolean(loadingTabs[activeId]);
   const stopLoading = useCallback(() => stopPage(activeId).catch(console.error), [activeId]);
   const openFind = useCallback(() => {
+    const state = latest.current;
+    const url = state.tabs.find((tab) => tab.id === state.activeId)?.url;
+    if (!url || url === "micro://settings") return;
     setFindOpen(true);
     requestAnimationFrame(() => findRef.current?.focus());
   }, []);
@@ -182,16 +191,16 @@ export function useBrowser() {
     setFindQuery(query);
     findInPage(activeId, query, backwards).catch(console.error);
   }, [activeId]);
-  const toggleBookmark = useCallback(() => {
-    if (!active.url || !/^https?:\/\//.test(active.url)) return;
-    const exists = settings.bookmarks.some((bookmark) => bookmark.url === active.url);
-    setSettings({
-      ...settings,
-      bookmarks: exists
-        ? settings.bookmarks.filter((bookmark) => bookmark.url !== active.url)
-        : [...settings.bookmarks, { title: active.title || new URL(active.url).hostname, url: active.url }],
-    });
-  }, [active.title, active.url, settings]);
+  const bookmarkTab = useCallback(({url, title}: Tab) => {
+    if (!/^https?:\/\//.test(url)) return;
+    setSettings((current) => ({
+      ...current,
+      bookmarks: current.bookmarks.some((item) => item.url === url)
+        ? current.bookmarks.filter((item) => item.url !== url)
+        : [...current.bookmarks, { url, title: title || new URL(url).hostname }],
+    }));
+  }, []);
+  const toggleBookmark = () => bookmarkTab(active);
   const openBookmark = useCallback((url: string) => {
     navigateEngine(activeId, url, dark).then(applyState).catch(console.error);
   }, [activeId, applyState, dark]);
@@ -210,25 +219,7 @@ export function useBrowser() {
   }, [activeId, active.url, focusSearch, focusOnNewTab, settingsOpen]);
 
   useEffect(() => {
-    if (!settingsOpen) return;
-    hideWebviews().catch(console.error);
-    return () => {
-      activateTab(latest.current.activeId).then(applyState).catch(console.error);
-    };
-  }, [applyState, settingsOpen]);
-
-  useEffect(() => {
-    if (!settingsOpen) return;
-    function onEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setSettingsOpen(false);
-    }
-    window.addEventListener("keydown", onEscape);
-    return () => window.removeEventListener("keydown", onEscape);
-  }, [settingsOpen]);
-
-  useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (settingsOpen) return;
       if ((event.ctrlKey || event.metaKey) && !event.altKey) {
         const key = event.key.toLowerCase();
         if (key === "n" || key === "t") { event.preventDefault(); addTab(); return; }
@@ -266,6 +257,10 @@ export function useBrowser() {
     let disposed = false;
     let unlisten: (() => void) | undefined;
     void listenBrowserEvents({
+      onBookmark: bookmarkTab,
+      onVerticalTabs: (enabled) => setSettings((current) => ({
+        ...current, tabLayout: enabled ? "expanded" : "horizontal",
+      })),
       onBrowserState: applyState,
       onOpenRequest: ({ url }) => {
         openUrl(url, dark, openLinksInNewTab).then(applyState).catch(console.error);
@@ -292,7 +287,7 @@ export function useBrowser() {
       disposed = true;
       unlisten?.();
     };
-  }, [addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
+  }, [bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
 
   return {
     vertical,
@@ -307,7 +302,7 @@ export function useBrowser() {
     settings,
     setSettings,
     settingsOpen,
-    setSettingsOpen,
+    openSettings,
     resolvedTheme,
     addressRef,
     focusSearch,

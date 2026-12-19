@@ -21,9 +21,10 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
     let size = window.inner_size().map_err(|e| e.to_string())?;
     let width = size.width as f64 / scale;
-    let height = (size.height as f64 / scale - CHROME_HEIGHT).max(0.0);
     let left = window.state::<SidebarWidth>().0.load(Ordering::Relaxed) as f64;
-    Ok((left, CHROME_HEIGHT, (width - left).max(1.0), height))
+    let top = if left > 0.0 { 40.0 } else { CHROME_HEIGHT };
+    let height = (size.height as f64 / scale - top).max(1.0);
+    Ok((left, top, (width - left).max(1.0), height))
 }
 
 pub fn apply_bounds(window: &Window, id: u32) -> Result<(), String> {

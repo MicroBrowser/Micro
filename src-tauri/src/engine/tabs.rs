@@ -1,9 +1,22 @@
 use tauri::{
-    AppHandle, LogicalPosition, Manager,
-    menu::{ContextMenu, MenuBuilder, MenuItemBuilder, SubmenuBuilder},
+    AppHandle, Emitter, LogicalPosition, Manager,
+    menu::{CheckMenuItemBuilder, ContextMenu, MenuBuilder, MenuItemBuilder, SubmenuBuilder},
 };
 
 use super::{BrowserState, SplitOrientation, state, url::title_for, webviews};
+
+const SETTINGS: &str = "micro://settings";
+
+fn open_settings(app: &AppHandle) -> Result<BrowserState, String> {
+    let existing = state::tabs(app)?
+        .into_iter()
+        .find(|tab| tab.url == SETTINGS);
+    let id = match existing {
+        Some(tab) => tab.id,
+        None => state::add_tab(app, "Settings".into(), SETTINGS.into())?,
+    };
+    activate(app, id)
+}
 
 fn finish(app: &AppHandle) -> Result<BrowserState, String> {
     let state = state::snapshot(app)?;
@@ -18,6 +31,9 @@ pub fn create(app: &AppHandle) -> Result<BrowserState, String> {
 }
 
 pub fn navigate(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<BrowserState, String> {
+    if url.trim_end_matches('/') == SETTINGS {
+        return open_settings(app);
+    }
     let title = title_for(&url);
     state::set_url(app, id, url.clone(), title)?;
     webviews::load_page(app, id, url, dark)?;
@@ -30,6 +46,9 @@ pub fn open_url(
     dark: bool,
     new_tab: bool,
 ) -> Result<BrowserState, String> {
+    if url.trim_end_matches('/') == SETTINGS {
+        return open_settings(app);
+    }
     if !new_tab {
         let id = state::active_id(app).ok_or_else(|| "no active tab".to_string())?;
         return navigate(app, id, url, dark);
@@ -95,12 +114,24 @@ pub fn set_split_orientation(
     finish(app)
 }
 
+// Tauri unregisters item handlers when their last Rust handle is dropped.
+// Keep just the current popup's handles until the next menu is requested.
+#[derive(Default)]
+pub struct TabMenu(std::sync::Mutex<Vec<tauri::menu::MenuItemKind<tauri::Wry>>>);
+
 pub fn show_split_menu(
     app: &AppHandle,
     x: f64,
     y: f64,
     selected_ids: Vec<u32>,
+    target_id: u32,
+    vertical: bool,
+    bookmarked: bool,
 ) -> Result<(), String> {
+    use tauri::menu::IsMenuItem;
+    let menu_state = app.state::<TabMenu>();
+    let mut handles = menu_state.0.lock().map_err(|e| e.to_string())?;
+    handles.clear();
     let current = state::snapshot(app)?;
     let selected_ids: Vec<u32> = current
         .tabs
@@ -111,7 +142,11 @@ pub fn show_split_menu(
     let mut submenu = SubmenuBuilder::new(app, "Arrange split view");
 
     if current.split.is_none() {
-        let can_split = selected_ids.len() == 2;
+        let can_split = selected_ids.len() == 2
+            && !current
+                .tabs
+                .iter()
+                .any(|tab| tab.url == SETTINGS && selected_ids.contains(&tab.id));
         let app_split = app.clone();
         let split_item = MenuItemBuilder::with_id("split-selected-tabs", "Add tabs to split view")
             .enabled(can_split)
@@ -122,6 +157,7 @@ pub fn show_split_menu(
             })
             .build(app)
             .map_err(|e| e.to_string())?;
+        handles.push(split_item.kind());
         submenu = submenu.item(&split_item);
     } else if let Some(split_state) = current.split {
         let unsplit_app = app.clone();
@@ -178,6 +214,13 @@ pub fn show_split_menu(
             })
             .build(app)
             .map_err(|e| e.to_string())?;
+        handles.extend([
+            unsplit_item.kind(),
+            close_first_item.kind(),
+            close_second_item.kind(),
+            orientation_item.kind(),
+            reverse_item.kind(),
+        ]);
         submenu = submenu
             .item(&unsplit_item)
             .item(&close_first_item)
@@ -188,10 +231,37 @@ pub fn show_split_menu(
     }
 
     let submenu = submenu.build().map_err(|e| e.to_string())?;
-    let menu = MenuBuilder::new(app)
-        .item(&submenu)
-        .build()
+    let toggle_app = app.clone();
+    let layout = CheckMenuItemBuilder::with_id("vertical-tabs", "Use vertical tabs")
+        .checked(vertical)
+        .handler(move |_, _| {
+            let _ = toggle_app.emit("vertical-tabs", !vertical);
+        })
+        .build(app)
         .map_err(|e| e.to_string())?;
+    let mut builder = MenuBuilder::new(app).item(&submenu).separator();
+    if let Some(tab) = current.tabs.iter().find(|t| {
+        t.id == target_id && (t.url.starts_with("https://") || t.url.starts_with("http://"))
+    }) {
+        let target = tab.clone();
+        let bookmark_app = app.clone();
+        let label = if bookmarked {
+            "Remove bookmark"
+        } else {
+            "Bookmark tab"
+        };
+        let bookmark = MenuItemBuilder::with_id("bookmark-tab", label)
+            .handler(move |_, _| {
+                let _ = bookmark_app.emit("bookmark-tab", &target);
+            })
+            .build(app)
+            .map_err(|e| e.to_string())?;
+        handles.push(bookmark.kind());
+        builder = builder.item(&bookmark);
+    }
+    handles.push(layout.kind());
+    drop(handles);
+    let menu = builder.item(&layout).build().map_err(|e| e.to_string())?;
     let window = app
         .get_window("main")
         .ok_or_else(|| "main window not found".to_string())?;
@@ -214,7 +284,7 @@ pub fn restore(app: &AppHandle) -> Result<(), String> {
     let active_id = state::active_id(app).ok_or_else(|| "no active tab".to_string())?;
 
     for tab in tabs {
-        if !tab.url.is_empty() {
+        if !tab.url.is_empty() && tab.url != SETTINGS {
             if let Err(error) = webviews::restore_page(app, tab.id, tab.url, false) {
                 eprintln!("restore tab {}: {error}", tab.id);
             }

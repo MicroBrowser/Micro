@@ -62,17 +62,30 @@ fn set_split_orientation(
 }
 
 #[tauri::command]
-fn show_split_menu(app: AppHandle, x: f64, y: f64, selected_ids: Vec<u32>) -> Result<(), String> {
-    engine::show_split_menu(&app, x, y, selected_ids)
+fn show_split_menu(
+    app: AppHandle,
+    x: f64,
+    y: f64,
+    selected_ids: Vec<u32>,
+    target_id: u32,
+    vertical: bool,
+    bookmarked: bool,
+) -> Result<(), String> {
+    engine::show_split_menu(&app, x, y, selected_ids, target_id, vertical, bookmarked)
 }
 
 #[tauri::command]
-fn navigate(app: AppHandle, id: u32, url: String, dark: bool) -> Result<BrowserState, String> {
+async fn navigate(
+    app: AppHandle,
+    id: u32,
+    url: String,
+    dark: bool,
+) -> Result<BrowserState, String> {
     engine::navigate(&app, id, url, dark)
 }
 
 #[tauri::command]
-fn open_url(
+async fn open_url(
     app: AppHandle,
     url: String,
     dark: bool,
@@ -130,6 +143,7 @@ fn io_error(error: impl std::fmt::Display) -> io::Error {
 pub fn run() {
     let benchmark_url = benchmark_url_from_args();
     tauri::Builder::default()
+        .manage(engine::TabMenu::default())
         .manage(engine::layout::SidebarWidth::default())
         .plugin(tauri_plugin_opener::init())
         .setup(move |app| {

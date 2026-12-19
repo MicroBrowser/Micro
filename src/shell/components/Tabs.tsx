@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
-import { CloseIcon, PlusIcon } from "./Icons";
+import { CloseIcon, PlusIcon, SettingsIcon } from "./Icons";
 import type { Tab } from "../../browser/types";
 
 type SplitView = {
@@ -20,7 +20,7 @@ type Props = {
   onAdd: () => void;
   onReorder: (sourceId: number, targetId: number) => void;
   split: SplitView | null;
-  onOpenSplitMenu: (x: number, y: number, selectedIds: number[]) => void;
+  onOpenSplitMenu: (x: number, y: number, selectedIds: number[], targetId: number) => void;
 };
 
 function Favicon({ host }: { host: string }) {
@@ -105,25 +105,26 @@ function Tabs({
 
   function openTabMenu(tabId: number, event: MouseEvent<HTMLDivElement>) {
     event.preventDefault();
+    event.stopPropagation();
     const menuSelectedIds = selectedIds.includes(tabId) ? selectedIds : [tabId];
     if (!selectedIds.includes(tabId)) {
       setSelectedIds([tabId]);
       anchorId.current = tabId;
     }
-    onOpenSplitMenu(event.clientX, event.clientY, menuSelectedIds);
+    onOpenSplitMenu(event.clientX, event.clientY, menuSelectedIds, tabId);
   }
 
   return (
-    <div className={vertical ? "flex min-h-0 flex-1 flex-col-reverse gap-2" : "flex h-10 min-w-0 items-center gap-1"}>
+    <div className={vertical ? "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]" : "flex h-10 min-w-0 items-center gap-1"}>
       <div role="tablist" aria-orientation={vertical ? "vertical" : "horizontal"}
         className={vertical
-          ? "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2 [scrollbar-width:none]"
+          ? "flex shrink-0 flex-col gap-1 p-2 [scrollbar-width:none]"
           : "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"}>
         {tabs.map((tab) => {
           const active = tab.id === activeId;
           const selected = selectedIds.includes(tab.id);
           const inSplit = split?.firstId === tab.id || split?.secondId === tab.id;
-          const host = tab.url ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
+          const host = tab.url && tab.url !== "micro://settings" ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
           return (
             <div
               key={tab.id}
@@ -169,7 +170,7 @@ function Tabs({
                   : "border-transparent bg-transparent text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-[#303034] dark:hover:text-zinc-100"
               } ${selected && selectedIds.length > 1 ? "ring-1 ring-indigo-500 ring-offset-1 ring-offset-zinc-100 dark:ring-offset-[#1f1f22]" : ""}`}
             >
-              {host ? (
+              {tab.url === "micro://settings" ? <SettingsIcon className="size-4 shrink-0" /> : host ? (
                 <Favicon host={host} />
               ) : (
                 <img src="/micro-logo.png" alt="" className="size-4 shrink-0 rounded-md object-contain" />
@@ -193,7 +194,7 @@ function Tabs({
       </div>
         <button
           type="button"
-          aria-label="New tab"
+          aria-label="New tab" title="New tab (Ctrl+T)"
           onClick={onAdd}
           className={`${vertical ? "mx-2 flex h-9 items-center gap-2 rounded-lg border border-zinc-300 text-[13px] dark:border-white/10 " + (compact ? "justify-center" : "px-3") : "grid size-8 place-items-center rounded-full"} shrink-0 text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:text-zinc-300 dark:hover:bg-[#38383c] dark:hover:text-white`}
         >

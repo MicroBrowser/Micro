@@ -128,3 +128,7 @@ export const downloads = (action: "list"|"folder"|"show"|"clear"|"separate"|"def
 
 export const checkInactiveTabs = (policy: import("./types").BrowserSettings["sleep"]) =>
   invoke<void>("check_inactive_tabs", {policy});
+
+export function sitePermissions(origin:string,change?:{kind:string;value:string}){
+  return invoke<Record<string,string>>("site_permissions",{origin,change:change??null});
+}

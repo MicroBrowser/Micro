@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,
   getBrowserState,
@@ -94,8 +94,9 @@ export function useBrowser() {
   const activeId = browserState.activeId;
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
   const settingsOpen = active.url === "micro://settings";
-  const searchOpen = editing && vertical && Boolean(active.url);
+  const searchOpen = !panel && editing && vertical && Boolean(active.url);
   const split = browserState.split;
+  useEffect(()=>{setPanel(null);},[activeId, active.url]);
   const hasPage = split
     ? tabs.some(tab => tab.url && (tab.id === split.firstId || tab.id === split.secondId))
     : Boolean(active.url);
@@ -420,7 +421,7 @@ export function useBrowser() {
 
   return {
     manageDownloads, downloadList, openDownloads, settingsRequest,
-    siteData, clearProfile,
+    sitePermissions, siteData, clearProfile,
     vertical,
     autoHide,
     panel,setPanel,space,spaces:browserState.spaces,groups,

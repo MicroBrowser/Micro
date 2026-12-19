@@ -9,6 +9,11 @@ use tauri::{
 use engine::BrowserState;
 
 #[tauri::command]
+fn set_startup(store: tauri::State<'_, engine::BrowserStore>, fresh: bool) -> Result<(), String> {
+    store.set_startup(fresh)
+}
+
+#[tauri::command]
 fn configure_pages(
     app: AppHandle,
     bindings: std::collections::HashMap<String, String>,
@@ -214,6 +219,7 @@ pub fn run() {
             get_browser_state,
             set_insets,
             configure_pages,
+            set_startup,
             create_tab,
             close_tab,
             activate_tab,

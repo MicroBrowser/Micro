@@ -1,4 +1,4 @@
-﻿import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
+import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
 import type { MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
@@ -62,13 +62,14 @@ export default function App() {
       title={"Change search engine (" + SEARCH_LABEL[settings.searchEngine] + ")"}
       className="flex shrink-0 items-center gap-1 rounded-md p-1 hover:bg-black/10 dark:hover:bg-white/10"
       onClick={event => browser.openEngineMenu(event.currentTarget)}>
-      <img alt="" className="size-4" src={"/" + settings.searchEngine + ".png"} />
-      <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
+      <SearchIcon className="engine-rest size-4 opacity-70" />
+      <img alt="" className="engine-choice size-4" src={"/" + settings.searchEngine + ".png"} />
+      <svg className="engine-choice" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
     </button>
   );
   const address = (
     <form onSubmit={(event) => { event.preventDefault(); browser.navigate(browser.address); }}
-      className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-transparent bg-black/5 px-2.5 focus-within:border-indigo-400 focus-within:bg-white dark:bg-white/10 dark:focus-within:bg-zinc-900">
+      className="engine-picker flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-transparent bg-black/5 px-2.5 focus-within:border-indigo-400 focus-within:bg-white dark:bg-white/10 dark:focus-within:bg-zinc-900">
       {picker}
       {active.url.startsWith("https://") ? <LockIcon className="size-3.5 shrink-0 opacity-60" /> : <GlobeIcon className="size-4 shrink-0 opacity-60" />}
       <input ref={browser.addressRef} value={browser.address} title={active.url}
@@ -115,7 +116,7 @@ export default function App() {
   );
 
   return (
-    <div onContextMenu={event => {
+    <div style={{fontFamily: settings.font}} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
     }} className="flex h-screen overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-[#202124] dark:text-zinc-100">
       {vertical && (
@@ -211,7 +212,7 @@ export default function App() {
             const tab = browser.tabs.find(item => item.id === id);
             return <div key={id} className="min-h-0 min-w-0 overflow-hidden rounded-[9px]"
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
-              {tab && !tab.url && <Screen siteIcons={settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
+              {tab && !tab.url && <Screen preferences={settings} siteIcons={settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
                 wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
                 wallpaperImage={settings.wallpaperImage} showFavorites={settings.showFavorites} bookmarks={browser.bookmarks}
                 onNavigate={raw => browser.navigate(raw, id)} />}

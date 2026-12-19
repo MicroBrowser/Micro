@@ -110,3 +110,5 @@ export async function chooseEngine(x: number, y: number, select: (engine: Search
     await Promise.all(items.map(item => item.icon.close()));
   }
 }
+
+export const setStartup = (fresh: boolean) => invoke<void>("set_startup", { fresh });

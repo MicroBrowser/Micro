@@ -120,9 +120,12 @@ export default function App() {
           onPointerLeave={sidebar.onPointerLeave}
           onFocus={autoHide ? sidebar.onPointerEnter : undefined}
           onBlur={(event) => { if (!event.currentTarget.matches(":hover")) sidebar.onPointerLeave(); }}
-          className="relative flex shrink-0 flex-col border-r border-zinc-200 dark:border-white/10">
-          {sidebarHidden && <button aria-label="Show sidebar" className="h-full w-full cursor-e-resize" onClick={sidebar.onPointerEnter} />}
-          <div className={sidebarHidden ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
+          className="relative z-30 flex shrink-0 flex-col">
+          {autoHide && <button aria-label="Show sidebar" tabIndex={sidebarHidden ? 0 : -1} className="absolute inset-0 cursor-e-resize" onClick={sidebar.onPointerEnter} />}
+          <div ref={browser.cardRef} inert={sidebarHidden}
+            style={{ width: settings.sidebarWidth, transform: sidebarHidden ? "translateX(calc(-100% - 8px))" : "translateX(0)" }}
+            className="absolute inset-y-[6px] left-[6px] flex flex-col rounded-xl bg-zinc-100 transition-transform duration-200 ease-out data-[overlay]:shadow-xl motion-reduce:transition-none dark:bg-[#202124]"
+            data-overlay={(autoHide && !sidebarHidden) || undefined}>
           <div data-tauri-drag-region className="flex h-10 shrink-0 items-center px-2">
             <button disabled={browser.narrow} aria-label={autoHide ? "Pin sidebar" : "Hide sidebar"}
               title={browser.narrow ? "Widen window to expand tabs" : autoHide ? "Pin sidebar" : "Hide sidebar"}
@@ -149,35 +152,36 @@ export default function App() {
           </div>
         </aside>
       )}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className={vertical ? "relative flex min-w-0 flex-1 flex-col pb-[6px] pr-[6px]" : "flex min-w-0 flex-1 flex-col"}>
         <header onContextMenu={contextMenu} data-tauri-drag-region
           onPointerEnter={caption.onPointerEnter} onPointerLeave={caption.onPointerLeave}
           onPointerDown={caption.onPointerDown} onFocus={caption.onPointerEnter}
           onBlur={(event) => { if (!event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
-          style={{ height: vertical ? browser.headerHeight : 40 }}
-          className="group flex shrink-0 items-center overflow-hidden pl-2">
+          style={{ height: vertical ? browser.headerHeight : 40, marginRight: vertical ? -6 : 0 }}
+          className="group relative z-20 flex shrink-0 items-center bg-transparent pl-2">
           {!vertical ? tabList : browser.findOpen ? findBar : null}
           <div className="h-full min-w-8 flex-1" data-tauri-drag-region />
-        <div style={{ visibility: vertical && browser.headerHeight < 40 ? "hidden" : "visible" }}
-          className="pointer-events-none flex h-10 shrink-0 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none" data-tauri-drag-region>
+        <div style={{ visibility: vertical && !caption.shown ? "hidden" : "visible", opacity: caption.shown ? 1 : 0, position: vertical ? "absolute" : "relative", top: 0, right: 0 }}
+          className="flex h-10 shrink-0 overflow-hidden rounded-bl-lg bg-transparent transition-opacity motion-reduce:transition-none" data-tauri-drag-region>
           <button
-            aria-label="Minimize"
+            aria-label="Minimize" title="Minimize"
             onClick={() => getCurrentWindow().minimize()}
-            className="grid w-11 place-items-center text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+            className="grid w-11 place-items-center text-zinc-700 hover:bg-black/10 dark:text-zinc-200 dark:hover:bg-white/15"
           >
             <MinimizeIcon className="size-3.5" />
           </button>
           <button
-            aria-label="Maximize"
+            aria-label="Maximize or restore" title="Maximize or restore"
             onClick={() => getCurrentWindow().toggleMaximize()}
-            className="grid w-11 place-items-center text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+            className="grid w-11 place-items-center text-zinc-700 hover:bg-black/10 dark:text-zinc-200 dark:hover:bg-white/15"
           >
             <MaximizeIcon className="size-3.5" />
           </button>
           <button
-            aria-label="Close window"
+            aria-label="Close window" title="Close window"
             onClick={() => getCurrentWindow().close()}
-            className="grid w-11 place-items-center text-zinc-500 hover:bg-red-600 hover:text-white"
+            style={{ width: vertical ? 50 : 44 }}
+            className="grid place-items-center text-zinc-700 dark:text-zinc-200 hover:bg-red-600 hover:text-white"
           >
             <CloseWindowIcon className="size-3.5" />
           </button>
@@ -189,7 +193,7 @@ export default function App() {
           </div>
           <div className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>
         </>}
-        <main className="min-h-0 flex-1 overflow-hidden rounded-tl-xl bg-white dark:bg-[#151517]">
+        <main className="min-h-0 flex-1 overflow-hidden rounded-[9px] bg-white dark:bg-[#151517]">
           {settingsOpen && <Settings settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
           {!active.url && <Screen inputRef={browser.homeRef} key={active.id} wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
             wallpaperImage={settings.wallpaperImage} bookmarks={browser.bookmarks} onNavigate={browser.navigate} />}

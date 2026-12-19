@@ -9,8 +9,14 @@ use tauri::{
 use engine::BrowserState;
 
 #[tauri::command]
-fn set_insets(window: tauri::Window, left: u32, top: u32) -> Result<(), String> {
-    engine::layout::set_insets(&window, left, top)
+fn set_insets(
+    window: tauri::Window,
+    left: u32,
+    top: u32,
+    overlay: u32,
+    controls: bool,
+) -> Result<(), String> {
+    engine::layout::set_insets(&window, left, top, overlay, controls)
 }
 
 #[tauri::command]

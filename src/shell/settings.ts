@@ -35,6 +35,14 @@ export function loadSettings(): BrowserSettings {
         typeof parsed.wallpaperImage === "string" && parsed.wallpaperImage.startsWith("data:image/")
           ? parsed.wallpaperImage
           : DEFAULT_SETTINGS.wallpaperImage,
+      bookmarks: Array.isArray(parsed.bookmarks)
+        ? parsed.bookmarks.filter((item: unknown) =>
+            item && typeof item === "object" &&
+            typeof (item as { title?: unknown }).title === "string" &&
+            typeof (item as { url?: unknown }).url === "string" &&
+            /^https?:\/\//.test((item as { url: string }).url),
+          ).slice(0, 50)
+        : DEFAULT_SETTINGS.bookmarks,
     };
   } catch {
     return DEFAULT_SETTINGS;

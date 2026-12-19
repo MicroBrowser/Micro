@@ -1,4 +1,4 @@
-﻿export type Tab = {
+export type Tab = {
   id: number;
   title: string;
   url: string;
@@ -27,7 +27,10 @@ export type BrowserSettings = {
   wallpaperMode: WallpaperMode;
   wallpaperColor: string;
   wallpaperImage: string;
+  bookmarks: Bookmark[];
 };
+
+export type Bookmark = { title: string; url: string };
 
 export const DEFAULT_SETTINGS: BrowserSettings = {
   searchEngine: "duckduckgo",
@@ -37,6 +40,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   wallpaperMode: "color",
   wallpaperColor: "#111113",
   wallpaperImage: "",
+  bookmarks: [],
 };
 
 export const SEARCH_URLS: Record<SearchEngine, string> = {
@@ -58,5 +62,5 @@ export const SEARCH_LABELS: Record<SearchEngine, string> = {
 export type OpenTabPayload = { url: string };
 
 export const ENGINE = {
-  CHROME_HEIGHT: 80,
+  CHROME_HEIGHT: 108,
 } as const;

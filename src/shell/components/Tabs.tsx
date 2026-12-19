@@ -52,6 +52,7 @@ export default function Tabs({
 }: Props) {
   const [selectedIds, setSelectedIds] = useState<number[]>([activeId]);
   const anchorId = useRef(activeId);
+  const tabElements = useRef(new Map<number, HTMLDivElement>());
 
   useEffect(() => {
     const openIds = new Set(tabs.map((tab) => tab.id));
@@ -60,6 +61,10 @@ export default function Tabs({
       return valid.includes(activeId) ? valid : [activeId];
     });
   }, [activeId, tabs]);
+
+  useEffect(() => {
+    tabElements.current.get(activeId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activeId]);
 
   function selectTab(tabId: number, event: MouseEvent<HTMLDivElement>) {
     const multiSelect = event.ctrlKey || event.metaKey;
@@ -130,7 +135,17 @@ export default function Tabs({
                 }
               }}
               onClick={(event) => selectTab(tab.id, event)}
+              onAuxClick={(event) => {
+                if (event.button === 1) {
+                  event.preventDefault();
+                  onClose(tab.id);
+                }
+              }}
               onContextMenu={(event) => openTabMenu(tab.id, event)}
+              ref={(element) => {
+                if (element) tabElements.current.set(tab.id, element);
+                else tabElements.current.delete(tab.id);
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   setSelectedIds([tab.id]);

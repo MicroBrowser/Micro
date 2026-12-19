@@ -41,6 +41,18 @@ export function ReloadIcon({ className }: Props) {
     );
 }
 
+export function StopIcon({ className }: Props) {
+    return <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>;
+}
+
+export function SearchIcon({ className }: Props) {
+    return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className={className} aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>;
+}
+
+export function BookmarkIcon({ className }: Props) {
+    return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-4-6 4z" /></svg>;
+}
+
 export function ChevronDownIcon({ className }: Props) {
     return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">

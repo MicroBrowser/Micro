@@ -1,0 +1,36 @@
+name: Bug report
+description: Report an unexpected browser behavior or regression
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Micro version or commit, OS and webview version
+    validations:
+      required: true
+  - type: dropdown
+    id: layout
+    attributes:
+      label: Tab layout
+      options:
+        - Horizontal
+        - Vertical
+        - Auto-hide
+        - All or unknown
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include a minimal public example. Remove private URLs, cookies and personal information.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: input
+    id: regression
+    attributes:
+      label: Last working version, if known

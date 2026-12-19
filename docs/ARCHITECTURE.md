@@ -15,11 +15,12 @@ Examples:
 
 | Shell intent | Engine fact |
 | --- | --- |
-| navigate, new tab, activate, close, reload, back/forward | `tab-navigated`, `tab-title`, `tab-open-request` |
+| navigate, new tab, activate, close, reorder, reload, back/forward | `browser-state` snapshot |
+| page requests a new window | `tab-open-request` |
 | set theme | webview background color applied |
 | open settings | webviews hidden |
 
-The shell currently owns the visible tab list. The engine owns native webview lifecycle and active webview state. A future refactor can make the engine own the canonical tab store without changing shell components, because all shell/engine traffic already goes through `src/browser/`.
+The engine owns the canonical tab store: ids, order, active tab, titles, and URLs. React renders `browser-state` snapshots and sends intent commands through `src/browser/`; it does not generate tab ids or mutate tab records locally.
 
 ## Why this split
 
@@ -44,8 +45,9 @@ src-tauri/src/
     constants.rs         Chrome height and internal host
     layout.rs            Bounds calculation and webview sizing
     payloads.rs          Serde payload structs for events
-    state.rs             Active tab state
-    tabs.rs              Hide/show/close tab helpers
+    state.rs             Canonical browser state and snapshots
+    tabs.rs              Tab commands and active selection
+    url.rs               URL-to-title derivation
     webviews.rs          Create/navigate/activate/reload/history
 ```
 

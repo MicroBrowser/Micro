@@ -13,7 +13,7 @@ Rules:
 - Shell components never call `invoke`/`listen` directly.
 - Engine code never renders UI or reads shell state.
 - `src/shell/useBrowser.ts` translates shell intent into `src/browser` calls and engine facts into React state.
-- Keep the engine the source of truth for webview lifecycle; the shell currently owns the visible tab list until a later refactor makes tab state engine-owned.
+- The engine owns canonical tab state: ids, order, active tab, titles, and URLs. The shell renders `browser-state` snapshots and sends intent commands only.
 - Don't reintroduce legacy `mordo` naming. Product and internal host names use `micro` (`micro.internal` for shortcut navigation).
 
 ## Verification

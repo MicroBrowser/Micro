@@ -142,7 +142,9 @@ fn load_page_with_activation(
     let app_new_tab = app.clone();
     let token = uuid::Uuid::new_v4().to_string();
     #[cfg(windows)]
-    let transport = "window.chrome.webview.postMessage({micro:token,action})";
+    // The runtime's earlier WebMessageReceived listener reads strings. An object
+    // fails that conversion and can prevent delivery to subsequent listeners.
+    let transport = "window.chrome.webview.postMessage(JSON.stringify({micro:token,action}))";
     #[cfg(not(windows))]
     let transport =
         "window.location.href='https://micro.internal/'+token+'/'+encodeURIComponent(action)";
@@ -233,7 +235,9 @@ fn load_page_with_activation(
                 let handler = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
                     let Some(args) = args else { return Ok(()) };
                     let mut json = windows::core::PWSTR::null();
-                    args.WebMessageAsJson(&mut json)?;
+                    if args.TryGetWebMessageAsString(&mut json).is_err() {
+                        return Ok(());
+                    }
                     if let Ok(message) = serde_json::from_str::<Signal>(&take_pwstr(json)) {
                         if message.micro == token {
                             page_signal(&app_keys, id, &message.action);

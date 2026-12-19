@@ -84,7 +84,7 @@ export default function Settings({ request, profile, settings, onChange, onNavig
     return (
       <div ref={scroller} className="@container h-full min-w-0 overflow-auto rounded-xl bg-zinc-100 dark:bg-[#202124]">
         <div className="flex min-h-full flex-col @3xl:flex-row">
-          <nav aria-label="Settings categories" className="flex shrink-0 flex-wrap content-start gap-1 p-5 @3xl:sticky @3xl:top-0 @3xl:max-h-[85vh] @3xl:overflow-auto @3xl:w-56 @3xl:flex-col @3xl:flex-nowrap @3xl:self-start @3xl:pt-[52px]">
+          <nav aria-label="Settings categories" className="flex shrink-0 flex-wrap content-start gap-1 p-5 @3xl:sticky @3xl:top-0 @3xl:max-h-[calc(100vh-6rem)] @3xl:overflow-auto [scrollbar-width:thin] @3xl:w-56 @3xl:flex-col @3xl:flex-nowrap @3xl:self-start @3xl:pt-[clamp(18px,5vh,52px)]">
             <h1 className="mb-4 flex w-full items-center gap-3 px-2 text-lg font-semibold">
               <img src="/micro-logo.png" alt="" className="size-7 rounded-lg" />Settings
             </h1>

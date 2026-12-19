@@ -144,6 +144,18 @@ export default function Settings({ request, profile, settings, onChange, onNavig
                   </label>)}
               </>}
               {category === "Appearance" && <>
+                <fieldset className="mb-5"><legend className="mb-3 text-sm font-medium">Theme</legend>
+                  <div className="grid grid-cols-3 gap-3">
+                    {(["system","light","dark"] as const).map(mode=>
+                      <button key={mode} aria-pressed={settings.theme===mode} onClick={()=>update({theme:mode})}
+                        className="rounded-2xl border border-zinc-500/20 p-2 text-sm capitalize aria-pressed:ring-2 aria-pressed:ring-indigo-500">
+                        <span className="mb-2 flex h-16 gap-1 overflow-hidden rounded-xl p-2" style={{background:mode==="light"?"#e4e4e7":mode==="dark"?"#27272a":"linear-gradient(115deg,#e4e4e7 50%,#27272a 50%)"}}>
+                          <span className="mt-1 h-2 w-1/4 rounded bg-indigo-400"/>
+                          <span className="flex-1 rounded-md bg-white/40 p-2 shadow-sm"><span className="block h-1 w-2/3 rounded-full bg-zinc-500/50"/></span>
+                        </span>{mode}
+                      </button>)}
+                  </div>
+                </fieldset>
                 <label className={row}>Default page zoom
                   <select className={field} value={settings.zoom} onChange={event => update({zoom: Number(event.target.value)})}>
                     {[75,90,100,110,125,150,175,200].map(zoom => <option key={zoom} value={zoom}>{zoom}%</option>)}
@@ -154,16 +166,17 @@ export default function Settings({ request, profile, settings, onChange, onNavig
                     {["system-ui","Georgia","Verdana","Consolas"].map(font => <option key={font} value={font}>{font === "system-ui" ? "System" : font}</option>)}
                   </select>
                 </label>
-                <label className={row}>Theme
-                  <select className={field} value={settings.theme} onChange={(e) => update({theme: e.target.value as BrowserSettings["theme"]})}>
-                    <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
-                  </select>
-                </label>
+
               </>}
               {category === "New tab" && <>
-                <label className={row}>Clock
+                <h3 className="text-sm font-semibold">Content</h3>
+                {([["wordmark","Wordmark","Display the Micro name."],["greeting","Show greeting","Welcome you by time of day."],["showTime","Show the time","Display the clock and optional date."]] as const).map(([key,title,help])=>
+                  <label key={key} className={row}><span>{title}<small className="block opacity-65">{help}</small></span>
+                    <input type="checkbox" checked={settings[key]} onChange={e=>update({[key]:e.target.checked})}/></label>)}
+                {settings.showTime && <>
+                <label className={row}>Clock format
                   <select className={field} value={settings.clock} onChange={e => update({clock:e.target.value as BrowserSettings["clock"]})}>
-                    <option value="system">System</option><option value="12">12 hours</option><option value="24">24 hours</option><option value="off">Hidden</option>
+                    <option value="system">System</option><option value="12">12-hour</option><option value="24">24-hour</option>
                   </select>
                 </label>
                 <label className={row}>Clock style
@@ -172,6 +185,7 @@ export default function Settings({ request, profile, settings, onChange, onNavig
                   </select>
                 </label>
                 <label className={row}>Show date<input type="checkbox" checked={settings.showDate} onChange={e=>update({showDate:e.target.checked})}/></label>
+                </>}
                 <label className={row}>Show favorites on new tabs
                   <input type="checkbox" checked={settings.showFavorites} onChange={e => update({showFavorites: e.target.checked})} />
                 </label>
@@ -203,9 +217,7 @@ export default function Settings({ request, profile, settings, onChange, onNavig
                 <label className={row}>Show bookmarks bar
                   <input type="checkbox" checked={settings.bookmarkBar} onChange={e => update({bookmarkBar: e.target.checked})} />
                 </label>
-                <label className={row}>Show bookmarks in vertical sidebar
-                  <input type="checkbox" checked={settings.sidebarBookmarks} onChange={e => update({sidebarBookmarks: e.target.checked})} />
-                </label>
+
               </>}
               {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
               {category === "Privacy" && <>

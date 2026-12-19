@@ -303,25 +303,28 @@ pub fn show_split_menu(
         handles.push(bookmark.kind());
         builder = builder.item(&bookmark);
     }
-    let bar_app = app.clone();
-    let toggle = CheckMenuItemBuilder::with_id(
-        "bookmark-bar",
-        if vertical {
-            "Show sidebar bookmarks"
-        } else {
-            "Show bookmarks bar"
-        },
-    )
-    .checked(visible)
-    .handler(move |_, _| {
-        let _ = bar_app.emit("bookmark-bar", (vertical, !visible));
-    })
-    .build(app)
-    .map_err(|e| e.to_string())?;
-    let mut saved = SubmenuBuilder::new(app, "Bookmarks").item(&toggle);
-    handles.push(toggle.kind());
-    if !bookmarks.is_empty() {
-        saved = saved.separator();
+    let mut saved = SubmenuBuilder::new(app, "Bookmarks");
+    if !vertical {
+        let bar_app = app.clone();
+        let toggle = CheckMenuItemBuilder::with_id("bookmark-bar", "Show bookmarks bar")
+            .checked(visible)
+            .handler(move |_, _| {
+                let _ = bar_app.emit("bookmark-bar", (false, !visible));
+            })
+            .build(app)
+            .map_err(|e| e.to_string())?;
+        saved = saved.item(&toggle);
+        handles.push(toggle.kind());
+        if !bookmarks.is_empty() {
+            saved = saved.separator();
+        }
+    } else if bookmarks.is_empty() {
+        let empty = MenuItemBuilder::with_id("empty-bookmarks", "No bookmarks yet")
+            .enabled(false)
+            .build(app)
+            .map_err(|e| e.to_string())?;
+        saved = saved.item(&empty);
+        handles.push(empty.kind());
     }
     for (i, bookmark) in bookmarks.into_iter().enumerate() {
         let target = app.clone();

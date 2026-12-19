@@ -187,8 +187,8 @@ fn set_search_open(app: AppHandle, open: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn reload_page(app: AppHandle, id: u32) -> Result<(), String> {
-    engine::reload(&app, id)
+fn reload_page(app: AppHandle, id: u32, hard: bool) -> Result<(), String> {
+    engine::reload(&app, id, hard)
 }
 
 #[tauri::command]

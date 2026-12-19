@@ -49,7 +49,7 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
     let left = left as f64;
     let top = if top == 0 { CHROME_HEIGHT } else { top as f64 };
     // Translate the entire split together without changing either viewport.
-    let reserved = if caption && top == 40.0 { 6.0 } else { top };
+    let reserved = if caption && top >= 6.0 { 6.0 } else { top };
     let height = (size.height as f64 / scale - reserved - edge).max(1.0);
     Ok((left, top, (width - left - edge).max(1.0), height))
 }

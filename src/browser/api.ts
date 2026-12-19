@@ -21,6 +21,18 @@ export async function reorderTab(sourceId: number, targetId: number): Promise<Br
   return invoke("reorder_tab", { sourceId, targetId });
 }
 
+export async function splitTabs(firstId: number, secondId: number): Promise<BrowserState> {
+  return invoke("split_tabs", { firstId, secondId });
+}
+
+export async function splitNewTab(): Promise<BrowserState> {
+  return invoke("split_new_tab");
+}
+
+export async function unsplitTabs(): Promise<BrowserState> {
+  return invoke("unsplit_tabs");
+}
+
 export async function navigate(id: number, url: string, dark: boolean): Promise<BrowserState> {
   return invoke("navigate", { id, url, dark });
 }

@@ -9,6 +9,10 @@ type Props = {
   onClose: (id: number) => void;
   onAdd: () => void;
   onReorder: (sourceId: number, targetId: number) => void;
+  split: { firstId: number; secondId: number; ratio: number } | null;
+  onSplitWithTab: (id: number) => void;
+  onSplitWithNewTab: () => void;
+  onUnsplit: () => void;
 };
 
 function Favicon({ host }: { host: string }) {
@@ -30,7 +34,18 @@ function Favicon({ host }: { host: string }) {
   );
 }
 
-export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd, onReorder }: Props) {
+export default function Tabs({
+  tabs,
+  activeId,
+  onSelect,
+  onClose,
+  onAdd,
+  onReorder,
+  split,
+  onSplitWithTab,
+  onSplitWithNewTab,
+  onUnsplit,
+}: Props) {
   return (
     <div className="flex h-10 min-w-0 flex-1 items-center gap-1 bg-zinc-100 px-2 select-none dark:bg-[#1f1f22]">
       {tabs.map((tab) => {
@@ -93,6 +108,41 @@ export default function Tabs({ tabs, activeId, onSelect, onClose, onAdd, onReord
       >
         <PlusIcon className="size-4" />
       </button>
+      {split ? (
+        <button
+          type="button"
+          aria-label="Exit split view"
+          title="Exit split view"
+          onClick={onUnsplit}
+          className="h-8 shrink-0 rounded-md px-2 text-xs text-zinc-600 hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-[#38383c]"
+        >
+          Unsplit
+        </button>
+      ) : (
+        <select
+          aria-label="Split view"
+          title="Split view"
+          value=""
+          onChange={(event) => {
+            const value = event.target.value;
+            if (value === "new") onSplitWithNewTab();
+            else if (value) onSplitWithTab(Number(value));
+          }}
+          className="h-8 max-w-28 shrink-0 rounded-md border-0 bg-transparent px-1 text-xs text-zinc-600 outline-none hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-[#38383c]"
+        >
+          <option value="" disabled>
+            Split
+          </option>
+          <option value="new">New tab in split</option>
+          {tabs
+            .filter((tab) => tab.id !== activeId)
+            .map((tab) => (
+              <option key={tab.id} value={tab.id}>
+                With {tab.title}
+              </option>
+            ))}
+        </select>
+      )}
     </div>
   );
 }

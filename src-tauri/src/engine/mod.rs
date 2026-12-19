@@ -7,5 +7,7 @@ pub mod url;
 mod webviews;
 
 pub use state::{BrowserState, BrowserStore, snapshot};
-pub use tabs::{activate, active_id, close, create, navigate, open_url, reorder, restore};
+pub use tabs::{
+    activate, close, create, navigate, open_url, reorder, restore, split, split_new, unsplit,
+};
 pub use webviews::{hide_all, history, reload, set_background};

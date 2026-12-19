@@ -9,6 +9,9 @@ import {
   openUrl,
   reloadPage,
   reorderTab,
+  splitTabs,
+  splitNewTab,
+  unsplitTabs,
   setWebviewBackground,
   webviewHistory,
 } from "../browser/api";
@@ -20,6 +23,7 @@ import { loadSettings, saveSettings } from "./settings";
 const INITIAL_STATE: BrowserState = {
   tabs: [{ id: 1, title: "New Tab", url: "" }],
   activeId: 1,
+  split: null,
 };
 
 export function initialResolvedTheme(theme: BrowserSettings["theme"]): "light" | "dark" {
@@ -106,6 +110,18 @@ export function useBrowser() {
     },
     [applyState],
   );
+
+  const splitWithTab = useCallback((id: number) => {
+    splitTabs(activeId, id).then(applyState).catch(console.error);
+  }, [activeId, applyState]);
+
+  const splitWithNewTab = useCallback(() => {
+    splitNewTab().then(applyState).catch(console.error);
+  }, [applyState]);
+
+  const unsplit = useCallback(() => {
+    unsplitTabs().then(applyState).catch(console.error);
+  }, [applyState]);
 
   const closeTabAt = useCallback(
     (id: number) => {
@@ -227,6 +243,10 @@ export function useBrowser() {
     selectTab,
     closeTab: closeTabAt,
     reorderTabs,
+    split: browserState.split,
+    splitWithTab,
+    splitWithNewTab,
+    unsplit,
     navigate,
     goHistory,
     reload,

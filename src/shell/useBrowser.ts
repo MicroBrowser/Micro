@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,
   getBrowserState,
@@ -24,7 +24,7 @@ import type { BrowserSettings, BrowserState, Tab } from "../browser/types";
 import { loadSettings, saveSettings } from "./settings";
 
 const INITIAL_STATE: BrowserState = {
-  tabs: [{ id: 1, title: "New Tab", url: "" }],
+  spaces:[],groups:[], tabs: [{ id: 1,space:0,group:null, title: "New Tab", url: "" }],
   activeId: 1,
   sleeping: [],
   split: null,
@@ -87,7 +87,10 @@ export function useBrowser() {
     initialResolvedTheme(settings.theme),
   );
 
-  const tabs = browserState.tabs;
+  const [panel,setPanel] = useState<{kind:"spaces"|"move"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
+  const space = browserState.spaces.find(s=>s.id===browserState.tabs.find(t=>t.id===browserState.activeId)?.space);
+  const tabs = browserState.tabs.filter(t=>t.space===(space?.id ?? 0));
+  const groups = browserState.groups.filter(g=>tabs.some(t=>t.group===g.id));
   const activeId = browserState.activeId;
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
   const settingsOpen = active.url === "micro://settings";
@@ -123,13 +126,13 @@ export function useBrowser() {
   }, [sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
 
   useLayoutEffect(() => {
-    if (!searchOpen) return;
+    if (!searchOpen && !panel) return;
     let cancelled = false;
     setSearchOpen(true).then(() => {
-      if (!cancelled) addressRef.current?.focus();
+      if (!cancelled && !panel) addressRef.current?.focus();
     }).catch(console.error);
     return () => { cancelled = true; setSearchOpen(false).catch(console.error); };
-  }, [searchOpen]);
+  }, [searchOpen,panel]);
 
   const dark = resolvedTheme === "dark";
   const openLinksInNewTab = settings.openLinksInNewTab;
@@ -368,6 +371,7 @@ export function useBrowser() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.getModifierState("AltGraph")) return;
+      if (panel) return;
       if (searchOpen && event.key === "Escape") {
         event.preventDefault();
         dismissSearch();
@@ -384,13 +388,14 @@ export function useBrowser() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [settings.shortcuts, searchOpen, dismissSearch]);
+  }, [settings.shortcuts, searchOpen, dismissSearch,panel]);
 
   useEffect(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
     void listenBrowserEvents({
       onDownloads: setDownloadList,
+      onOrganizer: ([kind,ids])=>setPanel({kind,ids}),
       onBookmark: bookmarkTab,
       onBar: ([side,visible]) => setSettings(current => ({...current,[side ? "sidebarBookmarks":"bookmarkBar"]:visible})),
       onSavedPage: url => navigateEngine(latest.current.activeId,url,dark).then(applyState).catch(console.error),
@@ -418,6 +423,11 @@ export function useBrowser() {
     siteData, clearProfile,
     vertical,
     autoHide,
+    panel,setPanel,space,spaces:browserState.spaces,groups,
+    organize: async (action:import("../browser/types").Organization) => {
+      applyState(await organizeTabs(action));
+      setPanel(null);
+    },
     sidebar,
     caption,
     sidebarHidden,

@@ -6,6 +6,10 @@ import type { Shortcuts } from "./shortcuts";
 import { invoke } from "@tauri-apps/api/core";
 import type { BrowserState } from "./types";
 
+export function organizeTabs(action:import("./types").Organization) {
+  return invoke<BrowserState>("organize_tabs",{action});
+}
+
 export async function getBrowserState(): Promise<BrowserState> {
   return invoke("get_browser_state");
 }

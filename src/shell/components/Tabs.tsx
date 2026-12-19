@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { CloseIcon, PlusIcon, SettingsIcon } from "./Icons";
-import type { Tab } from "../../browser/types";
+import type { Collection, Tab } from "../../browser/types";
 
 type SplitView = {
   firstId: number;
@@ -11,6 +11,8 @@ type SplitView = {
 };
 
 type Props = {
+  groups:Collection[];
+  onGroup:(id:number,edit:boolean)=>void;
   vertical: boolean;
   sleeping: number[];
   siteIcons: boolean;
@@ -46,7 +48,7 @@ function Favicon({ host }: { host: string }) {
 }
 
 function Tabs({
-  vertical, hidden, sleeping, siteIcons, newTabKey,
+  groups,onGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs,
   activeId,
   onSelect,
@@ -203,16 +205,32 @@ function Tabs({
         className={vertical
           ? "flex shrink-0 flex-col gap-1 p-2 [scrollbar-width:none]"
           : "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"}>
-        {tabs.map(tab => {
-          if (!split || (tab.id !== split.firstId && tab.id !== split.secondId)) return renderTab(tab);
+        {tabs.map((tab,index) => {
+          const group=groups.find(g=>g.id===tab.group);
+          const head=group && tabs[index-1]?.group!==group.id;
+          const label=head && <button key={"group"+group.id} aria-expanded={!group.collapsed}
+            title={group.name+" · Right-click to edit or ungroup"}
+            className="flex h-7 max-w-44 shrink-0 items-center gap-2 rounded-lg px-2 text-xs font-semibold hover:brightness-95"
+            style={{backgroundColor:group.color+"27"}}
+            onClick={()=>onGroup(group.id,false)}
+            onContextMenu={e=>{e.stopPropagation();e.preventDefault();onGroup(group.id,true);}}>
+            <span className="size-2.5 shrink-0 rounded" style={{backgroundColor:group.color}}/>
+            <span className="truncate">{group.name}</span>
+            <span className="opacity-60">{tabs.filter(t=>t.group===group.id).length}</span>
+            <span aria-hidden>{group.collapsed?"›":"⌄"}</span>
+          </button>;
+          if(group?.collapsed)return label;
+          const member=(child:React.ReactNode)=>group ? [label,<div key={tab.id}
+            style={{borderColor:group.color}} className={vertical?"min-w-0 border-l-2 pl-1":"shrink-0 border-b-2"}>{child}</div>] : child;
+          if (!split || (tab.id !== split.firstId && tab.id !== split.secondId)) return member(renderTab(tab));
           if (tab !== tabs.find(t => t.id === split.firstId || t.id === split.secondId)) return null;
           const stacked = split.orientation === "stacked";
-          return <div key="split" role="group" aria-label={stacked ? "Stacked split" : "Side by side split"}
+          return member(<div key="split" role="group" aria-label={stacked ? "Stacked split" : "Side by side split"}
             className={"split-pair flex shrink-0 gap-0.5 rounded-xl bg-black/[.07] p-0.5 ring-1 ring-inset ring-black/10 dark:bg-white/10 dark:ring-white/15 " +
               (vertical && stacked ? "flex-col" : vertical ? "w-full" : "w-96 max-w-[48vw]")}>
             {renderTab(tabs.find(t => t.id === split.firstId)!, stacked ? "Top" : "Left")}
             {renderTab(tabs.find(t => t.id === split.secondId)!, stacked ? "Bottom" : "Right")}
-          </div>;
+          </div>);
         })}
       </div>
         <button

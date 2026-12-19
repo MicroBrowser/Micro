@@ -119,6 +119,12 @@ pub fn set_split_orientation(
 #[derive(Default)]
 pub struct TabMenu(std::sync::Mutex<Vec<tauri::menu::MenuItemKind<tauri::Wry>>>);
 
+#[derive(serde::Deserialize)]
+pub struct Bookmark {
+    title: String,
+    url: String,
+}
+
 pub fn show_split_menu(
     app: &AppHandle,
     x: f64,
@@ -127,6 +133,8 @@ pub fn show_split_menu(
     target_id: u32,
     vertical: bool,
     bookmarked: bool,
+    visible: bool,
+    bookmarks: Vec<Bookmark>,
 ) -> Result<(), String> {
     use tauri::menu::IsMenuItem;
     let menu_state = app.state::<TabMenu>();
@@ -259,6 +267,44 @@ pub fn show_split_menu(
         handles.push(bookmark.kind());
         builder = builder.item(&bookmark);
     }
+    let bar_app = app.clone();
+    let toggle = CheckMenuItemBuilder::with_id(
+        "bookmark-bar",
+        if vertical {
+            "Show sidebar bookmarks"
+        } else {
+            "Show bookmarks bar"
+        },
+    )
+    .checked(visible)
+    .handler(move |_, _| {
+        let _ = bar_app.emit("bookmark-bar", (vertical, !visible));
+    })
+    .build(app)
+    .map_err(|e| e.to_string())?;
+    let mut saved = SubmenuBuilder::new(app, "Bookmarks").item(&toggle);
+    handles.push(toggle.kind());
+    if !bookmarks.is_empty() {
+        saved = saved.separator();
+    }
+    for (i, bookmark) in bookmarks.into_iter().enumerate() {
+        let target = app.clone();
+        let label = bookmark
+            .title
+            .chars()
+            .take(60)
+            .collect::<String>()
+            .replace('&', "&&");
+        let item = MenuItemBuilder::with_id(format!("saved-{i}"), label)
+            .handler(move |_, _| {
+                let _ = target.emit("saved-page", &bookmark.url);
+            })
+            .build(app)
+            .map_err(|e| e.to_string())?;
+        saved = saved.item(&item);
+        handles.push(item.kind());
+    }
+    builder = builder.item(&saved.build().map_err(|e| e.to_string())?);
     handles.push(layout.kind());
     drop(handles);
     let menu = builder.item(&layout).build().map_err(|e| e.to_string())?;

@@ -15,12 +15,12 @@ type Props = {
 
 const descriptions = {
   General: "Startup and address bar behavior.",
-  Search: "Default search engine and search shortcuts.",
-  "New tab": "Time, date, wallpaper and favorites.",
   Appearance: "Browser font, theme and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
-  Performance: "Keep the browser responsive with automatic tab sleep and site exceptions.",
+  "New tab": "Time, date, wallpaper and favorites.",
+  Search: "Default search engine and search shortcuts.",
   Privacy: "Clear browsing data, manage site data, cookies, history, cache and pop-ups.",
+  Performance: "Keep the browser responsive with automatic tab sleep and site exceptions.",
   Downloads: "Choose a download folder and find saved files.",
   Bookmarks: "Search and manage saved pages.",
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
@@ -82,7 +82,7 @@ export default function Settings({ request, profile, settings, onChange, onNavig
     });
 
     return (
-      <div ref={scroller} className="@container h-full overflow-auto bg-zinc-100 dark:bg-[#202124]">
+      <div ref={scroller} className="@container h-full min-w-0 overflow-auto rounded-xl bg-zinc-100 dark:bg-[#202124]">
         <div className="flex min-h-full flex-col @3xl:flex-row">
           <nav aria-label="Settings categories" className="flex shrink-0 flex-wrap content-start gap-1 p-5 @3xl:sticky @3xl:top-0 @3xl:max-h-[85vh] @3xl:overflow-auto @3xl:w-56 @3xl:flex-col @3xl:flex-nowrap @3xl:self-start @3xl:pt-[52px]">
             <h1 className="mb-4 flex w-full items-center gap-3 px-2 text-lg font-semibold">
@@ -99,15 +99,15 @@ export default function Settings({ request, profile, settings, onChange, onNavig
                     setError("");
                     scroller.current?.scrollTo(0, 0);
                   }}
-                  className="rounded-lg px-3 py-2 text-left text-sm hover:bg-black/5 aria-[current=page]:bg-indigo-500/10 aria-[current=page]:text-indigo-700 dark:hover:bg-white/5 dark:aria-[current=page]:text-indigo-300">
+                  className="shrink-0 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-black/5 aria-[current=page]:bg-white aria-[current=page]:font-medium aria-[current=page]:shadow-sm dark:hover:bg-white/5 dark:aria-[current=page]:bg-white/10">
                   {name}
                 </button>
             ))}
           </nav>
-          <div className="min-w-0 flex-1 bg-zinc-50 dark:bg-[#17181b] @container">
-            <section className="mx-auto max-w-[850px] px-[clamp(22px,5cqi,60px)] pb-16 pt-[52px]">
+          <div className="m-1.5 min-w-0 flex-1 rounded-2xl bg-zinc-50 ring-1 ring-black/5 dark:ring-white/5 dark:bg-[#17181b] @container">
+            <section className="mx-auto [&>label]:px-3 [&>label]:rounded-xl [&>label]:border-transparent [&>label]:hover:bg-black/[.035] dark:[&>label]:hover:bg-white/[.045] max-w-[850px] px-[clamp(22px,5cqi,60px)] pb-16 pt-[52px]">
               <h2 className="text-[27px] font-semibold tracking-tight">{category}</h2>
-              <p className="mb-[34px] mt-2 text-sm text-zinc-600 dark:text-zinc-400">{descriptions[category]}</p>
+              <p className="mb-6 mt-2 text-sm text-zinc-600 dark:text-zinc-400">{descriptions[category]}</p>
               <div className="rounded-2xl border border-black/5 bg-white px-5 py-1 shadow-sm dark:border-white/5 dark:bg-white/[.04]">
               {category === "General" && <>
                 <label className={row}>On startup
@@ -201,7 +201,10 @@ export default function Settings({ request, profile, settings, onChange, onNavig
                     onChange={e => update({sidebarWidth: Number(e.target.value)})} />{settings.sidebarWidth} px</span>
                 </label>}
                 <label className={row}>Show bookmarks bar
-                  <input type="checkbox" checked={settings.showBookmarks} onChange={e => update({showBookmarks: e.target.checked})} />
+                  <input type="checkbox" checked={settings.bookmarkBar} onChange={e => update({bookmarkBar: e.target.checked})} />
+                </label>
+                <label className={row}>Show bookmarks in vertical sidebar
+                  <input type="checkbox" checked={settings.sidebarBookmarks} onChange={e => update({sidebarBookmarks: e.target.checked})} />
                 </label>
               </>}
               {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}

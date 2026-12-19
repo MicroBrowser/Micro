@@ -31,7 +31,8 @@ export function loadSettings(): BrowserSettings {
       searchAliases: { ...DEFAULT_SETTINGS.searchAliases, ...parsed.searchAliases },
       shortcuts: loadShortcuts(parsed.shortcuts),
       zoom: [75, 90, 100, 110, 125, 150, 175, 200].includes(parsed.zoom) ? parsed.zoom : 100,
-      showBookmarks: parsed.showBookmarks !== false,
+      bookmarkBar: parsed.bookmarkBar === true,
+      sidebarBookmarks: parsed.sidebarBookmarks === true,
       siteIcons: parsed.siteIcons !== false,
       showFavorites: parsed.showFavorites !== false,
       sidebarWidth: Number.isInteger(parsed.sidebarWidth)

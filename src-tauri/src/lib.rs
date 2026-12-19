@@ -64,6 +64,11 @@ fn set_insets(
 }
 
 #[tauri::command]
+fn organize_tabs(app: AppHandle, action: engine::Organization) -> Result<BrowserState, String> {
+    engine::organize(&app, action)
+}
+
+#[tauri::command]
 fn get_browser_state(app: AppHandle) -> Result<BrowserState, String> {
     engine::snapshot(&app)
 }
@@ -261,6 +266,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            organize_tabs,
             get_browser_state,
             set_insets,
             configure_pages,

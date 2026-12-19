@@ -3,6 +3,7 @@ import { useState, type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
 import SidebarGrip from "./components/SidebarGrip";
+import Organizer from "./components/Organizer";
 import Tabs from "./components/Tabs";
 import Screen from "./components/Screen";
 import Settings from "./components/Settings";
@@ -24,7 +25,7 @@ export default function App() {
   const { active, settings } = browser;
 
   const tabList = (
-    <Tabs sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
+    <Tabs groups={browser.groups} onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
           tabs={browser.tabs}
           activeId={browser.activeId}
           onSelect={browser.selectTab}
@@ -47,6 +48,15 @@ export default function App() {
     event.preventDefault();
     browser.openSplitMenu(event.clientX, event.clientY, [active.id]);
   }
+  const spaces = <button title="Manage spaces" aria-label={"Spaces, "+browser.space?.name}
+    onClick={()=>browser.setPanel({kind:"spaces",ids:[]})}
+    className={"flex h-8 shrink-0 items-center gap-2 rounded-lg px-2 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 "+(vertical?"mx-2":"max-w-32")}>
+    <svg className="size-4 shrink-0" viewBox="0 0 18 18" fill="none" stroke={browser.space?.color} strokeWidth="1.7">
+      <rect x="2" y="2" width="6" height="6" rx="2"/><rect x="11" y="2" width="5" height="6" rx="2"/>
+      <rect x="2" y="11" width="6" height="5" rx="2"/><path d="M11 13.5h5m-2.5-2.5v5"/>
+    </svg>
+    <span className="truncate">{browser.space?.name}</span><span className="ml-auto opacity-60">⌄</span>
+  </button>;
   const navigation = (
     <>
       <button title="Back" aria-label="Back" className={button} disabled={!page} onClick={() => browser.goHistory(-1)}><ArrowLeftIcon className="size-4" /></button>
@@ -156,7 +166,7 @@ export default function App() {
             <span className="truncate">{display(active.url) || "Search or enter URL"}</span>
           </button>
           {settings.sidebarBookmarks && bookmarks.length > 0 && <div className="mx-2 flex max-h-24 flex-wrap overflow-y-auto border-b border-black/10 pb-2 dark:border-white/10">{bookmarks}</div>}
-          {tabList}
+          {spaces}{tabList}
           <div className="mx-2 flex shrink-0 items-center gap-1 border-t border-black/10 py-2 dark:border-white/10">
             <span className="mr-auto pl-1 text-xs text-zinc-500">{browser.tabs.length} {browser.tabs.length === 1 ? "tab" : "tabs"}</span>
             {tools}
@@ -172,7 +182,7 @@ export default function App() {
           onBlur={(event) => { if (!event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
           style={{ height: vertical ? browser.headerHeight : 40, marginRight: vertical ? -6 : 0 }}
           className="group relative z-20 flex shrink-0 items-center bg-transparent pl-2">
-          {!vertical ? tabList : browser.findOpen ? findBar : null}
+          {!vertical ? <>{spaces}{tabList}</> : browser.findOpen ? findBar : null}
           <div className="h-full min-w-8 flex-1" data-tauri-drag-region />
         <div style={{ visibility: vertical && !caption.shown ? "hidden" : "visible", opacity: caption.shown ? 1 : 0, position: vertical ? "absolute" : "relative", top: 0, right: 0 }}
           className="flex h-10 shrink-0 overflow-hidden rounded-bl-lg bg-transparent transition-opacity motion-reduce:transition-none" data-tauri-drag-region>
@@ -226,6 +236,7 @@ export default function App() {
             </div>;
           })}
         </main>
+        {browser.panel && <Organizer browser={browser} panel={browser.panel} />}
         {browser.searchOpen && (
           <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-5 backdrop-blur-sm"
             onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}

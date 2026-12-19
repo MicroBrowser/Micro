@@ -278,8 +278,12 @@ mod tests {
 
     fn sample() -> BrowserState {
         BrowserState {
+            groups: vec![],
+            spaces: vec![],
             tabs: (1..=5)
                 .map(|id| TabState {
+                    space: 0,
+                    group: None,
                     id,
                     title: String::new(),
                     url: format!("https://{id}.example.org/"),

@@ -1,4 +1,9 @@
-﻿import { invoke } from "@tauri-apps/api/core";
+import { Menu } from "@tauri-apps/api/menu";
+import { LogicalPosition } from "@tauri-apps/api/dpi";
+import { Image as MenuImage } from "@tauri-apps/api/image";
+import { SEARCH_LABELS, type SearchEngine } from "./types";
+import type { Shortcuts } from "./shortcuts";
+import { invoke } from "@tauri-apps/api/core";
 import type { BrowserState } from "./types";
 
 export async function getBrowserState(): Promise<BrowserState> {
@@ -77,4 +82,31 @@ export async function findInPage(id: number, query: string, backwards = false): 
 
 export async function webviewHistory(id: number, delta: -1 | 1): Promise<void> {
   await invoke("webview_history", { id, delta });
+}
+
+export function configurePages(shortcuts: Shortcuts, zoom: number) {
+  const bindings = Object.fromEntries(Object.entries(shortcuts).map(([id, key]) => [key, id]));
+  return invoke("configure_pages", { bindings, zoom });
+}
+
+// Native menus stay above child webviews even when both split panes are visible.
+export async function chooseEngine(x: number, y: number, select: (engine: SearchEngine) => void) {
+  const items = await Promise.all((Object.keys(SEARCH_LABELS) as SearchEngine[]).map(async id => {
+    const image = new Image();
+    image.src = "/" + id + ".png";
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 16;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(image, 0, 0, 16, 16);
+    const icon = await MenuImage.new(new Uint8Array(ctx.getImageData(0, 0, 16, 16).data), 16, 16);
+    return { text: SEARCH_LABELS[id], icon, action: () => select(id) };
+  }));
+  try {
+    const menu = await Menu.new({ items: items.map(item => ({ ...item })) });
+    try { await menu.popup(new LogicalPosition(x, y)); }
+    finally { await menu.close(); }
+  } finally {
+    await Promise.all(items.map(item => item.icon.close()));
+  }
 }

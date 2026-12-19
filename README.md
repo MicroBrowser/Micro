@@ -61,7 +61,7 @@ src-tauri/
   src/engine/             Browser core
 public/
   micro-logo.png          App logo and favicon
-  new-tab-background.png  Bundled wallpaper
+  lake.jpg                Bundled wallpaper
 benchmark/                Local browser performance comparison
 ```
 
@@ -80,3 +80,5 @@ See the [benchmark instructions](benchmark/README.md) and [latest results](bench
 ## Project
 
 Micro is maintained by [MicroBrowser](https://github.com/MicroBrowser). Contributions and focused bug reports are welcome.
+
+The default new-tab [landscape](https://images.unsplash.com/photo-1470770841072-f978cf4d019e) is bundled under the [Unsplash License](https://unsplash.com/license).

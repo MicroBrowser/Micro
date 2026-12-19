@@ -1,4 +1,5 @@
-﻿import type { MouseEvent } from "react";
+﻿import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
+import type { MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
 import SidebarGrip from "./components/SidebarGrip";
@@ -18,20 +19,12 @@ import {
 } from "./components/Icons";
 import { useBrowser } from "./useBrowser";
 
-const SEARCH_LABEL: Record<string, string> = {
-  duckduckgo: "DuckDuckGo",
-  google: "Google",
-  bing: "Bing",
-  brave: "Brave",
-  startpage: "Startpage",
-};
-
 export default function App() {
   const browser = useBrowser();
   const { active, settings } = browser;
 
   const tabList = (
-    <Tabs vertical={browser.vertical} hidden={browser.sidebarHidden}
+    <Tabs siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
           tabs={browser.tabs}
           activeId={browser.activeId}
           onSelect={browser.selectTab}
@@ -64,9 +57,19 @@ export default function App() {
       </button>
     </>
   );
+  const picker = (
+    <button type="button" aria-haspopup="menu" aria-label={"Search engine: " + SEARCH_LABEL[settings.searchEngine]}
+      title={"Change search engine (" + SEARCH_LABEL[settings.searchEngine] + ")"}
+      className="flex shrink-0 items-center gap-1 rounded-md p-1 hover:bg-black/10 dark:hover:bg-white/10"
+      onClick={event => browser.openEngineMenu(event.currentTarget)}>
+      <img alt="" className="size-4" src={"/" + settings.searchEngine + ".png"} />
+      <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
+    </button>
+  );
   const address = (
     <form onSubmit={(event) => { event.preventDefault(); browser.navigate(browser.address); }}
       className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-transparent bg-black/5 px-2.5 focus-within:border-indigo-400 focus-within:bg-white dark:bg-white/10 dark:focus-within:bg-zinc-900">
+      {picker}
       {active.url.startsWith("https://") ? <LockIcon className="size-3.5 shrink-0 opacity-60" /> : <GlobeIcon className="size-4 shrink-0 opacity-60" />}
       <input ref={browser.addressRef} value={browser.address} title={active.url}
         onChange={(event) => browser.setAddress(event.target.value)}
@@ -82,7 +85,7 @@ export default function App() {
         className={button} disabled={!page} aria-pressed={browser.isBookmarked} onClick={browser.toggleBookmark}>
         <BookmarkIcon className={browser.isBookmarked ? "size-4 text-amber-500" : "size-4"} />
       </button>
-      <button title="Find in page (Ctrl+F)" aria-label="Find in page" className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
+      <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label="Find in page" className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
       <button title="Settings" aria-label="Settings" className={button} onClick={browser.openSettings}><SettingsIcon className="size-4" /></button>
     </>
   );
@@ -91,7 +94,7 @@ export default function App() {
       className="max-w-36 shrink-0 truncate rounded-md px-2 py-1 text-xs hover:bg-black/5 dark:hover:bg-white/10">{item.title}</button>
   ));
   const findBar = (
-          <div className="flex min-w-0 flex-1 items-center gap-2 px-2">
+          <div className={"flex min-w-0 flex-1 items-center gap-2 px-2" + (vertical ? " pr-36" : "")}>
             <SearchIcon className="size-4 shrink-0 text-zinc-500" />
             <input
               ref={browser.findRef}
@@ -112,7 +115,9 @@ export default function App() {
   );
 
   return (
-    <div className="flex h-screen overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-[#202124] dark:text-zinc-100">
+    <div onContextMenu={event => {
+      if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
+    }} className="flex h-screen overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-[#202124] dark:text-zinc-100">
       {vertical && (
         <aside aria-label="Tabs" onContextMenu={contextMenu} style={{ width: browser.sidebarWidth }}
           onPointerEnter={autoHide ? sidebar.onPointerEnter : undefined}
@@ -142,7 +147,7 @@ export default function App() {
             <SearchIcon className="size-4 shrink-0 opacity-60" />
             <span className="truncate">{active.url || "Search or enter URL"}</span>
           </button>
-          {bookmarks.length > 0 && <div className="mx-2 flex max-h-24 flex-wrap overflow-y-auto border-b border-black/10 pb-2 dark:border-white/10">{bookmarks}</div>}
+          {settings.showBookmarks && bookmarks.length > 0 && <div className="mx-2 flex max-h-24 flex-wrap overflow-y-auto border-b border-black/10 pb-2 dark:border-white/10">{bookmarks}</div>}
           {tabList}
           <div className="mx-2 flex shrink-0 items-center gap-1 border-t border-black/10 py-2 dark:border-white/10">
             <span className="mr-auto pl-1 text-xs text-zinc-500">{browser.tabs.length} {browser.tabs.length === 1 ? "tab" : "tabs"}</span>
@@ -191,17 +196,32 @@ export default function App() {
           <div className="flex h-10 shrink-0 items-center gap-1 px-2" onContextMenu={contextMenu}>
             {browser.findOpen ? findBar : <>{navigation}{address}{tools}</>}
           </div>
-          <div className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>
+          {settings.showBookmarks && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
         </>}
-        <main className="min-h-0 flex-1 overflow-hidden rounded-[9px] bg-white dark:bg-[#151517]">
+        <main className="grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-[9px] bg-white dark:bg-[#151517]"
+          style={{
+            marginBottom: browser.slidePage ? 6 - browser.headerHeight : 0,
+            ...(browser.split && {
+              [browser.split.orientation === "stacked" ? "gridTemplateRows" : "gridTemplateColumns"]:
+                browser.split.ratio + "fr " + (1 - browser.split.ratio) + "fr",
+            }),
+          }}>
           {settingsOpen && <Settings settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
-          {!active.url && <Screen inputRef={browser.homeRef} key={active.id} wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
-            wallpaperImage={settings.wallpaperImage} bookmarks={browser.bookmarks} onNavigate={browser.navigate} />}
+          {!settingsOpen && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
+            const tab = browser.tabs.find(item => item.id === id);
+            return <div key={id} className="min-h-0 min-w-0 overflow-hidden rounded-[9px]"
+              onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
+              {tab && !tab.url && <Screen siteIcons={settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
+                wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
+                wallpaperImage={settings.wallpaperImage} showFavorites={settings.showFavorites} bookmarks={browser.bookmarks}
+                onNavigate={raw => browser.navigate(raw, id)} />}
+            </div>;
+          })}
         </main>
         {browser.searchOpen && (
           <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-5 backdrop-blur-sm"
             onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}
-            onKeyDown={(event) => { if (event.key === "Tab") browser.dismissSearch(); }}>
+            onKeyDown={(event) => { if (event.key === "Tab" && !event.ctrlKey) browser.dismissSearch(); }}>
             <div role="dialog" aria-modal="true" aria-label="Search or enter URL"
               className="w-full max-w-xl rounded-2xl border border-black/10 bg-white p-3 shadow-2xl dark:border-white/10 dark:bg-zinc-800 [&_form]:h-12 [&_input]:text-base">
               {address}

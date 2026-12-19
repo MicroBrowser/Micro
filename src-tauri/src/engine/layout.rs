@@ -20,7 +20,7 @@ pub fn set_insets(
         if *value == next {
             return Ok(());
         }
-        let resized = (value.0, value.1) != (next.0, next.1);
+        let resized = (value.0, value.1, value.3) != (next.0, next.1, next.3);
         *value = next;
         resized
     };
@@ -40,7 +40,7 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
     let size = window.inner_size().map_err(|e| e.to_string())?;
     let width = size.width as f64 / scale;
-    let (left, top, _, _) = *window
+    let (left, top, _, caption) = *window
         .state::<Insets>()
         .0
         .lock()
@@ -48,7 +48,9 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
     let edge = if left > 0 { 6.0 } else { 0.0 };
     let left = left as f64;
     let top = if top == 0 { CHROME_HEIGHT } else { top as f64 };
-    let height = (size.height as f64 / scale - top - edge).max(1.0);
+    // Translate the entire split together without changing either viewport.
+    let reserved = if caption && top == 40.0 { 6.0 } else { top };
+    let height = (size.height as f64 / scale - reserved - edge).max(1.0);
     Ok((left, top, (width - left - edge).max(1.0), height))
 }
 
@@ -138,7 +140,7 @@ fn clip_pages(_: &Window, _: &BrowserState) -> Result<(), String> {
 
 #[cfg(windows)]
 fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
-    let (left, top, overlay, controls) = *window
+    let (left, _, overlay, caption) = *window
         .state::<Insets>()
         .0
         .lock()
@@ -182,14 +184,14 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
                     MapWindowPoints(Some(parent), Some(host), &mut origin);
                     let POINT { x, y } = origin[0];
                     let px = |v: u32| (v as f64 * scale).round() as i32;
-                    let page = CreateRoundRectRgn(
-                        0,
-                        0,
-                        bounds.right + 1,
-                        bounds.bottom + 1,
-                        px(18),
-                        px(18),
-                    );
+                    // Keep the bottom frame exposed when the caption translates a pane.
+                    let bottom = if caption {
+                        bounds.bottom.min(frame.bottom + y - px(6))
+                    } else {
+                        bounds.bottom
+                    };
+                    let page =
+                        CreateRoundRectRgn(0, 0, bounds.right + 1, bottom + 1, px(18), px(18));
                     if page.is_invalid() {
                         return;
                     }
@@ -203,9 +205,6 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
                     };
                     if overlay > 6 {
                         exclude(0, px(6), px(overlay), frame.bottom - px(6), px(22));
-                    }
-                    if controls && top < 40 {
-                        exclude(frame.right - px(138), 0, frame.right, px(40), px(16));
                     }
                     if SetWindowRgn(host, Some(page), true) == 0 {
                         let _ = DeleteObject(page.into());

@@ -9,6 +9,15 @@ use tauri::{
 use engine::BrowserState;
 
 #[tauri::command]
+fn configure_pages(
+    app: AppHandle,
+    bindings: std::collections::HashMap<String, String>,
+    zoom: u32,
+) -> Result<(), String> {
+    engine::configure_pages(&app, bindings, zoom)
+}
+
+#[tauri::command]
 fn set_insets(
     window: tauri::Window,
     left: u32,
@@ -153,6 +162,7 @@ fn io_error(error: impl std::fmt::Display) -> io::Error {
 pub fn run() {
     let benchmark_url = benchmark_url_from_args();
     tauri::Builder::default()
+        .manage(engine::PagePreferences::default())
         .manage(engine::TabMenu::default())
         .manage(engine::layout::Insets::default())
         .plugin(tauri_plugin_opener::init())
@@ -203,6 +213,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_browser_state,
             set_insets,
+            configure_pages,
             create_tab,
             close_tab,
             activate_tab,

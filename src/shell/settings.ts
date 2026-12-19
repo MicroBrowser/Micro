@@ -1,4 +1,5 @@
-﻿import type { BrowserSettings, SearchEngine, Theme } from "../browser/types";
+import { loadShortcuts } from "../browser/shortcuts";
+import type { BrowserSettings, SearchEngine, Theme } from "../browser/types";
 import { DEFAULT_SETTINGS, SEARCH_URLS } from "../browser/types";
 
 export { DEFAULT_SETTINGS, SEARCH_URLS };
@@ -16,6 +17,11 @@ export function loadSettings(): BrowserSettings {
     return {
       tabLayout: parsed.tabLayout === "horizontal" || parsed.tabLayout === "compact"
         ? parsed.tabLayout : DEFAULT_SETTINGS.tabLayout,
+      shortcuts: loadShortcuts(parsed.shortcuts),
+      zoom: [75, 90, 100, 110, 125, 150, 175, 200].includes(parsed.zoom) ? parsed.zoom : 100,
+      showBookmarks: parsed.showBookmarks !== false,
+      siteIcons: parsed.siteIcons !== false,
+      showFavorites: parsed.showFavorites !== false,
       sidebarWidth: Number.isInteger(parsed.sidebarWidth)
         ? Math.min(360, Math.max(176, parsed.sidebarWidth)) : DEFAULT_SETTINGS.sidebarWidth,
       searchEngine:
@@ -31,7 +37,7 @@ export function loadSettings(): BrowserSettings {
         typeof parsed.openLinksInNewTab === "boolean"
           ? parsed.openLinksInNewTab
           : DEFAULT_SETTINGS.openLinksInNewTab,
-      wallpaperMode: parsed.wallpaperMode === "image" ? "image" : "color",
+      wallpaperMode: parsed.wallpaperMode === "color" || parsed.wallpaperMode === "image" ? parsed.wallpaperMode : "landscape",
       wallpaperColor: /^#[0-9a-f]{6}$/i.test(parsed.wallpaperColor)
         ? parsed.wallpaperColor
         : DEFAULT_SETTINGS.wallpaperColor,

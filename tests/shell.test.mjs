@@ -9,6 +9,7 @@ const vite=await createServer({configFile:false,server:{middlewareMode:true,hmr:
 after(()=>vite.close());
 const {default:SiteControls}=await vite.ssrLoadModule("/src/shell/components/SiteControls.tsx");
 const {default:SpaceBar}=await vite.ssrLoadModule("/src/shell/components/SpaceBar.tsx");
+const {default:BookmarkButton}=await vite.ssrLoadModule("/src/shell/components/BookmarkButton.tsx");
 const {DEFAULT_SETTINGS}=await vite.ssrLoadModule("/src/browser/types.ts");
 const {default:Screen}=await vite.ssrLoadModule("/src/shell/components/Screen.tsx");
 const {default:Settings}=await vite.ssrLoadModule("/src/shell/components/Settings.tsx");
@@ -79,4 +80,15 @@ test("vertical space menu identifies the active space and exposes new tab and ne
   assert.match(html,/aria-checked="true" aria-label="Research, 0 tabs"/);
   assert.match(html,/New space/);
   assert.match(html,/Edit Research/);
+});
+
+test("a saved page offers removal and appears in the vertical bookmark list",()=>{
+  const active={url:"https://example.org/",title:"Example"};
+  const browser={active,vertical:true,bookmarks:[active],isBookmarked:true,settings:{...DEFAULT_SETTINGS,sidebarWidth:224},
+    suggestions:{},panel:{kind:"bookmarks"}};
+  const html=renderToStaticMarkup(createElement(BookmarkButton,{browser}));
+  assert.match(html,/aria-label="Remove bookmark" aria-pressed="true"/);
+  assert.match(html,/>Saved</);
+  assert.match(html,/aria-current="page"/);
+  assert.match(html,/Example/);
 });

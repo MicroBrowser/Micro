@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
-import { CloseIcon, PlusIcon, SettingsIcon } from "./Icons";
+import { BookmarkIcon,CloseIcon, PlusIcon, SettingsIcon } from "./Icons";
 import type { Collection, Tab } from "../../browser/types";
 
 type SplitView = {
@@ -11,6 +11,7 @@ type SplitView = {
 };
 
 type Props = {
+  bookmarks: {url:string}[];
   groups:Collection[];
   onGroup:(id:number,edit:boolean)=>void;
   vertical: boolean;
@@ -48,7 +49,7 @@ export function Favicon({ host }: { host: string }) {
 }
 
 function Tabs({
-  groups,onGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
+  bookmarks,groups,onGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs,
   activeId,
   onSelect,
@@ -119,8 +120,10 @@ function Tabs({
     onOpenSplitMenu(event.clientX, event.clientY, menuSelectedIds, tabId);
   }
 
+  const savedUrls = new Set(bookmarks.map(b=>b.url));
   function renderTab(tab: Tab, position?: string) {
           const active = tab.id === activeId;
+          const saved = savedUrls.has(tab.url);
           const selected = selectedIds.includes(tab.id);
           const asleep = sleeping.includes(tab.id);
           const inSplit = position !== undefined;
@@ -131,7 +134,7 @@ function Tabs({
               role="tab"
               data-pane={position}
               aria-selected={active}
-              aria-label={`${tab.title}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
+              aria-label={`${tab.title}${saved ? ", bookmarked" : ""}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
               title={(asleep ? "Sleeping - " : "") + tab.title + (position ? " - " + position : "")}
               tabIndex={0}
               draggable
@@ -182,6 +185,9 @@ function Tabs({
                 <img src="/micro-logo.png" alt="" className="size-4 shrink-0 rounded-md object-contain" />
               )}
               <span className={asleep ? "truncate italic opacity-60" : "truncate"}>{tab.title}</span>
+              {saved && <span title="Bookmarked" className="shrink-0 text-amber-600 dark:text-amber-400">
+                <BookmarkIcon className="size-3.5 fill-current"/>
+              </span>}
               {asleep && <span aria-label="Sleeping" className="text-xs opacity-60">Zz</span>}
 
               <button

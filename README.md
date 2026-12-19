@@ -1,5 +1,6 @@
 <div align="center">
-  <img src="public/micro-logo.png" alt="Micro logo" width="84" />
+  <img src="public/micro-logo.png" alt="MicroBrowser logo" width="112" />
+  <br />
   <h1>Micro</h1>
   <p><strong>A minimal desktop browser for Windows.</strong></p>
   <p>Fast, familiar browsing in a compact native app.</p>
@@ -12,7 +13,7 @@
 
 ## Overview
 
-Micro is a lightweight desktop browser built around practical browser chrome and native webviews. It keeps the everyday essentials close: tabs, address and search, navigation history, and a customizable new tab screen.
+Micro is a lightweight Windows desktop browser built around practical browser chrome and native webviews. It keeps everyday essentials close: tabs, address and search, navigation history, and a customizable new-tab screen.
 
 ## Features
 
@@ -25,12 +26,6 @@ Micro is a lightweight desktop browser built around practical browser chrome and
 - Set Light, Dark, or System appearance
 - Customize the new-tab background with a solid color or a local image
 - Use custom window controls for minimize, maximize, and close
-
-## Preview
-
-The bundled wallpaper used by the new-tab screen:
-
-![Micro bundled new-tab wallpaper](public/new-tab-background.png)
 
 ## Get Started
 
@@ -63,28 +58,19 @@ pnpm build
 
 ```text
 src/
-  main.tsx                React entry point
-  shell/                  Browser chrome (UI only)
-    App.tsx               Toolbar and page surface composition
-    useBrowser.ts         Shell-side browser state and engine events
-    settings.ts           Preference persistence
-    components/           Tabs, toolbar icons, new-tab screen, settings panel
-  browser/                Typed engine client (only layer using Tauri commands/events)
-    api.ts                Tauri command wrappers
-    events.ts             Tauri event listeners
-    types.ts              Shared tab/settings/event types
-    url.ts                URL resolution helpers
+  main.tsx
+  shell/                  Browser chrome and shell-side state
+  browser/                Typed Tauri engine client
 src-tauri/
-  src/lib.rs              Tauri app wiring and command registrations
-  src/engine/             Browser core (webviews, tabs, layout, shortcuts)
-  tauri.conf.json         Desktop app configuration
+  src/lib.rs              App wiring and command registrations
+  src/engine/             Browser core
 public/
   micro-logo.png          App logo and favicon
   new-tab-background.png  Bundled wallpaper
 benchmark/                Local browser performance comparison
 ```
 
-Micro is a shell + browser core built on the system webview: the React shell renders browser chrome, and the Rust core owns native webviews and tab lifecycle. Only `src/browser/` calls Tauri commands or listens for engine events. See [architecture](docs/ARCHITECTURE.md) for the full boundary and design rationale.
+Micro uses a React shell and a Rust core to manage native webviews and tab lifecycle. See [architecture](docs/ARCHITECTURE.md) for details.
 
 ## Benchmark
 

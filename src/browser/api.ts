@@ -59,6 +59,10 @@ export async function hideWebviews(): Promise<void> {
   await invoke("hide_webviews");
 }
 
+export async function setSidebarWidth(width: number): Promise<void> {
+  await invoke("set_sidebar_width", { width });
+}
+
 export async function reloadPage(id: number): Promise<void> {
   await invoke("reload_page", { id });
 }

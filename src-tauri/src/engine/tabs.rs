@@ -200,7 +200,6 @@ pub fn show_split_menu(
 }
 
 pub fn activate(app: &AppHandle, id: u32) -> Result<BrowserState, String> {
-    state::activate_tab(app, id)?;
     webviews::activate(app, id)?;
     finish(app)
 }

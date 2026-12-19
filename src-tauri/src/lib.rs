@@ -9,6 +9,11 @@ use tauri::{
 use engine::BrowserState;
 
 #[tauri::command]
+fn set_sidebar_width(window: tauri::Window, width: u32) -> Result<(), String> {
+    engine::layout::set_sidebar_width(&window, width)
+}
+
+#[tauri::command]
 fn get_browser_state(app: AppHandle) -> Result<BrowserState, String> {
     engine::snapshot(&app)
 }
@@ -125,6 +130,7 @@ fn io_error(error: impl std::fmt::Display) -> io::Error {
 pub fn run() {
     let benchmark_url = benchmark_url_from_args();
     tauri::Builder::default()
+        .manage(engine::layout::SidebarWidth::default())
         .plugin(tauri_plugin_opener::init())
         .setup(move |app| {
             let app_data_dir = app.path().app_data_dir().map_err(io_error)?;
@@ -172,6 +178,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_browser_state,
+            set_sidebar_width,
             create_tab,
             close_tab,
             activate_tab,

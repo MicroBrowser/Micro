@@ -1,5 +1,6 @@
 ﻿import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
+import SidebarGrip from "./components/SidebarGrip";
 import Tabs from "./components/Tabs";
 import Screen from "./components/Screen";
 import Settings from "./components/Settings";
@@ -28,13 +29,8 @@ export default function App() {
   const browser = useBrowser();
   const { active, settings } = browser;
 
-  return (
-    <div className="flex h-screen flex-col overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-[#1f1f22] dark:text-zinc-100">
-      <div
-        className="flex h-10 shrink-0 items-center bg-zinc-100 dark:bg-[#202124]"
-        data-tauri-drag-region
-      >
-        <Tabs
+  const tabList = (
+    <Tabs vertical={browser.vertical} compact={browser.compact}
           tabs={browser.tabs}
           activeId={browser.activeId}
           onSelect={browser.selectTab}
@@ -43,7 +39,54 @@ export default function App() {
           onReorder={browser.reorderTabs}
           split={browser.split}
           onOpenSplitMenu={browser.openSplitMenu}
-        />
+    />
+  );
+  const changeLayout = (tabLayout: typeof settings.tabLayout) =>
+    browser.setSettings({ ...settings, tabLayout });
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-[#1f1f22] dark:text-zinc-100">
+      {browser.vertical && (
+        <aside aria-label="Tabs" style={{ width: browser.sidebarWidth }}
+          className="relative flex shrink-0 flex-col border-r border-zinc-200 dark:border-white/10">
+          <div data-tauri-drag-region className="flex h-12 shrink-0 items-center gap-2 px-2">
+            {!browser.compact && <>
+              <img src="/micro-logo.png" className="ml-1 size-5 rounded-md" alt="" />
+              <strong data-tauri-drag-region className="flex-1 text-sm font-semibold">Micro</strong>
+            </>}
+            <button type="button" disabled={browser.narrow}
+              title={browser.narrow ? "Widen window to expand tabs" : browser.compact ? "Expand tabs" : "Collapse tabs"}
+              aria-label={browser.compact ? "Expand tabs" : "Collapse tabs"}
+              onClick={() => changeLayout(browser.compact ? "expanded" : "compact")}
+              className="grid size-9 place-items-center rounded-lg hover:bg-zinc-200 dark:hover:bg-white/10">
+              {browser.narrow ? <img src="/micro-logo.png" alt="" className="size-5 rounded-md" /> :
+                browser.compact ? <ArrowRightIcon className="size-4" /> : <ArrowLeftIcon className="size-4" />}
+            </button>
+          </div>
+          {tabList}
+          <div className="mx-2 flex h-11 shrink-0 items-center justify-center gap-2 border-t border-zinc-200 text-xs text-zinc-500 dark:border-white/10 dark:text-zinc-400">
+            <span title="Open tabs">{browser.tabs.length}</span>
+            {!browser.compact && <span>{browser.tabs.length === 1 ? "open tab" : "open tabs"}</span>}
+          </div>
+          {!browser.compact && <SidebarGrip width={settings.sidebarWidth}
+            onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
+        </aside>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-[#1f1f22] dark:text-zinc-100">
+      <div
+        className="flex h-10 shrink-0 items-center bg-zinc-100 dark:bg-[#202124]"
+        data-tauri-drag-region
+      >
+        <button type="button" title={browser.vertical ? "Use horizontal tabs" : "Use vertical tabs"}
+          aria-label="Vertical tabs" aria-pressed={browser.vertical}
+          onClick={() => changeLayout(browser.vertical ? "horizontal" : "expanded")}
+          className="mx-1 grid size-8 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-white/10">
+          <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <rect x="1" y="2" width="18" height="16" rx="3" /><path d="M7 2v16" />
+          </svg>
+        </button>
+        {browser.vertical ? <span data-tauri-drag-region className="min-w-0 truncate text-xs text-zinc-500 dark:text-zinc-400">{active.title}</span> : tabList}
+        <div data-tauri-drag-region className="h-full min-w-6 flex-1" />
         <div className="flex h-10 shrink-0" data-tauri-drag-region>
           <button
             aria-label="Minimize"
@@ -186,6 +229,7 @@ export default function App() {
         </div>
       </main>
 
+      </div>
       <Settings
         open={browser.settingsOpen}
         settings={settings}

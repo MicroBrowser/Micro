@@ -1,6 +1,17 @@
 use tauri::{LogicalPosition, LogicalSize, Manager, Window, window::Color};
 
 use super::{BrowserState, constants::CHROME_HEIGHT, state::SplitOrientation};
+use std::sync::atomic::{AtomicU32, Ordering};
+
+#[derive(Default)]
+pub struct SidebarWidth(AtomicU32);
+
+pub fn set_sidebar_width(window: &Window, width: u32) -> Result<(), String> {
+    let inset = window.state::<SidebarWidth>();
+    inset.0.store(width.min(360), Ordering::Relaxed);
+    let state = super::snapshot(window.app_handle())?;
+    apply_browser_bounds(window, &state)
+}
 
 pub fn tab_label(id: u32) -> String {
     format!("tab-{id}")
@@ -11,7 +22,8 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
     let size = window.inner_size().map_err(|e| e.to_string())?;
     let width = size.width as f64 / scale;
     let height = (size.height as f64 / scale - CHROME_HEIGHT).max(0.0);
-    Ok((0.0, CHROME_HEIGHT, width, height))
+    let left = window.state::<SidebarWidth>().0.load(Ordering::Relaxed) as f64;
+    Ok((left, CHROME_HEIGHT, (width - left).max(1.0), height))
 }
 
 pub fn apply_bounds(window: &Window, id: u32) -> Result<(), String> {

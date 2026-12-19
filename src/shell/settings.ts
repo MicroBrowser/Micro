@@ -14,6 +14,10 @@ export function loadSettings(): BrowserSettings {
     if (!parsed || typeof parsed !== "object") return DEFAULT_SETTINGS;
     const themes: Theme[] = ["light", "dark", "system"];
     return {
+      tabLayout: parsed.tabLayout === "horizontal" || parsed.tabLayout === "compact"
+        ? parsed.tabLayout : DEFAULT_SETTINGS.tabLayout,
+      sidebarWidth: Number.isInteger(parsed.sidebarWidth)
+        ? Math.min(360, Math.max(176, parsed.sidebarWidth)) : DEFAULT_SETTINGS.sidebarWidth,
       searchEngine:
         parsed.searchEngine in SEARCH_URLS
           ? (parsed.searchEngine as SearchEngine)

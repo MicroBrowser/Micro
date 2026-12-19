@@ -20,6 +20,8 @@ export type Theme = "light" | "dark" | "system";
 export type WallpaperMode = "color" | "image";
 
 export type BrowserSettings = {
+  tabLayout: "horizontal" | "expanded" | "compact";
+  sidebarWidth: number;
   searchEngine: SearchEngine;
   theme: Theme;
   focusAddressOnNewTab: boolean;
@@ -33,6 +35,8 @@ export type BrowserSettings = {
 export type Bookmark = { title: string; url: string };
 
 export const DEFAULT_SETTINGS: BrowserSettings = {
+  tabLayout: "expanded",
+  sidebarWidth: 224,
   searchEngine: "duckduckgo",
   theme: "system",
   focusAddressOnNewTab: true,

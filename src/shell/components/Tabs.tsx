@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { CloseIcon, PlusIcon } from "./Icons";
 import type { Tab } from "../../browser/types";
@@ -11,6 +11,8 @@ type SplitView = {
 };
 
 type Props = {
+  vertical: boolean;
+  compact: boolean;
   tabs: Tab[];
   activeId: number;
   onSelect: (id: number) => void;
@@ -40,7 +42,8 @@ function Favicon({ host }: { host: string }) {
   );
 }
 
-export default function Tabs({
+function Tabs({
+  vertical, compact,
   tabs,
   activeId,
   onSelect,
@@ -64,7 +67,7 @@ export default function Tabs({
 
   useEffect(() => {
     tabElements.current.get(activeId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [activeId]);
+  }, [activeId, vertical, compact]);
 
   function selectTab(tabId: number, event: MouseEvent<HTMLDivElement>) {
     const multiSelect = event.ctrlKey || event.metaKey;
@@ -80,6 +83,7 @@ export default function Tabs({
         anchorId.current = tabId;
       }
     } else if (multiSelect) {
+      const removing = selectedIds.includes(tabId) && selectedIds.length > 1;
       setSelectedIds((current) =>
         current.includes(tabId)
           ? current.length === 1
@@ -87,6 +91,10 @@ export default function Tabs({
             : current.filter((id) => id !== tabId)
           : [...current, tabId],
       );
+      if (removing) {
+        if (activeId === tabId) onSelect(selectedIds.find((id) => id !== tabId)!);
+        return;
+      }
       anchorId.current = tabId;
     } else {
       setSelectedIds([tabId]);
@@ -106,8 +114,11 @@ export default function Tabs({
   }
 
   return (
-    <>
-      <div className="flex h-10 min-w-0 flex-1 items-center gap-1 bg-zinc-100 px-2 select-none dark:bg-[#1f1f22]">
+    <div className={vertical ? "flex min-h-0 flex-1 flex-col-reverse gap-2" : "flex h-10 min-w-0 items-center gap-1"}>
+      <div role="tablist" aria-orientation={vertical ? "vertical" : "horizontal"}
+        className={vertical
+          ? "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2 [scrollbar-width:none]"
+          : "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"}>
         {tabs.map((tab) => {
           const active = tab.id === activeId;
           const selected = selectedIds.includes(tab.id);
@@ -119,7 +130,7 @@ export default function Tabs({
               role="tab"
               aria-selected={active}
               aria-label={`${tab.title}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
-              title="Click to focus · Ctrl-click or Shift-click to select tabs · Right-click to arrange split view"
+              title={tab.title + (inSplit ? " · Split view" : "")}
               tabIndex={0}
               draggable
               onDragStart={(event) => {
@@ -152,19 +163,19 @@ export default function Tabs({
                   onSelect(tab.id);
                 }
               }}
-              className={`group flex h-8 w-60 min-w-[7rem] max-w-60 shrink-0 cursor-pointer items-center gap-2 rounded-[9px] border px-3 text-[13px] transition-colors duration-150 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-500 ${
+              className={`group relative flex ${vertical ? compact ? "h-9 w-full justify-center" : "h-9 w-full gap-2.5 px-2.5" : "h-8 w-60 min-w-[7rem] gap-2 px-3"} shrink-0 cursor-pointer items-center rounded-[9px] border text-[13px] transition-colors duration-150 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-500 ${
                 active
-                  ? "border-zinc-300 bg-white text-zinc-900 dark:border-[#414145] dark:bg-[#3b3b3f] dark:text-white"
+                  ? "border-zinc-300 bg-white shadow-sm text-zinc-900 dark:border-[#414145] dark:bg-[#3b3b3f] dark:text-white"
                   : "border-transparent bg-transparent text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-[#303034] dark:hover:text-zinc-100"
-              } ${selected ? "ring-1 ring-indigo-500 ring-offset-1 ring-offset-zinc-100 dark:ring-offset-[#1f1f22]" : ""}`}
+              } ${selected && selectedIds.length > 1 ? "ring-1 ring-indigo-500 ring-offset-1 ring-offset-zinc-100 dark:ring-offset-[#1f1f22]" : ""}`}
             >
               {host ? (
                 <Favicon host={host} />
               ) : (
                 <img src="/micro-logo.png" alt="" className="size-4 shrink-0 rounded-md object-contain" />
               )}
-              <span className="truncate">{tab.title}</span>
-              {inSplit && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-indigo-500" />}
+              {!compact && <span className="truncate">{tab.title}</span>}
+              {inSplit && <span aria-hidden="true" className={compact ? "absolute bottom-1 left-1 size-1.5 rounded-full bg-indigo-500" : "size-1.5 shrink-0 rounded-full bg-indigo-500"} />}
               <button
                 type="button"
                 aria-label={`Close ${tab.title}`}
@@ -172,23 +183,26 @@ export default function Tabs({
                   event.stopPropagation();
                   onClose(tab.id);
                 }}
-                className="ml-auto grid size-6 shrink-0 place-items-center rounded-full text-zinc-500 opacity-100 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:text-zinc-300 dark:hover:bg-[#55555a] dark:hover:text-white"
+                className={`${compact ? "absolute -right-1 -top-1 size-4 bg-zinc-200 dark:bg-zinc-700 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" : "ml-auto size-6"} grid shrink-0 place-items-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:text-zinc-300 dark:hover:bg-[#55555a] dark:hover:text-white`}
               >
                 <CloseIcon className="size-3.5" />
               </button>
             </div>
           );
         })}
+      </div>
         <button
           type="button"
           aria-label="New tab"
           onClick={onAdd}
-          className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:text-zinc-300 dark:hover:bg-[#38383c] dark:hover:text-white"
+          className={`${vertical ? "mx-2 flex h-9 items-center gap-2 rounded-lg border border-zinc-300 text-[13px] dark:border-white/10 " + (compact ? "justify-center" : "px-3") : "grid size-8 place-items-center rounded-full"} shrink-0 text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:text-zinc-300 dark:hover:bg-[#38383c] dark:hover:text-white`}
         >
           <PlusIcon className="size-4" />
+          {vertical && !compact && <>New tab<kbd className="ml-auto text-[11px] opacity-70">Ctrl+T</kbd></>}
         </button>
       </div>
 
-    </>
   );
 }
+
+export default memo(Tabs);

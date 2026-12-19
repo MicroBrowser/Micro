@@ -276,6 +276,18 @@ export default function Settings({ open, settings, onChange, onClose }: Props) {
                         </div>
                         {settings.wallpaperMode === "color" ? <label className="flex items-center gap-3 text-xs text-zinc-500">Background color<input aria-label="New-tab background color" type="color" value={settings.wallpaperColor} onChange={(event) => onChange({ ...settings, wallpaperColor: event.target.value })} className="size-9 cursor-pointer rounded border-0 bg-transparent" /></label> : <div className="space-y-2"><label className="inline-flex cursor-pointer rounded-md border border-zinc-200 px-3 py-2 text-xs text-zinc-700 hover:bg-zinc-100 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/5">Choose image<input type="file" accept="image/*" className="sr-only" onChange={(event) => void selectWallpaper(event.target.files?.[0])} /></label>{settings.wallpaperImage && <img src={settings.wallpaperImage} alt="Wallpaper preview" className="h-28 w-full rounded-md border border-zinc-200 object-cover dark:border-white/10" />}{wallpaperError && <p role="alert" className="text-xs text-red-500">{wallpaperError}</p>}</div>}
                     </section>}
+                    {category === "Tabs" && (
+                      <label className="flex items-center justify-between text-sm">
+                        Tab layout
+                        <select className="rounded-md border border-zinc-300 bg-transparent px-2 py-1 dark:border-white/20 dark:bg-zinc-800"
+                          value={settings.tabLayout}
+                          onChange={(event) => onChange({ ...settings, tabLayout: event.target.value as BrowserSettings["tabLayout"] })}>
+                          <option value="expanded">Vertical</option>
+                          <option value="compact">Icons only</option>
+                          <option value="horizontal">Horizontal</option>
+                        </select>
+                      </label>
+                    )}
                     {category === "Tabs" && <section className="flex items-center justify-between gap-5 border-t border-zinc-200 pt-5 dark:border-white/10"><div><p className="text-[13px] font-medium">Open links in new tab</p><p className="mt-1 text-xs text-zinc-500">Open links requested by websites in a separate tab.</p></div><Toggle checked={settings.openLinksInNewTab} onChange={(openLinksInNewTab) => onChange({ ...settings, openLinksInNewTab })} /></section>}
                     {category === "Bookmarks" && <section className="space-y-2 border-t border-zinc-200 pt-5 dark:border-white/10">
                         {settings.bookmarks.length === 0 ? <p className="text-sm text-zinc-500">Bookmarks you add from the address bar will appear here.</p> : settings.bookmarks.map((bookmark) => <div key={bookmark.url} className="flex items-center justify-between gap-4 rounded-lg px-3 py-2 hover:bg-zinc-50 dark:hover:bg-white/5"><div className="min-w-0"><p className="truncate text-sm font-medium">{bookmark.title}</p><p className="truncate text-xs text-zinc-500">{bookmark.url}</p></div><button type="button" aria-label={`Remove ${bookmark.title}`} onClick={() => onChange({ ...settings, bookmarks: settings.bookmarks.filter((item) => item.url !== bookmark.url) })} className="rounded-md px-2 py-1 text-xs text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-700">Remove</button></div>)}

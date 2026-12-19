@@ -11,6 +11,7 @@ import {
   reorderTab,
   showSplitMenu,
   setWebviewBackground,
+  setSidebarWidth,
   webviewHistory,
   stopPage,
   findInPage,
@@ -36,9 +37,23 @@ export function initialResolvedTheme(theme: BrowserSettings["theme"]): "light" |
 export function useBrowser() {
   const addressRef = useRef<HTMLInputElement>(null);
   const [browserState, setBrowserState] = useState<BrowserState>(INITIAL_STATE);
-  const [hasLoadedBrowserState, setHasLoadedBrowserState] = useState(false);
+  const latest = useRef(browserState);
+  useLayoutEffect(() => { latest.current = browserState; }, [browserState]);
   const [address, setAddress] = useState("");
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
+  const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 720px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 720px)");
+    const update = () => setNarrow(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const vertical = settings.tabLayout !== "horizontal";
+  const compact = vertical && (narrow || settings.tabLayout === "compact");
+  const sidebarWidth = !vertical ? 0 : compact ? 52 : settings.sidebarWidth;
+  useLayoutEffect(() => {
+    setSidebarWidth(sidebarWidth).catch(console.error);
+  }, [sidebarWidth]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loadingTabs, setLoadingTabs] = useState<Record<number, boolean>>({});
   const [findOpen, setFindOpen] = useState(false);
@@ -61,7 +76,6 @@ export function useBrowser() {
     getBrowserState()
       .then((state) => {
         applyState(state);
-        setHasLoadedBrowserState(true);
       })
       .catch(console.error);
   }, [applyState]);
@@ -182,7 +196,10 @@ export function useBrowser() {
     navigateEngine(activeId, url, dark).then(applyState).catch(console.error);
   }, [activeId, applyState, dark]);
 
-  useEffect(() => setFindQuery(""), [activeId]);
+  useEffect(() => {
+    setFindOpen(false);
+    setFindQuery("");
+  }, [activeId]);
 
   useEffect(() => setAddress(active.url), [activeId, active.url]);
 
@@ -193,13 +210,12 @@ export function useBrowser() {
   }, [activeId, active.url, focusSearch, focusOnNewTab, settingsOpen]);
 
   useEffect(() => {
-    if (!hasLoadedBrowserState) return;
-    if (settingsOpen) {
-      hideWebviews().catch(console.error);
-    } else {
-      activateTab(activeId).then(applyState).catch(console.error);
-    }
-  }, [activeId, applyState, browserState.split, hasLoadedBrowserState, settingsOpen]);
+    if (!settingsOpen) return;
+    hideWebviews().catch(console.error);
+    return () => {
+      activateTab(latest.current.activeId).then(applyState).catch(console.error);
+    };
+  }, [applyState, settingsOpen]);
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -261,6 +277,7 @@ export function useBrowser() {
       onShortcutFind: openFind,
       onShortcutReload: (id) => reloadPage(id).catch(console.error),
       onShortcutCycleTab: (backwards) => {
+        const { tabs, activeId } = latest.current;
         const index = tabs.findIndex((tab) => tab.id === activeId);
         const direction = backwards ? -1 : 1;
         const next = tabs[(index + direction + tabs.length) % tabs.length];
@@ -275,9 +292,13 @@ export function useBrowser() {
       disposed = true;
       unlisten?.();
     };
-  }, [activeId, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab, tabs]);
+  }, [addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
 
   return {
+    vertical,
+    compact,
+    narrow,
+    sidebarWidth,
     tabs,
     active,
     activeId,

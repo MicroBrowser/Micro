@@ -63,20 +63,28 @@ pnpm build
 
 ```text
 src/
-  App.tsx                 Browser shell, tab state, navigation, and preferences
-  components/
-    Tabs.tsx              Horizontal tabs and tab interactions
-    Screen.tsx            New-tab wallpaper
-    Settings.tsx          Settings panel
-    Icons.tsx             Shared interface icons
+  main.tsx                React entry point
+  shell/                  Browser chrome (UI only)
+    App.tsx               Toolbar and page surface composition
+    useBrowser.ts         Shell-side browser state and engine events
+    settings.ts           Preference persistence
+    components/           Tabs, toolbar icons, new-tab screen, settings panel
+  browser/                Typed engine client (only layer using Tauri commands/events)
+    api.ts                Tauri command wrappers
+    events.ts             Tauri event listeners
+    types.ts              Shared tab/settings/event types
+    url.ts                URL resolution helpers
 src-tauri/
-  src/lib.rs              Native webview and browser commands
+  src/lib.rs              Tauri app wiring and command registrations
+  src/engine/             Browser core (webviews, tabs, layout, shortcuts)
   tauri.conf.json         Desktop app configuration
 public/
   micro-logo.png          App logo and favicon
   new-tab-background.png  Bundled wallpaper
 benchmark/                Local browser performance comparison
 ```
+
+Micro is a shell + browser core built on the system webview: the React shell renders browser chrome, and the Rust core owns native webviews and tab lifecycle. Only `src/browser/` calls Tauri commands or listens for engine events. See [architecture](docs/ARCHITECTURE.md) for the full boundary and design rationale.
 
 ## Benchmark
 

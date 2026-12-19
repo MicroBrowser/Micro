@@ -121,3 +121,6 @@ export const clearProfile = (options: DataChoice & {site?: string}) => invoke<vo
 export type Downloads = {separate: boolean; entries: {path: string;status:string}[]};
 export const downloads = (action: "list"|"folder"|"show"|"clear"|"separate"|"default",index?:number) =>
   invoke<Downloads>("downloads",{action,index});
+
+export const checkInactiveTabs = (policy: import("./types").BrowserSettings["sleep"]) =>
+  invoke<void>("check_inactive_tabs", {policy});

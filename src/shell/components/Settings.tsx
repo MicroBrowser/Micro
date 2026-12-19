@@ -2,6 +2,7 @@ import { actions, actionNames, defaults, chord, loadShortcuts, type Action } fro
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, SEARCH_LABELS, type BrowserSettings, type SearchEngine } from "../../browser/types";
 
+import PerformanceSettings from "./Performance";
 import Privacy, { type Profile } from "./Privacy";
 
 type Props = {
@@ -18,6 +19,7 @@ const descriptions = {
   "New tab": "Time, date, wallpaper and favorites.",
   Appearance: "Browser font, theme and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
+  Performance: "Keep the browser responsive with automatic tab sleep and site exceptions.",
   Privacy: "Clear browsing data, manage site data, cookies, history, cache and pop-ups.",
   Downloads: "Choose a download folder and find saved files.",
   Bookmarks: "Search and manage saved pages.",
@@ -202,6 +204,7 @@ export default function Settings({ request, profile, settings, onChange, onNavig
                   <input type="checkbox" checked={settings.showBookmarks} onChange={e => update({showBookmarks: e.target.checked})} />
                 </label>
               </>}
+              {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
               {category === "Privacy" && <>
                 <Privacy profile={profile} />
                 <label className={row}>Fetch site icons from Google

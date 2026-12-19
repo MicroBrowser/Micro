@@ -8,6 +8,7 @@ export type Tab = {
 export type BrowserState = {
   tabs: Tab[];
   activeId: number;
+  sleeping: number[];
   split: {
     firstId: number;
     secondId: number;
@@ -30,6 +31,12 @@ export type BrowserSettings = {
   showDate: boolean;
   clockStyle: "classic" | "modern";
   startup: "restore" | "new";
+  sleep: {
+    enabled: boolean;
+    minutes: number;
+    preference: "speed" | "balanced" | "memory";
+    exceptions: string[];
+  };
   searchAliases: Record<SearchEngine, string>;
   showBookmarks: boolean;
   siteIcons: boolean;
@@ -56,6 +63,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   clockStyle: "modern",
   showDate: true,
   startup: "restore",
+  sleep: { enabled:true, minutes:30, preference:"balanced", exceptions:[] },
   searchAliases: { google: "g", bing: "b", duckduckgo: "d", brave: "br", startpage: "sp" },
   showBookmarks: true,
   siteIcons: true,

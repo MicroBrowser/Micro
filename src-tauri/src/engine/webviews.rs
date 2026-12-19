@@ -114,6 +114,7 @@ fn load_page_with_activation(
     let script = KEY_SCRIPT.replace("/__TOKEN__/", &key_path);
     let storage_path = format!("{key_path}storage");
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(parsed))
+        .initialization_script(super::sleep::TRACK_INPUT)
         .initialization_script(&script)
         .initialization_script(&format!(r#"
           window.addEventListener('load', async () => {{
@@ -228,6 +229,13 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
         || vec![state.active_id],
         |split| vec![split.first_id, split.second_id],
     );
+    let wake = super::sleep::observe(app, &state, &visible)?;
+    for tab in wake {
+        if let Err(error) = restore_page(app, tab.id, tab.url, false) {
+            super::sleep::mark(app, tab.id);
+            return Err(error);
+        }
+    }
     for (label, view) in app.webviews() {
         if let Some(id) = label
             .strip_prefix("tab-")

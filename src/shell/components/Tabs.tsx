@@ -12,6 +12,7 @@ type SplitView = {
 
 type Props = {
   vertical: boolean;
+  sleeping: number[];
   siteIcons: boolean;
   hidden: boolean;
   newTabKey: string;
@@ -45,7 +46,7 @@ function Favicon({ host }: { host: string }) {
 }
 
 function Tabs({
-  vertical, hidden, siteIcons, newTabKey,
+  vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs,
   activeId,
   onSelect,
@@ -119,6 +120,7 @@ function Tabs({
   function renderTab(tab: Tab, position?: string) {
           const active = tab.id === activeId;
           const selected = selectedIds.includes(tab.id);
+          const asleep = sleeping.includes(tab.id);
           const inSplit = position !== undefined;
           const host = tab.url && tab.url !== "micro://settings" ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
           return (
@@ -128,7 +130,7 @@ function Tabs({
               data-pane={position}
               aria-selected={active}
               aria-label={`${tab.title}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
-              title={tab.title + (position ? " - " + position : "")}
+              title={(asleep ? "Sleeping - " : "") + tab.title + (position ? " - " + position : "")}
               tabIndex={0}
               draggable
               onDragStart={(event) => {
@@ -177,7 +179,8 @@ function Tabs({
               ) : (
                 <img src="/micro-logo.png" alt="" className="size-4 shrink-0 rounded-md object-contain" />
               )}
-              <span className="truncate">{tab.title}</span>
+              <span className={asleep ? "truncate italic opacity-60" : "truncate"}>{tab.title}</span>
+              {asleep && <span aria-label="Sleeping" className="text-xs opacity-60">Zz</span>}
 
               <button
                 type="button"

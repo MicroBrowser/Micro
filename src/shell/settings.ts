@@ -17,6 +17,12 @@ export function loadSettings(): BrowserSettings {
     return {
       tabLayout: parsed.tabLayout === "horizontal" || parsed.tabLayout === "compact"
         ? parsed.tabLayout : DEFAULT_SETTINGS.tabLayout,
+      sleep: {
+        enabled: parsed.sleep?.enabled !== false,
+        minutes: [1,5,15,30,60,120].includes(parsed.sleep?.minutes) ? parsed.sleep.minutes : 30,
+        preference: ["speed","memory"].includes(parsed.sleep?.preference) ? parsed.sleep.preference : "balanced",
+        exceptions: Array.isArray(parsed.sleep?.exceptions) ? parsed.sleep.exceptions.filter((s:unknown) => typeof s==="string") : [],
+      },
       startup: parsed.startup === "new" ? "new" : "restore",
       font: ["Georgia","Verdana","Consolas"].includes(parsed.font) ? parsed.font : "system-ui",
       clock: ["12","24","off"].includes(parsed.clock) ? parsed.clock : "system",

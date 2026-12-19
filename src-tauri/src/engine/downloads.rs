@@ -167,3 +167,9 @@ pub fn manage(app: &AppHandle, action: String, index: Option<usize>) -> Result<D
     save(app, &data)?;
     Ok(data.clone())
 }
+
+pub fn busy(app: &AppHandle) -> bool {
+    app.state::<Store>().0.lock().map_or(true, |d| {
+        d.entries.iter().any(|e| e.status == "Downloading")
+    })
+}

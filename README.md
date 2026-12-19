@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://raw.githubusercontent.com/MicroBrowser/.github/main/assets/micro-logo.png" alt="MicroBrowser organization logo" width="88" />
+  <img src="https://raw.githubusercontent.com/MicroBrowser/website/main/public/micro-logo-transparent.png" alt="MicroBrowser organization logo" width="88" />
   <h1>Micro</h1>
   <p><strong>A minimal desktop browser for Windows.</strong></p>
   <p>Fast, familiar browsing in a compact native app.</p>

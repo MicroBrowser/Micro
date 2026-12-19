@@ -28,7 +28,7 @@ type Props = {
   onOpenSplitMenu: (x: number, y: number, selectedIds: number[], targetId: number) => void;
 };
 
-function Favicon({ host }: { host: string }) {
+export function Favicon({ host }: { host: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) {
     return (
@@ -233,15 +233,10 @@ function Tabs({
           </div>);
         })}
       </div>
-        <button
-          type="button"
-          aria-label="New tab" title={"New tab (" + newTabKey + ")"}
-          onClick={onAdd}
-          className={`${vertical ? "mx-2 flex h-9 items-center gap-2 rounded-lg border border-zinc-300 text-[13px] dark:border-white/10 px-3" : "grid size-8 place-items-center rounded-full"} shrink-0 text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:text-zinc-300 dark:hover:bg-[#38383c] dark:hover:text-white`}
-        >
-          <PlusIcon className="size-4" />
-          {vertical && <>New tab<kbd className="ml-auto text-[11px] opacity-70">{newTabKey}</kbd></>}
-        </button>
+        {!vertical && <button type="button" aria-label="New tab" title={"New tab ("+newTabKey+")"} onClick={onAdd}
+          className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-white/10">
+          <PlusIcon className="size-4"/>
+        </button>}
       </div>
 
   );

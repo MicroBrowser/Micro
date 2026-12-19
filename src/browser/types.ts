@@ -1,9 +1,10 @@
 import { defaults, type Shortcuts } from "./shortcuts";
-export type Collection = {id:number;name:string;color:string;collapsed:boolean};
+export type Collection = {id:number;icon?:string|null;name:string;color:string;collapsed:boolean};
 export type Organization =
-  | {kind:"space";name:string;color:string}
+  | {kind:"order";id:number;index:number}
+  | {kind:"space";icon?:string;name:string;color:string}
   | {kind:"group"|"moveNew";ids:number[];name:string;color:string}
-  | {kind:"rename";id:number;name:string;color:string}
+  | {kind:"rename";icon?:string;id:number;name:string;color:string}
   | {kind:"toggle"|"remove"|"switch";id:number}
   | {kind:"assign";ids:number[];group:number|null}
   | {kind:"move";ids:number[];space:number};

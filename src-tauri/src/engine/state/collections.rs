@@ -5,6 +5,8 @@ pub struct Collection {
     pub id: u32,
     name: String,
     color: String,
+    #[serde(default)]
+    icon: Option<String>,
     pub(super) collapsed: bool,
     last: Option<u32>,
 }
@@ -14,6 +16,7 @@ pub(super) fn default_spaces() -> Vec<Collection> {
         id: 0,
         name: "Personal".into(),
         color: "#64748b".into(),
+        icon: None,
         collapsed: false,
         last: None,
     }]
@@ -28,10 +31,16 @@ pub enum Organization {
         color: String,
     },
     Space {
+        icon: Option<String>,
         name: String,
         color: String,
     },
+    Order {
+        id: u32,
+        index: usize,
+    },
     Rename {
+        icon: Option<String>,
         id: u32,
         name: String,
         color: String,
@@ -127,8 +136,14 @@ impl BrowserInner {
                 id,
                 name: name.into(),
                 color,
+                icon: None,
                 collapsed: false,
                 last: None,
+            })
+        };
+        let glyph = |icon: Option<String>| {
+            icon.filter(|s| {
+                !s.trim().is_empty() && s.chars().count() <= 8 && !s.chars().any(char::is_control)
             })
         };
         match action {
@@ -139,9 +154,20 @@ impl BrowserInner {
                 self.next_id += 1;
                 return self.organize(Move { ids, space });
             }
-            Space { name, color } => {
+            Order { id, index } if index < self.spaces.len() => {
+                let old = self
+                    .spaces
+                    .iter()
+                    .position(|s| s.id == id)
+                    .ok_or("Unknown space")?;
+                let item = self.spaces.remove(old);
+                self.spaces.insert(index, item);
+            }
+            Space { name, color, icon } => {
                 let id = self.next_id;
-                self.spaces.push(label(id, name, color)?);
+                let mut space = label(id, name, color)?;
+                space.icon = glyph(icon);
+                self.spaces.push(space);
                 self.next_id += 1;
                 self.switch(id);
             }
@@ -198,7 +224,12 @@ impl BrowserInner {
                     .ok_or("Unknown group")?;
                 g.collapsed = !g.collapsed;
             }
-            Rename { id, name, color } => {
+            Rename {
+                id,
+                name,
+                color,
+                icon,
+            } => {
                 let new = label(id, name, color)?;
                 let current = self
                     .groups
@@ -206,6 +237,7 @@ impl BrowserInner {
                     .chain(&mut self.spaces)
                     .find(|g| g.id == id)
                     .ok_or("Unknown collection")?;
+                current.icon = glyph(icon);
                 current.name = new.name;
                 current.color = new.color;
             }
@@ -244,6 +276,27 @@ pub fn organize(app: &AppHandle, action: Organization) -> Result<BrowserState, S
 #[cfg(test)]
 mod tests {
     use super::{Organization::*, *};
+    #[test]
+    fn space_order_and_icons_survive_restore() {
+        let mut b = BrowserInner::initial();
+        b.organize(Space {
+            name: "Work".into(),
+            color: "#112233".into(),
+            icon: Some("W".into()),
+        })
+        .unwrap();
+        let id = b.space();
+        let selected = b.active_id;
+        b.organize(Order { id, index: 0 }).unwrap();
+        assert!(b.organize(Order { id, index: 2 }).is_err());
+        let restored: BrowserInner =
+            serde_json::from_slice(&serde_json::to_vec(&b).unwrap()).unwrap();
+        assert_eq!(restored.spaces[0].id, id);
+        assert_eq!(restored.spaces[0].icon.as_deref(), Some("W"));
+        assert_eq!(restored.active_id, selected);
+        assert_eq!(restored.space(), id);
+    }
+
     #[test]
     fn groups_pack_persist_and_disband() {
         let mut b = BrowserInner::initial();

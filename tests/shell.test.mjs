@@ -7,6 +7,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 const vite=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,watch:null},
   optimizeDeps:{noDiscovery:true},appType:"custom"});
 after(()=>vite.close());
+const {default:SiteControls}=await vite.ssrLoadModule("/src/shell/components/SiteControls.tsx");
 const {DEFAULT_SETTINGS}=await vite.ssrLoadModule("/src/browser/types.ts");
 const {default:Screen}=await vite.ssrLoadModule("/src/shell/components/Screen.tsx");
 const {default:Settings}=await vite.ssrLoadModule("/src/shell/components/Settings.tsx");
@@ -52,4 +53,18 @@ test("vertical layout offers no sidebar bookmark preference",()=>{
   }));
   assert.doesNotMatch(html,/sidebar bookmarks|bookmarks in vertical/i);
   assert.match(html,/Show bookmarks bar/);
+});
+
+test("Settings closes from the right side of its own title row",()=>{
+  const html=renderToStaticMarkup(createElement(Settings,{
+    request:{page:"General"},profile:{},settings:DEFAULT_SETTINGS,
+  }));
+  assert.match(html,/<h1[^>]*>.*Settings<button[^>]*aria-label="Close settings".*<\/h1>/);
+});
+
+test("site controls are a disclosure for web pages only",async()=>{
+  const render=url=>renderToStaticMarkup(createElement(SiteControls,{browser:{active:{url}}}));
+  assert.equal(render("micro://settings"),"");
+  assert.match(render("https://example.org"),/aria-haspopup="dialog"/);
+  assert.match(render("http://localhost"),/data-warning="true"/);
 });

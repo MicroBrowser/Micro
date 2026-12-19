@@ -4,6 +4,11 @@
   url: string;
 };
 
+export type BrowserState = {
+  tabs: Tab[];
+  activeId: number;
+};
+
 export type SearchEngine = "duckduckgo" | "google" | "bing" | "brave" | "startpage";
 export type Theme = "light" | "dark" | "system";
 export type WallpaperMode = "color" | "image";

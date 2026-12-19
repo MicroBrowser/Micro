@@ -20,13 +20,13 @@ pub const KEY_SCRIPT: &str = r#"
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key && event.key.toLowerCase() === "n") {
       event.preventDefault();
       event.stopPropagation();
-      window.location.href = "https://mordo.invalid/new-tab";
+      window.location.href = "https://micro.internal/new-tab";
       return;
     }
     if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !editable) {
       event.preventDefault();
       event.stopPropagation();
-      window.location.href = "https://mordo.invalid/search";
+      window.location.href = "https://micro.internal/search";
     }
   }, true);
 })();

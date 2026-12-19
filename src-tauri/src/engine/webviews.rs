@@ -17,10 +17,20 @@ pub const KEY_SCRIPT: &str = r#"
       target.tagName === "SELECT" ||
       target.isContentEditable
     );
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key && event.key.toLowerCase() === "n") {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key) {
+      var key = event.key.toLowerCase();
+      var route = (key === "n" || key === "t") ? "/new-tab" : key === "l" ? "/focus-address" : key === "w" ? "/close-tab" : key === "f" ? "/find" : key === "r" ? "/reload" : null;
+      if (route) {
+        event.preventDefault();
+        event.stopPropagation();
+        window.location.href = "https://micro.internal" + route;
+        return;
+      }
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key === "Tab") {
       event.preventDefault();
       event.stopPropagation();
-      window.location.href = "https://micro.internal/new-tab";
+      window.location.href = "https://micro.internal/next-tab" + (event.shiftKey ? "?backwards=1" : "");
       return;
     }
     if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !editable) {
@@ -95,6 +105,20 @@ fn load_page_with_activation(
                         if let Some(main) = app_keys.get_webview("main") { let _ = main.set_focus(); }
                         let _ = app_keys.emit("shortcut-focus-search", ());
                     }
+                    "/focus-address" => {
+                        if let Some(main) = app_keys.get_webview("main") { let _ = main.set_focus(); }
+                        let _ = app_keys.emit("shortcut-focus-address", ());
+                    }
+                    "/close-tab" => { let _ = app_keys.emit("shortcut-close-tab", id); }
+                    "/find" => {
+                        if let Some(main) = app_keys.get_webview("main") { let _ = main.set_focus(); }
+                        let _ = app_keys.emit("shortcut-find", ());
+                    }
+                    "/reload" => { let _ = app_keys.emit("shortcut-reload", id); }
+                    "/next-tab" => {
+                        let backwards = url.query().is_some_and(|query| query.contains("backwards=1"));
+                        let _ = app_keys.emit("shortcut-cycle-tab", backwards);
+                    }
                     path if path.starts_with("/activate/") => {
                         if let Ok(focused_id) = path.trim_start_matches("/activate/").parse::<u32>() {
                             let _ = state::activate_tab(&app_focus, focused_id);
@@ -111,11 +135,17 @@ fn load_page_with_activation(
             }
         })
         .on_page_load(move |_webview, payload| {
-            if matches!(payload.event(), PageLoadEvent::Started) {
-                let url = payload.url().to_string();
-                let title = title_for(&url);
-                if state::set_url(&app_nav, id, url, title).is_ok() {
-                    state::emit_snapshot(&app_nav);
+            match payload.event() {
+                PageLoadEvent::Started => {
+                    let url = payload.url().to_string();
+                    let title = title_for(&url);
+                    let _ = app_nav.emit("tab-load-state", (id, true));
+                    if state::set_url(&app_nav, id, url, title).is_ok() {
+                        state::emit_snapshot(&app_nav);
+                    }
+                }
+                PageLoadEvent::Finished => {
+                    let _ = app_nav.emit("tab-load-state", (id, false));
                 }
             }
         })
@@ -221,6 +251,27 @@ pub fn hide_all(app: &AppHandle) -> Result<(), String> {
 pub fn reload(app: &AppHandle, id: u32) -> Result<(), String> {
     if let Some(webview) = app.get_webview(&tab_label(id)) {
         webview.reload().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+pub fn stop(app: &AppHandle, id: u32) -> Result<(), String> {
+    if let Some(webview) = app.get_webview(&tab_label(id)) {
+        webview.eval("window.stop()").map_err(|e| e.to_string())?;
+        let _ = app.emit("tab-load-state", (id, false));
+    }
+    Ok(())
+}
+
+pub fn find(app: &AppHandle, id: u32, query: String, backwards: bool) -> Result<(), String> {
+    if let Some(webview) = app.get_webview(&tab_label(id)) {
+        let query = serde_json::to_string(&query).map_err(|e| e.to_string())?;
+        let script = if query == "\"\"" {
+            "window.getSelection()?.removeAllRanges()".to_string()
+        } else {
+            format!("window.find({query}, false, {backwards}, true, false, false, false)")
+        };
+        webview.eval(script).map_err(|e| e.to_string())?;
     }
     Ok(())
 }

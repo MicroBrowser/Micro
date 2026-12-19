@@ -39,6 +39,10 @@ export async function setSplitOrientation(
   return invoke("set_split_orientation", { orientation });
 }
 
+export async function showSplitMenu(x: number, y: number, selectedIds: number[]): Promise<void> {
+  await invoke("show_split_menu", { x, y, selectedIds });
+}
+
 export async function navigate(id: number, url: string, dark: boolean): Promise<BrowserState> {
   return invoke("navigate", { id, url, dark });
 }
@@ -57,6 +61,14 @@ export async function hideWebviews(): Promise<void> {
 
 export async function reloadPage(id: number): Promise<void> {
   await invoke("reload_page", { id });
+}
+
+export async function stopPage(id: number): Promise<void> {
+  await invoke("stop_page", { id });
+}
+
+export async function findInPage(id: number, query: string, backwards = false): Promise<void> {
+  await invoke("find_in_page", { id, query, backwards });
 }
 
 export async function webviewHistory(id: number, delta: -1 | 1): Promise<void> {

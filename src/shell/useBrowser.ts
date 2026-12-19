@@ -9,12 +9,11 @@ import {
   openUrl,
   reloadPage,
   reorderTab,
-  splitTabs,
-  reverseSplit,
-  unsplitTabs,
-  setSplitOrientation,
+  showSplitMenu,
   setWebviewBackground,
   webviewHistory,
+  stopPage,
+  findInPage,
 } from "../browser/api";
 import { listenBrowserEvents } from "../browser/events";
 import { resolveInput } from "../browser/url";
@@ -41,6 +40,10 @@ export function useBrowser() {
   const [address, setAddress] = useState("");
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [loadingTabs, setLoadingTabs] = useState<Record<number, boolean>>({});
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState("");
+  const findRef = useRef<HTMLInputElement>(null);
   const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">(() =>
     initialResolvedTheme(settings.theme),
   );
@@ -100,7 +103,10 @@ export function useBrowser() {
 
   const selectTab = useCallback(
     (id: number) => {
-      activateTab(id).then(applyState).catch(console.error);
+      activateTab(id).then((state) => {
+        setBrowserState(state);
+        setAddress(state.tabs.find((tab) => tab.id === state.activeId)?.url ?? "");
+      }).catch(console.error);
     },
     [applyState],
   );
@@ -112,22 +118,9 @@ export function useBrowser() {
     [applyState],
   );
 
-  const splitSelectedTabs = useCallback((ids: number[]) => {
-    if (ids.length !== 2) return;
-    splitTabs(ids[0], ids[1]).then(applyState).catch(console.error);
-  }, [applyState]);
-
-  const unsplit = useCallback(() => {
-    unsplitTabs().then(applyState).catch(console.error);
-  }, [applyState]);
-
-  const reverseSplitView = useCallback(() => {
-    reverseSplit().then(applyState).catch(console.error);
-  }, [applyState]);
-
-  const arrangeSplitView = useCallback((orientation: "sideBySide" | "stacked") => {
-    setSplitOrientation(orientation).then(applyState).catch(console.error);
-  }, [applyState]);
+  const openSplitMenu = useCallback((x: number, y: number, selectedIds: number[]) => {
+    showSplitMenu(x, y, selectedIds).catch(console.error);
+  }, []);
 
   const closeTabAt = useCallback(
     (id: number) => {
@@ -159,6 +152,38 @@ export function useBrowser() {
     reloadPage(activeId).catch(console.error);
   }, [active.url, activeId]);
 
+  const loading = Boolean(loadingTabs[activeId]);
+  const stopLoading = useCallback(() => stopPage(activeId).catch(console.error), [activeId]);
+  const openFind = useCallback(() => {
+    setFindOpen(true);
+    requestAnimationFrame(() => findRef.current?.focus());
+  }, []);
+  const closeFind = useCallback(() => {
+    setFindOpen(false);
+    setFindQuery("");
+    findInPage(activeId, "").catch(console.error);
+    addressRef.current?.focus();
+  }, [activeId]);
+  const searchPage = useCallback((query: string, backwards = false) => {
+    setFindQuery(query);
+    findInPage(activeId, query, backwards).catch(console.error);
+  }, [activeId]);
+  const toggleBookmark = useCallback(() => {
+    if (!active.url || !/^https?:\/\//.test(active.url)) return;
+    const exists = settings.bookmarks.some((bookmark) => bookmark.url === active.url);
+    setSettings({
+      ...settings,
+      bookmarks: exists
+        ? settings.bookmarks.filter((bookmark) => bookmark.url !== active.url)
+        : [...settings.bookmarks, { title: active.title || new URL(active.url).hostname, url: active.url }],
+    });
+  }, [active.title, active.url, settings]);
+  const openBookmark = useCallback((url: string) => {
+    navigateEngine(activeId, url, dark).then(applyState).catch(console.error);
+  }, [activeId, applyState, dark]);
+
+  useEffect(() => setFindQuery(""), [activeId]);
+
   useEffect(() => setAddress(active.url), [activeId, active.url]);
 
   useEffect(() => {
@@ -174,7 +199,7 @@ export function useBrowser() {
     } else {
       activateTab(activeId).then(applyState).catch(console.error);
     }
-  }, [activeId, applyState, hasLoadedBrowserState, settingsOpen]);
+  }, [activeId, applyState, browserState.split, hasLoadedBrowserState, settingsOpen]);
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -188,15 +213,24 @@ export function useBrowser() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (settingsOpen) return;
-      if (
-        (event.ctrlKey || event.metaKey) &&
-        !event.altKey &&
-        event.key.toLowerCase() === "n"
-      ) {
-        event.preventDefault();
-        addTab();
-        return;
+      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        const key = event.key.toLowerCase();
+        if (key === "n" || key === "t") { event.preventDefault(); addTab(); return; }
+        if (key === "l") { event.preventDefault(); focusSearch(); return; }
+        if (key === "f") { event.preventDefault(); openFind(); return; }
+        if (key === "w") { event.preventDefault(); closeTabAt(activeId); return; }
+        if (key === "r") { event.preventDefault(); reload(); return; }
+        if (event.key === "Tab") {
+          event.preventDefault();
+          const index = tabs.findIndex((tab) => tab.id === activeId);
+          const direction = event.shiftKey ? -1 : 1;
+          const next = tabs[(index + direction + tabs.length) % tabs.length];
+          if (next) selectTab(next.id);
+          return;
+        }
       }
+      if (event.altKey && event.key === "ArrowLeft") { event.preventDefault(); goHistory(-1); return; }
+      if (event.altKey && event.key === "ArrowRight") { event.preventDefault(); goHistory(1); return; }
       if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const target = event.target as HTMLElement | null;
         const tag = target?.tagName;
@@ -210,7 +244,7 @@ export function useBrowser() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [addTab, focusSearch, settingsOpen]);
+  }, [activeId, addTab, closeTabAt, focusSearch, goHistory, openFind, reload, selectTab, settingsOpen, tabs]);
 
   useEffect(() => {
     let disposed = false;
@@ -222,6 +256,17 @@ export function useBrowser() {
       },
       onShortcutNewTab: addTab,
       onShortcutFocusSearch: focusSearch,
+      onShortcutFocusAddress: focusSearch,
+      onShortcutCloseTab: closeTabAt,
+      onShortcutFind: openFind,
+      onShortcutReload: (id) => reloadPage(id).catch(console.error),
+      onShortcutCycleTab: (backwards) => {
+        const index = tabs.findIndex((tab) => tab.id === activeId);
+        const direction = backwards ? -1 : 1;
+        const next = tabs[(index + direction + tabs.length) % tabs.length];
+        if (next) selectTab(next.id);
+      },
+      onTabLoading: (id, isLoading) => setLoadingTabs((current) => ({ ...current, [id]: isLoading })),
     }).then((stop) => {
       if (disposed) stop();
       else unlisten = stop;
@@ -230,7 +275,7 @@ export function useBrowser() {
       disposed = true;
       unlisten?.();
     };
-  }, [addTab, applyState, dark, focusSearch, openLinksInNewTab]);
+  }, [activeId, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab, tabs]);
 
   return {
     tabs,
@@ -250,12 +295,21 @@ export function useBrowser() {
     closeTab: closeTabAt,
     reorderTabs,
     split: browserState.split,
-    splitSelectedTabs,
-    unsplit,
-    reverseSplitView,
-    arrangeSplitView,
+    openSplitMenu,
     navigate,
     goHistory,
     reload,
+    loading,
+    stopLoading,
+    findOpen,
+    findQuery,
+    findRef,
+    openFind,
+    closeFind,
+    searchPage,
+    bookmarks: settings.bookmarks,
+    isBookmarked: settings.bookmarks.some((bookmark) => bookmark.url === active.url),
+    toggleBookmark,
+    openBookmark,
   };
 }

@@ -57,6 +57,11 @@ fn set_split_orientation(
 }
 
 #[tauri::command]
+fn show_split_menu(app: AppHandle, x: f64, y: f64, selected_ids: Vec<u32>) -> Result<(), String> {
+    engine::show_split_menu(&app, x, y, selected_ids)
+}
+
+#[tauri::command]
 fn navigate(app: AppHandle, id: u32, url: String, dark: bool) -> Result<BrowserState, String> {
     engine::navigate(&app, id, url, dark)
 }
@@ -84,6 +89,16 @@ fn hide_webviews(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 fn reload_page(app: AppHandle, id: u32) -> Result<(), String> {
     engine::reload(&app, id)
+}
+
+#[tauri::command]
+fn stop_page(app: AppHandle, id: u32) -> Result<(), String> {
+    engine::stop(&app, id)
+}
+
+#[tauri::command]
+fn find_in_page(app: AppHandle, id: u32, query: String, backwards: bool) -> Result<(), String> {
+    engine::find(&app, id, query, backwards)
 }
 
 #[tauri::command]
@@ -165,11 +180,14 @@ pub fn run() {
             unsplit_tabs,
             reverse_split,
             set_split_orientation,
+            show_split_menu,
             navigate,
             open_url,
             set_webview_background,
             hide_webviews,
             reload_page,
+            stop_page,
+            find_in_page,
             webview_history
         ])
         .run(tauri::generate_context!())

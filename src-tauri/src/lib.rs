@@ -1,6 +1,6 @@
 mod engine;
 
-use std::io;
+use std::{fs, io};
 
 use tauri::{
     AppHandle, LogicalPosition, Manager, WebviewUrl, WindowEvent, webview::WebviewBuilder,
@@ -87,9 +87,19 @@ fn io_error(error: impl std::fmt::Display) -> io::Error {
 pub fn run() {
     let benchmark_url = benchmark_url_from_args();
     tauri::Builder::default()
-        .manage(engine::BrowserStore::default())
         .plugin(tauri_plugin_opener::init())
         .setup(move |app| {
+            let app_data_dir = app.path().app_data_dir().map_err(io_error)?;
+            fs::create_dir_all(&app_data_dir).map_err(io_error)?;
+            let browser_store =
+                engine::BrowserStore::open(app_data_dir.join("browser-session.json"))
+                    .map_err(io_error)?;
+            if !app.manage(browser_store) {
+                return Err(io::Error::other("browser store already initialized").into());
+            }
+            if benchmark_url.is_none() {
+                engine::restore(app.handle()).map_err(io_error)?;
+            }
             if let Some(url) = benchmark_url {
                 let url = url.parse::<tauri::Url>().map_err(io_error)?;
                 let window = app

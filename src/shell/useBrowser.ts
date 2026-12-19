@@ -32,6 +32,7 @@ export function initialResolvedTheme(theme: BrowserSettings["theme"]): "light" |
 export function useBrowser() {
   const addressRef = useRef<HTMLInputElement>(null);
   const [browserState, setBrowserState] = useState<BrowserState>(INITIAL_STATE);
+  const [hasLoadedBrowserState, setHasLoadedBrowserState] = useState(false);
   const [address, setAddress] = useState("");
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -49,7 +50,12 @@ export function useBrowser() {
   const applyState = useCallback((state: BrowserState) => setBrowserState(state), []);
 
   useEffect(() => {
-    getBrowserState().then(applyState).catch(console.error);
+    getBrowserState()
+      .then((state) => {
+        applyState(state);
+        setHasLoadedBrowserState(true);
+      })
+      .catch(console.error);
   }, [applyState]);
 
   useEffect(() => saveSettings(settings), [settings]);
@@ -140,12 +146,13 @@ export function useBrowser() {
   }, [activeId, active.url, focusSearch, focusOnNewTab, settingsOpen]);
 
   useEffect(() => {
+    if (!hasLoadedBrowserState) return;
     if (settingsOpen) {
       hideWebviews().catch(console.error);
     } else {
       activateTab(activeId).then(applyState).catch(console.error);
     }
-  }, [activeId, applyState, settingsOpen]);
+  }, [activeId, applyState, hasLoadedBrowserState, settingsOpen]);
 
   useEffect(() => {
     if (!settingsOpen) return;

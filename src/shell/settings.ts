@@ -4,10 +4,11 @@ import { DEFAULT_SETTINGS, SEARCH_URLS } from "../browser/types";
 export { DEFAULT_SETTINGS, SEARCH_URLS };
 
 const SETTINGS_KEY = "micro-settings";
+const LEGACY_SETTINGS_KEY = "mordo-settings";
 
 export function loadSettings(): BrowserSettings {
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
+    const raw = localStorage.getItem(SETTINGS_KEY) ?? localStorage.getItem(LEGACY_SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return DEFAULT_SETTINGS;

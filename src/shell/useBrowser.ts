@@ -4,20 +4,22 @@ import {
   closeTab,
   createTab,
   getBrowserState,
-  hideWebviews,
   navigate as navigateEngine,
   openUrl,
   reloadPage,
   reorderTab,
   showSplitMenu,
   setWebviewBackground,
+  setInsets,
+  setSearchOpen,
   webviewHistory,
   stopPage,
   findInPage,
 } from "../browser/api";
 import { listenBrowserEvents } from "../browser/events";
+import { ENGINE } from "../browser/types";
 import { resolveInput } from "../browser/url";
-import type { BrowserSettings, BrowserState } from "../browser/types";
+import type { BrowserSettings, BrowserState, Tab } from "../browser/types";
 import { loadSettings, saveSettings } from "./settings";
 
 const INITIAL_STATE: BrowserState = {
@@ -33,13 +35,46 @@ export function initialResolvedTheme(theme: BrowserSettings["theme"]): "light" |
   return theme;
 }
 
+// Keep a short grace period when crossing the boundary of a native page.
+function useEdgeReveal() {
+  const [shown, setShown] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const cancel = () => window.clearTimeout(timer.current);
+  useEffect(() => cancel, []);
+  function reveal() {
+    cancel();
+    setShown(true);
+  }
+  function dismiss() {
+    cancel();
+    timer.current = window.setTimeout(() => setShown(false), 240);
+  }
+  return { shown, onPointerEnter: reveal, onPointerLeave: dismiss, onPointerDown: reveal };
+}
+
 export function useBrowser() {
   const addressRef = useRef<HTMLInputElement>(null);
   const [browserState, setBrowserState] = useState<BrowserState>(INITIAL_STATE);
-  const [hasLoadedBrowserState, setHasLoadedBrowserState] = useState(false);
+  const latest = useRef(browserState);
+  useLayoutEffect(() => { latest.current = browserState; }, [browserState]);
   const [address, setAddress] = useState("");
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 720px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 720px)");
+    const update = () => setNarrow(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const vertical = settings.tabLayout !== "horizontal";
+  const autoHide = vertical && (narrow || settings.tabLayout === "compact");
+  const sidebar = useEdgeReveal();
+  const caption = useEdgeReveal();
+  const sidebarHidden = autoHide && !sidebar.shown;
+  const sidebarWidth = !vertical ? 0 : sidebarHidden ? 6 : settings.sidebarWidth;
+  const [editing, setEditing] = useState(false);
+  const homeRef = useRef<HTMLInputElement>(null);
+
   const [loadingTabs, setLoadingTabs] = useState<Record<number, boolean>>({});
   const [findOpen, setFindOpen] = useState(false);
   const [findQuery, setFindQuery] = useState("");
@@ -51,6 +86,19 @@ export function useBrowser() {
   const tabs = browserState.tabs;
   const activeId = browserState.activeId;
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
+  const settingsOpen = active.url === "micro://settings";
+  const searchOpen = editing && vertical && Boolean(active.url);
+  const headerHeight = !vertical ? ENGINE.CHROME_HEIGHT : caption.shown || findOpen ? 40 : 6;
+  useLayoutEffect(() => {
+    setInsets(sidebarWidth, headerHeight).catch(console.error);
+  }, [sidebarWidth, headerHeight]);
+
+  useLayoutEffect(() => {
+    if (!searchOpen) return;
+    setSearchOpen(true).catch(console.error);
+    return () => { setSearchOpen(false).catch(console.error); };
+  }, [searchOpen]);
+
   const dark = resolvedTheme === "dark";
   const openLinksInNewTab = settings.openLinksInNewTab;
   const focusOnNewTab = settings.focusAddressOnNewTab;
@@ -61,7 +109,6 @@ export function useBrowser() {
     getBrowserState()
       .then((state) => {
         applyState(state);
-        setHasLoadedBrowserState(true);
       })
       .catch(console.error);
   }, [applyState]);
@@ -93,9 +140,21 @@ export function useBrowser() {
   }, [dark]);
 
   const focusSearch = useCallback(() => {
-    addressRef.current?.focus();
-    addressRef.current?.select();
-  }, []);
+    setFindOpen(false);
+    const state = latest.current;
+    const url = state.tabs.find((tab) => tab.id === state.activeId)?.url ?? "";
+    setEditing(vertical && !!url);
+    requestAnimationFrame(() => {
+      const input = vertical && !url ? homeRef.current : addressRef.current;
+      input?.focus();
+      input?.select();
+    });
+  }, [vertical]);
+
+  const dismissSearch = useCallback(() => {
+    setEditing(false);
+    setAddress(active.url);
+  }, [active.url]);
 
   const addTab = useCallback(() => {
     createTab().then(applyState).catch(console.error);
@@ -118,9 +177,15 @@ export function useBrowser() {
     [applyState],
   );
 
-  const openSplitMenu = useCallback((x: number, y: number, selectedIds: number[]) => {
-    showSplitMenu(x, y, selectedIds).catch(console.error);
-  }, []);
+  const openSplitMenu = useCallback((x: number, y: number, selectedIds: number[], targetId = latest.current.activeId) => {
+    const url = latest.current.tabs.find((tab) => tab.id === targetId)?.url;
+    const saved = settings.bookmarks.some((item) => item.url === url);
+    showSplitMenu(x, y, selectedIds, targetId, vertical, saved).catch(console.error);
+  }, [settings.bookmarks, vertical]);
+
+  const openSettings = useCallback(() => {
+    openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
+  }, [dark, applyState]);
 
   const closeTabAt = useCallback(
     (id: number) => {
@@ -133,6 +198,7 @@ export function useBrowser() {
     (raw: string) => {
       const input = raw.trim();
       if (!input) return;
+      setEditing(false);
       const url = resolveInput(input, settings.searchEngine);
       navigateEngine(activeId, url, dark).then(applyState).catch(console.error);
     },
@@ -155,6 +221,10 @@ export function useBrowser() {
   const loading = Boolean(loadingTabs[activeId]);
   const stopLoading = useCallback(() => stopPage(activeId).catch(console.error), [activeId]);
   const openFind = useCallback(() => {
+    const state = latest.current;
+    const url = state.tabs.find((tab) => tab.id === state.activeId)?.url;
+    if (!url || url === "micro://settings") return;
+    setEditing(false);
     setFindOpen(true);
     requestAnimationFrame(() => findRef.current?.focus());
   }, []);
@@ -168,21 +238,25 @@ export function useBrowser() {
     setFindQuery(query);
     findInPage(activeId, query, backwards).catch(console.error);
   }, [activeId]);
-  const toggleBookmark = useCallback(() => {
-    if (!active.url || !/^https?:\/\//.test(active.url)) return;
-    const exists = settings.bookmarks.some((bookmark) => bookmark.url === active.url);
-    setSettings({
-      ...settings,
-      bookmarks: exists
-        ? settings.bookmarks.filter((bookmark) => bookmark.url !== active.url)
-        : [...settings.bookmarks, { title: active.title || new URL(active.url).hostname, url: active.url }],
-    });
-  }, [active.title, active.url, settings]);
+  const bookmarkTab = useCallback(({url, title}: Tab) => {
+    if (!/^https?:\/\//.test(url)) return;
+    setSettings((current) => ({
+      ...current,
+      bookmarks: current.bookmarks.some((item) => item.url === url)
+        ? current.bookmarks.filter((item) => item.url !== url)
+        : [...current.bookmarks, { url, title: title || new URL(url).hostname }],
+    }));
+  }, []);
+  const toggleBookmark = () => bookmarkTab(active);
   const openBookmark = useCallback((url: string) => {
     navigateEngine(activeId, url, dark).then(applyState).catch(console.error);
   }, [activeId, applyState, dark]);
 
-  useEffect(() => setFindQuery(""), [activeId]);
+  useEffect(() => {
+    setEditing(false);
+    setFindOpen(false);
+    setFindQuery("");
+  }, [activeId, vertical]);
 
   useEffect(() => setAddress(active.url), [activeId, active.url]);
 
@@ -193,26 +267,7 @@ export function useBrowser() {
   }, [activeId, active.url, focusSearch, focusOnNewTab, settingsOpen]);
 
   useEffect(() => {
-    if (!hasLoadedBrowserState) return;
-    if (settingsOpen) {
-      hideWebviews().catch(console.error);
-    } else {
-      activateTab(activeId).then(applyState).catch(console.error);
-    }
-  }, [activeId, applyState, browserState.split, hasLoadedBrowserState, settingsOpen]);
-
-  useEffect(() => {
-    if (!settingsOpen) return;
-    function onEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setSettingsOpen(false);
-    }
-    window.addEventListener("keydown", onEscape);
-    return () => window.removeEventListener("keydown", onEscape);
-  }, [settingsOpen]);
-
-  useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (settingsOpen) return;
       if ((event.ctrlKey || event.metaKey) && !event.altKey) {
         const key = event.key.toLowerCase();
         if (key === "n" || key === "t") { event.preventDefault(); addTab(); return; }
@@ -250,6 +305,10 @@ export function useBrowser() {
     let disposed = false;
     let unlisten: (() => void) | undefined;
     void listenBrowserEvents({
+      onBookmark: bookmarkTab,
+      onVerticalTabs: (enabled) => setSettings((current) => ({
+        ...current, tabLayout: enabled ? "expanded" : "horizontal",
+      })),
       onBrowserState: applyState,
       onOpenRequest: ({ url }) => {
         openUrl(url, dark, openLinksInNewTab).then(applyState).catch(console.error);
@@ -261,6 +320,7 @@ export function useBrowser() {
       onShortcutFind: openFind,
       onShortcutReload: (id) => reloadPage(id).catch(console.error),
       onShortcutCycleTab: (backwards) => {
+        const { tabs, activeId } = latest.current;
         const index = tabs.findIndex((tab) => tab.id === activeId);
         const direction = backwards ? -1 : 1;
         const next = tabs[(index + direction + tabs.length) % tabs.length];
@@ -275,9 +335,20 @@ export function useBrowser() {
       disposed = true;
       unlisten?.();
     };
-  }, [activeId, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab, tabs]);
+  }, [bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
 
   return {
+    vertical,
+    autoHide,
+    sidebar,
+    caption,
+    sidebarHidden,
+    headerHeight,
+    searchOpen,
+    dismissSearch,
+    homeRef,
+    narrow,
+    sidebarWidth,
     tabs,
     active,
     activeId,
@@ -286,7 +357,7 @@ export function useBrowser() {
     settings,
     setSettings,
     settingsOpen,
-    setSettingsOpen,
+    openSettings,
     resolvedTheme,
     addressRef,
     focusSearch,

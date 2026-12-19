@@ -12,7 +12,9 @@ type SplitView = {
 
 type Props = {
   vertical: boolean;
+  siteIcons: boolean;
   hidden: boolean;
+  newTabKey: string;
   tabs: Tab[];
   activeId: number;
   onSelect: (id: number) => void;
@@ -43,7 +45,7 @@ function Favicon({ host }: { host: string }) {
 }
 
 function Tabs({
-  vertical, hidden,
+  vertical, hidden, siteIcons, newTabKey,
   tabs,
   activeId,
   onSelect,
@@ -171,7 +173,7 @@ function Tabs({
               } ${selected && selectedIds.length > 1 ? "ring-1 ring-indigo-500 ring-offset-1 ring-offset-zinc-100 dark:ring-offset-[#1f1f22]" : ""}`}
             >
               {tab.url === "micro://settings" ? <SettingsIcon className="size-4 shrink-0" /> : host ? (
-                <Favicon host={host} />
+                siteIcons ? <Favicon host={host} /> : <span className="size-4 text-xs uppercase">{host[0]}</span>
               ) : (
                 <img src="/micro-logo.png" alt="" className="size-4 shrink-0 rounded-md object-contain" />
               )}
@@ -194,12 +196,12 @@ function Tabs({
       </div>
         <button
           type="button"
-          aria-label="New tab" title="New tab (Ctrl+T)"
+          aria-label="New tab" title={"New tab (" + newTabKey + ")"}
           onClick={onAdd}
           className={`${vertical ? "mx-2 flex h-9 items-center gap-2 rounded-lg border border-zinc-300 text-[13px] dark:border-white/10 px-3" : "grid size-8 place-items-center rounded-full"} shrink-0 text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:text-zinc-300 dark:hover:bg-[#38383c] dark:hover:text-white`}
         >
           <PlusIcon className="size-4" />
-          {vertical && <>New tab<kbd className="ml-auto text-[11px] opacity-70">Ctrl+T</kbd></>}
+          {vertical && <>New tab<kbd className="ml-auto text-[11px] opacity-70">{newTabKey}</kbd></>}
         </button>
       </div>
 

@@ -1,3 +1,4 @@
+import { defaults, type Shortcuts } from "./shortcuts";
 export type Tab = {
   id: number;
   title: string;
@@ -17,11 +18,16 @@ export type BrowserState = {
 
 export type SearchEngine = "duckduckgo" | "google" | "bing" | "brave" | "startpage";
 export type Theme = "light" | "dark" | "system";
-export type WallpaperMode = "color" | "image";
+export type WallpaperMode = "color" | "image" | "landscape";
 
 export type BrowserSettings = {
   tabLayout: "horizontal" | "expanded" | "compact";
   sidebarWidth: number;
+  shortcuts: Shortcuts;
+  zoom: number;
+  showBookmarks: boolean;
+  siteIcons: boolean;
+  showFavorites: boolean;
   searchEngine: SearchEngine;
   theme: Theme;
   focusAddressOnNewTab: boolean;
@@ -37,11 +43,16 @@ export type Bookmark = { title: string; url: string };
 export const DEFAULT_SETTINGS: BrowserSettings = {
   tabLayout: "expanded",
   sidebarWidth: 224,
+  shortcuts: defaults,
+  zoom: 100,
+  showBookmarks: true,
+  siteIcons: true,
+  showFavorites: true,
   searchEngine: "duckduckgo",
   theme: "system",
   focusAddressOnNewTab: true,
   openLinksInNewTab: true,
-  wallpaperMode: "color",
+  wallpaperMode: "landscape",
   wallpaperColor: "#111113",
   wallpaperImage: "",
   bookmarks: [],

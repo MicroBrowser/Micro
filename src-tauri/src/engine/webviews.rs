@@ -7,39 +7,58 @@ use super::payloads::OpenTabPayload;
 use super::state;
 use super::url::title_for;
 
-pub const KEY_SCRIPT: &str = r#"
-(function () {
-  window.addEventListener("keydown", function (event) {
-    var target = event.target;
-    var editable = target && (
-      target.tagName === "INPUT" ||
-      target.tagName === "TEXTAREA" ||
-      target.tagName === "SELECT" ||
-      target.isContentEditable
-    );
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key) {
-      var key = event.key.toLowerCase();
-      var route = (key === "n" || key === "t") ? "/new-tab" : key === "l" ? "/focus-address" : key === "w" ? "/close-tab" : key === "f" ? "/find" : key === "r" ? "/reload" : null;
-      if (route) {
-        event.preventDefault();
-        event.stopPropagation();
-        window.location.href = "https://micro.internal" + route;
-        return;
-      }
+#[derive(Default)]
+pub struct PagePreferences(std::sync::Mutex<(String, u32)>);
+
+fn apply_preferences(page: &tauri::Webview) -> Result<(), String> {
+    let (bindings, zoom) = page
+        .state::<PagePreferences>()
+        .0
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone();
+    if !bindings.is_empty() {
+        page.eval(format!("window.__microBindings = {bindings};"))
+            .map_err(|e| e.to_string())?;
+        page.set_zoom(zoom as f64 / 100.0)
+            .map_err(|e| e.to_string())?;
     }
-    if ((event.ctrlKey || event.metaKey) && event.key === "Tab") {
-      event.preventDefault();
-      event.stopPropagation();
-      window.location.href = "https://micro.internal/next-tab" + (event.shiftKey ? "?backwards=1" : "");
-      return;
+    Ok(())
+}
+
+pub fn configure_pages(
+    app: &AppHandle,
+    bindings: std::collections::HashMap<String, String>,
+    zoom: u32,
+) -> Result<(), String> {
+    let json = serde_json::to_string(&bindings).map_err(|e| e.to_string())?;
+    *app.state::<PagePreferences>()
+        .0
+        .lock()
+        .map_err(|e| e.to_string())? = (json, zoom.clamp(75, 200));
+    for (label, page) in app.webviews() {
+        if label.starts_with("tab-") {
+            apply_preferences(&page)?;
+        }
     }
-    if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !editable) {
-      event.preventDefault();
-      event.stopPropagation();
-      window.location.href = "https://micro.internal/search";
-    }
-  }, true);
-})();
+    Ok(())
+}
+
+const KEY_SCRIPT: &str = r#"
+window.addEventListener("keydown", function(event) {
+  if (!event.isTrusted || event.isComposing || event.getModifierState("AltGraph")) return;
+  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
+  const chord = [event.ctrlKey || event.metaKey ? "Ctrl" : "", event.altKey ? "Alt" : "",
+    event.shiftKey ? "Shift" : "", key].filter(Boolean).join("+");
+  const bindings = window.__microBindings || {};
+  let action = bindings[chord];
+  if (!action && chord === "Ctrl+N") action = "newTab";
+  if (chord === "/" && !event.target.isContentEditable && !event.target.closest?.("input,textarea,select")) action = "address";
+  if (!action) return;
+  event.preventDefault();
+  event.stopPropagation();
+  window.location.href = "https://micro.internal/__TOKEN__/" + encodeURIComponent(action);
+}, true);
 "#;
 
 pub fn load_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<(), String> {
@@ -90,34 +109,24 @@ fn load_page_with_activation(
     let app_new_tab = app.clone();
     let app_focus = app.clone();
 
+    // Only accept shortcut navigations issued by this view's injected listener.
+    let key_path = format!("/{}/", uuid::Uuid::new_v4());
+    let script = KEY_SCRIPT.replace("/__TOKEN__/", &key_path);
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(parsed))
-        .initialization_script(KEY_SCRIPT)
+        .initialization_script(&script)
         .initialization_script(&format!(r#"window.addEventListener("pointerdown",function(){{window.location.href="https://micro.internal/activate/{id}"}},true);"#))
         .background_color(background)
         .on_navigation(move |url| {
             if url.host_str() == Some(INTERNAL_HOST) {
                 match url.path() {
-                    "/new-tab" => {
-                        if let Some(main) = app_keys.get_webview("main") { let _ = main.set_focus(); }
-                        let _ = app_keys.emit("shortcut-new-tab", ());
-                    }
-                    "/search" => {
-                        if let Some(main) = app_keys.get_webview("main") { let _ = main.set_focus(); }
-                        let _ = app_keys.emit("shortcut-focus-search", ());
-                    }
-                    "/focus-address" => {
-                        if let Some(main) = app_keys.get_webview("main") { let _ = main.set_focus(); }
-                        let _ = app_keys.emit("shortcut-focus-address", ());
-                    }
-                    "/close-tab" => { let _ = app_keys.emit("shortcut-close-tab", id); }
-                    "/find" => {
-                        if let Some(main) = app_keys.get_webview("main") { let _ = main.set_focus(); }
-                        let _ = app_keys.emit("shortcut-find", ());
-                    }
-                    "/reload" => { let _ = app_keys.emit("shortcut-reload", id); }
-                    "/next-tab" => {
-                        let backwards = url.query().is_some_and(|query| query.contains("backwards=1"));
-                        let _ = app_keys.emit("shortcut-cycle-tab", backwards);
+                    path if path.starts_with(&key_path) => {
+                        if state::active_id(&app_keys) == Some(id) {
+                            let action = &path[key_path.len()..];
+                            if matches!(action, "address" | "find" | "newTab") {
+                                if let Some(main) = app_keys.get_webview("main") { let _ = main.set_focus(); }
+                            }
+                            let _ = app_keys.emit("browser-shortcut", action);
+                        }
                     }
                     path if path.starts_with("/activate/") => {
                         if let Ok(focused_id) = path.trim_start_matches("/activate/").parse::<u32>() {
@@ -137,7 +146,7 @@ fn load_page_with_activation(
                 true
             }
         })
-        .on_page_load(move |_webview, payload| {
+        .on_page_load(move |webview, payload| {
             match payload.event() {
                 PageLoadEvent::Started => {
                     let url = payload.url().to_string();
@@ -148,6 +157,7 @@ fn load_page_with_activation(
                     }
                 }
                 PageLoadEvent::Finished => {
+                    let _ = apply_preferences(&webview);
                     let _ = app_nav.emit("tab-load-state", (id, false));
                 }
             }

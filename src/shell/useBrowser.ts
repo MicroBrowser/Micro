@@ -1,6 +1,6 @@
 ﻿import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  activateTab,
+  activateTab, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,
   getBrowserState,
@@ -17,6 +17,7 @@ import {
   findInPage,
 } from "../browser/api";
 import { listenBrowserEvents } from "../browser/events";
+import { actionNames, chord, type Action } from "../browser/shortcuts";
 import { ENGINE } from "../browser/types";
 import { resolveInput } from "../browser/url";
 import type { BrowserSettings, BrowserState, Tab } from "../browser/types";
@@ -90,7 +91,12 @@ export function useBrowser() {
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
   const settingsOpen = active.url === "micro://settings";
   const searchOpen = editing && vertical && Boolean(active.url);
-  const headerHeight = !vertical ? ENGINE.CHROME_HEIGHT : findOpen || (!nativeOverlay && caption.shown) ? 40 : 6;
+  const split = browserState.split;
+  const hasPage = split
+    ? tabs.some(tab => tab.url && (tab.id === split.firstId || tab.id === split.secondId))
+    : Boolean(active.url);
+  const slidePage = vertical && caption.shown && !findOpen && hasPage;
+  const headerHeight = !vertical ? (settings.showBookmarks ? ENGINE.CHROME_HEIGHT : 80) : findOpen || slidePage ? 40 : 6;
   useLayoutEffect(() => {
     const card = cardRef.current;
     let frame = 0;
@@ -100,7 +106,7 @@ export function useBrowser() {
         ? Math.max(0, Math.round(card.getBoundingClientRect().right)) : 0;
       if (right !== previous) {
         previous = right;
-        setInsets(sidebarWidth, headerHeight, right, vertical && caption.shown).catch(console.error);
+        setInsets(sidebarWidth, headerHeight, right, slidePage).catch(console.error);
       }
       // Only track the card while its CSS transition is actually running.
       if (autoHide && nativeOverlay && card?.getAnimations().some((a) => a.playState === "running")) {
@@ -109,12 +115,15 @@ export function useBrowser() {
     };
     sync();
     return () => cancelAnimationFrame(frame);
-  }, [sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, caption.shown, settings.sidebarWidth]);
+  }, [sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
 
   useLayoutEffect(() => {
     if (!searchOpen) return;
-    setSearchOpen(true).catch(console.error);
-    return () => { setSearchOpen(false).catch(console.error); };
+    let cancelled = false;
+    setSearchOpen(true).then(() => {
+      if (!cancelled) addressRef.current?.focus();
+    }).catch(console.error);
+    return () => { cancelled = true; setSearchOpen(false).catch(console.error); };
   }, [searchOpen]);
 
   const dark = resolvedTheme === "dark";
@@ -130,6 +139,18 @@ export function useBrowser() {
       })
       .catch(console.error);
   }, [applyState]);
+
+  useEffect(() => {
+    configurePages(settings.shortcuts, settings.zoom).catch(console.error);
+  }, [settings.shortcuts, settings.zoom]);
+
+  function openEngineMenu(button: HTMLButtonElement) {
+    const rect = button.getBoundingClientRect();
+    chooseEngine(rect.left, rect.bottom + 4, searchEngine => {
+      setSettings(current => ({ ...current, searchEngine }));
+      button.form?.querySelector("input")?.focus();
+    }).catch(console.error);
+  }
 
   useEffect(() => saveSettings(settings), [settings]);
 
@@ -213,12 +234,12 @@ export function useBrowser() {
   );
 
   const navigate = useCallback(
-    (raw: string) => {
+    (raw: string, targetId = activeId) => {
       const input = raw.trim();
       if (!input) return;
       setEditing(false);
       const url = resolveInput(input, settings.searchEngine);
-      navigateEngine(activeId, url, dark).then(applyState).catch(console.error);
+      navigateEngine(targetId, url, dark).then(applyState).catch(console.error);
     },
     [activeId, applyState, dark, settings.searchEngine],
   );
@@ -274,7 +295,7 @@ export function useBrowser() {
     setEditing(false);
     setFindOpen(false);
     setFindQuery("");
-  }, [activeId, vertical]);
+  }, [activeId, vertical, browserState.split?.firstId, browserState.split?.secondId, browserState.split?.orientation]);
 
   useEffect(() => setAddress(active.url), [activeId, active.url]);
 
@@ -284,40 +305,57 @@ export function useBrowser() {
     return () => cancelAnimationFrame(frame);
   }, [activeId, active.url, focusSearch, focusOnNewTab, settingsOpen]);
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
-        const key = event.key.toLowerCase();
-        if (key === "n" || key === "t") { event.preventDefault(); addTab(); return; }
-        if (key === "l") { event.preventDefault(); focusSearch(); return; }
-        if (key === "f") { event.preventDefault(); openFind(); return; }
-        if (key === "w") { event.preventDefault(); closeTabAt(activeId); return; }
-        if (key === "r") { event.preventDefault(); reload(); return; }
-        if (event.key === "Tab") {
-          event.preventDefault();
-          const index = tabs.findIndex((tab) => tab.id === activeId);
-          const direction = event.shiftKey ? -1 : 1;
-          const next = tabs[(index + direction + tabs.length) % tabs.length];
-          if (next) selectTab(next.id);
+  const run = useRef<(action: Action) => void>(() => {});
+  useLayoutEffect(() => {
+    run.current = (action) => {
+      if (searchOpen && action !== "address") dismissSearch();
+      const index = tabs.findIndex(tab => tab.id === activeId);
+      switch (action) {
+        case "newTab": return addTab();
+        case "close": return closeTabAt(activeId);
+        case "address": return focusSearch();
+        case "find": return openFind();
+        case "reload": return reload();
+        case "back": return goHistory(-1);
+        case "forward": return goHistory(1);
+        case "bookmark": return toggleBookmark();
+        case "settings": return openSettings();
+        case "next": case "previous":
+          return selectTab(tabs[(index + (action === "next" ? 1 : -1) + tabs.length) % tabs.length].id);
+        case "swap":
+          if (browserState.split) reverseSplit().then(applyState).catch(console.error);
           return;
+        case "split": {
+          if (browserState.split) unsplitTabs().then(applyState).catch(console.error);
+          else if (!settingsOpen && tabs.length > 1) {
+            const other = tabs[(index + tabs.length - 1) % tabs.length];
+            if (other.url !== "micro://settings") splitTabs(other.id, activeId).then(applyState).catch(console.error);
+          }
         }
       }
-      if (event.altKey && event.key === "ArrowLeft") { event.preventDefault(); goHistory(-1); return; }
-      if (event.altKey && event.key === "ArrowRight") { event.preventDefault(); goHistory(1); return; }
-      if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        const target = event.target as HTMLElement | null;
-        const tag = target?.tagName;
-        const editable =
-          tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable;
-        if (!editable) {
-          event.preventDefault();
-          focusSearch();
-        }
+    };
+  });
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.getModifierState("AltGraph")) return;
+      if (searchOpen && event.key === "Escape") {
+        event.preventDefault();
+        dismissSearch();
+        return;
+      }
+      const key = chord(event);
+      let action = actionNames.find(id => settings.shortcuts[id] === key);
+      if (!action && key === "Ctrl+N") action = "newTab";
+      if (key === "/" && !(event.target as HTMLElement)?.closest("input,textarea,select,[contenteditable]")) action = "address";
+      if (action) {
+        event.preventDefault();
+        run.current(action);
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeId, addTab, closeTabAt, focusSearch, goHistory, openFind, reload, selectTab, settingsOpen, tabs]);
+  }, [settings.shortcuts, searchOpen, dismissSearch]);
 
   useEffect(() => {
     let disposed = false;
@@ -331,19 +369,7 @@ export function useBrowser() {
       onOpenRequest: ({ url }) => {
         openUrl(url, dark, openLinksInNewTab).then(applyState).catch(console.error);
       },
-      onShortcutNewTab: addTab,
-      onShortcutFocusSearch: focusSearch,
-      onShortcutFocusAddress: focusSearch,
-      onShortcutCloseTab: closeTabAt,
-      onShortcutFind: openFind,
-      onShortcutReload: (id) => reloadPage(id).catch(console.error),
-      onShortcutCycleTab: (backwards) => {
-        const { tabs, activeId } = latest.current;
-        const index = tabs.findIndex((tab) => tab.id === activeId);
-        const direction = backwards ? -1 : 1;
-        const next = tabs[(index + direction + tabs.length) % tabs.length];
-        if (next) selectTab(next.id);
-      },
+      onShortcut: action => run.current(action),
       onTabLoading: (id, isLoading) => setLoadingTabs((current) => ({ ...current, [id]: isLoading })),
     }).then((stop) => {
       if (disposed) stop();
@@ -363,9 +389,11 @@ export function useBrowser() {
     sidebarHidden,
     cardRef,
     headerHeight,
+    slidePage,
     searchOpen,
     dismissSearch,
     homeRef,
+    openEngineMenu,
     narrow,
     sidebarWidth,
     tabs,

@@ -1,9 +1,9 @@
-﻿use std::sync::Mutex;
+use std::{fs, path::PathBuf, sync::Mutex};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct TabState {
     pub id: u32,
     pub title: String,
@@ -27,7 +27,7 @@ pub struct BrowserState {
     pub active_id: u32,
 }
 
-#[derive(Default)]
+#[derive(Serialize, Deserialize)]
 struct BrowserInner {
     next_id: u32,
     tabs: Vec<TabState>,
@@ -35,6 +35,20 @@ struct BrowserInner {
 }
 
 impl BrowserInner {
+    fn initial() -> Self {
+        Self {
+            next_id: 2,
+            tabs: vec![TabState::new(1)],
+            active_id: 1,
+        }
+    }
+
+    fn is_valid(&self) -> bool {
+        !self.tabs.is_empty()
+            && self.tabs.iter().any(|tab| tab.id == self.active_id)
+            && self.next_id > self.tabs.iter().map(|tab| tab.id).max().unwrap_or_default()
+    }
+
     fn active_id(&self) -> u32 {
         self.active_id
     }
@@ -58,18 +72,15 @@ impl BrowserInner {
         let Some(index) = self.tabs.iter().position(|tab| tab.id == id) else {
             return;
         };
-
         let was_active = self.active_id == id;
         self.tabs.remove(index);
-
         if self.tabs.is_empty() {
             let id = self.next_id;
             self.next_id += 1;
             self.tabs.push(TabState::new(id));
             self.active_id = id;
         } else if was_active {
-            let next_index = index.min(self.tabs.len() - 1);
-            self.active_id = self.tabs[next_index].id;
+            self.active_id = self.tabs[index.min(self.tabs.len() - 1)].id;
         }
     }
 
@@ -86,7 +97,6 @@ impl BrowserInner {
         let Some(target_index) = self.tabs.iter().position(|tab| tab.id == target_id) else {
             return;
         };
-
         let tab = self.tabs.remove(source_index);
         self.tabs.insert(target_index, tab);
     }
@@ -105,15 +115,34 @@ impl BrowserInner {
     }
 }
 
-pub struct BrowserStore(Mutex<BrowserInner>);
+pub struct BrowserStore {
+    inner: Mutex<BrowserInner>,
+    session_path: PathBuf,
+}
 
-impl Default for BrowserStore {
-    fn default() -> Self {
-        Self(Mutex::new(BrowserInner {
-            next_id: 2,
-            tabs: vec![TabState::new(1)],
-            active_id: 1,
-        }))
+impl BrowserStore {
+    pub fn open(session_path: PathBuf) -> Result<Self, String> {
+        let inner = match fs::read(&session_path) {
+            Ok(bytes) => serde_json::from_slice::<BrowserInner>(&bytes)
+                .ok()
+                .filter(BrowserInner::is_valid)
+                .unwrap_or_else(BrowserInner::initial),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => BrowserInner::initial(),
+            Err(error) => return Err(format!("read browser session: {error}")),
+        };
+        Ok(Self {
+            inner: Mutex::new(inner),
+            session_path,
+        })
+    }
+
+    fn persist(&self, inner: &BrowserInner) -> Result<(), String> {
+        let bytes = serde_json::to_vec(inner).map_err(|error| error.to_string())?;
+        let temporary_path = self.session_path.with_extension("json.tmp");
+        fs::write(&temporary_path, bytes)
+            .map_err(|error| format!("write browser session: {error}"))?;
+        fs::rename(&temporary_path, &self.session_path)
+            .map_err(|error| format!("replace browser session: {error}"))
     }
 }
 
@@ -122,12 +151,25 @@ fn with_browser_store<R>(
     action: impl FnOnce(&mut BrowserInner) -> R,
 ) -> Result<R, String> {
     let state = app.state::<BrowserStore>();
-    let mut store = state.0.lock().map_err(|error| error.to_string())?;
-    Ok(action(&mut store))
+    let mut store = state.inner.lock().map_err(|error| error.to_string())?;
+    let result = action(&mut store);
+    if let Err(error) = state.persist(&store) {
+        eprintln!("persist browser session: {error}");
+    }
+    Ok(result)
+}
+
+fn read_browser_store<R>(
+    app: &AppHandle,
+    action: impl FnOnce(&BrowserInner) -> R,
+) -> Result<R, String> {
+    let state = app.state::<BrowserStore>();
+    let store = state.inner.lock().map_err(|error| error.to_string())?;
+    Ok(action(&store))
 }
 
 pub fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
-    with_browser_store(app, |store| store.snapshot())
+    read_browser_store(app, |store| store.snapshot())
 }
 
 pub fn emit(app: &AppHandle, state: &BrowserState) {
@@ -141,7 +183,7 @@ pub fn emit_snapshot(app: &AppHandle) {
 }
 
 pub fn active_id(app: &AppHandle) -> Option<u32> {
-    with_browser_store(app, |store| store.active_id()).ok()
+    read_browser_store(app, |store| store.active_id()).ok()
 }
 
 pub fn add_tab(app: &AppHandle, title: String, url: String) -> Result<u32, String> {
@@ -166,4 +208,8 @@ pub fn set_url(app: &AppHandle, id: u32, url: String, title: String) -> Result<(
 
 pub fn set_title(app: &AppHandle, id: u32, title: String) -> Result<(), String> {
     with_browser_store(app, |store| store.set_title(id, title))
+}
+
+pub fn tabs(app: &AppHandle) -> Result<Vec<TabState>, String> {
+    read_browser_store(app, |store| store.tabs.clone())
 }

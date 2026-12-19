@@ -80,3 +80,18 @@ pub fn reorder(app: &AppHandle, source_id: u32, target_id: u32) -> Result<Browse
 pub fn active_id(app: &AppHandle) -> Option<u32> {
     state::active_id(app)
 }
+
+pub fn restore(app: &AppHandle) -> Result<(), String> {
+    let tabs = state::tabs(app)?;
+    let active_id = state::active_id(app).ok_or_else(|| "no active tab".to_string())?;
+
+    for tab in tabs {
+        if !tab.url.is_empty() {
+            if let Err(error) = webviews::load_page(app, tab.id, tab.url, false) {
+                eprintln!("restore tab {}: {error}", tab.id);
+            }
+        }
+    }
+
+    webviews::activate(app, active_id)
+}

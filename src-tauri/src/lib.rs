@@ -9,6 +9,22 @@ use tauri::{
 use engine::BrowserState;
 
 #[tauri::command]
+async fn site_data(
+    app: AppHandle,
+) -> Result<std::collections::BTreeMap<String, engine::profile::Site>, String> {
+    tauri::async_runtime::spawn_blocking(move || engine::profile::list(&app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn clear_profile(app: AppHandle, options: engine::profile::Clear) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || engine::profile::clear(&app, options))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn set_startup(store: tauri::State<'_, engine::BrowserStore>, fresh: bool) -> Result<(), String> {
     store.set_startup(fresh)
 }
@@ -167,6 +183,7 @@ fn io_error(error: impl std::fmt::Display) -> io::Error {
 pub fn run() {
     let benchmark_url = benchmark_url_from_args();
     tauri::Builder::default()
+        .manage(engine::profile::Sites::default())
         .manage(engine::PagePreferences::default())
         .manage(engine::TabMenu::default())
         .manage(engine::layout::Insets::default())
@@ -220,6 +237,8 @@ pub fn run() {
             set_insets,
             configure_pages,
             set_startup,
+            site_data,
+            clear_profile,
             create_tab,
             close_tab,
             activate_tab,

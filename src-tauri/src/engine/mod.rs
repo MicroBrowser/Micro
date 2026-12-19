@@ -1,6 +1,7 @@
 mod constants;
 pub mod layout;
 mod payloads;
+pub mod profile;
 mod state;
 mod tabs;
 pub mod url;

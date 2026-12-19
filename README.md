@@ -6,11 +6,6 @@
   <p>Fast, familiar browsing in a compact native app.</p>
 </div>
 
-<p align="center">
-  <a href="https://github.com/MicroBrowser/Micro">Source</a>
-  · Tauri 2 · React 19 · TypeScript · Rust
-</p>
-
 ## Overview
 
 Micro is a lightweight Windows desktop browser built around practical browser chrome and native webviews. It keeps everyday essentials close: tabs, address and search, navigation history, and a customizable new-tab screen.

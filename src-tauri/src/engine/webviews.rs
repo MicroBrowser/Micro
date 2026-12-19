@@ -57,9 +57,42 @@ window.addEventListener("keydown", function(event) {
   if (!action) return;
   event.preventDefault();
   event.stopPropagation();
-  window.location.href = "https://micro.internal/__TOKEN__/" + encodeURIComponent(action);
+  send(action);
 }, true);
 "#;
+
+#[cfg(windows)]
+#[derive(serde::Deserialize)]
+struct Signal {
+    micro: String,
+    action: String,
+}
+
+fn page_signal(app: &AppHandle, id: u32, action: &str) {
+    match action {
+        "storage" => super::profile::record(app, id),
+        "activate" => {
+            if state::active_id(app) != Some(id)
+                && state::snapshot(app).is_ok_and(|s| {
+                    s.split
+                        .is_some_and(|p| p.first_id == id || p.second_id == id)
+                })
+            {
+                let _ = state::activate_tab(app, id);
+                state::emit_snapshot(app);
+            }
+        }
+        _ if state::active_id(app) == Some(id) => {
+            if matches!(action, "address" | "find" | "newTab") {
+                if let Some(main) = app.get_webview("main") {
+                    let _ = main.set_focus();
+                }
+            }
+            let _ = app.emit("browser-shortcut", action);
+        }
+        _ => {}
+    }
+}
 
 pub fn load_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<(), String> {
     load_page_with_activation(app, id, url, dark, true)
@@ -107,57 +140,46 @@ fn load_page_with_activation(
     let app_keys = app.clone();
     let app_title = app.clone();
     let app_new_tab = app.clone();
-    let app_focus = app.clone();
-
-    // Only accept shortcut navigations issued by this view's injected listener.
-    let key_path = format!("/{}/", uuid::Uuid::new_v4());
-    let script = KEY_SCRIPT.replace("/__TOKEN__/", &key_path);
-    let storage_path = format!("{key_path}storage");
+    let token = uuid::Uuid::new_v4().to_string();
+    #[cfg(windows)]
+    let transport = "window.chrome.webview.postMessage({micro:token,action})";
+    #[cfg(not(windows))]
+    let transport =
+        "window.location.href='https://micro.internal/'+token+'/'+encodeURIComponent(action)";
+    let script = format!(
+        r#"
+      (() => {{
+        if (window !== window.top) return;
+        const token = "{token}";
+        const send = action => {{ {transport}; }};
+        {KEY_SCRIPT}
+        window.addEventListener('pointerdown', event => {{ if (event.isTrusted) send('activate'); }}, true);
+        window.addEventListener('load', async () => {{
+          try {{
+            if (localStorage.length || (await navigator.storage.estimate()).usage > 0) send('storage');
+          }} catch {{}}
+        }}, {{once:true}});
+      }})();
+    "#
+    );
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(parsed))
         .initialization_script(super::sleep::TRACK_INPUT)
         .initialization_script(&script)
-        .initialization_script(&format!(r#"
-          window.addEventListener('load', async () => {{
-            try {{
-              if (localStorage.length || (await navigator.storage.estimate()).usage > 0)
-                location.href = 'https://micro.internal{storage_path}';
-            }} catch {{}}
-          }}, {{ once: true }});
-        "#))
-        .initialization_script(&format!(r#"window.addEventListener("pointerdown",function(){{window.location.href="https://micro.internal/activate/{id}"}},true);"#))
         .background_color(background)
         .on_navigation(move |url| {
-            if url.host_str() == Some(INTERNAL_HOST) {
-                match url.path() {
-                    path if path == storage_path => super::profile::record(&app_keys,id),
-                    path if path.starts_with(&key_path) => {
-                        if state::active_id(&app_keys) == Some(id) {
-                            let action = &path[key_path.len()..];
-                            if matches!(action, "address" | "find" | "newTab") {
-                                if let Some(main) = app_keys.get_webview("main") { let _ = main.set_focus(); }
-                            }
-                            let _ = app_keys.emit("browser-shortcut", action);
-                        }
-                    }
-                    path if path.starts_with("/activate/") => {
-                        if let Ok(focused_id) = path.trim_start_matches("/activate/").parse::<u32>() {
-                            if focused_id != id || state::active_id(&app_focus) == Some(id) {
-                                return false;
-                            }
-                            let _ = state::activate_tab(&app_focus, focused_id);
-                            if let Ok(snapshot) = state::snapshot(&app_focus) {
-                                let _ = app_focus.emit("browser-state", snapshot);
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-                false
-            } else {
-                true
+            if url.host_str() != Some(INTERNAL_HOST) {
+                return true;
             }
+            #[cfg(not(windows))]
+            if let Some(action) = url.path().strip_prefix(&format!("/{token}/")) {
+                page_signal(&app_keys, id, action);
+            }
+            false
         })
         .on_page_load(move |webview, payload| {
+            if payload.url().host_str() == Some(INTERNAL_HOST) {
+                return;
+            }
             match payload.event() {
                 PageLoadEvent::Started => {
                     let url = payload.url().to_string();
@@ -201,6 +223,30 @@ fn load_page_with_activation(
         .map_err(|e| e.to_string())?;
 
     if let Some(webview) = app.get_webview(&label) {
+        #[cfg(windows)]
+        webview
+            .with_webview(move |view| unsafe {
+                use webview2_com::{WebMessageReceivedEventHandler, take_pwstr};
+                let Ok(core) = view.controller().CoreWebView2() else {
+                    return;
+                };
+                let handler = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+                    let Some(args) = args else { return Ok(()) };
+                    let mut json = windows::core::PWSTR::null();
+                    args.WebMessageAsJson(&mut json)?;
+                    if let Ok(message) = serde_json::from_str::<Signal>(&take_pwstr(json)) {
+                        if message.micro == token {
+                            page_signal(&app_keys, id, &message.action);
+                        }
+                    }
+                    Ok(())
+                }));
+                let mut registration = 0;
+                if let Err(e) = core.add_WebMessageReceived(&handler, &mut registration) {
+                    eprintln!("page signals: {e}");
+                }
+            })
+            .map_err(|e| e.to_string())?;
         sync_visible(app)?;
         if activate {
             webview.set_focus().map_err(|e| e.to_string())?;

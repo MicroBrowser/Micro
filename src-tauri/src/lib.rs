@@ -120,8 +120,20 @@ fn show_split_menu(
     target_id: u32,
     vertical: bool,
     bookmarked: bool,
+    visible: bool,
+    bookmarks: Vec<engine::Bookmark>,
 ) -> Result<(), String> {
-    engine::show_split_menu(&app, x, y, selected_ids, target_id, vertical, bookmarked)
+    engine::show_split_menu(
+        &app,
+        x,
+        y,
+        selected_ids,
+        target_id,
+        vertical,
+        bookmarked,
+        visible,
+        bookmarks,
+    )
 }
 
 #[tauri::command]

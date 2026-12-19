@@ -1,3 +1,4 @@
+pub mod blocker;
 mod constants;
 pub mod downloads;
 pub mod layout;

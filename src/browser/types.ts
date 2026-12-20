@@ -25,6 +25,12 @@ export type BrowserSettings = {
   sidebarWidth: number;
   shortcuts: Shortcuts;
   zoom: number;
+  font: "system-ui" | "Georgia" | "Verdana" | "Consolas";
+  clock: "system" | "12" | "24" | "off";
+  showDate: boolean;
+  clockStyle: "classic" | "modern";
+  startup: "restore" | "new";
+  searchAliases: Record<SearchEngine, string>;
   showBookmarks: boolean;
   siteIcons: boolean;
   showFavorites: boolean;
@@ -45,6 +51,12 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   sidebarWidth: 224,
   shortcuts: defaults,
   zoom: 100,
+  font: "system-ui",
+  clock: "system",
+  clockStyle: "modern",
+  showDate: true,
+  startup: "restore",
+  searchAliases: { google: "g", bing: "b", duckduckgo: "d", brave: "br", startpage: "sp" },
   showBookmarks: true,
   siteIcons: true,
   showFavorites: true,

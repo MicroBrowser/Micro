@@ -116,24 +116,19 @@ function Tabs({
     onOpenSplitMenu(event.clientX, event.clientY, menuSelectedIds, tabId);
   }
 
-  return (
-    <div className={vertical ? "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]" : "flex h-10 min-w-0 items-center gap-1"}>
-      <div role="tablist" aria-orientation={vertical ? "vertical" : "horizontal"}
-        className={vertical
-          ? "flex shrink-0 flex-col gap-1 p-2 [scrollbar-width:none]"
-          : "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"}>
-        {tabs.map((tab) => {
+  function renderTab(tab: Tab, position?: string) {
           const active = tab.id === activeId;
           const selected = selectedIds.includes(tab.id);
-          const inSplit = split?.firstId === tab.id || split?.secondId === tab.id;
+          const inSplit = position !== undefined;
           const host = tab.url && tab.url !== "micro://settings" ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
           return (
             <div
               key={tab.id}
               role="tab"
+              data-pane={position}
               aria-selected={active}
               aria-label={`${tab.title}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
-              title={tab.title + (inSplit ? " · Split view" : "")}
+              title={tab.title + (position ? " - " + position : "")}
               tabIndex={0}
               draggable
               onDragStart={(event) => {
@@ -172,13 +167,18 @@ function Tabs({
                   : "border-transparent bg-transparent text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-[#303034] dark:hover:text-zinc-100"
               } ${selected && selectedIds.length > 1 ? "ring-1 ring-indigo-500 ring-offset-1 ring-offset-zinc-100 dark:ring-offset-[#1f1f22]" : ""}`}
             >
+              {position && <svg aria-label={position} viewBox="0 0 16 16" className="size-3.5 shrink-0 opacity-70"
+                style={{transform: split?.orientation === "stacked" ? "rotate(90deg)" : undefined}}>
+                <rect x="1" y="2" width="14" height="12" rx="2" stroke="currentColor" fill="none"/>
+                <rect x={tab.id === split?.firstId ? 3 : 9} y="4" width="4" height="8" rx="1" fill="currentColor"/>
+              </svg>}
               {tab.url === "micro://settings" ? <SettingsIcon className="size-4 shrink-0" /> : host ? (
                 siteIcons ? <Favicon host={host} /> : <span className="size-4 text-xs uppercase">{host[0]}</span>
               ) : (
                 <img src="/micro-logo.png" alt="" className="size-4 shrink-0 rounded-md object-contain" />
               )}
               <span className="truncate">{tab.title}</span>
-              {inSplit && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-indigo-500" />}
+
               <button
                 type="button"
                 aria-label={`Close ${tab.title}`}
@@ -192,6 +192,24 @@ function Tabs({
               </button>
             </div>
           );
+  }
+
+  return (
+    <div className={vertical ? "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]" : "flex h-10 min-w-0 items-center gap-1"}>
+      <div role="tablist" aria-orientation={vertical ? "vertical" : "horizontal"}
+        className={vertical
+          ? "flex shrink-0 flex-col gap-1 p-2 [scrollbar-width:none]"
+          : "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"}>
+        {tabs.map(tab => {
+          if (!split || (tab.id !== split.firstId && tab.id !== split.secondId)) return renderTab(tab);
+          if (tab !== tabs.find(t => t.id === split.firstId || t.id === split.secondId)) return null;
+          const stacked = split.orientation === "stacked";
+          return <div key="split" role="group" aria-label={stacked ? "Stacked split" : "Side by side split"}
+            className={"split-pair flex shrink-0 gap-0.5 rounded-xl bg-black/[.07] p-0.5 ring-1 ring-inset ring-black/10 dark:bg-white/10 dark:ring-white/15 " +
+              (vertical && stacked ? "flex-col" : vertical ? "w-full" : "w-96 max-w-[48vw]")}>
+            {renderTab(tabs.find(t => t.id === split.firstId)!, stacked ? "Top" : "Left")}
+            {renderTab(tabs.find(t => t.id === split.secondId)!, stacked ? "Bottom" : "Right")}
+          </div>;
         })}
       </div>
         <button

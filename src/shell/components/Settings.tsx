@@ -9,8 +9,10 @@ type Props = {
 };
 
 const descriptions = {
-  General: "Choose a search engine, page zoom and address bar behavior.",
-  Appearance: "Set your theme, wallpaper and new tab favorites.",
+  General: "Startup and address bar behavior.",
+  Search: "Default search engine and search shortcuts.",
+  "New tab": "Time, date, wallpaper and favorites.",
+  Appearance: "Browser font, theme and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
   Privacy: "Control requests for site icons and how pop-ups open.",
   Bookmarks: "Search and manage saved pages.",
@@ -63,9 +65,9 @@ export default function Settings({ settings, onChange, onNavigate }: Props) {
     });
 
     return (
-      <div ref={scroller} className="@container h-full overflow-auto bg-zinc-50 dark:bg-[#191a1d]">
+      <div ref={scroller} className="@container h-full overflow-auto bg-zinc-100 dark:bg-[#202124]">
         <div className="flex min-h-full flex-col @3xl:flex-row">
-          <nav aria-label="Settings categories" className="flex shrink-0 flex-wrap content-start gap-1 p-5 @3xl:sticky @3xl:top-0 @3xl:max-h-full @3xl:w-56 @3xl:flex-col @3xl:flex-nowrap @3xl:self-start @3xl:pt-[52px]">
+          <nav aria-label="Settings categories" className="flex shrink-0 flex-wrap content-start gap-1 p-5 @3xl:sticky @3xl:top-0 @3xl:max-h-[85vh] @3xl:overflow-auto @3xl:w-56 @3xl:flex-col @3xl:flex-nowrap @3xl:self-start @3xl:pt-[52px]">
             <h1 className="mb-4 flex w-full items-center gap-3 px-2 text-lg font-semibold">
               <img src="/micro-logo.png" alt="" className="size-7 rounded-lg" />Settings
             </h1>
@@ -85,20 +87,15 @@ export default function Settings({ settings, onChange, onNavigate }: Props) {
                 </button>
             ))}
           </nav>
-          <div className="min-w-0 flex-1 @container">
+          <div className="min-w-0 flex-1 bg-zinc-50 dark:bg-[#17181b] @container">
             <section className="mx-auto max-w-[850px] px-[clamp(22px,5cqi,60px)] pb-16 pt-[52px]">
               <h2 className="text-[27px] font-semibold tracking-tight">{category}</h2>
               <p className="mb-[34px] mt-2 text-sm text-zinc-600 dark:text-zinc-400">{descriptions[category]}</p>
               <div className="rounded-2xl border border-black/5 bg-white px-5 py-1 shadow-sm dark:border-white/5 dark:bg-white/[.04]">
               {category === "General" && <>
-                <label className={row}>Default search engine
-                  <select className={field} value={settings.searchEngine} onChange={(e) => update({searchEngine: e.target.value as SearchEngine})}>
-                    {Object.entries(SEARCH_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                </label>
-                <label className={row}>Default page zoom
-                  <select className={field} value={settings.zoom} onChange={event => update({zoom: Number(event.target.value)})}>
-                    {[75,90,100,110,125,150,175,200].map(zoom => <option key={zoom} value={zoom}>{zoom}%</option>)}
+                <label className={row}>On startup
+                  <select className={field} value={settings.startup} onChange={e => update({ startup: e.target.value === "new" ? "new" : "restore" })}>
+                    <option value="new">Open a new tab</option><option value="restore">Continue where you left off</option>
                   </select>
                 </label>
                 <label className={row}>Focus the address bar on new tabs
@@ -109,12 +106,55 @@ export default function Settings({ settings, onChange, onNavigate }: Props) {
                   Reset preferences and keep bookmarks and wallpaper image
                 </button>
               </>}
+              {category === "Search" && <>
+                <label className={row}>Default search engine
+                  <select className={field} value={settings.searchEngine} onChange={(e) => update({searchEngine: e.target.value as SearchEngine})}>
+                    {Object.entries(SEARCH_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </label>
+                <p className="mt-5 text-sm opacity-75">Type @ followed by a shortcut and your search, for example @g mountains.</p>
+                {(Object.keys(SEARCH_LABELS) as SearchEngine[]).map(id =>
+                  <label key={id} className={row}>
+                    <span className="flex items-center gap-2"><img alt="" src={"/"+id+".png"} className="size-4"/>{SEARCH_LABELS[id]}</span>
+                    <span>@ <input className={field+" w-20"} defaultValue={settings.searchAliases[id]} maxLength={10}
+                      onChange={e => {
+                        const alias = e.target.value.trim().toLowerCase();
+                        const valid = /^\w+$/.test(alias) && !Object.entries(settings.searchAliases).some(([key,v]) => key !== id && v === alias);
+                        e.target.setCustomValidity(valid ? "" : "Choose a unique shortcut using letters, digits or underscores.");
+                        if (!valid) e.target.reportValidity();
+                        else update({searchAliases:{...settings.searchAliases,[id]:alias}});
+                      }} onBlur={e => {e.target.value = settings.searchAliases[id]; e.target.setCustomValidity("");}} /></span>
+                  </label>)}
+              </>}
               {category === "Appearance" && <>
+                <label className={row}>Default page zoom
+                  <select className={field} value={settings.zoom} onChange={event => update({zoom: Number(event.target.value)})}>
+                    {[75,90,100,110,125,150,175,200].map(zoom => <option key={zoom} value={zoom}>{zoom}%</option>)}
+                  </select>
+                </label>
+                <label className={row}>Browser font
+                  <select className={field} value={settings.font} onChange={e => update({font:e.target.value as BrowserSettings["font"]})}>
+                    {["system-ui","Georgia","Verdana","Consolas"].map(font => <option key={font} value={font}>{font === "system-ui" ? "System" : font}</option>)}
+                  </select>
+                </label>
                 <label className={row}>Theme
                   <select className={field} value={settings.theme} onChange={(e) => update({theme: e.target.value as BrowserSettings["theme"]})}>
                     <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
                   </select>
                 </label>
+              </>}
+              {category === "New tab" && <>
+                <label className={row}>Clock
+                  <select className={field} value={settings.clock} onChange={e => update({clock:e.target.value as BrowserSettings["clock"]})}>
+                    <option value="system">System</option><option value="12">12 hours</option><option value="24">24 hours</option><option value="off">Hidden</option>
+                  </select>
+                </label>
+                <label className={row}>Clock style
+                  <select className={field} value={settings.clockStyle} onChange={e => update({clockStyle:e.target.value === "classic" ? "classic":"modern"})}>
+                    <option value="modern">Modern</option><option value="classic">Classic</option>
+                  </select>
+                </label>
+                <label className={row}>Show date<input type="checkbox" checked={settings.showDate} onChange={e=>update({showDate:e.target.checked})}/></label>
                 <label className={row}>Show favorites on new tabs
                   <input type="checkbox" checked={settings.showFavorites} onChange={e => update({showFavorites: e.target.checked})} />
                 </label>

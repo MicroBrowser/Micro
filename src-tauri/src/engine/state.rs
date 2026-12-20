@@ -203,18 +203,33 @@ pub struct BrowserStore {
 
 impl BrowserStore {
     pub fn open(session_path: PathBuf) -> Result<Self, String> {
-        let inner = match fs::read(&session_path) {
-            Ok(bytes) => serde_json::from_slice::<BrowserInner>(&bytes)
-                .ok()
-                .filter(BrowserInner::is_valid)
-                .unwrap_or_else(BrowserInner::initial),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => BrowserInner::initial(),
-            Err(error) => return Err(format!("read browser session: {error}")),
+        let fresh = fs::read(session_path.with_file_name("startup")).is_ok_and(|v| v == b"new");
+        let inner = if fresh {
+            BrowserInner::initial()
+        } else {
+            match fs::read(&session_path) {
+                Ok(bytes) => serde_json::from_slice::<BrowserInner>(&bytes)
+                    .ok()
+                    .filter(BrowserInner::is_valid)
+                    .unwrap_or_else(BrowserInner::initial),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    BrowserInner::initial()
+                }
+                Err(error) => return Err(format!("read browser session: {error}")),
+            }
         };
         Ok(Self {
             inner: Mutex::new(inner),
             session_path,
         })
+    }
+
+    pub fn set_startup(&self, fresh: bool) -> Result<(), String> {
+        fs::write(
+            self.session_path.with_file_name("startup"),
+            if fresh { "new" } else { "restore" },
+        )
+        .map_err(|e| e.to_string())
     }
 
     fn persist(&self, inner: &BrowserInner) -> Result<(), String> {

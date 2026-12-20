@@ -1,6 +1,6 @@
-﻿import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  activateTab, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,
   getBrowserState,
@@ -152,6 +152,10 @@ export function useBrowser() {
     }).catch(console.error);
   }
 
+  useEffect(() => {
+    setStartup(settings.startup === "new").catch(console.error);
+  }, [settings.startup]);
+
   useEffect(() => saveSettings(settings), [settings]);
 
   useLayoutEffect(() => {
@@ -238,10 +242,10 @@ export function useBrowser() {
       const input = raw.trim();
       if (!input) return;
       setEditing(false);
-      const url = resolveInput(input, settings.searchEngine);
+      const url = resolveInput(input, settings.searchEngine, settings.searchAliases);
       navigateEngine(targetId, url, dark).then(applyState).catch(console.error);
     },
-    [activeId, applyState, dark, settings.searchEngine],
+    [activeId, applyState, dark, settings.searchEngine, settings.searchAliases],
   );
 
   const goHistory = useCallback(

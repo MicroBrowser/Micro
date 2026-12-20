@@ -9,7 +9,7 @@ import {
   openUrl,
   reloadPage,
   reorderTab,
-  showSplitMenu,
+  showSplitMenu,showBookmarkMenu,
   setWebviewBackground,
   setInsets,
   setSearchOpen,
@@ -334,7 +334,20 @@ export function useBrowser() {
         : [...current.bookmarks, { url, title: title || new URL(url).hostname }],
     }));
   }, []);
-  const toggleBookmark = () => bookmarkTab(active);
+  const toggleBookmark = () => {
+    setPanel(null);
+    bookmarkTab(active);
+  };
+  const bookmarkMenu=(event:React.MouseEvent,url:string)=>{
+    event.stopPropagation();
+    event.preventDefault();
+    const rect=event.currentTarget.getBoundingClientRect();
+    const x=event.clientX||rect.left;
+    const y=event.clientY||rect.bottom;
+    showBookmarkMenu(x,y,()=>setSettings(current=>({
+      ...current,bookmarks:current.bookmarks.filter(b=>b.url!==url),
+    }))).catch(console.error);
+  };
   const openBookmark = useCallback((url: string) => {
     setPanel(null);
     const target=bookmarkTarget(latest.current,url);
@@ -510,7 +523,7 @@ export function useBrowser() {
     searchPage,
     bookmarks: settings.bookmarks,
     isBookmarked: settings.bookmarks.some((bookmark) => bookmark.url === active.url),
-    toggleBookmark,
+    toggleBookmark,bookmarkMenu,
     openBookmark,
   };
 }

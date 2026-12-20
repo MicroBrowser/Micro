@@ -50,7 +50,7 @@ export default function Screen({ blocked=0,sources,preferences, showFavorites, s
 
   return (
     <div className="relative grid size-full place-items-center overflow-auto bg-cover bg-center p-6" style={background}>
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/25 to-black/40" />
+      <div aria-hidden="true" className="wallpaper-shade pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-black/25 to-black/40" />
       <section className="relative z-10 grid has-[form_input[aria-expanded=true]]:[&_footer]:invisible min-h-full w-full max-w-2xl grid-rows-[1fr_auto_1fr_auto] text-center">
         <div className="self-end pb-7">
           <Clock {...preferences} />

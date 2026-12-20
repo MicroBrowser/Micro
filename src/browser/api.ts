@@ -96,6 +96,12 @@ export function configurePages(shortcuts: Shortcuts, zoom: number) {
 }
 
 // Native menus stay above child webviews even when both split panes are visible.
+export async function showBookmarkMenu(x:number,y:number,remove:()=>void) {
+  const menu=await Menu.new({items:[{text:"Remove bookmark",action:remove}]});
+  try { await menu.popup(new LogicalPosition(x,y)); }
+  finally { await menu.close(); }
+}
+
 export async function chooseEngine(x: number, y: number, select: (engine: SearchEngine) => void) {
   const items = await Promise.all((Object.keys(SEARCH_LABELS) as SearchEngine[]).map(async id => {
     const image = new Image();

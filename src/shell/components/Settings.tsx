@@ -102,15 +102,15 @@ export default function Settings({ onClose,request, profile, settings, onChange,
     return (
       <div ref={scroller} className="@container h-full min-w-0 overflow-auto rounded-xl bg-[linear-gradient(110deg,#e1e1e4,#c4c4c8_256px)] dark:bg-[linear-gradient(110deg,#28292d,#1f2023_256px)]">
         <div className="flex min-h-full flex-col @3xl:flex-row">
-          <nav aria-label="Settings categories" className="flex shrink-0 flex-wrap content-start gap-1 p-4 @3xl:sticky @3xl:top-0 @3xl:max-h-[calc(100vh-40px)] @3xl:overflow-auto [scrollbar-width:thin] @3xl:w-64 @3xl:flex-col @3xl:flex-nowrap @3xl:self-start @3xl:pt-[clamp(12px,calc(10vh-48px),52px)]">
-            <h1 className="mb-4 flex w-full items-center gap-3 px-2 text-lg font-semibold">
-              <img src="/micro-icon.png" alt="" className="size-7 rounded-lg" />Settings
+          <nav aria-label="Settings categories" className="flex shrink-0 flex-wrap content-start gap-1 px-4 pb-4 pt-2 @3xl:sticky @3xl:top-0 @3xl:max-h-screen @3xl:overflow-auto [scrollbar-width:thin] @3xl:w-64 @3xl:flex-col @3xl:flex-nowrap @3xl:self-start">
+            <h1 data-tauri-drag-region className="mb-0.5 flex h-8 w-full shrink-0 items-center gap-2 pl-1 text-sm font-semibold tracking-tight">
+              <img src="/micro-icon.png" alt="" className="size-5" />Settings
               <button className="ml-auto grid size-7 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-500/15 dark:text-zinc-300"
                 type="button" title="Close settings" aria-label="Close settings" onClick={onClose}>
                 <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="m4 4 8 8m0-8-8 8"/></svg>
               </button>
             </h1>
-            <label className="mb-3 flex h-7 w-full shrink-0 items-center gap-2 rounded-lg bg-white/65 px-2.5 shadow-sm focus-within:ring-2 focus-within:ring-indigo-400 dark:bg-white/10">
+            <label className="mb-1.5 flex h-7 w-full shrink-0 items-center gap-2 rounded-lg bg-white/65 px-2.5 shadow-sm focus-within:ring-2 focus-within:ring-indigo-400 dark:bg-white/10">
               <SearchIcon className="size-3.5 opacity-60"/>
               <input type="search" placeholder="Search settings" aria-label="Search settings"
               className="min-w-0 flex-1 bg-transparent text-[13px] outline-none" value={query} onChange={event => setQuery(event.target.value)} />

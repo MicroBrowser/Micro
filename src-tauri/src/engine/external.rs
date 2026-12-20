@@ -1,0 +1,126 @@
+//! Standalone Windows HTTP(S) handler. Never bootstrap a second session store.
+use tauri::{Url, WebviewUrl, WebviewWindowBuilder};
+
+fn allowed(url: &Url) -> bool {
+    super::peek::allowed(url)
+        && !matches!(
+            url.host_str().unwrap_or_default().trim_end_matches('.'),
+            "tauri.localhost" | "asset.localhost" | "ipc.localhost"
+        )
+}
+
+pub fn run(mut context: tauri::Context<tauri::Wry>, raw: &str) {
+    let Ok(url) = Url::parse(raw) else { return };
+    if !allowed(&url) {
+        return;
+    }
+    context.config_mut().app.windows.clear();
+    // No browser command handler, opener plugin, or browser session writes.
+    tauri::Builder::default()
+        .setup(move |app| {
+            let title = format!("Micro · {}", url.origin().ascii_serialization());
+            WebviewWindowBuilder::new(app, "external", WebviewUrl::External(url))
+                .additional_browser_args(super::WEBVIEW_ARGS)
+                .title(title)
+                .inner_size(580., 700.)
+                .min_inner_size(320., 280.)
+                .on_navigation(allowed)
+                .on_page_load(|window, page| {
+                    let _ = window.set_title(&format!(
+                        "Micro · {}",
+                        page.url().origin().ascii_serialization()
+                    ));
+                })
+                .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+                .build()?;
+            Ok(())
+        })
+        .run(context)
+        .expect("Open link window");
+}
+
+// Register an available handler only. Windows owns the user's HTTP(S) choices.
+pub fn register(enable: bool) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let path = exe.to_str().ok_or("Unsupported installation path")?;
+    let system = std::env::var_os("SystemRoot").ok_or("Windows directory unavailable")?;
+    let registry = std::path::Path::new(&system).join("System32/reg.exe");
+    let reg = |args: &[&str]| -> Result<(), String> {
+        let result = std::process::Command::new(&registry)
+            .args(args)
+            .creation_flags(0x08000000)
+            .output()
+            .map_err(|e| e.to_string())?;
+        if result.status.success() {
+            Ok(())
+        } else {
+            Err("Could not update Windows link registration".into())
+        }
+    };
+    let apps = r"HKCU\Software\RegisteredApplications";
+    let name = "Micro Link Window";
+    let class = r"HKCU\Software\Classes\MicroBrowser.LinkWindow";
+    let caps = r"Software\MicroBrowser\LinkWindow\Capabilities";
+    let key = format!(r"HKCU\{caps}");
+    if !enable {
+        reg(&["delete", apps, "/v", name, "/f"])?;
+        reg(&["delete", class, "/f"])?;
+        return reg(&["delete", &key, "/f"]);
+    }
+    let put = |key: &str, name: &str, value: &str| {
+        reg(&["add", key, "/v", name, "/t", "REG_SZ", "/d", value, "/f"])
+    };
+    let command = format!(r#""{path}" --external "%1""#);
+    reg(&[
+        "add",
+        &format!(r"{class}\shell\open\command"),
+        "/ve",
+        "/d",
+        &command,
+        "/f",
+    ])?;
+    reg(&[
+        "add",
+        &format!(r"{class}\DefaultIcon"),
+        "/ve",
+        "/d",
+        &format!("{path},0"),
+        "/f",
+    ])?;
+    put(class, "URL Protocol", "")?;
+    put(&key, "ApplicationName", name)?;
+    put(
+        &key,
+        "ApplicationDescription",
+        "Open web links in a compact Micro window",
+    )?;
+    for scheme in ["http", "https"] {
+        put(
+            &format!(r"{key}\URLAssociations"),
+            scheme,
+            "MicroBrowser.LinkWindow",
+        )?;
+    }
+    put(apps, name, caps)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_public_web_schemes() {
+        for raw in [
+            "file:///C:/data",
+            "javascript:1",
+            "https://tauri.localhost/",
+            "http://micro.internal./",
+            "https://user@example.org/",
+        ] {
+            assert!(!allowed(&Url::parse(raw).unwrap()));
+        }
+        assert!(allowed(
+            &Url::parse("https://example.org/search?q=red%20blue").unwrap()
+        ));
+    }
+}

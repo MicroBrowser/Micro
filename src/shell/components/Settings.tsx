@@ -13,7 +13,7 @@ import Privacy, { type Profile } from "./Privacy";
 
 type Props = {
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads">;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "linkHandler"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads">;
   request: {page:"Downloads"|"General"|"Privacy"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
@@ -67,6 +67,14 @@ export default function Settings({ onClose,request, profile, settings, onChange,
     const [recording, setRecording] = useState<Action | null>(null);
     const [error, setError] = useState("");
     const [filter, setFilter] = useState("");
+    const [registration,setRegistration]=useState("");
+    const register=async (enabled:boolean)=>{
+      setRegistration("Updating…");
+      try{
+        await profile.linkHandler(enabled);
+        setRegistration(enabled?"Available in Windows Settings under Apps > Default apps. Choose Micro Link Window for HTTP and HTTPS.":"Removed Micro Link Window from the list.");
+      }catch(error){setRegistration(String(error))}
+    };
     const update = (patch: Partial<BrowserSettings>) => onChange({ ...settings, ...patch });
     const [wallpaperError, setWallpaperError] = useState("");
 
@@ -147,6 +155,15 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                 <label className={row}>Float playing videos when switching tabs
                   <Toggle checked={settings.autoFloat} onChange={e=>update({autoFloat:e.target.checked})}/>
                 </label>
+                <section className="border-b border-zinc-500/15 py-4 text-sm">
+                  <h3 className="font-medium">Links from other apps</h3>
+                  <p className="mt-1 opacity-70">Add Micro Link Window to Windows Default apps to open web links in a small window. You choose the default in Windows. Switch back before removing it.</p>
+                  <div className="mt-3 flex gap-4">
+                    <button className={field} onClick={()=>register(true)}>Add to Windows</button>
+                    <button className="opacity-80 hover:underline" onClick={()=>register(false)}>Remove from list</button>
+                  </div>
+                  <p role="status" className="mt-1 text-xs">{registration}</p>
+                </section>
                 <label className={row}>Focus the address bar on new tabs
                   <Toggle checked={settings.focusAddressOnNewTab} onChange={(e) => update({focusAddressOnNewTab: e.target.checked})} />
                 </label>

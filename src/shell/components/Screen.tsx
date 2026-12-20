@@ -37,6 +37,7 @@ type Props = {
   sources:Sources;
   preferences: BrowserSettings;
   inputRef?: React.RefObject<HTMLInputElement | null>;
+  isPrivate?: boolean;
   siteIcons: boolean;
   showFavorites: boolean;
   picker: React.ReactNode;
@@ -47,7 +48,7 @@ type Props = {
   onNavigate: (url: string) => void;
 };
 
-export default function Screen({ blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
+export default function Screen({ isPrivate, blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
   const background = wallpaperStyle({wallpaperMode,wallpaperColor,wallpaperImage});
 
   return (
@@ -55,7 +56,11 @@ export default function Screen({ blocked=0,sources,preferences, showFavorites, s
       <WallpaperShade edgeTexture={preferences.edgeTexture} edgeStrength={preferences.edgeStrength}/>
       <section className="relative z-10 grid has-[form_input[aria-expanded=true]]:[&_footer]:invisible min-h-full w-full max-w-2xl grid-rows-[1fr_auto_1fr_auto] text-center">
         <div className="self-end pb-7">
-          <Clock {...preferences} />
+          {isPrivate?<div className="mx-auto max-w-md rounded-2xl bg-zinc-950/75 px-6 py-5 text-white">
+            <svg className="mx-auto mb-3 size-7 text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m12 2 9 4v5q0 7-9 11-9-4-9-11V6zM8 12l3 3 5-6"/></svg>
+            <h1 className="text-xl font-semibold">Private window</h1>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-300">Micro won’t save these tabs or visits. Close all private windows to clear cookies. Files you download stay on your device.</p>
+          </div>:<Clock {...preferences} />}
         </div>
         <form onSubmit={(event) => {
           event.preventDefault();

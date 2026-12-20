@@ -9,11 +9,7 @@ use tauri::{AppHandle, Manager};
 pub struct Sites(Mutex<()>);
 
 fn origins(app: &AppHandle) -> Result<BTreeSet<String>, String> {
-    let path = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("storage-origins.json");
+    let path = super::launch::directory(app)?.join("storage-origins.json");
     match fs::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(BTreeSet::new()),
@@ -28,11 +24,7 @@ fn update(app: &AppHandle, change: impl FnOnce(&mut BTreeSet<String>)) -> Result
     let before = sites.len();
     change(&mut sites);
     if sites.len() != before {
-        let path = app
-            .path()
-            .app_data_dir()
-            .map_err(|e| e.to_string())?
-            .join("storage-origins.json");
+        let path = super::launch::directory(app)?.join("storage-origins.json");
         fs::write(path, serde_json::to_vec(&sites).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
     }

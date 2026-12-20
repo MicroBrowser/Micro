@@ -26,11 +26,7 @@ pub struct Downloads {
 pub struct Store(Mutex<Downloads>);
 
 fn file(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("downloads.json"))
+    Ok(super::launch::directory(app)?.join("downloads.json"))
 }
 
 pub fn init(directory: &Path) -> Result<Store, String> {

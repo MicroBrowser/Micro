@@ -88,6 +88,7 @@ export default function App() {
       className="engine-picker address-field relative z-40 flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-transparent bg-black/5 pl-2.5 pr-1 focus-within:border-indigo-400 focus-within:bg-white dark:bg-white/10 dark:focus-within:bg-zinc-900">
       {progress}
       {picker}
+      {active.private&&<span className="text-xs font-medium text-violet-600 dark:text-violet-300">Private</span>}
       {active.url && (active.url.startsWith("https://") ? <LockIcon className="size-3.5 shrink-0 opacity-60" /> : <GlobeIcon className="size-4 shrink-0 opacity-60" />)}
       <AddressInput sources={browser.suggestions} inputRef={browser.addressRef} address={browser.address}
         current={active.url} setAddress={browser.setAddress} onNavigate={browser.navigate}
@@ -164,6 +165,7 @@ export default function App() {
           <button className="flex h-full min-w-0 flex-1 items-center gap-2 text-[13px] text-zinc-600 dark:text-zinc-300"
             title={active.url || "Search or enter URL"} aria-label="Search or edit address" onClick={browser.focusSearch}>
             <SearchIcon className="size-4 shrink-0 opacity-60" />
+            {active.private&&<span className="text-xs font-medium text-violet-600 dark:text-violet-300">Private</span>}
             <span className="truncate">{displayUrl(active.url) || "Search or enter URL"}</span>
           </button>
           {progress}<SiteControls browser={browser}/></div>
@@ -246,7 +248,7 @@ export default function App() {
                   : "Check your connection and the address for "+(URL.canParse(tab.url)?new URL(tab.url).hostname:"this site")+"."}</p>
                 <button className="rounded-lg bg-indigo-600 px-4 py-2 text-white" onClick={()=>browser.navigate(tab.url,id)}>Try again</button>
               </div>}
-              {tab && !tab.url && <Screen blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={!tab.private&&settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
+              {tab && !tab.url && <Screen isPrivate={tab.private} blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={!tab.private&&settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
                 wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
                 wallpaperImage={settings.wallpaperImage} showFavorites={settings.showFavorites} bookmarks={browser.bookmarks}
                 onNavigate={raw => browser.navigate(raw, id)} />}

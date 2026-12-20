@@ -380,9 +380,13 @@ pub fn run() {
                 let width = size.width as f64 / scale;
                 let height = size.height as f64 / scale;
 
+                // WebView2 requires matching environment arguments for a shared user data folder.
+                let builder = WebviewBuilder::new("benchmark", WebviewUrl::External(url));
+                #[cfg(windows)]
+                let builder = builder.additional_browser_args(engine::WEBVIEW_ARGS);
                 window
                     .add_child(
-                        WebviewBuilder::new("benchmark", WebviewUrl::External(url)),
+                        builder,
                         LogicalPosition::new(0.0, 0.0),
                         tauri::LogicalSize::new(width, height),
                     )

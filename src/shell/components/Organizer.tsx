@@ -4,21 +4,21 @@ import type {Collection,Organization} from "../../browser/types";
 
 type Browser=ReturnType<typeof useBrowser>;
 type Panel=NonNullable<Browser["panel"]>;
-const colors=["#64748b","#6366f1","#a855f7","#db2777","#ea580c","#0d9488"];
+export const colors=["#64748b","#6366f1","#a855f7","#db2777","#ea580c","#0d9488"];
 const button="rounded-lg px-3 py-2 text-sm hover:bg-black/5 dark:hover:bg-white/10";
 
 export default function Organizer({browser,panel}:{browser:Browser;panel:Panel}) {
   const {spaces,space,groups,tabs}=browser;
   const {kind,ids}=panel;
   const groupMode=kind==="group" || kind==="edit";
-  const [edit,setEdit]=useState<Collection|undefined>(groups.find(g=>g.id===panel.id));
+  const edit:Collection|undefined=groups.find(g=>g.id===panel.id);
   const [error,setError]=useState("");
   const dialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{dialog.current?.showModal();dialog.current?.querySelector("input")?.focus();},[]);
   const close=()=>browser.setPanel(null);
   const submit=(action:Organization)=>browser.organize(action).catch(e=>setError(String(e)));
   const items=groupMode?groups:spaces;
-  const title=edit ? groupMode?"Edit group":"Edit space" : kind==="spaces"?"Spaces":groupMode?"Add tabs to group":"Move tabs to space";
+  const title=edit ? groupMode?"Edit group":"Edit space" : groupMode?"Add tabs to group":"Move tabs to space";
   return <dialog ref={dialog} aria-label={title} onCancel={close}
     onClick={e=>{if(e.target===e.currentTarget)close();}}
     className="m-auto max-h-[80vh] w-[min(400px,90vw)] rounded-2xl bg-white text-zinc-900 shadow-2xl backdrop:bg-black/30 dark:bg-zinc-800 dark:text-white">
@@ -33,7 +33,7 @@ export default function Organizer({browser,panel}:{browser:Browser;panel:Panel})
           <span className="truncate">{item.name}</span>
           {space?.id===item.id && <span className="ml-auto text-xs opacity-60">Current</span>}
         </button>
-        {kind==="spaces" && <button className={button} onClick={()=>setEdit(item)}>Edit</button>}
+
       </div>)}
       {kind==="group" && tabs.some(t=>ids.includes(t.id)&&t.group!==null) &&
         <button className={button} onClick={()=>submit({kind:"assign",ids,group:null})}>Remove from group</button>}

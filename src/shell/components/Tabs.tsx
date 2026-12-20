@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
-import { CloseIcon, PlusIcon, SettingsIcon } from "./Icons";
+import { BookmarkIcon,CloseIcon, PlusIcon, SettingsIcon } from "./Icons";
 import type { Collection, Tab } from "../../browser/types";
 
 type SplitView = {
@@ -11,6 +11,7 @@ type SplitView = {
 };
 
 type Props = {
+  bookmarks: {url:string}[];
   groups:Collection[];
   onGroup:(id:number,edit:boolean)=>void;
   vertical: boolean;
@@ -28,7 +29,7 @@ type Props = {
   onOpenSplitMenu: (x: number, y: number, selectedIds: number[], targetId: number) => void;
 };
 
-function Favicon({ host }: { host: string }) {
+export function Favicon({ host }: { host: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) {
     return (
@@ -48,7 +49,7 @@ function Favicon({ host }: { host: string }) {
 }
 
 function Tabs({
-  groups,onGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
+  bookmarks,groups,onGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs,
   activeId,
   onSelect,
@@ -119,8 +120,10 @@ function Tabs({
     onOpenSplitMenu(event.clientX, event.clientY, menuSelectedIds, tabId);
   }
 
+  const savedUrls = new Set(bookmarks.map(b=>b.url));
   function renderTab(tab: Tab, position?: string) {
           const active = tab.id === activeId;
+          const saved = savedUrls.has(tab.url);
           const selected = selectedIds.includes(tab.id);
           const asleep = sleeping.includes(tab.id);
           const inSplit = position !== undefined;
@@ -131,7 +134,7 @@ function Tabs({
               role="tab"
               data-pane={position}
               aria-selected={active}
-              aria-label={`${tab.title}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
+              aria-label={`${tab.title}${saved ? ", bookmarked" : ""}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
               title={(asleep ? "Sleeping - " : "") + tab.title + (position ? " - " + position : "")}
               tabIndex={0}
               draggable
@@ -182,6 +185,9 @@ function Tabs({
                 <img src="/micro-logo.png" alt="" className="size-4 shrink-0 rounded-md object-contain" />
               )}
               <span className={asleep ? "truncate italic opacity-60" : "truncate"}>{tab.title}</span>
+              {saved && <span title="Bookmarked" className="shrink-0 text-amber-600 dark:text-amber-400">
+                <BookmarkIcon className="size-3.5 fill-current"/>
+              </span>}
               {asleep && <span aria-label="Sleeping" className="text-xs opacity-60">Zz</span>}
 
               <button
@@ -233,15 +239,10 @@ function Tabs({
           </div>);
         })}
       </div>
-        <button
-          type="button"
-          aria-label="New tab" title={"New tab (" + newTabKey + ")"}
-          onClick={onAdd}
-          className={`${vertical ? "mx-2 flex h-9 items-center gap-2 rounded-lg border border-zinc-300 text-[13px] dark:border-white/10 px-3" : "grid size-8 place-items-center rounded-full"} shrink-0 text-zinc-500 transition-colors duration-150 hover:bg-zinc-200 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:text-zinc-300 dark:hover:bg-[#38383c] dark:hover:text-white`}
-        >
-          <PlusIcon className="size-4" />
-          {vertical && <>New tab<kbd className="ml-auto text-[11px] opacity-70">{newTabKey}</kbd></>}
-        </button>
+        {!vertical && <button type="button" aria-label="New tab" title={"New tab ("+newTabKey+")"} onClick={onAdd}
+          className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-white/10">
+          <PlusIcon className="size-4"/>
+        </button>}
       </div>
 
   );

@@ -303,7 +303,14 @@ pub fn show_split_menu(
         handles.push(bookmark.kind());
         builder = builder.item(&bookmark);
     }
-    let mut saved = SubmenuBuilder::new(app, "Bookmarks");
+    let mut saved = SubmenuBuilder::new(
+        app,
+        if vertical && bookmarks.len() > 5 {
+            "More bookmarks"
+        } else {
+            "Bookmarks"
+        },
+    );
     if !vertical {
         let bar_app = app.clone();
         let toggle = CheckMenuItemBuilder::with_id("bookmark-bar", "Show bookmarks bar")
@@ -326,7 +333,19 @@ pub fn show_split_menu(
         saved = saved.item(&empty);
         handles.push(empty.kind());
     }
-    for (i, bookmark) in bookmarks.into_iter().enumerate() {
+    // Show the latest saves directly in the vertical tab menu. Keep long
+    // collections reachable without pushing the tab commands off screen.
+    let inline = if vertical { bookmarks.len().min(5) } else { 0 };
+    let overflow = bookmarks.len() > inline;
+    if inline > 0 {
+        let heading = MenuItemBuilder::with_id("bookmark-heading", "Bookmarks")
+            .enabled(false)
+            .build(app)
+            .map_err(|e| e.to_string())?;
+        handles.push(heading.kind());
+        builder = builder.separator().item(&heading);
+    }
+    for (i, bookmark) in bookmarks.into_iter().rev().enumerate() {
         let target = app.clone();
         let label = bookmark
             .title
@@ -340,10 +359,19 @@ pub fn show_split_menu(
             })
             .build(app)
             .map_err(|e| e.to_string())?;
-        saved = saved.item(&item);
+        if i < inline {
+            builder = builder.item(&item);
+        } else {
+            saved = saved.item(&item);
+        }
         handles.push(item.kind());
     }
-    builder = builder.item(&saved.build().map_err(|e| e.to_string())?);
+    if inline == 0 || overflow {
+        builder = builder.item(&saved.build().map_err(|e| e.to_string())?);
+    }
+    if inline > 0 {
+        builder = builder.separator();
+    }
     handles.push(layout.kind());
     drop(handles);
     let menu = builder.item(&layout).build().map_err(|e| e.to_string())?;

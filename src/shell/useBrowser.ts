@@ -1,3 +1,4 @@
+import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   blockerSettings,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
@@ -72,8 +73,8 @@ export function useBrowser() {
   const autoHide = vertical && (narrow || settings.tabLayout === "compact");
   const sidebar = useEdgeReveal();
   const caption = useEdgeReveal();
-  const [panel,setPanel] = useState<{kind:"spaces"|"move"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
-  const inlinePanel=panel?.kind==="site";
+  const [panel,setPanel] = useState<{kind:"bookmarks"|"spaces"|"move"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
+  const inlinePanel=panel?.kind==="site" || panel?.kind==="spaces" || panel?.kind==="bookmarks";
   const sidebarHidden = autoHide && !sidebar.shown && !inlinePanel;
   const cardRef = useRef<HTMLDivElement>(null);
   const nativeOverlay = navigator.userAgent.includes("Windows");
@@ -326,8 +327,11 @@ export function useBrowser() {
   }, []);
   const toggleBookmark = () => bookmarkTab(active);
   const openBookmark = useCallback((url: string) => {
-    navigateEngine(activeId, url, dark).then(applyState).catch(console.error);
-  }, [activeId, applyState, dark]);
+    setPanel(null);
+    const target=bookmarkTarget(latest.current,url);
+    if(target.kind==="focus")return selectTab(target.id);
+    openUrl(url,dark,target.newTab).then(applyState).catch(console.error);
+  }, [selectTab, applyState, dark]);
 
   useEffect(() => {
     setEditing(false);
@@ -408,7 +412,7 @@ export function useBrowser() {
       onOrganizer: ([kind,ids])=>setPanel({kind,ids}),
       onBookmark: bookmarkTab,
       onBar: ([,visible]) => setSettings(current => ({...current,bookmarkBar:visible})),
-      onSavedPage: url => navigateEngine(latest.current.activeId,url,dark).then(applyState).catch(console.error),
+      onSavedPage: openBookmark,
       onVerticalTabs: (enabled) => setSettings((current) => ({
         ...current, tabLayout: enabled ? "expanded" : "horizontal",
       })),
@@ -426,7 +430,7 @@ export function useBrowser() {
       disposed = true;
       unlisten?.();
     };
-  }, [bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
+  }, [openBookmark,bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
 
   return {
     manageDownloads, downloadList, openDownloads, settingsRequest,
@@ -435,10 +439,10 @@ export function useBrowser() {
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
     autoHide,
-    inlinePanel,panel,setPanel,space,spaces:browserState.spaces,groups,
+    allTabs:browserState.tabs,inlinePanel,panel,setPanel,space,spaces:browserState.spaces,groups,
     organize: async (action:import("../browser/types").Organization) => {
       applyState(await organizeTabs(action));
-      setPanel(null);
+      if(action.kind!=="order") setPanel(null);
     },
     sidebar,
     caption,

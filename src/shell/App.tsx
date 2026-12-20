@@ -81,9 +81,11 @@ export default function App() {
       <svg className="engine-choice" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
     </button>
   );
+  const progress = <span aria-hidden className="navigation-progress" data-loading={browser.loading} />;
   const address = (
     <form onSubmit={(event) => { event.preventDefault(); browser.navigate(browser.address); }}
       className="engine-picker address-field relative z-40 flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-transparent bg-black/5 pl-2.5 pr-1 focus-within:border-indigo-400 focus-within:bg-white dark:bg-white/10 dark:focus-within:bg-zinc-900">
+      {progress}
       {picker}
       {active.url && (active.url.startsWith("https://") ? <LockIcon className="size-3.5 shrink-0 opacity-60" /> : <GlobeIcon className="size-4 shrink-0 opacity-60" />)}
       <AddressInput sources={browser.suggestions} inputRef={browser.addressRef} address={browser.address}
@@ -167,7 +169,7 @@ export default function App() {
             <SearchIcon className="size-4 shrink-0 opacity-60" />
             <span className="truncate">{displayUrl(active.url) || "Search or enter URL"}</span>
           </button>
-          <SiteControls browser={browser}/></div>
+          {progress}<SiteControls browser={browser}/></div>
           {spaces}{tabList}
           <div className="relative mx-2 flex shrink-0 flex-wrap items-center justify-between gap-0.5 border-t border-black/10 py-1.5 dark:border-white/10">
             {tools}
@@ -230,7 +232,7 @@ export default function App() {
           {library && <Library browser={browser} key={active.id}/>}
           {!settingsOpen && !library && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
             const tab = browser.tabs.find(item => item.id === id);
-            return <div key={id} className="min-h-0 min-w-0 overflow-hidden rounded-lg"
+            return <div key={id} data-leaving-home={!tab?.url && browser.loadingTabs[id] || undefined} className="min-h-0 min-w-0 overflow-hidden rounded-lg"
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
               {tab&&browser.failed.includes(id)&&<div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
                 <h2 className="text-lg font-semibold">This page couldn’t load</h2>

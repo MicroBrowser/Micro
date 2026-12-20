@@ -87,6 +87,6 @@
   .task-column { padding: 18px 12px; }
 }
 .task-options { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; }
-.task-options > * { padding: 5px 8px; border-radius: 8px; background: var(--task-fill); }
-.task-options > *:hover { background: color-mix(in srgb, currentColor 11%, transparent); }
+.task-options > :is(button, select) { padding: 5px 8px; border-radius: 8px; background: var(--task-fill); }
+.task-options > :is(button, select):hover { background: color-mix(in srgb, currentColor 11%, transparent); }
 .task-options option { background: var(--task-paper); }

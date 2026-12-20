@@ -1,3 +1,4 @@
+import TaskDate from "./TaskDate";
 import "./TasksPage.css";
 import { Favicon } from "./Tabs";
 import { useState, type FormEvent } from "react";
@@ -21,13 +22,6 @@ const paths: Record<Scope, string> = {
   completed: "M12 3a9 9 0 1 0 .01 0 M8 12l3 3 5-6",
   trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
 };
-
-function dueLabel(due: string, today: string) {
-  if (due === today) return "Today";
-  const date = new Date(`${due}T12:00:00Z`);
-  return Number.isNaN(date.getTime()) ? due
-    : new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" }).format(date);
-}
 
 function TaskEditor({ task, lists, onSave, onClose, onRemove, openLink }: {
   task: Task;
@@ -67,7 +61,7 @@ function TaskEditor({ task, lists, onSave, onClose, onRemove, openLink }: {
         <button className={button} type="button" aria-label="Close task details" onClick={onClose}>×</button>
       </div>
       <label className="grid gap-1 text-xs font-medium">Title
-        <input className={field} value={draft.title} maxLength={300} required onChange={event => patch({ title: event.target.value })} />
+        <input className={field} placeholder="Task title" value={draft.title} maxLength={300} required onChange={event => patch({ title: event.target.value })} />
       </label>
       <div className="grid grid-cols-2 gap-2">
         <label className="grid gap-1 text-xs font-medium">Status
@@ -80,9 +74,9 @@ function TaskEditor({ task, lists, onSave, onClose, onRemove, openLink }: {
             {Object.entries(priorities).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
           </select>
         </label>
-        <label className="grid gap-1 text-xs font-medium">Due date
-          <input className={field} type="date" value={draft.due} onChange={event => patch({ due: event.target.value })} />
-        </label>
+        <div className="grid gap-1 text-xs font-medium">Due date
+          <TaskDate label="Due date" due={draft.due} time={draft.time} onChange={(due, time) => patch({ due, time })} />
+        </div>
         <label className="grid gap-1 text-xs font-medium">List
           <select className={field} value={draft.list ?? ""} onChange={event => patch({ list: event.target.value || null })}>
             <option value="">Inbox</option>
@@ -110,7 +104,7 @@ function TaskEditor({ task, lists, onSave, onClose, onRemove, openLink }: {
             onClick={() => patch({ subtasks: draft.subtasks.filter(entry => entry.id !== item.id) })}>×</button>
         </div>)}
         <div className="flex gap-1.5">
-          <input className={field + " flex-1"} aria-label="New subtask" placeholder="Add a subtask"
+          <input className={field + " flex-1"} aria-label="New subtask" placeholder="Add a subtask&hellip;"
             value={subtask} maxLength={300} onChange={event => setSubtask(event.target.value)}
             onKeyDown={event => {
               if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); addSubtask(); }
@@ -137,6 +131,7 @@ export default function TasksPage({ startScope, workspace, captured, close, open
   const [scope, setScope] = useState<Scope>(startScope);
   const [list, setList] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [time, setTime] = useState("");
   const [dueChoice, setDueChoice] = useState<string>();
   const [priority, setPriority] = useState<Priority>("none");
   const [title, setTitle] = useState("");
@@ -165,6 +160,7 @@ export default function TasksPage({ startScope, workspace, captured, close, open
 
   function view(scope: Scope, list: string | null = null) {
     setScope(scope);
+    setTime("");
     setDueChoice(undefined);
     setList(list);
     setQuery("");
@@ -178,9 +174,10 @@ export default function TasksPage({ startScope, workspace, captured, close, open
 
   function addTask(text: string, link = "") {
     if (!text.trim()) return;
-    const task = { ...newTask(text.slice(0, 300), list, due, link), priority };
+    const task = { ...newTask(text.slice(0, 300), list, due, link), time, priority };
     if (update(data => ({ ...data, tasks: [...data.tasks, task] }))) {
       setTitle("");
+      setTime("");
       setDueChoice(undefined);
       setPriority("none");
       setQuery("");
@@ -226,16 +223,16 @@ export default function TasksPage({ startScope, workspace, captured, close, open
         : <button type="button" className="min-w-0 flex-1 rounded py-2 text-left"
             aria-expanded={selected === task.id} onClick={() => setSelected(task.id)}>
           <span className={`block truncate text-sm font-medium ${done ? "line-through opacity-65" : ""}`}>{task.title}</span>
-          {(task.due || task.priority !== "none" || task.subtasks.length > 0) && (
+          {(overdue || task.priority !== "none" || task.subtasks.length > 0) && (
             <span className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] text-zinc-600 dark:text-zinc-400">
-              {task.due && <span className={overdue ? "font-medium text-red-700 dark:text-red-300" : undefined}>
-                {dueLabel(task.due, today)}{overdue && " · Overdue"}
-              </span>}
+              {overdue && <span className="font-medium text-red-700 dark:text-red-300">Overdue</span>}
               {task.priority !== "none" && <span>{priorities[task.priority]} priority</span>}
               {!!task.subtasks.length && <span>{task.subtasks.filter(item => item.done).length}/{task.subtasks.length} subtasks</span>}
             </span>
           )}
         </button>}
+      {!task.trashed && <TaskDate row label={`Schedule ${task.title}`} due={task.due} time={task.time}
+        onChange={(due, time) => changeTask(task.id, { due, time })} />}
       {!task.trashed && task.link && <button className="rounded-lg p-2 hover:bg-zinc-500/10"
         title={task.link} aria-label={`Open link for ${task.title}`} onClick={() => openLink(task.link)}>
         <Favicon url={task.link} />
@@ -324,12 +321,13 @@ export default function TasksPage({ startScope, workspace, captured, close, open
             </div>
             {scope !== "trash" && scope !== "completed" && <div className="mb-4">
               <form className="task-composer" onSubmit={event => { event.preventDefault(); addTask(title); }}>
-                <input className={field + " flex-1"} aria-label="New task" placeholder="Add a task" maxLength={300}
+                <input className={field + " flex-1"} aria-label="New task" placeholder="Add a task&hellip;" maxLength={300}
                   value={title} onChange={event => setTitle(event.target.value)} />
                 <button className={primary} type="submit" disabled={!title.trim()}>Add task</button>
               </form>
               <div className="task-options">
-                <input aria-label="New task due date" type="date" value={due} onChange={event => setDueChoice(event.target.value)} />
+                <TaskDate label="New task due date" due={due} time={time}
+                  onChange={(day, time) => { setDueChoice(day); setTime(time); }} />
                 <select aria-label="New task priority" value={priority} onChange={event => setPriority(event.target.value as Priority)}>
                   {Object.entries(priorities).map(([key, label]) =>
                     <option key={key} value={key}>{key === "none" ? "Priority" : label}</option>)}

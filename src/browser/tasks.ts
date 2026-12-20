@@ -8,6 +8,7 @@ export type Task = {
   status: Status;
   priority: Priority;
   due: string;
+  time?: string;
   list: string | null;
   link: string;
   subtasks: { id: string; title: string; done: boolean }[];
@@ -77,5 +78,6 @@ export function selectTasks(tasks: Task[], scope: Scope, today: string, list: st
       default: return true;
     }
   }).sort((a, b) => Number(a.status === "done") - Number(b.status === "done") ||
-    (a.due || "9999").localeCompare(b.due || "9999"));
+    (a.due || "9999").localeCompare(b.due || "9999") ||
+    (a.time || "24:00").localeCompare(b.time || "24:00"));
 }

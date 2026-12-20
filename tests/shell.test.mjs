@@ -148,7 +148,8 @@ test("pinned, failed and sleeping tabs expose their state in both layouts",()=>{
   const html=renderToStaticMarkup(createElement(Tabs,{vertical,tabs,groups:[],activeId:2,sleeping:[1],failed:[3],split:null}));
   assert.match(html,/data-pin="true".*Page 1, pinned, sleeping/s);
   assert.match(html,/Page failed to load/);
-  assert.doesNotMatch(html,/italic/);
+  assert.doesNotMatch(html,/italic|class="moon|Select to reload/);
+  assert.match(html,/Select to wake/);
  }
 });
 test("Peek includes tab, split, and dismissal actions",async()=>{

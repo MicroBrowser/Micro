@@ -36,6 +36,7 @@ pub struct BrowserState {
     pub groups: Vec<Collection>,
     pub tabs: Vec<TabState>,
     pub active_id: u32,
+    pub navigation: std::collections::HashMap<u32, [bool; 2]>,
     pub failed: Vec<u32>,
     pub sleeping: Vec<u32>,
     pub split: Option<SplitView>,
@@ -127,6 +128,7 @@ impl BrowserInner {
             groups: self.groups.clone(),
             tabs: self.tabs.clone(),
             active_id: self.active_id,
+            navigation: Default::default(),
             failed: Vec::new(),
             sleeping: Vec::new(),
             split: self.split.clone(),
@@ -345,6 +347,7 @@ fn read_browser_store<R>(
 
 pub fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
     let mut snapshot = read_browser_store(app, |store| store.snapshot())?;
+    snapshot.navigation = super::webviews::navigation(app)?;
     snapshot.failed = super::webviews::failed_pages(app)?;
     snapshot.sleeping = super::sleep::sleeping(app)?;
     Ok(snapshot)

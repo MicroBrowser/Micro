@@ -24,6 +24,7 @@ export type BrowserState = {
   spaces:Collection[];
   tabs: Tab[];
   activeId: number;
+  navigation:Record<number,[boolean,boolean]>;
   failed:number[];
   sleeping: number[];
   split: {

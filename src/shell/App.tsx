@@ -63,10 +63,10 @@ export default function App() {
   const spaces = <SpaceBar browser={browser}/>;
   const navigation = (
     <>
-      <button title="Back" aria-label="Back" className={button} disabled={!page} onClick={() => browser.goHistory(-1)}><ArrowLeftIcon className="size-4" /></button>
-      <button title="Forward" aria-label="Forward" className={button} disabled={!page} onClick={() => browser.goHistory(1)}><ArrowRightIcon className="size-4" /></button>
+      <button title="Back" aria-label="Back" className={button+" nav-action nav-back"} disabled={!page||!browser.navigation[0]} onClick={() => browser.goHistory(-1)}><ArrowLeftIcon className="size-4" /></button>
+      <button title="Forward" aria-label="Forward" className={button+" nav-action nav-forward"} disabled={!page||!browser.navigation[1]} onClick={() => browser.goHistory(1)}><ArrowRightIcon className="size-4" /></button>
       <button title={browser.failed.includes(active.id)?"Page failed to load. Retry":browser.loading ? "Stop loading" : "Reload"} aria-label={browser.loading ? "Stop loading" : "Reload"}
-        className={button} disabled={!page} onClick={browser.loading ? browser.stopLoading : browser.reload}>
+        className={button+" nav-action "+(browser.loading?"nav-stop":"nav-reload")} disabled={!page} onClick={browser.loading ? browser.stopLoading : browser.reload}>
         {browser.loading ? <StopIcon className="size-4" /> : <ReloadIcon className="size-4" />}
       </button>
     </>

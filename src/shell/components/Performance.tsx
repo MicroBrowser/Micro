@@ -26,7 +26,7 @@ export default function PerformanceSettings({policy,onChange}:{policy:Policy;onC
   return <>
     <label className={row}>
       <span>Put inactive tabs to sleep
-        <small className="mt-1 block opacity-70">Sleeping tabs release memory and reload when selected. When off, only critical memory pressure can trigger sleep.</small>
+        <small className="mt-1 block opacity-70">Sleeping tabs pause in place and keep their Back and Forward history. Pinned tabs stay awake unless memory runs critically low. Turning this off limits sleep to critical memory pressure.</small>
       </span>
       <Toggle checked={policy.enabled} onChange={e=>update({enabled:e.target.checked})}/>
     </label>
@@ -41,7 +41,7 @@ export default function PerformanceSettings({policy,onChange}:{policy:Policy;onC
     <label className={row}>
       <span>Resource preference
         <small className="mt-1 block opacity-70">{policy.preference==="speed" ? "Keep the three most recent inactive pages ready." :
-          policy.preference==="balanced" ? "Keep the most recent inactive page ready." : "Large JavaScript heaps qualify at half the timeout. All inactive pages are eligible."}</small>
+          policy.preference==="balanced" ? "Keep the most recent inactive page ready." : "Large JavaScript heaps qualify at half the timeout. Active and protected pages stay awake."}</small>
       </span>
       <select className={control} disabled={!policy.enabled} value={policy.preference} onChange={e=>update({preference:e.target.value as Policy["preference"]})}>
         <option value="speed">Speed</option><option value="balanced">Balanced</option><option value="memory">Save memory</option>

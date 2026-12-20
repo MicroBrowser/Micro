@@ -35,6 +35,9 @@ pub struct Policy {
 struct Tracker {
     last: HashMap<u32, Instant>,
     visible: Vec<u32>,
+    // Only tabs restored from disk need a fresh navigation. Suspended tabs
+    // keep their native session history and are resumed by WebView2 on show.
+    deferred: HashSet<u32>,
     asleep: HashSet<u32>,
 }
 #[derive(Default)]
@@ -54,6 +57,7 @@ pub fn sleeping(app: &AppHandle) -> Result<Vec<u32>, String> {
 
 pub fn mark(app: &AppHandle, id: u32) {
     if let Ok(mut tracker) = app.state::<Activity>().0.lock() {
+        tracker.deferred.insert(id);
         tracker.asleep.insert(id);
     }
 }
@@ -81,6 +85,7 @@ fn update_activity(
 ) -> Vec<TabState> {
     let open: HashSet<_> = state.tabs.iter().map(|t| t.id).collect();
     tracker.last.retain(|id, _| open.contains(id));
+    tracker.deferred.retain(|id| open.contains(id));
     tracker.asleep.retain(|id| open.contains(id));
     let mut wake = Vec::new();
     for tab in &state.tabs {
@@ -90,7 +95,7 @@ fn update_activity(
         } else {
             tracker.last.entry(id).or_insert(now);
         }
-        if visible.contains(&id) && tracker.asleep.remove(&id) {
+        if visible.contains(&id) && tracker.asleep.remove(&id) && tracker.deferred.remove(&id) {
             wake.push(tab.clone());
         }
     }
@@ -149,7 +154,10 @@ fn eligible(
         return Vec::new();
     }
     for tab in tabs {
-        if tracker.visible.contains(&tab.id) || tracker.asleep.contains(&tab.id) {
+        if tracker.visible.contains(&tab.id)
+            || tracker.asleep.contains(&tab.id)
+            || (tab.pinned && !pressure)
+        {
             continue;
         }
         let Ok(url) = tauri::Url::parse(&tab.url) else {
@@ -195,9 +203,20 @@ fn inspect(_: &AppHandle, _: TabState, _: Instant, _: bool) -> Result<(), String
 }
 
 #[cfg(windows)]
+fn still_idle(app: &AppHandle, id: u32, when: Instant) -> bool {
+    app.state::<Activity>().0.lock().is_ok_and(|tracker| {
+        tracker.last.get(&id) == Some(&when)
+            && !tracker.visible.contains(&id)
+            && !tracker.asleep.contains(&id)
+    })
+}
+
+#[cfg(windows)]
 fn inspect(app: &AppHandle, tab: TabState, when: Instant, heavy_only: bool) -> Result<(), String> {
     use webview2_com::{
-        ExecuteScriptCompletedHandler, Microsoft::Web::WebView2::Win32::ICoreWebView2_8,
+        ExecuteScriptCompletedHandler,
+        Microsoft::Web::WebView2::Win32::{ICoreWebView2_3, ICoreWebView2_8},
+        TrySuspendCompletedHandler,
     };
     use windows::core::{BOOL, Interface, w};
     let id = tab.id;
@@ -240,23 +259,35 @@ fn inspect(app: &AppHandle, tab: TabState, when: Instant, heavy_only: bool) -> R
                 {
                     return Ok(());
                 }
-                let activity = app.state::<Activity>();
-                let Ok(mut tracker) = activity.0.lock() else {
+                let Ok(page) = audio.cast::<ICoreWebView2_3>() else {
                     return Ok(());
                 };
-                if tracker.last.get(&id) != Some(&when)
-                    || tracker.visible.contains(&id)
-                    || !tracker.asleep.insert(id)
-                {
+                if !still_idle(&app, id, when) {
                     return Ok(());
                 }
-                drop(tracker);
-                if super::webviews::close_webview(&app, id).is_err() {
-                    if let Ok(mut tracker) = activity.0.lock() {
-                        tracker.asleep.remove(&id);
-                    }
-                }
-                super::state::emit_snapshot(&app);
+                let owner = app.clone();
+                let suspended = page.clone();
+                // Best effort. Never destroy a live page if suspension is refused.
+                let _ = page.TrySuspend(&TrySuspendCompletedHandler::create(Box::new(
+                    move |result, ok| {
+                        if !ok || result.is_err() {
+                            return Ok(());
+                        }
+                        let marked = owner.state::<Activity>().0.lock().is_ok_and(|mut tracker| {
+                            if tracker.visible.contains(&id) || tracker.last.get(&id) != Some(&when)
+                            {
+                                return false;
+                            }
+                            tracker.asleep.insert(id)
+                        });
+                        if marked {
+                            super::state::emit_snapshot(&owner);
+                        } else {
+                            let _ = suspended.Resume();
+                        }
+                        Ok(())
+                    },
+                )));
                 Ok(())
             })),
         );
@@ -290,6 +321,7 @@ mod tests {
                     url: format!("https://{id}.example.org/"),
                 })
                 .collect(),
+            navigation: Default::default(),
             failed: Vec::new(),
             sleeping: Vec::new(),
             active_id: 1,
@@ -318,10 +350,23 @@ mod tests {
     }
 
     #[test]
+    fn suspended_tabs_resume_in_place_even_in_a_split() {
+        let mut tracker = Tracker::default();
+        let state = sample();
+        tracker.asleep.extend([1, 2, 3]);
+        tracker.deferred.insert(3);
+        let now = Instant::now();
+        assert!(update_activity(&mut tracker, &state, &[1, 2], now).is_empty());
+        assert_eq!(tracker.asleep, HashSet::from([3]));
+        assert_eq!(update_activity(&mut tracker, &state, &[3], now)[0].id, 3);
+    }
+
+    #[test]
     fn wake_only_once_and_reset_the_timeout_when_leaving() {
         let mut tracker = Tracker::default();
         let state = sample();
         tracker.asleep.insert(2);
+        tracker.deferred.insert(2);
         let now = Instant::now();
         let wake = update_activity(&mut tracker, &state, &[1, 2], now);
         assert_eq!(wake[0].id, 2);

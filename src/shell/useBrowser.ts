@@ -27,7 +27,7 @@ import { loadSettings, saveSettings } from "./settings";
 const INITIAL_STATE: BrowserState = {
   spaces:[],groups:[], tabs: [{ id: 1,space:0,group:null,pinned:false, title: "New Tab", url: "" }],
   activeId: 1,
-  failed:[],sleeping: [],
+  navigation:{},failed:[],sleeping: [],
   split: null,
 };
 
@@ -604,7 +604,7 @@ export function useBrowser() {
     split: browserState.split,
     openSplitMenu,
     navigate,
-    goHistory,
+    navigation:browserState.navigation[activeId]??[!nativeOverlay,!nativeOverlay],goHistory,
     reload,
     loading,
     stopLoading,

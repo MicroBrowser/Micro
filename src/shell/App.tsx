@@ -73,12 +73,12 @@ export default function App() {
     </>
   );
   const picker = (
-    <button type="button" aria-haspopup="menu" aria-label={"Search engine: " + SEARCH_LABEL[settings.searchEngine]}
-      title={"Change search engine (" + SEARCH_LABEL[settings.searchEngine] + ")"}
+    <button type="button" aria-haspopup="menu" aria-label={"Search engine: " + (settings.provider?.enabled?settings.provider.name:SEARCH_LABEL[settings.searchEngine])}
+      title={"Change search engine (" + (settings.provider?.enabled?settings.provider.name:SEARCH_LABEL[settings.searchEngine]) + ")"}
       className="flex shrink-0 items-center gap-1 rounded-md p-1 hover:bg-black/10 dark:hover:bg-white/10"
       onClick={event => browser.openEngineMenu(event.currentTarget)}>
       <SearchIcon className="engine-rest size-4 opacity-70" />
-      <img alt="" className="engine-choice size-4" src={"/" + settings.searchEngine + ".png"} />
+      <img alt="" className="engine-choice size-4" src={settings.provider?.enabled?"/micro-icon.png":"/" + settings.searchEngine + ".png"} />
       <svg className="engine-choice" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
     </button>
   );
@@ -92,7 +92,7 @@ export default function App() {
       <AddressInput sources={browser.suggestions} inputRef={browser.addressRef} address={browser.address}
         current={active.url} setAddress={browser.setAddress} onNavigate={browser.navigate}
         dismiss={browser.searchOpen ? browser.dismissSearch : undefined}
-        placeholder={vertical ? "Search or enter URL" : "Search " + SEARCH_LABEL[settings.searchEngine] + " or type a URL"} />
+        placeholder={vertical ? "Search or enter URL" : "Search " + (settings.provider?.enabled?settings.provider.name:SEARCH_LABEL[settings.searchEngine]) + " or type a URL"} />
       <SiteControls browser={browser} editor={browser.searchOpen}/>
     </form>
   );
@@ -101,11 +101,7 @@ export default function App() {
       <HistoryButton browser={browser} className={button}/>
       <BookmarkButton browser={browser}/>
       <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label="Find in page" className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
-      <button title={"Downloads (" + settings.shortcuts.downloads + ")"} aria-label="Downloads" className={button} onClick={browser.openDownloads}>
-        <svg viewBox="0 0 20 20" className="size-4" stroke="currentColor" fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4" />
-        </svg>
-      </button>
+      <HistoryButton browser={browser} className={button} kind="downloads"/>
       <button title="Settings" aria-label="Settings" className={button} onClick={browser.openSettings}><SettingsIcon className="size-4" /></button>
     </>
   );

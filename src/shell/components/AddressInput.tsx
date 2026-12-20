@@ -1,4 +1,5 @@
-import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { remoteSearch } from "../../browser/search";
+import { useEffect,useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { completion, suggest, type Visit, type Suggestion } from "../../browser/suggestions";
 import type { useBrowser } from "../useBrowser";
 
@@ -30,6 +31,24 @@ export default function AddressInput({sources,inputRef,address,setAddress,curren
   const value=address??local;
   const home=address===undefined;
   const options=focused && !completed && (requested || value.trim()) ? suggest(value===current?"":value,sources.tabs,sources.bookmarks,history) : [];
+  const [matches,setMatches]=useState<string[]>([]);
+  const {provider,sites}=sources;
+  const query=focused&&!completed&&value!==current?value.trim():"";
+  useEffect(()=>{
+    setMatches([]);
+    if(!provider?.enabled||!provider.suggestions||!query)return;
+    const controller=new AbortController();
+    const timer=setTimeout(()=>{
+      remoteSearch(provider,query,sites,controller.signal).then(list=>{
+        if(!controller.signal.aborted)setMatches(list);
+      }).catch(()=>{});
+    },250);
+    return ()=>{clearTimeout(timer);controller.abort()};
+  },[provider,query,sites]);
+  if(query&&provider?.enabled&&matches.length){
+    options.splice(4);
+    for(const url of matches)options.push({title:url,url,source:"Search"});
+  }
   const selected=options[cursor];
   const candidate=completion(options,cursor,value,current);
   useLayoutEffect(()=>{
@@ -72,7 +91,8 @@ export default function AddressInput({sources,inputRef,address,setAddress,curren
     setFocused(false);
     setCursor(-1);
     field.current?.blur();
-    if(option.command)sources.command(option.command);
+    if(option.source==='Search'&&provider)onNavigate(provider.url.replace('{query}',encodeURIComponent(option.url)));
+    else if(option.command)sources.command(option.command);
     else if(option.id!==undefined)sources.switchTo(option.id);
     else onNavigate(option.url);
   }
@@ -125,7 +145,7 @@ export default function AddressInput({sources,inputRef,address,setAddress,curren
         onMouseDown={event=>event.preventDefault()} onClick={()=>choose(item)}
         className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-sm hover:bg-zinc-500/10 aria-selected:bg-indigo-500/15">
         <span className="min-w-0 flex-1"><span className="block truncate">{item.title||displayUrl(item.url)}</span>
-          {!item.command&&<small className="block truncate opacity-65">{displayUrl(item.url)}</small>}</span>
+          {!item.command&&item.source!=='Search'&&<small className="block truncate opacity-65">{displayUrl(item.url)}</small>}</span>
         <small className="opacity-60">{item.source}</small>
         {candidate===item && <kbd title="Fill address without opening" aria-label="Tab to fill address"
           onClick={event=>{event.stopPropagation();fill(item);}}

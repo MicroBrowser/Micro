@@ -9,7 +9,7 @@ export function titleFor(url: string): string {
   }
 }
 
-export function resolveInput(input: string, searchEngine: BrowserSettings["searchEngine"], aliases?: BrowserSettings["searchAliases"],sites?:SearchSite[]): string {
+export function resolveInput(input: string, searchEngine: BrowserSettings["searchEngine"], aliases?: BrowserSettings["searchAliases"],sites?:SearchSite[],provider?:BrowserSettings['provider']): string {
   const trimmed = input.trim();
   const match = /^@(\w+)\s+(.+)$/i.exec(trimmed);
   if (match && aliases) {
@@ -28,5 +28,6 @@ export function resolveInput(input: string, searchEngine: BrowserSettings["searc
   ) {
     return `https://${trimmed}`;
   }
+  if(provider?.enabled)return provider.url.replace("{query}",encodeURIComponent(trimmed));
   return `${SEARCH_URLS[searchEngine]}${encodeURIComponent(trimmed)}`;
 }

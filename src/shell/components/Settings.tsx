@@ -1,5 +1,6 @@
 import Toggle from "./Toggle";
 import { TexturePicker } from "./Wallpaper";
+import ProviderForm from "./ProviderForm";
 import SearchSites from "./SearchSites";
 import { ChevronDownIcon, SearchIcon } from "./Icons";
 import { zoomLevels, actions, actionNames, defaults, chord, loadShortcuts, type Action } from "../../browser/shortcuts";
@@ -160,12 +161,13 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                   <button type="button" aria-labelledby="default-engine engine-name" aria-haspopup="menu"
                     className={field+" flex items-center gap-2 hover:border-zinc-400"}
                     onClick={event=>profile.openEngineMenu(event.currentTarget)}>
-                    <img alt="" src={"/"+settings.searchEngine+".png"} className="size-4"/>
-                    <span id="engine-name">{SEARCH_LABELS[settings.searchEngine]}</span>
+                    <img alt="" src={settings.provider?.enabled?"/micro-icon.png":"/"+settings.searchEngine+".png"} className="size-4"/>
+                    <span id="engine-name">{settings.provider?.enabled?settings.provider.name:SEARCH_LABELS[settings.searchEngine]}</span>
                     <ChevronDownIcon className="ml-1 size-3 opacity-65"/>
                   </button>
                 </div>
                 <p className="py-4 text-sm">Type <kbd>&gt;</kbd> in the address bar to run a command, such as <kbd>&gt;capture</kbd> or <kbd>&gt;history</kbd>.</p>
+                <ProviderForm provider={settings.provider} save={provider=>update({provider})}/>
                 <SearchSites sites={settings.searchSites} save={searchSites=>update({searchSites})}/>
               </>}
               {category === "Appearance" && <>

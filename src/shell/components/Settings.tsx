@@ -13,7 +13,7 @@ import Privacy, { type Profile } from "./Privacy";
 type Props = {
   onClose:()=>void;
   profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu">;
-  request: {page:"Downloads"|"General"};
+  request: {page:"Downloads"|"General"|"Privacy"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
   onNavigate: (url: string) => void;

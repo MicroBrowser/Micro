@@ -1,7 +1,7 @@
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  blockedCount,setPageZoom,blockerSettings,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,
   getBrowserState,
@@ -72,7 +72,7 @@ export function useBrowser() {
   const autoHide = vertical && (narrow || settings.tabLayout === "compact");
   const sidebar = useEdgeReveal();
   const caption = useEdgeReveal();
-  const [panel,setPanel] = useState<{kind:"bookmarks"|"spaces"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
+  const [panel,setPanel] = useState<{kind:"history"|"bookmarks"|"spaces"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
   const sidebarHidden = autoHide && !sidebar.shown && !panel;
   const cardRef = useRef<HTMLDivElement>(null);
   const nativeOverlay = navigator.userAgent.includes("Windows");
@@ -133,7 +133,7 @@ export function useBrowser() {
     };
   },[newTabVisible,activeId,loadingTabs]);
   const headerRef=useRef<HTMLElement>(null);
-  const slidePage = vertical && !settingsOpen && !findOpen && hasPage;
+  const slidePage = vertical && !active.url.startsWith("micro://") && !findOpen && hasPage;
   const headerHeight = !vertical ? (settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 8;
   useLayoutEffect(() => {
     const card = cardRef.current;
@@ -270,19 +270,29 @@ export function useBrowser() {
   const openSplitMenu = useCallback((x: number, y: number, selectedIds: number[], targetId = latest.current.activeId) => {
     const url = latest.current.tabs.find((tab) => tab.id === targetId)?.url;
     const saved = settings.bookmarks.some((item) => item.url === url);
-    showSplitMenu(x, y, selectedIds, targetId, vertical, saved, settings.bookmarkBar, settings.bookmarks).catch(console.error);
+    showSplitMenu(x, y, selectedIds, targetId, vertical, saved, settings.bookmarkBar).catch(console.error);
   }, [settings.bookmarks, settings.bookmarkBar, vertical]);
 
   const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
-  const [settingsRequest, setSettingsRequest] = useState<{page:"Downloads"|"General"}>({page:"General"});
+  const [settingsRequest, setSettingsRequest] = useState<{page:"Downloads"|"General"|"Privacy"}>({page:"General"});
   const openSettings = useCallback(() => {
     setSettingsRequest({page:"General"});
     openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
   }, [dark, applyState]);
 
-  const openDownloads = () => {
-    openSettings();
-    setSettingsRequest({page:"Downloads"});
+  const openLibrary=(page:"downloads"|"history"|"bookmarks")=>{
+    setPanel(null);
+    openUrl("micro://"+page,dark,true).then(applyState).catch(console.error);
+  };
+  const openDownloads=()=>openLibrary("downloads");
+  const openPrivacy=()=>{openSettings();setSettingsRequest({page:"Privacy"});};
+  const bookmarkAll=()=>{
+    setPanel(null);
+    setSettings(s=>{
+      const pages=new Map(s.bookmarks.map(b=>[b.url,b]));
+      for(const {url,title} of tabs)if(/^https?:/.test(url)&&!pages.has(url))pages.set(url,{title,url});
+      return {...s,bookmarks:[...pages.values()]};
+    });
   };
   const manageDownloads = useCallback(async (...args:Parameters<typeof downloads>)=>{
     setDownloadList(await downloads(...args));
@@ -324,7 +334,7 @@ export function useBrowser() {
   const openFind = useCallback(() => {
     const state = latest.current;
     const url = state.tabs.find((tab) => tab.id === state.activeId)?.url;
-    if (!url || url === "micro://settings") return;
+    if (!url || url.startsWith("micro://")) return;
     setEditing(false);
     setFindOpen(true);
     requestAnimationFrame(() => findRef.current?.focus());
@@ -414,6 +424,9 @@ export function useBrowser() {
         case "forward": return goHistory(1);
         case "bookmark": return toggleBookmark();
         case "sidebar":return setSettings(s=>({...s,tabLayout:s.tabLayout==="expanded"?"compact":"expanded"}));
+        case "bookmarkAll":return bookmarkAll();
+        case "history":return openLibrary("history");
+        case "bookmarks":return openLibrary("bookmarks");
         case "downloads": return openDownloads();
         case "settings": return openSettings();
         case "next": case "previous":
@@ -425,7 +438,7 @@ export function useBrowser() {
           if (browserState.split) unsplitTabs().then(applyState).catch(console.error);
           else if (!settingsOpen && tabs.length > 1) {
             const other = tabs[(index + tabs.length - 1) % tabs.length];
-            if (other.url !== "micro://settings") splitTabs(other.id, activeId).then(applyState).catch(console.error);
+            if (!other.url.startsWith("micro://")&&!active.url.startsWith("micro://")) splitTabs(other.id, activeId).then(applyState).catch(console.error);
           }
         }
       }
@@ -497,7 +510,7 @@ export function useBrowser() {
         }catch(error){console.error(error);}
       }
     },
-    blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
+    openLibrary,openPrivacy,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
     suggestions: { recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,

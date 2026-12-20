@@ -44,8 +44,8 @@ export async function setSplitOrientation(
   return invoke("set_split_orientation", { orientation });
 }
 
-export async function showSplitMenu(x: number, y: number, selectedIds: number[], targetId: number, vertical: boolean, bookmarked: boolean, visible:boolean, bookmarks:import("./types").Bookmark[]): Promise<void> {
-  await invoke("show_split_menu", { x, y, selectedIds, targetId, vertical, bookmarked, visible, bookmarks });
+export async function showSplitMenu(x: number, y: number, selectedIds: number[], targetId: number, vertical: boolean, bookmarked: boolean, visible:boolean): Promise<void> {
+  await invoke("show_split_menu", { x, y, selectedIds, targetId, vertical, bookmarked, visible });
 }
 
 export async function navigate(id: number, url: string, dark: boolean): Promise<BrowserState> {
@@ -126,9 +126,9 @@ export type DataChoice = { history: boolean; cache: boolean; cookies: boolean; s
 export const siteData = () => invoke<SiteData>("site_data");
 export const clearProfile = (options: DataChoice & {site?: string}) => invoke<void>("clear_profile", {options});
 
-export type Downloads = {separate: boolean; entries: {path: string;status:string}[]};
-export const downloads = (action: "list"|"folder"|"show"|"clear"|"separate"|"default",index?:number) =>
-  invoke<Downloads>("downloads",{action,index});
+export type Downloads = {separate: boolean; entries: {path: string;time:number;status:string}[]};
+export const downloads = (action: "list"|"folder"|"show"|"remove"|"clear"|"separate"|"default",index?:number,expected?:string) =>
+  invoke<Downloads>("downloads",{action,index,expected});
 
 export const checkInactiveTabs = (policy: import("./types").BrowserSettings["sleep"]) =>
   invoke<void>("check_inactive_tabs", {policy});
@@ -144,3 +144,5 @@ export type BlockingPolicy = {ads:boolean; trackers:boolean; exceptions:string[]
 export const blockedCount=()=>invoke<number>("blocked_count");
 export const blockerSettings = (update:BlockingPolicy|null=null) =>
   invoke<BlockingPolicy>("blocker_settings",{update});
+
+export const forgetVisits=(urls:string[])=>invoke<import("./suggestions").Visit[]>("forget_visits",{urls});

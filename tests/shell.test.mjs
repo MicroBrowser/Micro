@@ -85,16 +85,15 @@ test("vertical space menu identifies the active space and exposes new tab and ne
   assert.match(html,/Edit Research/);
 });
 
-test("a saved page offers removal and appears in the vertical bookmark list",()=>{
+test("bookmark menu shows commands instead of listing saved pages",()=>{
   const active={url:"https://example.org/",title:"Example"};
   const browser={active,vertical:true,bookmarks:[active],isBookmarked:true,settings:{...DEFAULT_SETTINGS,sidebarWidth:224},
     suggestions:{},panel:{kind:"bookmarks"}};
   const html=renderToStaticMarkup(createElement(BookmarkButton,{browser}));
   assert.match(html,/aria-label="Remove bookmark" aria-pressed="true"/);
   assert.doesNotMatch(html,/>Saved</);
-  assert.match(html,/Actions for Example/);
-  assert.match(html,/aria-current="page"/);
-  assert.match(html,/Example/);
+  assert.match(html,/Bookmark this tab.*Bookmark all tabs.*Open bookmarks manager/s);
+  assert.doesNotMatch(html,/Example/);
 });
 
 test("new tab shows the measured daily total and app mark",()=>{
@@ -136,6 +135,17 @@ test("bookmark toggle stays separate from the saved list in both layouts",()=>{
       assert.doesNotMatch(html,/role="dialog"|Actions for Example/);
     }
   }
+});
+
+test("library uses local dates and missing timestamps stay separate",async()=>{
+ const {sectionDate,default:Library}=await vite.ssrLoadModule("/src/shell/components/Library.tsx");
+ const yesterday=new Date();
+ yesterday.setDate(yesterday.getDate()-1);
+ assert.equal(sectionDate(yesterday.getTime()),"Yesterday");
+ assert.equal(sectionDate(0),"Earlier");
+ const browser={active:{url:"micro://downloads",title:"Downloads"},suggestions:{},downloadList:{entries:[{path:"/test/report.pdf",time:Date.now(),status:"Completed"}]}};
+ const html=renderToStaticMarkup(createElement(Library,{browser}));
+ assert.match(html,/Search Downloads.*Today.*report.pdf.*Show in folder/s);
 });
 
 test("split drops choose the nearest edge and cancel in the middle or outside",async()=>{

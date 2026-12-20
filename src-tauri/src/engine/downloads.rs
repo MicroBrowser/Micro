@@ -9,6 +9,8 @@ use tauri_plugin_opener::OpenerExt;
 
 #[derive(Serialize, Deserialize, Clone)]
 struct Entry {
+    #[serde(default)]
+    time: u64,
     path: PathBuf,
     status: String,
     #[serde(skip)]
@@ -112,6 +114,7 @@ pub fn event(page: tauri::Webview, event: DownloadEvent<'_>) -> bool {
             data.entries.insert(
                 0,
                 Entry {
+                    time: super::recent::now(),
                     path,
                     status: "Downloading".into(),
                     source: url.to_string(),
@@ -137,9 +140,22 @@ pub fn event(page: tauri::Webview, event: DownloadEvent<'_>) -> bool {
     true
 }
 
-pub fn manage(app: &AppHandle, action: String, index: Option<usize>) -> Result<Downloads, String> {
+pub fn manage(
+    app: &AppHandle,
+    action: String,
+    index: Option<usize>,
+    expected: Option<String>,
+) -> Result<Downloads, String> {
     let state = app.state::<Store>();
     let mut data = state.0.lock().map_err(|e| e.to_string())?;
+    if let Some(path) = expected {
+        if index
+            .and_then(|i| data.entries.get(i))
+            .is_none_or(|item| item.path != Path::new(&path))
+        {
+            return Err("The download list changed. Try again.".into());
+        }
+    }
     match action.as_str() {
         "list" => return Ok(data.clone()),
         "folder" => {
@@ -158,6 +174,17 @@ pub fn manage(app: &AppHandle, action: String, index: Option<usize>) -> Result<D
                 .reveal_item_in_dir(&entry.path)
                 .map_err(|e| e.to_string())?;
             return Ok(data.clone());
+        }
+        "remove" => {
+            let i = index.ok_or("Missing index")?;
+            if data
+                .entries
+                .get(i)
+                .is_none_or(|e| e.status == "Downloading")
+            {
+                return Err("Download unavailable".into());
+            }
+            data.entries.remove(i);
         }
         "clear" => data.entries.retain(|e| e.status == "Downloading"),
         "separate" => data.separate = true,

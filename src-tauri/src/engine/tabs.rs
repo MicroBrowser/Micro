@@ -5,9 +5,17 @@ use tauri::{
 
 use super::{BrowserState, SplitOrientation, state, url::title_for, webviews};
 
-const SETTINGS: &str = "micro://settings";
+fn internal(url: &str) -> Option<&'static str> {
+    match url.trim_end_matches('/') {
+        "micro://settings" => Some("Settings"),
+        "micro://downloads" => Some("Downloads"),
+        "micro://history" => Some("History"),
+        "micro://bookmarks" => Some("Bookmarks"),
+        _ => None,
+    }
+}
 
-fn open_settings(app: &AppHandle) -> Result<BrowserState, String> {
+fn open_internal(app: &AppHandle, url: &str, title: &str) -> Result<BrowserState, String> {
     let current = state::snapshot(app)?;
     let space = current
         .tabs
@@ -17,10 +25,10 @@ fn open_settings(app: &AppHandle) -> Result<BrowserState, String> {
     let existing = current
         .tabs
         .into_iter()
-        .find(|tab| tab.url == SETTINGS && Some(tab.space) == space);
+        .find(|tab| tab.url == url && Some(tab.space) == space);
     let id = match existing {
         Some(tab) => tab.id,
-        None => state::add_tab(app, "Settings".into(), SETTINGS.into())?,
+        None => state::add_tab(app, title.into(), url.into())?,
     };
     activate(app, id)
 }
@@ -38,8 +46,8 @@ pub fn create(app: &AppHandle) -> Result<BrowserState, String> {
 }
 
 pub fn navigate(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<BrowserState, String> {
-    if url.trim_end_matches('/') == SETTINGS {
-        return open_settings(app);
+    if let Some(title) = internal(&url) {
+        return open_internal(app, url.trim_end_matches('/'), title);
     }
     let title = title_for(&url);
     state::set_url(app, id, url.clone(), title)?;
@@ -53,8 +61,8 @@ pub fn open_url(
     dark: bool,
     new_tab: bool,
 ) -> Result<BrowserState, String> {
-    if url.trim_end_matches('/') == SETTINGS {
-        return open_settings(app);
+    if let Some(title) = internal(&url) {
+        return open_internal(app, url.trim_end_matches('/'), title);
     }
     if !new_tab {
         let id = state::active_id(app).ok_or_else(|| "no active tab".to_string())?;
@@ -126,12 +134,6 @@ pub fn set_split_orientation(
 #[derive(Default)]
 pub struct TabMenu(std::sync::Mutex<Vec<tauri::menu::MenuItemKind<tauri::Wry>>>);
 
-#[derive(serde::Deserialize)]
-pub struct Bookmark {
-    title: String,
-    url: String,
-}
-
 pub fn show_split_menu(
     app: &AppHandle,
     x: f64,
@@ -141,7 +143,6 @@ pub fn show_split_menu(
     vertical: bool,
     bookmarked: bool,
     visible: bool,
-    bookmarks: Vec<Bookmark>,
 ) -> Result<(), String> {
     use tauri::menu::IsMenuItem;
     let menu_state = app.state::<TabMenu>();
@@ -205,7 +206,7 @@ pub fn show_split_menu(
             && !current
                 .tabs
                 .iter()
-                .any(|tab| tab.url == SETTINGS && selected_ids.contains(&tab.id));
+                .any(|tab| internal(&tab.url).is_some() && selected_ids.contains(&tab.id));
         let app_split = app.clone();
         let split_item = MenuItemBuilder::with_id("split-selected-tabs", "Add tabs to split view")
             .enabled(can_split)
@@ -303,6 +304,7 @@ pub fn show_split_menu(
         .item(&pin)
         .item(&group)
         .separator();
+    let mut saved = SubmenuBuilder::new(app, "Bookmarks and lists");
     if let Some(tab) = current.tabs.iter().find(|t| {
         !bookmarked
             && t.id == target_id
@@ -310,16 +312,29 @@ pub fn show_split_menu(
     }) {
         let target = tab.clone();
         let bookmark_app = app.clone();
-        let bookmark = MenuItemBuilder::with_id("bookmark-tab", "Bookmark tab")
+        let bookmark = MenuItemBuilder::with_id("bookmark-tab", "Bookmark this tab")
             .handler(move |_, _| {
                 let _ = bookmark_app.emit("bookmark-tab", &target);
             })
             .build(app)
             .map_err(|e| e.to_string())?;
         handles.push(bookmark.kind());
-        builder = builder.item(&bookmark);
+        saved = saved.item(&bookmark);
     }
-    let mut saved = SubmenuBuilder::new(app, "Bookmarks");
+    for (action, label) in [
+        ("bookmarkAll", "Bookmark all tabs"),
+        ("bookmarks", "Open bookmarks manager"),
+    ] {
+        let owner = app.clone();
+        let item = MenuItemBuilder::with_id(action, label)
+            .handler(move |_, _| {
+                let _ = owner.emit("browser-shortcut", action);
+            })
+            .build(app)
+            .map_err(|e| e.to_string())?;
+        saved = saved.item(&item);
+        handles.push(item.kind());
+    }
     if !vertical {
         let bar_app = app.clone();
         let toggle = CheckMenuItemBuilder::with_id("bookmark-bar", "Show bookmarks bar")
@@ -331,33 +346,6 @@ pub fn show_split_menu(
             .map_err(|e| e.to_string())?;
         saved = saved.item(&toggle);
         handles.push(toggle.kind());
-        if !bookmarks.is_empty() {
-            saved = saved.separator();
-        }
-    } else if bookmarks.is_empty() {
-        let empty = MenuItemBuilder::with_id("empty-bookmarks", "No bookmarks yet")
-            .enabled(false)
-            .build(app)
-            .map_err(|e| e.to_string())?;
-        saved = saved.item(&empty);
-        handles.push(empty.kind());
-    }
-    for (i, bookmark) in bookmarks.into_iter().rev().enumerate() {
-        let target = app.clone();
-        let label = bookmark
-            .title
-            .chars()
-            .take(60)
-            .collect::<String>()
-            .replace('&', "&&");
-        let item = MenuItemBuilder::with_id(format!("saved-{i}"), label)
-            .handler(move |_, _| {
-                let _ = target.emit("saved-page", &bookmark.url);
-            })
-            .build(app)
-            .map_err(|e| e.to_string())?;
-        saved = saved.item(&item);
-        handles.push(item.kind());
     }
     builder = builder.item(&saved.build().map_err(|e| e.to_string())?);
     handles.push(layout.kind());
@@ -379,14 +367,11 @@ pub fn restore(app: &AppHandle) -> Result<(), String> {
     let tabs = state::tabs(app)?;
     let active_id = state::active_id(app).ok_or_else(|| "no active tab".to_string())?;
 
+    // Restore the active page and its split partner on demand in sync_visible.
     for tab in tabs {
-        if !tab.url.is_empty() && tab.url != SETTINGS {
-            if let Err(error) = webviews::restore_page(app, tab.id, tab.url, false) {
-                eprintln!("restore tab {}: {error}", tab.id);
-            }
+        if tab.url.starts_with("https://") || tab.url.starts_with("http://") {
+            super::sleep::mark(app, tab.id);
         }
     }
-
-    webviews::sync_visible(app)?;
     webviews::activate(app, active_id)
 }

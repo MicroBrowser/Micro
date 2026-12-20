@@ -130,7 +130,7 @@ function Tabs({
           const selected = selectedIds.includes(tab.id);
           const asleep = sleeping.includes(tab.id);
           const inSplit = position !== undefined;
-          const host = tab.url && tab.url !== "micro://settings" ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
+          const host = tab.url && !tab.url.startsWith("micro://") ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
           return (
             <div
               key={tab.id}

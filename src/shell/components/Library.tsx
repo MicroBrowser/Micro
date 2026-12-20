@@ -1,0 +1,115 @@
+import {useEffect,useRef,useState} from "react";
+import type {Visit} from "../../browser/suggestions";
+import ChromePanel,{type Browser} from "./ChromePanel";
+import {CloseIcon,SearchIcon} from "./Icons";
+import {Favicon} from "./Tabs";
+import "./Library.css";
+
+function useHistory(browser:Browser,enabled:boolean){
+  const [items,set]=useState<Visit[]>([]);
+  const [error,fail]=useState("");
+  const read=browser.suggestions.recentVisits;
+  useEffect(()=>{
+    if(!enabled)return;
+    let live=true;
+    read().then(rows=>{if(live)set(rows)}).catch(()=>fail("Could not load history."));
+    return ()=>{live=false};
+  },[read,enabled]);
+  return {items,error,remove:async(urls:string[])=>set(await browser.forgetVisits(urls))};
+}
+
+export function HistoryButton({browser,className}:{browser:Browser;className:string}){
+  const open=browser.panel?.kind==="history";
+  const {items,error}=useHistory(browser,open);
+  const timer=useRef<number>(0);
+  const cancel=()=>clearTimeout(timer.current);
+  useEffect(()=>cancel,[]);
+  const go=()=>{cancel();browser.openLibrary("history")};
+  return <>
+    <button className={className} aria-label="History" title={"History ("+browser.settings.shortcuts.history+")"} aria-expanded={open}
+      onPointerEnter={()=>{if(!browser.panel)timer.current=window.setTimeout(()=>browser.setPanel({kind:"history",ids:[]}),350)}}
+      onPointerLeave={cancel} onClick={go}
+      onKeyDown={e=>{if(e.key==="ArrowDown")browser.setPanel({kind:"history",ids:[]})}}>
+      <svg viewBox="0 0 24 24" className="size-[18px]" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7M12 7v5l3 2"/>
+      </svg>
+    </button>
+    {open&&<ChromePanel browser={browser} label="Recent history" align={browser.vertical?"above":"right"}>
+      <div className="library-actions" onMouseLeave={()=>browser.setPanel(null)}>
+        <button onClick={go}>Open history <kbd>{browser.settings.shortcuts.history}</kbd></button>
+        <hr className="my-1 opacity-15"/>
+        {items.slice(0,8).map(i=><button key={i.url} title={i.url} onClick={()=>browser.openBookmark(i.url)}><span className="truncate">{i.title||i.url}</span></button>)}
+        {!items.length&&<p className="p-2 opacity-70">{error||"No recent pages"}</p>}
+      </div>
+    </ChromePanel>}
+  </>;
+}
+
+export function sectionDate(time?:number){
+  if(!time)return "Earlier";
+  const date=new Date(time),today=new Date();
+  if(date.toDateString()===today.toDateString())return "Today";
+  today.setDate(today.getDate()-1);
+  return date.toDateString()===today.toDateString()?"Yesterday":date.toLocaleDateString(undefined,{dateStyle:"long"});
+}
+
+type Row={url:string;title:string;time?:number;status?:string;index?:number};
+
+export default function Library({browser:b}:{browser:Browser}){
+  const {url,title}=b.active;
+  const history=url==="micro://history", downloads=url==="micro://downloads";
+  const visits=useHistory(b,history);
+  const [query,search]=useState("");
+  const [selected,select]=useState<string[]>([]);
+  const [error,fail]=useState("");
+  const manage=b.manageDownloads;
+  const handle=(task:Promise<void>)=>{fail("");task.catch(e=>fail(String(e)))};
+  useEffect(()=>{if(downloads)handle(manage("list"))},[downloads,manage]);
+  const rows:Row[]=downloads?b.downloadList.entries.map(({path,status,time},index)=>({
+    url:path,title:path.split(/[\\/]/).pop()||path,status,time,index
+  })):history?visits.items:[...b.bookmarks].reverse();
+  const sections=new Map<string,Row[]>();
+  const term=query.trim().toLowerCase();
+  for(const row of rows){
+    if(!(row.title+" "+row.url).toLowerCase().includes(term))continue;
+    const label=history||downloads?sectionDate(row.time):"Saved pages";
+    if(!sections.has(label))sections.set(label,[]);
+    sections.get(label)!.push(row);
+  }
+  function remove(row:Row){
+    if(downloads)handle(manage("remove",row.index,row.url));
+    else if(history)handle(visits.remove([row.url]).then(()=>select(current=>current.filter(u=>u!==row.url))));
+    else b.setSettings(s=>({...s,bookmarks:s.bookmarks.filter(i=>i.url!==row.url)}));
+  }
+  return <section className="library">
+    <header>
+      <h1><img src="/micro-icon.png" alt=""/>{title}</h1>
+      <label><SearchIcon className="size-4"/><input type="search" placeholder={"Search "+title.toLowerCase()} aria-label={"Search "+title} value={query} onChange={e=>search(e.target.value)}/></label>
+      <div>
+        {history&&(selected.length?<button onClick={()=>handle(visits.remove(selected).then(()=>select([])))}>Remove selected ({selected.length})</button>:<button onClick={b.openPrivacy}>Clear browsing data</button>)}
+        {downloads&&<><button onClick={()=>handle(manage("folder"))}>Open folder</button><button title="Keep files on disk" onClick={()=>handle(manage("clear"))}>Clear list</button></>}
+      </div>
+    </header>
+    <div className="library-body">
+      {(error||visits.error)&&<p role="alert">{error||visits.error}</p>}
+      {!sections.size&&<p className="pt-16 text-center opacity-70">{term?"No matching results":history?"No browsing history yet":downloads?"No downloads yet":"Your saved pages will appear here"}</p>}
+      {[...sections].map(([date,items])=><section key={date}>
+        <h2>{date}</h2>
+        {items.map(row=><div className="library-row" key={row.url+String(row.index??"")} onContextMenu={!history&&!downloads?e=>b.bookmarkMenu(e,row.url):undefined}>
+          {history&&<>
+            <input type="checkbox" aria-label={"Select "+row.title} checked={selected.includes(row.url)} onChange={e=>select(e.target.checked?[...selected,row.url]:selected.filter(u=>u!==row.url))}/>
+            <time>{row.time?new Date(row.time).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}):""}</time>
+          </>}
+          {downloads?<span className="file-mark">↓</span>:b.settings.siteIcons&&<Favicon host={new URL(row.url).hostname}/>}
+          <button className="library-title" title={row.url} onClick={()=>downloads?handle(manage("show",row.index,row.url)):b.openBookmark(row.url)}>
+            <span>{row.title||row.url}</span><small>{row.status||new URL(row.url).host}</small>
+          </button>
+          {downloads&&<button onClick={()=>handle(manage("show",row.index,row.url))} title="Show in folder" aria-label="Show in folder">
+            <svg className="size-4" viewBox="0 0 20 20" stroke="currentColor" fill="none" strokeWidth="1.5"><path d="M2 4h6l2 2h8v11H2Z"/></svg>
+          </button>}
+          <button disabled={row.status==="Downloading"} aria-label={"Remove "+row.title} title={downloads?"Remove from list":"Remove"} onClick={()=>remove(row)}><CloseIcon className="size-4"/></button>
+        </div>)}
+      </section>)}
+    </div>
+  </section>;
+}

@@ -49,6 +49,20 @@ Use **Arrange split view** again to stack the pages, swap positions or unsplit t
 
 Choose a light, dark or system theme, set the default zoom, and customize the greeting, clock, wallpaper and edge texture. Search settings let you choose a default engine and add site shortcuts. Use **Settings → Privacy** to clear browsing data or remove data for one site.
 
+### Windows page tools
+
+Type `>` in the address bar to browse commands. Try `>capture` to save a JPEG of the visible page to Downloads. Pinned tabs show unread counts when the title starts with a number in parentheses or square brackets.
+
+Under **Settings → Search**, enter a custom HTTPS search URL with `{query}` where the search text belongs. An optional OpenSearch JSON endpoint receives plain search text as you type. It must allow requests from Micro's webview. Leave it blank for local completions only.
+
+Use **Settings → General** to turn automatic floating video on or off. Supported videos in the main page can follow you across tabs. The player keeps the original tab awake. Select **Back to tab** to return, or use the ten-second controls on seekable videos.
+
+To open links from other apps in a compact window, choose **Add to Windows** under **General**. In Windows Default apps, select **Micro Link Window** for HTTP and HTTPS. Change the defaults back before removing the registration.
+
+### Private tabs
+
+Private tabs share a WebView2 InPrivate session until the last private tab closes. Micro leaves their pages out of saved sessions, history and remote suggestions. Bookmarks and files you save explicitly remain. Private mode does not hide your activity from websites or your network.
+
 ### Keyboard shortcuts
 
 | Action | Default shortcut |
@@ -59,6 +73,12 @@ Choose a light, dark or system theme, set the default zoom, and customize the gr
 | Reload without cache | `Ctrl+Shift+R` |
 | Toggle a bookmark | `Ctrl+D` |
 | Open downloads | `Ctrl+J` |
+| Toggle recent downloads | `Ctrl+Shift+J` |
+| Open a private tab | `Ctrl+Shift+N` |
+| Capture the visible page | `Ctrl+Shift+E` |
+| Float or return a video | `Ctrl+Shift+P` |
+| Toggle a sleep exception for the current site | `Ctrl+Alt+K` |
+| Open WebView2 developer tools | `Ctrl+Shift+I` |
 | Open settings | `Ctrl+,` |
 
 Reassign these under **Settings → Shortcuts**.

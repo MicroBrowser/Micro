@@ -278,10 +278,10 @@ export function useBrowser() {
       const input = raw.trim();
       if (!input) return;
       setEditing(false);
-      const url = resolveInput(input, settings.searchEngine, settings.searchAliases);
+      const url = resolveInput(input, settings.searchEngine, settings.searchAliases, settings.searchSites);
       navigateEngine(targetId, url, dark).then(applyState).catch(console.error);
     },
-    [activeId, applyState, dark, settings.searchEngine, settings.searchAliases],
+    [activeId, applyState, dark, settings.searchEngine, settings.searchAliases, settings.searchSites],
   );
 
   const goHistory = useCallback(

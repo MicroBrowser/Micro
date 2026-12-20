@@ -1,3 +1,4 @@
+import { defaultSites, type SearchSite } from "./search";
 import { defaults, type Shortcuts } from "./shortcuts";
 export type Collection = {id:number;theme?:Theme|null;icon?:string|null;name:string;color:string;collapsed:boolean};
 export type Organization =
@@ -53,6 +54,7 @@ export type BrowserSettings = {
     preference: "speed" | "balanced" | "memory";
     exceptions: string[];
   };
+  searchSites: SearchSite[];
   searchAliases: Record<SearchEngine, string>;
   bookmarkBar: boolean;
   siteIcons: boolean;
@@ -81,6 +83,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   showDate: true,
   startup: "restore",
   sleep: { enabled:true, minutes:30, preference:"balanced", exceptions:[] },
+  searchSites: defaultSites,
   searchAliases: { google: "g", bing: "b", duckduckgo: "d", brave: "br", startpage: "sp" },
   bookmarkBar: false,
   siteIcons: true,

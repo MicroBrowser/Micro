@@ -72,7 +72,9 @@ export function useBrowser() {
   const autoHide = vertical && (narrow || settings.tabLayout === "compact");
   const sidebar = useEdgeReveal();
   const caption = useEdgeReveal();
-  const sidebarHidden = autoHide && !sidebar.shown;
+  const [panel,setPanel] = useState<{kind:"spaces"|"move"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
+  const inlinePanel=panel?.kind==="site";
+  const sidebarHidden = autoHide && !sidebar.shown && !inlinePanel;
   const cardRef = useRef<HTMLDivElement>(null);
   const nativeOverlay = navigator.userAgent.includes("Windows");
   const sidebarWidth = !vertical ? 0 : autoHide && (nativeOverlay || sidebarHidden) ? 6 : settings.sidebarWidth + 6;
@@ -87,7 +89,6 @@ export function useBrowser() {
     initialResolvedTheme(settings.theme),
   );
 
-  const [panel,setPanel] = useState<{kind:"spaces"|"move"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
   const space = browserState.spaces.find(s=>s.id===browserState.tabs.find(t=>t.id===browserState.activeId)?.space);
   const tabs = browserState.tabs.filter(t=>t.space===(space?.id ?? 0));
   const groups = browserState.groups.filter(g=>tabs.some(t=>t.group===g.id));
@@ -132,13 +133,13 @@ export function useBrowser() {
   }, [sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
 
   useLayoutEffect(() => {
-    if (!searchOpen && !panel) return;
+    if (!searchOpen && (!panel || inlinePanel)) return;
     let cancelled = false;
     setSearchOpen(true).then(() => {
       if (!cancelled && !panel) addressRef.current?.focus();
     }).catch(console.error);
     return () => { cancelled = true; setSearchOpen(false).catch(console.error); };
-  }, [searchOpen,panel]);
+  }, [searchOpen,panel,inlinePanel]);
 
   const dark = resolvedTheme === "dark";
   const openLinksInNewTab = settings.openLinksInNewTab;
@@ -434,7 +435,7 @@ export function useBrowser() {
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
     autoHide,
-    panel,setPanel,space,spaces:browserState.spaces,groups,
+    inlinePanel,panel,setPanel,space,spaces:browserState.spaces,groups,
     organize: async (action:import("../browser/types").Organization) => {
       applyState(await organizeTabs(action));
       setPanel(null);

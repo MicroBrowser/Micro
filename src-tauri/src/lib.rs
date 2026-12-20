@@ -9,6 +9,14 @@ use tauri::{
 use engine::BrowserState;
 
 #[tauri::command]
+fn blocker_settings(
+    blocker: tauri::State<'_, engine::blocker::Blocker>,
+    update: Option<engine::blocker::Policy>,
+) -> Result<engine::blocker::Policy, String> {
+    blocker.settings(update)
+}
+
+#[tauri::command]
 fn check_inactive_tabs(app: AppHandle, policy: engine::sleep::Policy) -> Result<(), String> {
     engine::sleep::check(&app, policy)
 }
@@ -247,6 +255,9 @@ pub fn run() {
         .setup(move |app| {
             let app_data_dir = app.path().app_data_dir().map_err(io_error)?;
             fs::create_dir_all(&app_data_dir).map_err(io_error)?;
+            app.manage(engine::blocker::Blocker::open(
+                app_data_dir.join("blocker.json"),
+            ));
             app.manage(engine::recent::Recent::open(
                 app_data_dir.join("recent.json"),
             ));
@@ -300,6 +311,7 @@ pub fn run() {
             set_insets,
             configure_pages,
             set_startup,
+            blocker_settings,
             check_inactive_tabs,
             downloads,
             site_data,

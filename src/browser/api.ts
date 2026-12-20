@@ -135,3 +135,7 @@ export function sitePermissions(origin:string,change?:{kind:string;value:string}
 
 export const recentVisits = () => invoke<import("./suggestions").Visit[]>("recent_visits");
 export const suggestionBounds = (rect:number[]|null) => invoke<void>("suggestion_bounds",{rect});
+
+export type BlockingPolicy = {ads:boolean; trackers:boolean; exceptions:string[]};
+export const blockerSettings = (update:BlockingPolicy|null=null) =>
+  invoke<BlockingPolicy>("blocker_settings",{update});

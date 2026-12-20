@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  blockerSettings,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,
   getBrowserState,
@@ -431,7 +431,7 @@ export function useBrowser() {
     manageDownloads, downloadList, openDownloads, settingsRequest,
     suggestions: { recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
-    sitePermissions, siteData, clearProfile,
+    blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
     autoHide,
     panel,setPanel,space,spaces:browserState.spaces,groups,

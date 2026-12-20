@@ -165,7 +165,12 @@ fn load_page_with_activation(
       }})();
     "#
     );
-    let builder = WebviewBuilder::new(&label, WebviewUrl::External(parsed))
+    // Install request filters before the first external resource can load.
+    #[cfg(windows)]
+    let initial = tauri::Url::parse("about:blank").unwrap();
+    #[cfg(not(windows))]
+    let initial = parsed;
+    let builder = WebviewBuilder::new(&label, WebviewUrl::External(initial))
         .initialization_script(super::sleep::TRACK_INPUT)
         .initialization_script(&script)
         .background_color(background)
@@ -180,7 +185,9 @@ fn load_page_with_activation(
             false
         })
         .on_page_load(move |webview, payload| {
-            if payload.url().host_str() == Some(INTERNAL_HOST) {
+            if payload.url().as_str() == "about:blank"
+                || payload.url().host_str() == Some(INTERNAL_HOST)
+            {
                 return;
             }
             match payload.event() {
@@ -202,7 +209,7 @@ fn load_page_with_activation(
             }
         })
         .on_document_title_changed(move |_webview, title| {
-            if title.is_empty() {
+            if title.is_empty() || title == "about:blank" {
                 return;
             }
             if state::set_title(&app_title, id, title).is_ok() {
@@ -236,6 +243,12 @@ fn load_page_with_activation(
                 let Ok(core) = view.controller().CoreWebView2() else {
                     return;
                 };
+                if let Err(e) = app_keys
+                    .state::<super::blocker::Blocker>()
+                    .attach(&core, view.environment())
+                {
+                    eprintln!("Request filter unavailable: {e}");
+                }
                 let handler = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
                     let Some(args) = args else { return Ok(()) };
                     let mut json = windows::core::PWSTR::null();
@@ -255,6 +268,8 @@ fn load_page_with_activation(
                 }
             })
             .map_err(|e| e.to_string())?;
+        #[cfg(windows)]
+        webview.navigate(parsed).map_err(|e| e.to_string())?;
         sync_visible(app)?;
         if activate {
             webview.set_focus().map_err(|e| e.to_string())?;

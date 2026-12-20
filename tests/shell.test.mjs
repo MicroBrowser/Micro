@@ -16,7 +16,7 @@ const {default:Settings}=await vite.ssrLoadModule("/src/shell/components/Setting
 
 function home(overrides) {
   return renderToStaticMarkup(createElement(Screen,{
-    preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
+    blocked:42,preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
   }));
 }
 
@@ -92,4 +92,10 @@ test("a saved page offers removal and appears in the vertical bookmark list",()=
   assert.match(html,/>Remove bookmark</);
   assert.match(html,/aria-current="page"/);
   assert.match(html,/Example/);
+});
+
+test("new tab shows the measured session total and app mark",()=>{
+  const html=home({wordmark:true});
+  assert.match(html,/micro-icon.png/);
+  assert.match(html,/Ads &amp; trackers blocked.*>42<.*this session/);
 });

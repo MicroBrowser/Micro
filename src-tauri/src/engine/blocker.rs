@@ -104,6 +104,7 @@ impl Policy {
 pub struct Blocker {
     path: PathBuf,
     policy: Arc<RwLock<Policy>>,
+    blocked: Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl Blocker {
@@ -114,8 +115,12 @@ impl Blocker {
             .unwrap_or_default();
         Self {
             path,
+            blocked: Default::default(),
             policy: Arc::new(RwLock::new(policy)),
         }
+    }
+    pub fn count(&self) -> u64 {
+        self.blocked.load(std::sync::atomic::Ordering::Relaxed)
     }
     pub fn settings(&self, update: Option<Policy>) -> Result<Policy, String> {
         let mut state = self.policy.write().map_err(|e| e.to_string())?;
@@ -168,6 +173,7 @@ impl Blocker {
         };
         use windows::core::{HSTRING, Interface, PWSTR, w};
         let policy = self.policy.clone();
+        let blocked = self.blocked.clone();
         unsafe {
             let modern = core.cast::<ICoreWebView2_22>().ok();
             for domain in ADS.iter().chain(TRACKERS) {
@@ -216,6 +222,7 @@ impl Blocker {
                         w!("Cache-Control: no-store"),
                     )?;
                     args.SetResponse(&empty)?;
+                    blocked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 }
                 Ok(())
             }));

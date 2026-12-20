@@ -14,7 +14,7 @@ function Clock({ wordmark,greeting,showTime,clock, clockStyle, showDate }: Brows
     return () => clearTimeout(timer);
   }, []);
   return <div className="text-white drop-shadow-lg">
-    {wordmark && <h1 className="mb-2 text-[clamp(3rem,8vw,6rem)] font-semibold leading-none tracking-[-0.065em]">Micro</h1>}
+    {wordmark && <h1 className="mb-2 text-[clamp(3rem,8vw,6rem)] font-semibold leading-none tracking-[-0.065em] flex items-center justify-center gap-[.2em]"><img alt="" src="/micro-icon.png" className="size-[.82em]"/>Micro</h1>}
     {greeting && <p className="mb-3 text-lg font-medium">Good {now.getHours()<12?"morning":now.getHours()<18?"afternoon":"evening"}</p>}
     {showTime && <time className={"block leading-none tracking-tight tabular-nums " +
       (wordmark?"text-3xl ":"text-[clamp(3rem,7vw,6rem)] ") +
@@ -27,6 +27,7 @@ function Clock({ wordmark,greeting,showTime,clock, clockStyle, showDate }: Brows
 }
 
 type Props = {
+  blocked:number;
   sources:Sources;
   preferences: BrowserSettings;
   inputRef?: React.RefObject<HTMLInputElement | null>;
@@ -40,7 +41,7 @@ type Props = {
   onNavigate: (url: string) => void;
 };
 
-export default function Screen({ sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
+export default function Screen({ blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
   const background = wallpaperMode === "image" && wallpaperImage
     ? { backgroundImage: `url(${wallpaperImage})` }
     : wallpaperMode !== "color"
@@ -50,7 +51,7 @@ export default function Screen({ sources,preferences, showFavorites, siteIcons, 
   return (
     <div className="relative grid size-full place-items-center overflow-auto bg-cover bg-center p-6" style={background}>
       <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/25 to-black/40" />
-      <section className="relative z-10 grid min-h-full w-full max-w-2xl grid-rows-[1fr_auto_1fr] text-center">
+      <section className="relative z-10 grid has-[form_input[aria-expanded=true]]:[&_footer]:invisible min-h-full w-full max-w-2xl grid-rows-[1fr_auto_1fr_auto] text-center">
         <div className="self-end pb-7">
           <Clock {...preferences} />
         </div>
@@ -79,6 +80,11 @@ export default function Screen({ sources,preferences, showFavorites, siteIcons, 
         ) : (
           <p className="mt-8 text-xs text-white/70 drop-shadow">Bookmark a page to find it here.</p>
         ))}
+        <footer title="Requests blocked since Micro started" className="row-start-4 mx-auto mt-6 flex items-center gap-2 text-xs font-medium text-white/85 drop-shadow-md ">
+          <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6"/></svg>
+          Ads &amp; trackers blocked <strong className="text-white tabular-nums">{blocked.toLocaleString()}</strong>
+          <span className="text-[11px] opacity-75">this session</span>
+        </footer>
       </section>
     </div>
   );

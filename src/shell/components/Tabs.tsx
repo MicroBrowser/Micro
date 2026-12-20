@@ -179,7 +179,7 @@ function Tabs({
               {tab.url === "micro://settings" ? <SettingsIcon className="size-4 shrink-0" /> : host ? (
                 siteIcons ? <Favicon host={host} /> : <span className="size-4 text-xs uppercase">{host[0]}</span>
               ) : (
-                <img src="/micro-logo.png" alt="" className="size-4 shrink-0 rounded-md object-contain" />
+                <img src="/micro-icon.png" alt="" className="size-4 shrink-0 object-contain" />
               )}
               <span className={asleep ? "truncate italic opacity-60" : "truncate"}>{tab.title}</span>
 

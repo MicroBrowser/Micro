@@ -64,6 +64,18 @@ fn configure_pages(
 }
 
 #[tauri::command]
+fn recent_visits(
+    state: tauri::State<'_, engine::recent::Recent>,
+) -> Result<Vec<engine::recent::Visit>, String> {
+    state.list()
+}
+
+#[tauri::command]
+fn suggestion_bounds(window: tauri::Window, rect: Option<[u32; 4]>) -> Result<(), String> {
+    engine::layout::set_suggestion_bounds(&window, rect)
+}
+
+#[tauri::command]
 fn set_insets(
     window: tauri::Window,
     left: u32,
@@ -229,11 +241,15 @@ pub fn run() {
         .manage(engine::profile::Sites::default())
         .manage(engine::PagePreferences::default())
         .manage(engine::TabMenu::default())
+        .manage(engine::layout::SuggestionBounds::default())
         .manage(engine::layout::Insets::default())
         .plugin(tauri_plugin_opener::init())
         .setup(move |app| {
             let app_data_dir = app.path().app_data_dir().map_err(io_error)?;
             fs::create_dir_all(&app_data_dir).map_err(io_error)?;
+            app.manage(engine::recent::Recent::open(
+                app_data_dir.join("recent.json"),
+            ));
             app.manage(engine::downloads::init(app.handle()).map_err(io_error)?);
             let browser_store =
                 engine::BrowserStore::open(app_data_dir.join("browser-session.json"))
@@ -279,6 +295,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             organize_tabs,
             get_browser_state,
+            recent_visits,
+            suggestion_bounds,
             set_insets,
             configure_pages,
             set_startup,

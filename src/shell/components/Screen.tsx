@@ -1,3 +1,4 @@
+import AddressInput,{type Sources} from "./AddressInput";
 import { useEffect, useState } from "react";
 import type { Bookmark, WallpaperMode, BrowserSettings } from "../../browser/types";
 
@@ -26,6 +27,7 @@ function Clock({ wordmark,greeting,showTime,clock, clockStyle, showDate }: Brows
 }
 
 type Props = {
+  sources:Sources;
   preferences: BrowserSettings;
   inputRef?: React.RefObject<HTMLInputElement | null>;
   siteIcons: boolean;
@@ -38,7 +40,7 @@ type Props = {
   onNavigate: (url: string) => void;
 };
 
-export default function Screen({ preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
+export default function Screen({ sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
   const background = wallpaperMode === "image" && wallpaperImage
     ? { backgroundImage: `url(${wallpaperImage})` }
     : wallpaperMode !== "color"
@@ -57,9 +59,9 @@ export default function Screen({ preferences, showFavorites, siteIcons, picker, 
           const form = event.currentTarget;
           const input = new FormData(form).get("home-search");
           if (typeof input === "string" && input.trim()) onNavigate(input);
-        }} className="engine-picker mx-auto flex h-12 w-full max-w-xl focus-within:ring-2 focus-within:ring-indigo-400 items-center gap-3 rounded-2xl border border-white/20 bg-white/90 px-4 shadow-2xl backdrop-blur-xl dark:bg-[#202124]/90">
+        }} className="engine-picker relative z-10 mx-auto flex h-12 w-full max-w-xl focus-within:ring-2 focus-within:ring-indigo-400 items-center gap-3 rounded-2xl border border-white/20 bg-white/90 px-4 shadow-2xl backdrop-blur-xl dark:bg-[#202124]/90">
           {picker}
-          <input ref={inputRef} name="home-search" aria-label="Search from new tab" placeholder="Search or enter a website" className="min-w-0 flex-1 bg-transparent text-sm text-zinc-900 outline-none placeholder:text-zinc-500 dark:text-white" />
+          <AddressInput sources={sources} inputRef={inputRef} placeholder="Search or enter a website" onNavigate={onNavigate}/>
           <kbd className="rounded border border-zinc-200 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:border-white/10">↵</kbd>
         </form>
 

@@ -111,6 +111,9 @@ pub fn clear(app: &AppHandle, options: Clear) -> Result<(), String> {
     if options.history || options.cache {
         native(&page, None, options.history, options.cache)?;
     }
+    if options.history {
+        app.state::<super::recent::Recent>().clear()?;
+    }
     if options.storage {
         for origin in origins(app)? {
             if let Some(name) = host(&origin) {

@@ -4,6 +4,18 @@ use super::{BrowserState, constants::CHROME_HEIGHT, state::SplitOrientation};
 use std::sync::Mutex;
 
 #[derive(Default)]
+pub struct SuggestionBounds(Mutex<Option<[u32; 4]>>);
+
+pub fn set_suggestion_bounds(window: &Window, rect: Option<[u32; 4]>) -> Result<(), String> {
+    *window
+        .state::<SuggestionBounds>()
+        .0
+        .lock()
+        .map_err(|e| e.to_string())? = rect;
+    clip_pages(window, &super::snapshot(window.app_handle())?)
+}
+
+#[derive(Default)]
 pub struct Insets(Mutex<(u32, u32, u32, bool)>);
 
 pub fn set_insets(
@@ -146,6 +158,11 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
         .lock()
         .map_err(|e| e.to_string())?;
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let dropdown = *window
+        .state::<SuggestionBounds>()
+        .0
+        .lock()
+        .map_err(|e| e.to_string())?;
     let ids = match &state.split {
         Some(split) => [Some(split.first_id), Some(split.second_id)],
         None => [Some(state.active_id), None],
@@ -168,7 +185,7 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
                     if view.controller().ParentWindow(&mut host).is_err() || host.is_invalid() {
                         return;
                     }
-                    if left == 0 {
+                    if left == 0 && dropdown.is_none() {
                         SetWindowRgn(host, None, true);
                         return;
                     }
@@ -203,6 +220,9 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
                             let _ = DeleteObject(mask.into());
                         }
                     };
+                    if let Some([l, t, r, b]) = dropdown {
+                        exclude(px(l), px(t), px(r), px(b), px(20));
+                    }
                     if overlay > 6 {
                         exclude(0, px(6), px(overlay), frame.bottom - px(6), px(22));
                     }

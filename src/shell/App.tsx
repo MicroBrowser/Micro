@@ -235,8 +235,11 @@ export default function App() {
             return <div key={id} data-leaving-home={!tab?.url && browser.loadingTabs[id] || undefined} className="min-h-0 min-w-0 overflow-hidden rounded-lg"
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
               {tab&&browser.failed.includes(id)&&<div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
-                <h2 className="text-lg font-semibold">This page couldn’t load</h2>
-                <p className="max-w-md break-all text-sm opacity-70">Check your connection and the address for {URL.canParse(tab.url)?new URL(tab.url).hostname:"this site"}.</p>
+                <img src="/micro-icon.png" alt="Micro" className="mb-1 size-10" />
+                <h2 className="text-lg font-semibold">Micro couldn’t load this page</h2>
+                <p className="max-w-md break-all text-sm opacity-70">{URL.canParse(tab.url) && ["localhost","127.0.0.1","[::1]"].includes(new URL(tab.url).hostname)
+                  ? "Check that your local server is running at "+new URL(tab.url).host+"."
+                  : "Check your connection and the address for "+(URL.canParse(tab.url)?new URL(tab.url).hostname:"this site")+"."}</p>
                 <button className="rounded-lg bg-indigo-600 px-4 py-2 text-white" onClick={()=>browser.navigate(tab.url,id)}>Try again</button>
               </div>}
               {tab && !tab.url && <Screen blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}

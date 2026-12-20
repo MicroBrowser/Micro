@@ -65,6 +65,22 @@ mod suite {
         app.get_webview(&format!("tab-{id}"))
             .ok_or_else(|| format!("Missing tab {id}"))
     }
+    fn visible(app: &AppHandle, id: u32) -> Result<bool, String> {
+        let (tx, rx) = mpsc::channel();
+        page(app, id)?
+            .with_webview(move |view| unsafe {
+                let mut flag = BOOL::default();
+                let _ = tx.send(
+                    view.controller()
+                        .IsVisible(&mut flag)
+                        .map(|_| flag.as_bool())
+                        .map_err(|e| e.to_string()),
+                );
+            })
+            .map_err(|e| e.to_string())?;
+        rx.recv_timeout(Duration::from_secs(3))
+            .map_err(|e| e.to_string())?
+    }
     fn suspended(app: &AppHandle, id: u32) -> Result<bool, String> {
         let (tx, rx) = mpsc::channel();
         page(app, id)?
@@ -112,6 +128,31 @@ mod suite {
                 loaded(app, 1, path)?;
             }
             sample(app, "restartHistory", start);
+            let start = Instant::now();
+            let addr = std::net::TcpListener::bind("127.0.0.1:0")
+                .and_then(|s| s.local_addr())
+                .map_err(|e| e.to_string())?;
+            let refused = format!("http://{addr}/unreachable");
+            engine::navigate(app, 1, refused.clone(), false)?;
+            wait("Micro network error", || {
+                engine::snapshot(app).is_ok_and(|s| s.failed.contains(&1))
+            })?;
+            if visible(app, 1)? {
+                return Err("Native error page visible".into());
+            }
+            if !engine::snapshot(app)?
+                .tabs
+                .iter()
+                .any(|t| t.id == 1 && t.url == refused)
+            {
+                return Err("Lost retry address".into());
+            }
+            engine::navigate(app, 1, format!("{base}/recovered"), false)?;
+            loaded(app, 1, "/recovered")?;
+            if !visible(app, 1)? || engine::snapshot(app)?.failed.contains(&1) {
+                return Err("Retry still hidden".into());
+            }
+            sample(app, "connectionRefused", start);
             return Ok(());
         }
         loaded(app, 1, "/1")?;

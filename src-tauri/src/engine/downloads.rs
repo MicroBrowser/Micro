@@ -31,8 +31,8 @@ fn file(app: &AppHandle) -> Result<PathBuf, String> {
         .join("downloads.json"))
 }
 
-pub fn init(app: &AppHandle) -> Result<Store, String> {
-    let mut data: Downloads = match fs::read(file(app)?) {
+pub fn init(directory: &Path) -> Result<Store, String> {
+    let mut data: Downloads = match fs::read(directory.join("downloads.json")) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string())?,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Downloads::default(),
         Err(err) => return Err(err.to_string()),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a repeatable, local browser benchmark on Linux without third-party packages."""
+"""Run a repeatable, local browser benchmark on Windows or Linux without third-party packages."""
 
 from __future__ import annotations
 
@@ -24,11 +24,15 @@ from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parent
-RESULTS = ROOT / "results"
+RESULTS = ROOT / ("results/windows" if sys.platform == "win32" else "results")
 SAMPLE_SECONDS = 0.2
 HOLD_SECONDS = 5.4
 TIMEOUT_SECONDS = 75
-CPU_TICKS_PER_SECOND = os.sysconf("SC_CLK_TCK")
+WINDOWS = sys.platform == "win32"
+if WINDOWS:
+    import windows_sampler
+
+CPU_TICKS_PER_SECOND = 10_000_000 if WINDOWS else os.sysconf("SC_CLK_TCK")
 CPU_COUNT = os.cpu_count() or 1
 
 
@@ -60,7 +64,7 @@ BROWSERS = (
     Browser("mullvad", "Mullvad Browser", "Gecko", ("mullvad-browser",), "firefox"),
     Browser("tor", "Tor Browser", "Gecko", ("tor-browser", "torbrowser-launcher"), "firefox"),
     Browser("palemoon", "Pale Moon", "Goanna", ("palemoon",), "firefox"),
-    Browser("micro", "Micro", "WebKitGTK", (), "micro"),
+    Browser("micro", "Micro", "WebView2" if WINDOWS else "WebKitGTK", (), "micro"),
 )
 
 
@@ -103,10 +107,16 @@ def resolve_browsers():
             if executable:
                 found[browser.id] = (browser, executable)
                 break
+    if WINDOWS:
+        catalog = {item.id: item for item in BROWSERS}
+        for browser_id, path in windows_sampler.discover():
+            found.setdefault(browser_id, (catalog[browser_id], path))
     for candidate in (
         ROOT.parent / "src-tauri/target/debug/micro",
         ROOT.parent / "src-tauri/target/release/micro",
     ):
+        if WINDOWS:
+            candidate = candidate.with_suffix(".exe")
         if candidate.is_file() and os.access(candidate, os.X_OK):
             browser = next(item for item in BROWSERS if item.id == "micro")
             found[browser.id] = (browser, str(candidate))
@@ -121,6 +131,8 @@ def browser_version(browser, executable):
             (line.split("=", 1)[1].strip().strip('"') for line in cargo_toml.read_text().splitlines() if line.startswith("version =")),
             "unknown",
         )
+        if WINDOWS:
+            return f"Micro {version} · WebView2"
         webkit = subprocess.run(
             ["pkg-config", "--modversion", "webkit2gtk-4.1"],
             capture_output=True,
@@ -129,6 +141,9 @@ def browser_version(browser, executable):
         )
         webkit_version = webkit.stdout.strip() or "unknown WebKitGTK"
         return f"Micro {version} · WebKitGTK {webkit_version}"
+    if WINDOWS:
+        # Browser --version can launch a regular window on Windows.
+        return "version unavailable"
     try:
         result = subprocess.run(
             [executable, "--version"],
@@ -200,7 +215,7 @@ def command_for(browser, executable, profile, url):
         return [
             executable,
             "--headless=new",
-            "--no-sandbox",
+            *([] if WINDOWS else ["--no-sandbox"]),
             "--disable-gpu",
             "--disable-extensions",
             "--disable-background-networking",
@@ -229,6 +244,9 @@ def run_once(server, browser, executable, repeat):
     if browser.family == "firefox":
         env["MOZ_HEADLESS"] = "1"
     elif browser.family == "micro":
+        if WINDOWS:
+            env["WEBVIEW2_USER_DATA_FOLDER"] = str(profile / "WebView2")
+            env["MICRO_BENCHMARK_PROFILE"] = str(profile)
         for key in ("XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"):
             directory = profile / key.removeprefix("XDG_").lower()
             directory.mkdir(parents=True, exist_ok=True)
@@ -239,7 +257,7 @@ def run_once(server, browser, executable, repeat):
     last_time = None
     process = None
     try:
-        process = subprocess.Popen(
+        process = windows_sampler.WindowsRun(command, env) if WINDOWS else subprocess.Popen(
             command,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -250,14 +268,17 @@ def run_once(server, browser, executable, repeat):
         result_received_at = None
         while time.monotonic() - started < TIMEOUT_SECONDS:
             now = time.monotonic()
-            _pids, ticks, rss_kb = process_stats(process.pid, profile)
+            if WINDOWS:
+                ticks, rss_kb = process.stats()
+            else:
+                _pids, ticks, rss_kb = process_stats(process.pid, profile)
             if last_ticks is not None and last_time is not None and now > last_time:
                 elapsed = now - last_time
                 cpu_delta = max(0, ticks - last_ticks) / CPU_TICKS_PER_SECOND
                 core_percent = cpu_delta / elapsed * 100
                 samples.append({
                     "cpuCorePercent": core_percent,
-            "cpuSystemPercent": core_percent / CPU_COUNT,
+                    "cpuSystemPercent": core_percent / CPU_COUNT,
                     "rssMb": rss_kb / 1024,
                 })
             last_ticks, last_time = ticks, now
@@ -284,7 +305,9 @@ def run_once(server, browser, executable, repeat):
             "processSamples": len(samples),
         }
     finally:
-        if process and process.poll() is None:
+        if WINDOWS and process:
+            process.close()
+        elif process and process.poll() is None:
             try:
                 os.killpg(process.pid, signal.SIGTERM)
                 process.wait(timeout=3)
@@ -309,7 +332,7 @@ def combine_runs(runs):
 
 
 def machine_info():
-    memory_total = None
+    memory_total = windows_sampler.ram_mb() if WINDOWS else None
     processor = platform.processor() or "unknown"
     try:
         for line in Path("/proc/cpuinfo").read_text().splitlines():
@@ -338,7 +361,7 @@ def format_value(value, suffix=""):
 
 
 def write_report(data):
-    RESULTS.mkdir(exist_ok=True)
+    RESULTS.mkdir(parents=True, exist_ok=True)
     (RESULTS / "latest.json").write_text(json.dumps(data, indent=2) + "\n")
 
     lines = [
@@ -378,12 +401,12 @@ def write_report(data):
         "",
         "## Reading these results",
         "",
-        "This is a local synthetic benchmark, not a general ranking of browser quality. All runs use the same local page and workload. Chrome and Firefox run headless; Micro runs in a native Tauri window and loads the page in its child WebKitGTK webview. Page-ready time is measured when the page's benchmark script begins; page-load time is taken after the browser fires its load event. JavaScript and DOM throughput come from the page itself. CPU and RAM are sampled from the browser process family while it runs; CPU is reported as a percentage of one logical core, so 100% means one core was fully busy. Results are medians across the run count shown in the JSON file.",
+        "This is a local synthetic benchmark, not a general ranking of browser quality. All runs use the same local page and workload. Chrome and Firefox run headless; Micro runs in a native Tauri window and loads the page in its native child webview. Page-ready time is measured when the page's benchmark script begins; page-load time is taken after the browser fires its load event. JavaScript and DOM throughput come from the page itself. CPU and RAM are sampled from the browser process family while it runs; CPU is reported as a percentage of one logical core, so 100% means one core was fully busy. Results are medians across the run count shown in the JSON file.",
         "",
         "Only browsers installed on this machine are measured. A dash means no value was exposed by that browser or no supported browser was detected. Install more browsers and rerun the command to extend the measured set. Headless results do not represent GPU acceleration, extensions, open tabs, or normal browsing habits; the Micro native-window result is not directly comparable to headless figures.",
         "",
     ])
-    (RESULTS / "latest.md").write_text("\n".join(lines))
+    (RESULTS / "latest.md").write_text("\n".join(lines), encoding="utf-8")
 
 
 def main():
@@ -395,8 +418,8 @@ def main():
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least 1")
-    if not sys.platform.startswith("linux"):
-        parser.error("this sampler currently supports Linux /proc only")
+    if not WINDOWS and not sys.platform.startswith("linux"):
+        parser.error("this sampler currently supports Linux and Windows")
     if args.report_only:
         latest = RESULTS / "latest.json"
         if not latest.exists():
@@ -435,6 +458,8 @@ def main():
             "status": "installed; measured" if browser in selected else ("installed; skipped by filter" if match else "not installed"),
         })
 
+    if args.browser and not selected:
+        parser.error("none of the requested browsers are installed")
     server = Server()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     results = []
@@ -487,8 +512,8 @@ def main():
             "mode": "headless (Chrome/Firefox), native window (Micro)",
             "workload": "local navigation plus JavaScript arithmetic and DOM creation",
             "sampleIntervalSeconds": SAMPLE_SECONDS,
-        "cpuDefinition": "percentage of one logical CPU core; system percentage is normalized across all logical CPUs",
-            "ramDefinition": "sum of VmRSS across sampled browser family processes",
+            "cpuDefinition": "percentage of one logical CPU core; system percentage is normalized across all logical CPUs",
+            "ramDefinition": "summed working sets on Windows, summed VmRSS on Linux",
         },
         "results": results,
         "catalog": catalog,

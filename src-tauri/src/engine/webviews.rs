@@ -345,6 +345,9 @@ fn load_page_with_activation(
                 {
                     eprintln!("Request filter unavailable: {e}");
                 }
+                if let Err(e) = state::journey::attach(&app_keys, id, &core) {
+                    eprintln!("Session tracking unavailable: {e}");
+                }
                 let owner = app_keys.clone();
                 let changed =
                     webview2_com::HistoryChangedEventHandler::create(Box::new(move |sender, _| {
@@ -584,6 +587,10 @@ pub fn find(app: &AppHandle, id: u32, query: String, backwards: bool) -> Result<
 }
 
 pub fn history(app: &AppHandle, id: u32, delta: i32) -> Result<(), String> {
+    #[cfg(windows)]
+    if let Some(url) = state::journey::fallback(app, id, delta)? {
+        return load_page(app, id, url, false);
+    }
     if let Some(webview) = app.get_webview(&tab_label(id)) {
         #[cfg(windows)]
         return webview

@@ -62,6 +62,8 @@ pub enum SplitOrientation {
 
 #[derive(Serialize, Deserialize)]
 struct BrowserInner {
+    #[serde(default)]
+    journeys: std::collections::HashMap<u32, journey::Journey>,
     #[serde(default = "default_spaces")]
     spaces: Vec<Collection>,
     #[serde(default)]
@@ -74,6 +76,7 @@ struct BrowserInner {
 }
 
 mod collections;
+pub(crate) mod journey;
 use collections::default_spaces;
 pub use collections::{Collection, Organization, organize};
 
@@ -99,6 +102,7 @@ impl BrowserInner {
         Self {
             spaces: default_spaces(),
             groups: vec![],
+            journeys: Default::default(),
             next_id: 2,
             tabs: vec![TabState::new(1)],
             active_id: 1,
@@ -298,6 +302,9 @@ impl BrowserStore {
             inner.tabs.retain(|tab| tab.pinned);
             inner.blank(space);
         }
+        inner
+            .journeys
+            .retain(|id, h| inner.tabs.iter().any(|t| t.id == *id && h.valid(&t.url)));
         inner.migrate_collections();
         Ok(Self {
             inner: Mutex::new(inner),
@@ -329,7 +336,16 @@ fn with_browser_store<R>(
 ) -> Result<R, String> {
     let state = app.state::<BrowserStore>();
     let mut store = state.inner.lock().map_err(|error| error.to_string())?;
+    let before = store.tabs.len();
     let result = action(&mut store);
+    if before != store.tabs.len() || store.tabs.len() == 1 {
+        let ids = store
+            .tabs
+            .iter()
+            .map(|t| t.id)
+            .collect::<std::collections::HashSet<_>>();
+        store.journeys.retain(|id, _| ids.contains(id));
+    }
     if let Err(error) = state.persist(&store) {
         eprintln!("persist browser session: {error}");
     }
@@ -348,6 +364,13 @@ fn read_browser_store<R>(
 pub fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
     let mut snapshot = read_browser_store(app, |store| store.snapshot())?;
     snapshot.navigation = super::webviews::navigation(app)?;
+    read_browser_store(app, |store| {
+        for (&id, h) in &store.journeys {
+            if let Some(flags) = h.flags() {
+                snapshot.navigation.insert(id, flags);
+            }
+        }
+    })?;
     snapshot.failed = super::webviews::failed_pages(app)?;
     snapshot.sleeping = super::sleep::sleeping(app)?;
     Ok(snapshot)

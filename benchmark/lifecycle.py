@@ -14,6 +14,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Fixture(http.server.BaseHTTPRequestHandler):
+    def handle(self):
+        # The isolated job closes preconnected sockets on teardown.
+        try:
+            super().handle()
+        except ConnectionResetError:
+            pass
+
     def log_message(self, *_):
         pass
 
@@ -25,15 +32,17 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         <script>setInterval(()=>{document.body.dataset.tick=performance.now()},100)</script>""")
 
 
-def trial(root, port, scale):
+def trial(root, port, scale, phase):
     exe = ROOT / "src-tauri/target/debug/examples/lifecycle.exe"
-    env = dict(os.environ, MICRO_LIFECYCLE_DIR=str(root), MICRO_TEST_PORT=str(port),
+    env = dict(os.environ, MICRO_LIFECYCLE_DIR=str(root), MICRO_TEST_PORT=str(port), MICRO_PHASE=phase,
                WEBVIEW2_USER_DATA_FOLDER=str(root / "webview"))
     if scale:
         env["MICRO_SCALE"] = "1"
     tabs = [{"id": i, "url": f"http://127.0.0.1:{port}/{i}", "title": "Fixture"}
             for i in range(1, 51)]
-    (root / "session.json").write_text(json.dumps(dict(tabs=tabs, next_id=51, active_id=1)))
+    if phase != "restart":
+        (root / "session.json").write_text(json.dumps(dict(tabs=tabs, next_id=51, active_id=1)))
+    (root / "events").write_bytes(b"")
     start = time.monotonic()
     proc = WindowsRun([str(exe)], env)
     samples, events = [], []
@@ -52,7 +61,7 @@ def trial(root, port, scale):
                             raise RuntimeError(item["error"])
                         return events
                     item["workingSetMiB"] = round(kb / 1024, 2)
-                    if not events:
+                    if item["stage"]=="engineReady":
                         item["startupToReadyMs"] = round((now-start)*1000)
                     if item["stage"] in ("suspended", "wake"):
                         # Sample the steady interval before the transition.
@@ -73,13 +82,18 @@ def trial(root, port, scale):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--scale", action="store_true", help="also load 10, 50 and 100 pages")
+    parser.add_argument("--restart-only",action="store_true")
     args = parser.parse_args()
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            events = trial(Path(tmp), server.server_port, args.scale)
+            events = trial(Path(tmp), server.server_port, False, "seed")
+            events += trial(Path(tmp), server.server_port, False, "restart")
+        if not args.restart_only:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+                events += trial(Path(tmp), server.server_port, args.scale, "full")
         server.shutdown()
-    out = ROOT / "benchmark/results/windows/lifecycle.json"
+    out = ROOT / "benchmark/results/windows" / ("restart.json" if args.restart_only else "lifecycle.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(events, indent=2))
     print("PASS", out)

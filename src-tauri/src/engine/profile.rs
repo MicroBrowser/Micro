@@ -112,6 +112,7 @@ pub fn clear(app: &AppHandle, options: Clear) -> Result<(), String> {
         native(&page, None, options.history, options.cache)?;
     }
     if options.history {
+        super::state::journey::clear(app)?;
         app.state::<super::recent::Recent>().clear()?;
     }
     if options.storage {

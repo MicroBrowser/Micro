@@ -6,6 +6,8 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
+#[cfg(windows)]
+pub(crate) mod residency;
 // Keep the guard in the document so checking an idle page never reads form values.
 pub const TRACK_INPUT: &str = r#"
 (() => {
@@ -13,8 +15,25 @@ pub const TRACK_INPUT: &str = r#"
   for (const type of ["input","change","compositionstart"]) {
     addEventListener(type, e => { if(e.isTrusted) edited = true; }, true);
   }
+  // A page which started capture or WebRTC stays protected until navigation.
+  let capture = false;
+  for (const name of ["getUserMedia", "getDisplayMedia"]) {
+    const devices = navigator.mediaDevices;
+    if (devices?.[name]) devices[name] = new Proxy(devices[name], {
+      apply(target, receiver, args) {
+        capture = true;
+        return Reflect.apply(target, receiver, args);
+      }
+    });
+  }
+  if (window.RTCPeerConnection) window.RTCPeerConnection = new Proxy(window.RTCPeerConnection, {
+    construct(target, args, type) {
+      capture = true;
+      return Reflect.construct(target, args, type);
+    }
+  });
   Object.defineProperty(window, "__microCanSleep", {value: () =>
-    !edited && document.readyState === "complete" &&
+    !capture && !document.pictureInPictureElement && !edited && document.readyState === "complete" &&
     !document.querySelector("iframe,frame,object,embed,[contenteditable=true]") &&
     !Array.from(document.querySelectorAll("audio,video")).some(el => !el.paused && !el.ended) &&
     !Array.from(document.querySelectorAll("textarea,input")).some(el =>
@@ -23,7 +42,7 @@ pub const TRACK_INPUT: &str = r#"
 })();
 "#;
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, serde::Deserialize)]
 pub struct Policy {
     enabled: bool,
     minutes: u64,
@@ -31,11 +50,26 @@ pub struct Policy {
     exceptions: Vec<String>,
 }
 
+impl Policy {
+    fn keep(&self) -> usize {
+        match self.preference.as_str() {
+            "speed" => 3,
+            "memory" => 0,
+            _ => 2,
+        }
+    }
+}
 #[derive(Default)]
 struct Tracker {
+    #[cfg(windows)]
+    policy: Option<Policy>,
+    #[cfg(windows)]
+    probes: HashMap<u32, Instant>,
+    #[cfg(windows)]
+    creating: usize,
     last: HashMap<u32, Instant>,
     visible: Vec<u32>,
-    // Only tabs restored from disk need a fresh navigation. Suspended tabs
+    // Discarded and restored tabs need a fresh navigation. Suspended tabs
     // keep their native session history and are resumed by WebView2 on show.
     deferred: HashSet<u32>,
     asleep: HashSet<u32>,
@@ -84,6 +118,10 @@ fn update_activity(
     now: Instant,
 ) -> Vec<TabState> {
     let open: HashSet<_> = state.tabs.iter().map(|t| t.id).collect();
+    #[cfg(windows)]
+    tracker
+        .probes
+        .retain(|id, _| open.contains(id) && !visible.contains(id));
     tracker.last.retain(|id, _| open.contains(id));
     tracker.deferred.retain(|id| open.contains(id));
     tracker.asleep.retain(|id| open.contains(id));
@@ -129,6 +167,15 @@ fn critical() -> bool {
 
 pub fn check(app: &AppHandle, policy: Policy) -> Result<(), String> {
     let pressure = critical();
+    #[cfg(windows)]
+    {
+        app.state::<Activity>()
+            .0
+            .lock()
+            .map_err(|e| e.to_string())?
+            .policy = Some(policy.clone());
+        residency::trim(app, pressure)?;
+    }
     if (!policy.enabled && !pressure) || super::downloads::busy(app) {
         return Ok(());
     }
@@ -168,20 +215,20 @@ fn eligible(
         {
             continue;
         }
+        #[cfg(windows)]
+        if tracker
+            .probes
+            .get(&tab.id)
+            .is_some_and(|t| t.elapsed().as_secs() < 5)
+        {
+            continue;
+        }
         if let Some(&when) = tracker.last.get(&tab.id) {
             candidates.push((when, tab));
         }
     }
     candidates.sort_by_key(|(when, _)| std::cmp::Reverse(*when));
-    let keep = if pressure {
-        0
-    } else {
-        match policy.preference.as_str() {
-            "speed" => 3,
-            "memory" => 0,
-            _ => 1,
-        }
-    };
+    let keep = if pressure { 0 } else { policy.keep() };
     let timeout = if pressure {
         30
     } else {
@@ -329,6 +376,37 @@ mod tests {
         }
     }
 
+    #[test]
+    fn keep_recent_and_sleep_oldest_first() {
+        let mut tracker = Tracker::default();
+        let state = sample();
+        let old = Instant::now() - std::time::Duration::from_secs(120);
+        update_activity(&mut tracker, &state, &[1], old);
+        for id in 2..=5 {
+            tracker
+                .last
+                .insert(id, old + std::time::Duration::from_secs(id as u64));
+        }
+        for (preference, expected) in [
+            ("balanced", vec![2, 3]),
+            ("speed", vec![2]),
+            ("memory", vec![2, 3, 4, 5]),
+        ] {
+            let policy = Policy {
+                enabled: true,
+                minutes: 1,
+                exceptions: vec![],
+                preference: preference.into(),
+            };
+            assert_eq!(
+                eligible(&tracker, state.tabs.clone(), &policy, false)
+                    .into_iter()
+                    .map(|(_, tab, _)| tab.id)
+                    .collect::<Vec<_>>(),
+                expected
+            );
+        }
+    }
     #[test]
     fn visible_and_exempt_pages_survive_critical_pressure() {
         let mut tracker = Tracker::default();

@@ -20,6 +20,8 @@ import {
 import { listenBrowserEvents } from "../browser/events";
 import { stepZoom, actionNames, chord, type Action } from "../browser/shortcuts";
 import { useFocus } from "./useFocus";
+import { useTasks } from "./useTasks";
+import { taskLink } from "../browser/tasks";
 import { configureBrowsingTime } from "../browser/focus";
 import { ENGINE } from "../browser/types";
 import { resolveInput } from "../browser/url";
@@ -96,6 +98,9 @@ export function useBrowser() {
     return ()=>{current=false};
   },[isPrivate]);
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
+  const tasks = useTasks(settings.tasksEnabled && !isPrivate, notify);
+  const [capturedTaskPage, setCapturedTaskPage] = useState<{ title: string; url: string } | null>(null);
+  const [taskStartScope, setTaskStartScope] = useState<"inbox" | "today">("inbox");
   const { trackTime, retentionDays } = settings.focus;
   useEffect(() => {
     void configureBrowsingTime(trackTime, retentionDays).catch(console.error);
@@ -405,11 +410,18 @@ export function useBrowser() {
     openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
   }, [dark, applyState]);
 
-  const openLibrary=(page:"downloads"|"history"|"bookmarks"|"time")=>{
+  const openLibrary=(page:"downloads"|"history"|"bookmarks"|"time"|"tasks")=>{
     setPanel(null);
     openUrl("micro://"+page,dark,true).then(applyState).catch(console.error);
   };
   const openDownloads=()=>openLibrary("downloads");
+  const openTasks=(startScope: "inbox" | "today" = "inbox")=>{
+    if (!settings.tasksEnabled || isPrivate) return;
+    setTaskStartScope(startScope);
+    const url = taskLink(active.url);
+    if (active.url !== "micro://tasks") setCapturedTaskPage(url ? { title: active.title, url } : null);
+    openLibrary("tasks");
+  };
   const openPrivacy=()=>{openSettings();setSettingsRequest({page:"Privacy"});};
   const openTimeSettings=()=>{openSettings();setSettingsRequest({page:"Time and Focus"});};
   const savePages=(selection: Tab[])=>{
@@ -690,7 +702,7 @@ export function useBrowser() {
 
   return {
     switchSession,privateCount:browserState.privateCount,canReturn:browserState.canReturn,
-    focus,icons,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
+    focus,tasks,openTasks,taskStartScope,capturedTaskPage,icons,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       preview:setDropEdge,
       eligible:(id:number)=>!split && id!==activeId && !active.url.startsWith("micro://") &&

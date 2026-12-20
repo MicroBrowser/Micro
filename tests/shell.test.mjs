@@ -115,6 +115,17 @@ test("Focus and the blocker count can be hidden independently",()=>{
   assert.match(countOnly,/Ads &amp; trackers blocked/);
 });
 
+test("new tab places the task summary after Focus and keeps it out of private browsing", () => {
+  const render = (settings, isPrivate = false) => renderToStaticMarkup(createElement(Screen, {
+    focus: idleFocus, preferences: settings, isPrivate, taskCounts: {today: 2, overdue: 1},
+    sources: {tabs: [], bookmarks: []}, bookmarks: [],
+  }));
+  assert.match(render(DEFAULT_SETTINGS), /Ads &amp; trackers blocked.*Focused.*Due today.*>2<.*1 overdue/);
+  assert.doesNotMatch(render({...DEFAULT_SETTINGS, showDueToday: false}), /Due today/);
+  assert.doesNotMatch(render({...DEFAULT_SETTINGS, tasksEnabled: false}), /Due today/);
+  assert.doesNotMatch(render(DEFAULT_SETTINGS, true), /Due today/);
+});
+
 test("group suggestions reuse gaps and ignore custom names",()=>{
   const names=["Research","Group 2","group 3"].map(name=>({name}));
   assert.equal(availableGroupName(names),"Group 1");

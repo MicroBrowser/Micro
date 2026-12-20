@@ -1,7 +1,7 @@
 import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
 import "./components/SearchOverlay.css";
 import AddressInput,{ displayUrl } from "./components/AddressInput";
-import { type MouseEvent } from "react";
+import { lazy, Suspense, type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
 import SidebarGrip from "./components/SidebarGrip";
@@ -19,6 +19,7 @@ import Settings from "./components/Settings";
 import { matchesFocusSite } from "../browser/focus";
 import { FocusActions } from "./components/Focus";
 import TimePage from "./components/TimePage";
+import { dueSummary } from "../browser/tasks";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -28,8 +29,11 @@ import {
   StopIcon,
   SearchIcon,
   SettingsIcon,
+  TasksIcon,
 } from "./components/Icons";
 import { useBrowser } from "./useBrowser";
+
+const TasksPage = lazy(() => import("./components/TasksPage"));
 
 export default function App() {
   const browser = useBrowser();
@@ -59,7 +63,9 @@ export default function App() {
   const { vertical, autoHide, sidebarHidden, sidebar, caption, settingsOpen } = browser;
   const library=/^micro:\/\/(history|bookmarks|downloads)$/.test(active.url);
   const timePage = active.url === "micro://time";
-  const page = Boolean(active.url) && !settingsOpen && !library && !timePage;
+  const tasksPage = active.url === "micro://tasks";
+  const taskCounts = dueSummary(browser.tasks.store.tasks, browser.tasks.today);
+  const page = Boolean(active.url) && !settingsOpen && !library && !timePage && !tasksPage;
   const button = "grid size-8 shrink-0 place-items-center rounded-lg text-zinc-600 hover:bg-black/5 disabled:opacity-35 dark:text-zinc-300 dark:hover:bg-white/10";
   function contextMenu(event: MouseEvent) {
     if ((event.target as HTMLElement).closest("input")) return;
@@ -109,6 +115,9 @@ export default function App() {
       <BookmarkButton browser={browser}/>
       <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label="Find in page" className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
       <HistoryButton browser={browser} className={button} kind="downloads"/>
+      {settings.tasksEnabled && <button title="Tasks" aria-label="Tasks" className={button} onClick={() => browser.openTasks()}>
+        <TasksIcon className="size-4" />
+      </button>}
       <button title="Settings" aria-label="Settings" className={button} onClick={browser.openSettings}><SettingsIcon className="size-4" /></button>
     </>
   );
@@ -237,13 +246,22 @@ export default function App() {
                 browser.split.ratio + "fr " + (1 - browser.split.ratio) + "fr",
             }),
           }}>
-          {settingsOpen && <Settings focus={browser.focus} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
+          {settingsOpen && <Settings focus={browser.focus} openTasks={() => browser.openTasks()} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
           {library && <Library browser={browser} key={active.id}/>}
           {timePage && <TimePage focus={browser.focus} settings={settings.focus} isPrivate={!!active.private}
             openSettings={browser.openTimeSettings} updateFocus={patch => browser.setSettings(current => ({
               ...current, focus: { ...current.focus, ...patch },
             }))} />}
-          {!settingsOpen && !library && !timePage && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
+          {tasksPage && (settings.tasksEnabled && !active.private
+            ? <Suspense fallback={<p role="status" className="p-5 text-sm opacity-65">Loading tasks…</p>}>
+                <TasksPage key={browser.taskStartScope} startScope={browser.taskStartScope} workspace={browser.tasks}
+                  captured={browser.capturedTaskPage} close={() => browser.closeTab(active.id)} openLink={browser.openBookmark} />
+              </Suspense>
+            : <div className="grid h-full place-content-center justify-items-center gap-3 text-sm">
+                <p>{active.private ? "Tasks are unavailable in private browsing." : "Tasks are turned off."}</p>
+                {!active.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
+              </div>)}
+          {!settingsOpen && !library && !timePage && !tasksPage && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
             const tab = browser.tabs.find(item => item.id === id);
             return <div key={id} data-leaving-home={!tab?.url && browser.loadingTabs[id] || undefined} className="min-h-0 min-w-0 overflow-hidden rounded-lg"
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
@@ -269,7 +287,8 @@ export default function App() {
                   <ReloadIcon className="size-3.5"/>{browser.loadingTabs[id]?"Retrying…":"Try again"}
                 </button>
               </div>}
-              {tab && !tab.url && <Screen focus={browser.focus} openTime={() => browser.openLibrary("time")} isPrivate={tab.private} blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={!tab.private&&settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
+              {tab && !tab.url && <Screen focus={browser.focus} openTime={() => browser.openLibrary("time")} openTasks={() => browser.openTasks("today")} taskCounts={taskCounts}
+                isPrivate={tab.private} blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={!tab.private&&settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
                 wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
                 wallpaperImage={settings.wallpaperImage} showFavorites={!tab.private&&settings.showFavorites} bookmarks={browser.bookmarks}
                 onNavigate={raw => browser.navigate(raw, id)} />}

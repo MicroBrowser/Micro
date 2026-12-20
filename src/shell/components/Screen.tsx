@@ -4,6 +4,7 @@ import AddressInput,{type Sources} from "./AddressInput";
 import { useEffect, useState } from "react";
 import type { FocusControls } from "./Focus";
 import { formatTime, useTimeOverview } from "./TimePage";
+import { TasksIcon } from "./Icons";
 import type { Bookmark, WallpaperMode, BrowserSettings } from "../../browser/types";
 
 function Clock({ wordmark,greeting,showTime,clock, clockStyle, showDate }: BrowserSettings) {
@@ -38,6 +39,8 @@ function Clock({ wordmark,greeting,showTime,clock, clockStyle, showDate }: Brows
 type Props = {
   focus: FocusControls;
   openTime: () => void;
+  openTasks?: () => void;
+  taskCounts?: { today: number; overdue: number };
   blocked:number;
   sources:Sources;
   preferences: BrowserSettings;
@@ -53,12 +56,13 @@ type Props = {
   onNavigate: (url: string) => void;
 };
 
-export default function Screen({ focus, openTime, isPrivate, blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
+export default function Screen({ focus, openTime, openTasks, taskCounts, isPrivate, blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
   const background = wallpaperStyle({wallpaperMode,wallpaperColor,wallpaperImage});
   const { overview } = useTimeOverview(null, 1, !isPrivate && preferences.focus.showOnNewTab, focus.session);
   const focusMs = overview?.todayFocusMs ?? 0;
   const goal = preferences.focus.goalMinutes * 60_000;
   const figure = "flex h-[34px] items-center gap-[7px] whitespace-nowrap rounded-full bg-current/[.05] px-3.5 text-[12.5px]";
+  const showTasks = preferences.tasksEnabled && preferences.showDueToday && !!taskCounts;
 
   return (
     <div className="relative grid size-full place-items-center overflow-auto bg-cover bg-center p-6" style={background}>
@@ -92,7 +96,7 @@ export default function Screen({ focus, openTime, isPrivate, blocked=0,sources,p
         )}
         {isPrivate?<footer className="row-start-4 mx-auto mt-6 max-w-md text-xs leading-5 wallpaper-ink">
           Site data from this private window is cleared when you close it.
-        </footer>:(preferences.focus.showOnNewTab || preferences.showBlockedCount) && (
+        </footer>:(preferences.focus.showOnNewTab || preferences.showBlockedCount || showTasks) && (
           <footer className="row-start-4 mx-auto mt-6 flex flex-wrap items-center justify-center gap-2 font-medium wallpaper-ink">
             {preferences.showBlockedCount && <div title="Requests blocked today across all spaces" className={figure}>
               <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6"/></svg>
@@ -106,6 +110,11 @@ export default function Screen({ focus, openTime, isPrivate, blocked=0,sources,p
                 aria-valuetext={`${formatTime(focusMs)} of ${formatTime(goal)}`}>
                 <span className="block h-full rounded-full bg-current" style={{ width: `${Math.min(100, focusMs / goal * 100)}%` }} />
               </span>
+            </button>}
+            {showTasks && <button type="button" className={figure + " transition-colors hover:bg-current/10"} onClick={openTasks}>
+              <TasksIcon className="size-3.5" />
+              Due today <strong className="tabular-nums">{taskCounts.today}</strong>
+              <span className="opacity-75">{taskCounts.overdue ? `${taskCounts.overdue} overdue` : "Nothing overdue"}</span>
             </button>}
           </footer>
         )}

@@ -60,6 +60,7 @@ export type BrowserSettings = {
     preference: "speed" | "balanced" | "memory";
     exceptions: string[];
   };
+  provider?:import('./search').Provider;
   searchSites: SearchSite[];
   searchAliases: Record<SearchEngine, string>;
   strictTracking:boolean;

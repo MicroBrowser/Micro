@@ -2,7 +2,7 @@ import { actions, type Action } from "./shortcuts.ts";
 import type { Bookmark, Tab } from "./types";
 
 export type Visit = Bookmark & { time?:number; visits: number };
-export type Suggestion = Bookmark & { source: "Tab" | "Bookmark" | "History" | "Command"; command?:Action; id?: number };
+export type Suggestion = Bookmark & { source: "Tab" | "Bookmark" | "History" | "Command" | "Search"; command?:Action; id?: number };
 
 // Tab completes an address without invoking the suggestion's navigation action.
 export function completion(options:Suggestion[],cursor:number,value:string,current?:string) {

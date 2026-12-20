@@ -1,4 +1,4 @@
-import { readSites } from "../browser/search";
+import { readProvider, readSites } from "../browser/search";
 import { loadShortcuts, zoomLevels } from "../browser/shortcuts";
 import type { BrowserSettings, SearchEngine, Theme } from "../browser/types";
 import { DEFAULT_SETTINGS, SEARCH_URLS } from "../browser/types";
@@ -37,6 +37,7 @@ export function loadSettings(): BrowserSettings {
       clock: ["12","24"].includes(parsed.clock) ? parsed.clock : "system",
       clockStyle: parsed.clockStyle === "classic" ? "classic" : "modern",
       showDate: parsed.showDate !== false,
+      provider:readProvider(parsed.provider),
       searchSites: readSites(parsed.searchSites),
       searchAliases: { ...DEFAULT_SETTINGS.searchAliases, ...parsed.searchAliases },
       shortcuts: loadShortcuts(parsed.shortcuts),

@@ -78,7 +78,7 @@ export function useBrowser() {
   const autoHide = vertical && (narrow || settings.tabLayout === "compact");
   const sidebar = useEdgeReveal();
   const caption = useEdgeReveal();
-  const [panel,setPanel] = useState<{kind:"history"|"bookmarks"|"spaces"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
+  const [panel,setPanel] = useState<{kind:"downloads"|"history"|"bookmarks"|"spaces"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
   const sidebarHidden = autoHide && !sidebar.shown && !panel;
   const cardRef = useRef<HTMLDivElement>(null);
   const nativeOverlay = navigator.userAgent.includes("Windows");
@@ -268,9 +268,10 @@ export function useBrowser() {
   function openEngineMenu(button: HTMLButtonElement) {
     const rect = button.getBoundingClientRect();
     chooseEngine(rect.left, rect.bottom + 4, searchEngine => {
-      setSettings(current => ({ ...current, searchEngine }));
+      setSettings(current => ({ ...current, searchEngine:searchEngine==="custom"?current.searchEngine:searchEngine,
+        provider:current.provider&&{...current.provider,enabled:searchEngine==="custom"} }));
       button.form?.querySelector("input")?.focus();
-    }).catch(console.error);
+    },settings.provider?.name).catch(console.error);
   }
 
   useEffect(() => {
@@ -390,7 +391,7 @@ export function useBrowser() {
       const input = raw.trim();
       if (!input) return;
       setEditing(false);
-      const url = resolveInput(input, settings.searchEngine, settings.searchAliases, settings.searchSites);
+      const url = resolveInput(input, settings.searchEngine, settings.searchAliases, settings.searchSites,settings.provider);
       setLoadingTabs(current=>({...current,[targetId]:true}));
       navigateEngine(targetId, url, dark).then(next=>{
         applyState(next);
@@ -400,7 +401,7 @@ export function useBrowser() {
         notify(String(error).startsWith("All 64")?String(error):"Could not open this address. Check the URL and try again.");
       });
     },
-    [activeId, applyState, dark,notify, settings.searchEngine, settings.searchAliases, settings.searchSites],
+    [activeId, applyState, dark,notify, settings.searchEngine, settings.searchAliases, settings.searchSites,settings.provider],
   );
 
   const goHistory = useCallback(
@@ -528,6 +529,7 @@ export function useBrowser() {
         case "bookmarkAll":return bookmarkAll();
         case "history":return openLibrary("history");
         case "bookmarks":return openLibrary("bookmarks");
+        case "downloadPanel":return setPanel(p=>p?.kind==="downloads"?null:{kind:"downloads",ids:[]});
         case "downloads": return openDownloads();
         case "settings": return openSettings();
         case "next": case "previous":
@@ -626,7 +628,7 @@ export function useBrowser() {
       }
     },
     openLibrary,openPrivacy,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
-    suggestions: { command:(action:Action)=>{dismissSearch();run.current(action)}, recentVisits, suggestionBounds, tabs:tabs.filter(t=>!t.private&&t.id!==activeId), bookmarks:settings.bookmarks,
+    suggestions: { provider:active.private||split&&tabs.some(t=>t.private&&(t.id===split.firstId||t.id===split.secondId))?undefined:settings.provider,sites:settings.searchSites,command:(action:Action)=>{dismissSearch();run.current(action)}, recentVisits, suggestionBounds, tabs:tabs.filter(t=>!t.private&&t.id!==activeId), bookmarks:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,

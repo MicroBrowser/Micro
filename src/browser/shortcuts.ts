@@ -21,6 +21,7 @@ export const actions = {
   bookmarks:["Bookmarks manager","Ctrl+Shift+O"],
   bookmarkAll:["Bookmark all tabs","Ctrl+Shift+D"],
   history:["History","Ctrl+H"],
+  downloadPanel:["Recent downloads","Ctrl+Shift+J"],
   downloads: ["Downloads", "Ctrl+J"],
   settings: ["Settings", "Ctrl+,"],
   sidebar:["Toggle sidebar","Ctrl+Alt+S"],

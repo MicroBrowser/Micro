@@ -18,31 +18,40 @@ function useHistory(browser:Browser,enabled:boolean){
   return {items,error,remove:async(urls:string[])=>set(await browser.forgetVisits(urls))};
 }
 
-export function HistoryButton({browser,className}:{browser:Browser;className:string}){
-  const open=browser.panel?.kind==="history";
-  const {items,error}=useHistory(browser,open);
+export function HistoryButton({browser,className,kind="history"}:{browser:Browser;className:string;kind?:"history"|"downloads"}){
+  const open=browser.panel?.kind===kind;
+  const history=kind==="history";
+  const label=history?"History":"Downloads";
+  const {items,error}=useHistory(browser,open&&history);
+  const manage=browser.manageDownloads;
+  const [failure,setFailure]=useState("");
+  useEffect(()=>{if(open&&!history){setFailure("");manage("list").catch(e=>setFailure(String(e)))}},[open,history,manage]);
   const timer=useRef<number>(0);
   const cancel=()=>clearTimeout(timer.current);
-  const dismiss=()=>{cancel();timer.current=window.setTimeout(()=>browser.setPanel(p=>p?.kind==="history"?null:p),220)};
+  const dismiss=()=>{cancel();timer.current=window.setTimeout(()=>browser.setPanel(p=>p?.kind===kind?null:p),220)};
   useEffect(()=>cancel,[]);
-  const go=()=>{cancel();browser.openLibrary("history")};
+  const go=()=>{cancel();browser.openLibrary(kind)};
   return <>
-    <button className={className} aria-label="History" title={"History ("+browser.settings.shortcuts.history+")"} aria-expanded={open}
-      onPointerEnter={()=>{if(!browser.panel)timer.current=window.setTimeout(()=>browser.setPanel({kind:"history",ids:[]}),350)}}
+    <button className={className} aria-label={label} title={label+" ("+browser.settings.shortcuts[kind]+")"} aria-expanded={open}
+      onPointerEnter={()=>{if(!browser.panel)timer.current=window.setTimeout(()=>browser.setPanel({kind,ids:[]}),350)}}
       onPointerLeave={()=>open?dismiss():cancel()} onClick={go}
-      onKeyDown={e=>{if(e.key==="ArrowDown")browser.setPanel({kind:"history",ids:[]})}}>
-      <svg viewBox="0 0 24 24" className="size-[18px]" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      onKeyDown={e=>{if(e.key==="ArrowDown")browser.setPanel({kind,ids:[]})}}>
+      {history?<svg viewBox="0 0 24 24" className="size-[18px]" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7M12 7v5l3 2"/>
-      </svg>
+      </svg>:<svg viewBox="0 0 20 20" className="size-4" stroke="currentColor" fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4" />
+        </svg>}
     </button>
-    {open&&<ChromePanel passive browser={browser} label="Recent history" align={browser.vertical?"above":"right"}>
+    {open&&<ChromePanel passive browser={browser} label={"Recent "+kind} align={browser.vertical?"above":"right"}>
       <div className="library-actions" onPointerEnter={cancel} onPointerLeave={dismiss}>
-        <button onClick={go}>Open history <kbd>{browser.settings.shortcuts.history}</kbd></button>
+        <button onClick={go}>Open {kind} <kbd>{browser.settings.shortcuts[kind]}</kbd></button>
         <hr className="my-1 opacity-15"/>
-        {items.slice(0,8).map(i=><button key={i.url} title={i.url} onClick={()=>browser.openBookmark(i.url)} style={{justifyContent:"flex-start",gap:10}}>
+        {history?<>{items.slice(0,8).map(i=><button key={i.url} title={i.url} onClick={()=>browser.openBookmark(i.url)} style={{justifyContent:"flex-start",gap:10}}>
           {browser.settings.siteIcons&&URL.canParse(i.url)&&<Favicon host={new URL(i.url).hostname}/>}
           <span className="truncate">{i.title||i.url}</span></button>)}
-        {!items.length&&<p className="p-2 opacity-70">{error||"No recent pages"}</p>}
+        {!items.length&&<p className="p-2 opacity-70">{error||"No recent pages"}</p>}</>:<>
+        {browser.downloadList.entries.slice(0,6).map(({path,status},i)=><button key={i} title={"Show in folder · "+path} onClick={()=>manage("show",i,path).catch(e=>setFailure(String(e)))}><span className="truncate">{path.split(/[\\/]/).pop()}</span><small className="opacity-70">{status}</small></button>)}
+        {(failure||!browser.downloadList.entries.length)&&<p className="p-2 opacity-70">{failure||"No downloads yet"}</p>}</>}
       </div>
     </ChromePanel>}
   </>;

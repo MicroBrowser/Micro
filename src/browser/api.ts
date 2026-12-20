@@ -107,7 +107,7 @@ export async function showBookmarkMenu(x:number,y:number,remove:()=>void) {
   finally { await menu.close(); }
 }
 
-export async function chooseEngine(x: number, y: number, select: (engine: SearchEngine) => void) {
+export async function chooseEngine(x: number, y: number, select: (engine: SearchEngine|'custom') => void,custom?:string) {
   const items = await Promise.all((Object.keys(SEARCH_LABELS) as SearchEngine[]).map(async id => {
     const image = new Image();
     image.src = "/" + id + ".png";
@@ -120,7 +120,7 @@ export async function chooseEngine(x: number, y: number, select: (engine: Search
     return { text: SEARCH_LABELS[id], icon, action: () => select(id) };
   }));
   try {
-    const menu = await Menu.new({ items: items.map(item => ({ ...item })) });
+    const menu = await Menu.new({ items: [...items.map(item => ({ ...item })),...(custom?[{text:custom,action:()=>select('custom')}]:[])] });
     try { await menu.popup(new LogicalPosition(x, y)); }
     finally { await menu.close(); }
   } finally {

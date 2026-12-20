@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { Collection, Organization, Tab } from "../../browser/types";
+import type { Collection, Organization, Tab, Theme } from "../../browser/types";
 import ChromePanel, { type Browser } from "./ChromePanel";
 import { ChevronDownIcon, GlobeIcon, PlusIcon } from "./Icons";
 import { Favicon } from "./Tabs";
@@ -51,31 +51,8 @@ function Switcher({browser}:{browser:Browser}) {
   }
   if(edit) {
     const item=edit==="new"?null:edit;
-    const destination=item?.id===space?.id?spaces.find(s=>s.id!==item?.id):space;
-    return <form className="space-y-3 p-1.5" onKeyDown={e=>{
-      if(e.key==="Escape"){e.preventDefault();setEdit(null);}
-    }} onSubmit={event=>{
-      event.preventDefault();
-      const data=new FormData(event.currentTarget);
-      const fields={name:String(data.get("name")),color:String(data.get("color")),icon:String(data.get("icon")).trim()};
-      void submit(item?{kind:"rename",id:item.id,...fields}:{kind:"space",...fields});
-    }}>
-      <div className="flex items-center gap-2 font-semibold"><button type="button" className={smallButton} onClick={()=>setEdit(null)} aria-label="Back to spaces">←</button>{item?"Edit space":"New space"}</div>
-      <div className="flex gap-1">
-        <input className="w-9 rounded-lg bg-zinc-500/10 p-1 text-center" name="icon" aria-label="Emoji or initial" title="Emoji or initial" maxLength={8} placeholder="◈" defaultValue={item?.icon??""}/>
-        <input className="min-w-0 flex-1 rounded-lg bg-zinc-500/10 p-2" autoFocus required maxLength={48} name="name" aria-label="Space name" placeholder="Space name" defaultValue={item?.name}/>
-      </div>
-      <div className="flex flex-wrap justify-between gap-1.5 px-1">{colors.map((c,i)=>
-        <input key={c} name="color" type="radio" value={c} defaultChecked={c===(item?.color??colors[1])}
-          aria-label={["Slate","Indigo","Purple","Pink","Orange","Teal"][i]}
-          className="size-4 cursor-pointer appearance-none rounded-full checked:ring-2 checked:ring-zinc-400 checked:ring-offset-2 dark:ring-offset-zinc-800" style={{background:c}}/>)}</div>
-      <button className="w-full rounded-lg bg-indigo-600 py-1.5 font-medium text-white hover:bg-indigo-700">{item?"Save":"Create space"}</button>
-      {item && spaces.length>1 && <div className="border-t border-zinc-500/20 pt-2 text-xs">
-        <p className="break-words opacity-70">Removing this space moves its tabs to {destination?.name}.</p>
-        <button type="button" className="mt-2 text-red-500" onClick={()=>void submit({kind:"remove",id:item.id})}>Remove space</button>
-      </div>}
-      {error&&<p role="alert">{error}</p>}
-    </form>;
+    return <SpaceEditor item={item} count={allTabs.filter(t=>t.space===item?.id).length}
+      error={error} back={()=>{setError("");setEdit(null);}} canDelete={spaces.length>1} submit={submit}/>;
   }
   return <div role="menu" aria-label="Switch space" ref={list}>
     {spaces.map((item,index)=>{
@@ -110,4 +87,54 @@ function Switcher({browser}:{browser:Browser}) {
     <button role="menuitem" className={"flex h-8 w-full items-center gap-2 px-2 "+hover} onClick={()=>setEdit("new")}><PlusIcon className="size-4"/>New space</button>
     {error&&<p role="alert">{error}</p>}
   </div>;
+}
+
+export function SpaceEditor({item,count,error,back,canDelete,submit}:{
+  item:Collection|null;count:number;error:string;back:()=>void;canDelete:boolean;submit:(action:Organization)=>void;
+}) {
+  const [icon,setIcon]=useState(item?.icon??"");
+  const [color,setColor]=useState(item?.color??colors[1]);
+  const [theme,setTheme]=useState<Theme|null>(item?.theme??null);
+  const [confirm,setConfirm]=useState(false);
+  const primary="rounded-lg px-3 py-1.5 font-medium text-white ";
+  if(confirm && item && canDelete) return <div role="alertdialog" aria-labelledby="delete-space" aria-describedby="delete-impact"
+    className="space-y-3 p-3" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();setConfirm(false);}}}>
+    <h3 id="delete-space" className="break-words font-semibold">Delete “{item.name}”?</h3>
+    <p id="delete-impact" className="opacity-75">{!count?"It has no tabs open.":count===1?"Its one tab will close.":"Its "+count+" tabs will close."}</p>
+    {error&&<p role="alert">{error}</p>}
+    <div className="flex justify-end gap-2">
+      <button autoFocus className={hover+" px-2"} onClick={()=>setConfirm(false)}>Cancel</button>
+      <button className={primary+"bg-red-600 hover:bg-red-700"} onClick={()=>submit({kind:"remove",id:item.id})}>Delete Space</button>
+    </div>
+  </div>;
+  return <form className="space-y-3 p-2" onKeyDown={e=>{
+    if(e.key==="Escape"){e.preventDefault();back();}
+  }} onSubmit={event=>{
+    event.preventDefault();
+    const fields={name:String(new FormData(event.currentTarget).get("name")),color,icon,theme};
+    submit(item?{kind:"rename",id:item.id,...fields}:{kind:"space",...fields});
+  }}>
+    <div className="flex items-center gap-2 font-semibold"><button type="button" className={smallButton} onClick={back} aria-label="Back to spaces">←</button>{item?"Edit space":"New space"}</div>
+    <div className="flex items-center gap-2 rounded-lg bg-zinc-500/10 px-2">
+      <span style={{color}}>{icon||"●"}</span>
+      <input className="min-w-0 flex-1 py-2" autoFocus required maxLength={48} name="name" aria-label="Space name" placeholder="Space name" defaultValue={item?.name}/>
+    </div>
+    <div className="flex items-center justify-between">Icon<input className="w-20 rounded-md bg-zinc-500/10 p-1 text-center" aria-label="Emoji" maxLength={8} placeholder="Emoji" value={icon} onChange={e=>setIcon(e.target.value)}/></div>
+    <div className="grid grid-cols-6 gap-1">{["","⌂","☆","♡","☼","✈","♧","♬","☕","◈","⚑","⚙"].map(g=>
+      <button key={g} type="button" aria-label={g||"No icon"} aria-pressed={g===icon} onClick={()=>setIcon(g)}
+        className={hover+" h-8 text-lg aria-pressed:bg-zinc-500/20"}>{g||"⊘"}</button>)}</div>
+    <fieldset><legend>Color</legend><div className="mt-2 flex flex-wrap justify-between gap-1">{colors.map(c=>
+      <button key={c} type="button" onClick={()=>setColor(c)} aria-pressed={color===c} aria-label={c}
+        className="size-5 rounded-full text-xs text-white" style={{background:c}}>{color===c?"✓":""}</button>)}</div></fieldset>
+    <fieldset><legend>Theme</legend><div className="mt-2 grid grid-cols-4 gap-1">
+      {([null,"system","light","dark"] as const).map((t,i)=><button key={i} type="button" aria-pressed={theme===t} onClick={()=>setTheme(t)}
+        className="rounded-md p-1 text-[11px] capitalize aria-pressed:ring-2 aria-pressed:ring-indigo-500">
+        <span className="mb-1 block h-6 rounded border border-zinc-500/25" style={{background:["transparent","linear-gradient(135deg,#fafafa 50%,#28282b 50%)","#fafafa","#28282b"][i]}}/>{t??"Default"}</button>)}
+    </div></fieldset>
+    {error&&<p role="alert">{error}</p>}
+    <div className="flex justify-between border-t border-zinc-500/15 pt-2">
+      {item&&canDelete&&<button type="button" className="px-1 text-red-500" onClick={()=>setConfirm(true)}>Delete…</button>}
+      <button className={primary+"ml-auto bg-indigo-600 hover:bg-indigo-700"}>{item?"Done":"Create space"}</button>
+    </div>
+  </form>;
 }

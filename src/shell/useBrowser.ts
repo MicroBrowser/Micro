@@ -91,6 +91,7 @@ export function useBrowser() {
   );
 
   const space = browserState.spaces.find(s=>s.id===browserState.tabs.find(t=>t.id===browserState.activeId)?.space);
+  const appearance = space?.theme ?? settings.theme;
   const tabs = browserState.tabs.filter(t=>t.space===(space?.id ?? 0));
   const groups = browserState.groups.filter(g=>tabs.some(t=>t.group===g.id));
   const activeId = browserState.activeId;
@@ -186,21 +187,21 @@ export function useBrowser() {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
       const resolved =
-        settings.theme === "system"
+        appearance === "system"
           ? media.matches
             ? "dark"
             : "light"
-          : settings.theme;
+          : appearance;
       setResolvedTheme(resolved);
       document.documentElement.classList.toggle("dark", resolved === "dark");
       document.documentElement.style.colorScheme = resolved;
     };
     apply();
-    if (settings.theme === "system") {
+    if (appearance === "system") {
       media.addEventListener("change", apply);
       return () => media.removeEventListener("change", apply);
     }
-  }, [settings.theme]);
+  }, [appearance]);
 
   useEffect(() => {
     setWebviewBackground(dark).catch(console.error);

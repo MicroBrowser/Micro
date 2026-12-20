@@ -5,6 +5,7 @@ import type { BrowserState, OpenTabPayload, Tab } from "./types";
 export type BrowserEventHandlers = {
   onPreview:(url:string|null)=>void;
   onLocation:(url:string)=>void;
+  onReturnVideo:()=>void;
   onFloating:(id:number)=>void;
   onPrivateLink:(url:string)=>void;
   onLink:(url:string)=>void;
@@ -27,6 +28,7 @@ export async function listenBrowserEvents(handlers: BrowserEventHandlers): Promi
     listen<string>("peek-request",({payload})=>handlers.onPreview(payload)),
     listen("peek-dismiss",()=>handlers.onPreview(null)),
     listen<string>("peek-location",({payload})=>handlers.onLocation(payload)),
+    listen("return-video",handlers.onReturnVideo),
     listen<number>("floating-tab",({payload})=>handlers.onFloating(payload)),
     listen<string>("private-link",({payload})=>handlers.onPrivateLink(payload)),
     listen<string>("link-tab",({payload})=>handlers.onLink(payload)),

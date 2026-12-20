@@ -89,6 +89,13 @@ async fn video(webview: tauri::Webview, id: u32, action: String) -> Result<(), S
         return Err("Use the browser controls".into());
     }
     let app = webview.app_handle().clone();
+    if webview.label() == "player" && action == "return" {
+        use tauri::Emitter;
+        // Keep the IPC caller alive until the command has been acknowledged.
+        return app
+            .emit_to("main", "return-video", ())
+            .map_err(|e| e.to_string());
+    }
     tauri::async_runtime::spawn_blocking(move || engine::video::control(&app, id, &action))
         .await
         .map_err(|e| e.to_string())?

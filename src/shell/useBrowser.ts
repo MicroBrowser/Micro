@@ -580,6 +580,7 @@ export function useBrowser() {
         if(!url)void peek("close").catch(console.error);
       },
       onLocation:url=>{if(/^https?:/.test(url))setPreviewLocation(url)},
+      onReturnVideo:()=>{void video('return').catch(console.error)},
       onFloating:setFloating,
       onPrivateLink:url=>{privateTab(dark,url).then(applyState).catch(console.error)},
       onLink:url=>{openUrl(url,dark,true).then(applyState).catch(console.error)},

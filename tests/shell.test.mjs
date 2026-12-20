@@ -150,7 +150,8 @@ test("wallpaper edges use the same static effect for color and images",()=>{
 
 test("new tabs start without branding and keep the clock and search",()=>{
   const html=home({});
-  assert.doesNotMatch(html,/micro-icon.png|<h1|Good (morning|afternoon|evening)|Bookmark a page/);
+  assert.doesNotMatch(html,/micro-icon.png|<h1|Bookmark a page/);
+  assert.match(html,/Good (morning|afternoon|evening).*<time.*<\/time><span/);
   assert.match(html,/<time/);
   assert.match(html,/Search from new tab/);
   assert.match(html,/data-texture="fine" style="opacity:0.2"/);
@@ -169,6 +170,10 @@ test("legacy branding defaults change once and later opt-ins are remembered",t=>
   assert.equal(loadSettings().greeting,true);
   assert.equal(loadSettings().edgeStrength,45);
   assert.equal(loadSettings().edgeTexture,"fine");
+  stored={};
+  assert.equal(loadSettings().greeting,true);
+  stored={greeting:false};
+  assert.equal(loadSettings().greeting,false);
   stored={edgeTexture:"bold",edgeStrength:65};
   assert.equal(loadSettings().edgeStrength,20);
   stored.textureVersion=2;
@@ -212,5 +217,16 @@ test("drop position follows the midpoint on either axis",async()=>{
   for(const [start,size] of [[79,36],[8,240],[-54,112]]){
     assert.equal(dropSide(start+size/2-1,start,size),"before");
     assert.equal(dropSide(start+size/2,start,size),"after");
+  }
+});
+
+test("search settings show the chosen engine icon and menu label",()=>{
+  for(const [searchEngine,label] of [["brave","Brave Search"],["duckduckgo","DuckDuckGo"]]){
+    const html=renderToStaticMarkup(createElement(Settings,{
+      request:{page:"Search"},profile:{},settings:{...DEFAULT_SETTINGS,searchEngine},
+    }));
+    assert.ok(html.includes('aria-haspopup="menu"'));
+    assert.ok(html.includes('src="/'+searchEngine+'.png"'));
+    assert.ok(html.includes('id="engine-name">'+label));
   }
 });

@@ -1,9 +1,9 @@
 import { TexturePicker } from "./Wallpaper";
 import SearchSites from "./SearchSites";
-import { SearchIcon } from "./Icons";
+import { ChevronDownIcon, SearchIcon } from "./Icons";
 import { zoomLevels, actions, actionNames, defaults, chord, loadShortcuts, type Action } from "../../browser/shortcuts";
 import { useEffect, useRef, useState } from "react";
-import { DEFAULT_SETTINGS, SEARCH_LABELS, type BrowserSettings, type SearchEngine } from "../../browser/types";
+import { DEFAULT_SETTINGS, SEARCH_LABELS, type BrowserSettings } from "../../browser/types";
 
 import BlockingSettings from "./BlockingSettings";
 import PerformanceSettings from "./Performance";
@@ -11,7 +11,7 @@ import Privacy, { type Profile } from "./Privacy";
 
 type Props = {
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "manageDownloads"|"downloadList"|"blockerSettings">;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu">;
   request: {page:"Downloads"|"General"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
@@ -111,7 +111,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                 <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="m4 4 8 8m0-8-8 8"/></svg>
               </button>
             </h1>
-            <label className="mb-1.5 flex h-7 w-full shrink-0 items-center gap-2 rounded-lg bg-white/65 px-2.5 shadow-sm focus-within:ring-2 focus-within:ring-indigo-400 dark:bg-white/10">
+            <label className="mt-2 mb-1.5 flex h-7 w-full shrink-0 items-center gap-2 rounded-lg bg-white/65 px-2.5 shadow-sm focus-within:ring-2 focus-within:ring-indigo-400 dark:bg-white/10">
               <SearchIcon className="size-3.5 opacity-60"/>
               <input type="search" placeholder="Search settings" aria-label="Search settings"
               className="min-w-0 flex-1 bg-transparent text-[13px] outline-none" value={query} onChange={event => setQuery(event.target.value)} />
@@ -151,11 +151,16 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                 </button>
               </>}
               {category === "Search" && <>
-                <label className={row}>Default search engine
-                  <select className={field} value={settings.searchEngine} onChange={(e) => update({searchEngine: e.target.value as SearchEngine})}>
-                    {Object.entries(SEARCH_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                </label>
+                <div className={row}>
+                  <span id="default-engine">Default search engine</span>
+                  <button type="button" aria-labelledby="default-engine engine-name" aria-haspopup="menu"
+                    className={field+" flex items-center gap-2 hover:border-zinc-400"}
+                    onClick={event=>profile.openEngineMenu(event.currentTarget)}>
+                    <img alt="" src={"/"+settings.searchEngine+".png"} className="size-4"/>
+                    <span id="engine-name">{SEARCH_LABELS[settings.searchEngine]}</span>
+                    <ChevronDownIcon className="ml-1 size-3 opacity-65"/>
+                  </button>
+                </div>
                 <SearchSites sites={settings.searchSites} save={searchSites=>update({searchSites})}/>
               </>}
               {category === "Appearance" && <>
@@ -234,7 +239,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                 </label>
 
               </>}
-              {category === "Ads & trackers" && <BlockingSettings configure={profile.blockerSettings}/>}
+              {category === "Ads & trackers" && <div className="py-4"><BlockingSettings configure={profile.blockerSettings}/></div>}
               {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
               {category === "Privacy" && <>
                 <Privacy profile={profile} />
@@ -262,7 +267,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                   {status==="Completed" && <button className={field} onClick={()=>downloadAction("show",index)}>Show in folder</button>}
                 </div>)}
               </>}
-              {category === "Bookmarks" && <>
+              {category === "Bookmarks" && <div className="pb-4">
                 <input type="search" aria-label="Search bookmarks" placeholder="Search bookmarks" className={field + " mt-4 w-full"}
                   value={filter} onChange={(e) => setFilter(e.target.value)} />
                 {!settings.bookmarks.length && <p className="mt-5 text-sm">Right-click a tab and choose Bookmark tab to save a page.</p>}
@@ -274,7 +279,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                     <button className={field} onClick={() => update({bookmarks: settings.bookmarks.filter((b) => b.url !== item.url)})}>Remove</button>
                   </div>
                 ))}
-              </>}
+              </div>}
               {category === "Shortcuts" && <>
                 {actionNames.map(id => <div key={id} className={row}>
                   {actions[id][0]}

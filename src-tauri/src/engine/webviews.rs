@@ -14,8 +14,19 @@ pub struct PagePreferences(std::sync::Mutex<PageConfig>);
 struct PageConfig {
     bindings: String,
     zoom: u32,
+    navigation: std::collections::HashMap<u32, [bool; 2]>,
     failed: std::collections::HashSet<u32>,
     overrides: std::collections::HashMap<String, u32>,
+}
+
+pub fn navigation(app: &AppHandle) -> Result<std::collections::HashMap<u32, [bool; 2]>, String> {
+    Ok(app
+        .state::<PagePreferences>()
+        .0
+        .lock()
+        .map_err(|e| e.to_string())?
+        .navigation
+        .clone())
 }
 
 pub fn failed_pages(app: &AppHandle) -> Result<Vec<u32>, String> {
@@ -314,6 +325,30 @@ fn load_page_with_activation(
                 {
                     eprintln!("Request filter unavailable: {e}");
                 }
+                let owner = app_keys.clone();
+                let changed =
+                    webview2_com::HistoryChangedEventHandler::create(Box::new(move |sender, _| {
+                        let Some(sender) = sender else { return Ok(()) };
+                        let mut back = windows::core::BOOL::default();
+                        let mut forward = windows::core::BOOL::default();
+                        sender.CanGoBack(&mut back)?;
+                        sender.CanGoForward(&mut forward)?;
+                        let flags = [back.as_bool(), forward.as_bool()];
+                        let changed =
+                            owner
+                                .state::<PagePreferences>()
+                                .0
+                                .lock()
+                                .is_ok_and(|mut prefs| {
+                                    prefs.navigation.insert(id, flags) != Some(flags)
+                                });
+                        if changed {
+                            state::emit_snapshot(&owner);
+                        }
+                        Ok(())
+                    }));
+                let mut history_token = 0;
+                let _ = core.add_HistoryChanged(&changed, &mut history_token);
                 let reporter = app_keys.clone();
                 let restored = std::sync::atomic::AtomicBool::new(!activate);
                 let completion = webview2_com::NavigationCompletedEventHandler::create(Box::new(
@@ -436,6 +471,7 @@ pub fn close_webview(app: &AppHandle, id: u32) -> Result<(), String> {
         let prefs = app.state::<PagePreferences>();
         let mut config = prefs.0.lock().map_err(|e| e.to_string())?;
         config.overrides.remove(&tab_label(id));
+        config.navigation.remove(&id);
         config.failed.remove(&id);
     }
     if let Some(webview) = app.get_webview(&tab_label(id)) {
@@ -499,6 +535,15 @@ pub fn reload(app: &AppHandle, id: u32, hard: bool) -> Result<(), String> {
 
 pub fn stop(app: &AppHandle, id: u32) -> Result<(), String> {
     if let Some(webview) = app.get_webview(&tab_label(id)) {
+        #[cfg(windows)]
+        webview
+            .with_webview(|view| unsafe {
+                if let Ok(core) = view.controller().CoreWebView2() {
+                    let _ = core.Stop();
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        #[cfg(not(windows))]
         webview.eval("window.stop()").map_err(|e| e.to_string())?;
         let _ = app.emit("tab-load-state", (id, false));
     }
@@ -520,11 +565,25 @@ pub fn find(app: &AppHandle, id: u32, query: String, backwards: bool) -> Result<
 
 pub fn history(app: &AppHandle, id: u32, delta: i32) -> Result<(), String> {
     if let Some(webview) = app.get_webview(&tab_label(id)) {
+        #[cfg(windows)]
+        return webview
+            .with_webview(move |view| unsafe {
+                if let Ok(core) = view.controller().CoreWebView2() {
+                    let _ = if delta < 0 {
+                        core.GoBack()
+                    } else {
+                        core.GoForward()
+                    };
+                }
+            })
+            .map_err(|e| e.to_string());
+        #[cfg(not(windows))]
         let script = if delta < 0 {
             "history.back()"
         } else {
             "history.forward()"
         };
+        #[cfg(not(windows))]
         webview.eval(script).map_err(|e| e.to_string())?;
     }
     Ok(())

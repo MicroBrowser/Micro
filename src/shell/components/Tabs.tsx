@@ -141,7 +141,7 @@ function Tabs({
               data-asleep={asleep||undefined}
               aria-selected={active}
               aria-label={`${tab.title}${tab.pinned?", pinned":""}${asleep?", sleeping":""}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
-              title={(error?"Page failed to load · Reload to retry · ":"")+(asleep ?  "Sleeping · Select to reload · " : "") + tab.title + (position ? " - " + position : "")}
+              title={(error?"Page failed to load · Reload to retry · ":"")+(asleep ?  "Sleeping · Select to wake · " : "") + tab.title + (position ? " - " + position : "")}
               tabIndex={0}
               {...drag.handlers(tab.id)}
               onClick={event=>{if(!drag.suppressClick.current || event.detail===0)selectTab(tab.id,event);}}
@@ -180,7 +180,6 @@ function Tabs({
               )}
               <span className="tab-name truncate">{tab.title}</span>
 
-              {asleep && <svg aria-label="Sleeping" className="moon size-3.5 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M9 2a8 8 0 1 0 9 9A7 7 0 0 1 9 2Z"/></svg>}
 
               <button
                 type="button"

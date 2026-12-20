@@ -185,13 +185,13 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 }
 [role=tab] > button { opacity:0; pointer-events:none; transition:opacity .12s; }
 [role=tab]:hover > button, [role=tab] > button:focus-visible { opacity:1; pointer-events:auto }
-[role=tab][data-asleep] > :is(img,.tab-name) { opacity:.68; filter:grayscale(.7) }
+[role=tab][data-asleep] > :is(img,span.tab-name,span.uppercase) {opacity:.67;filter:grayscale(1);transition:opacity .15s}
+[role=tab][data-asleep]:hover > :is(img,span.tab-name,span.uppercase){opacity:.9}
 .pin-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px;padding-bottom:7px;border-bottom:1px solid #8883 }
 [role=tab][data-pin] {width:44px;min-width:0;padding:0;justify-content:center;background-color:#8882}
 .pin-grid [data-pin] {width:100%}
 [role=tab][data-pin][aria-selected=true] {background:color-mix(in srgb,var(--space-tone,#888) 18%,white);box-shadow:inset 0 -2px var(--space-tone,#888)}
 [data-pin] .tab-name {display:none}
-[data-pin] .moon {position:absolute;right:1px;bottom:1px;width:10px}
 [data-pin] > button {position:absolute;right:0;top:0;background:Canvas;color:CanvasText;width:16px;height:16px}
 .collection-action {opacity:0;transition:opacity .15s,background-color .15s}
 .collection-heading:is(:hover,:focus-within) .collection-action {opacity:1}
@@ -215,4 +215,14 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   .collection-tabs {interpolate-size:allow-keywords}
   .rail .collection-tabs {animation:group-in 170ms ease-out}
   @keyframes group-in {from {height:0;opacity:0;overflow:clip}to{height:auto;opacity:1;overflow:clip}}
+}
+
+@media(prefers-reduced-motion:no-preference){
+  .nav-action,.nav-action svg{transition:transform 140ms ease-out,opacity 140ms,background-color 140ms}
+  .nav-back:enabled:hover svg{transform:translateX(-2px)}
+  .nav-forward:enabled:hover svg{transform:translateX(2px)}
+  .nav-reload:enabled:hover svg{transform:rotate(32deg)}
+  .nav-action:enabled:active{transform:scale(.9)}
+  .nav-stop svg{animation:nav-stop-in .15s ease-out}
+  @keyframes nav-stop-in{from{opacity:.4;transform:scale(.7)}}
 }

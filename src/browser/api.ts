@@ -96,9 +96,9 @@ export function pageTool(id:number,action:"capture"|"inspect"){
   return invoke<string>("page_tool",{id,action});
 }
 
-export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean,strict:boolean) {
+export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean,strict:boolean,blockNotifications:boolean) {
   const bindings = Object.fromEntries(Object.entries(shortcuts).map(([id, key]) => [key, id]));
-  return invoke("configure_pages", { bindings, zoom, options:{darken,strict} });
+  return invoke("configure_pages", { bindings, zoom, options:{darken,strict,blockNotifications} });
 }
 
 // Native menus stay above child webviews even when both split panes are visible.
@@ -176,3 +176,4 @@ export const seekVideo=(position:number)=>invoke<void>("video",{action:"seek:"+M
 
 export const pageIcons=()=>invoke<Record<string,string>>("page_icons");
 export const muteTabs=(ids:number[],muted:boolean)=>invoke<void>("mute_tabs",{ids,muted});
+export const noticeBounds=(rect:number[]|null)=>invoke<void>("notice_bounds",{rect});

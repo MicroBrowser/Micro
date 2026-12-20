@@ -85,6 +85,7 @@ pub fn observe(app: &AppHandle, id: u32, view: &tauri::Webview) {
         let Ok(core) = v.controller().CoreWebView2() else {
             return;
         };
+        super::notifications::observe(&owner, &core);
         let mut token = 0;
         if let Ok(audio) = core.cast::<ICoreWebView2_8>() {
             if muted {

@@ -32,7 +32,7 @@ export default function App() {
   const { active, settings } = browser;
 
   const tabList = (
-    <><Tabs onMute={browser.muteTabs} failed={browser.failed} splitDrag={browser.splitDrag} groups={browser.groups}
+    <><Tabs pinBadges={settings.pinBadges} onMute={browser.muteTabs} failed={browser.failed} splitDrag={browser.splitDrag} groups={browser.groups}
           onAssign={(ids,group)=>void browser.organize({kind:"assign",ids,group}).catch(console.error)}
           onNewInGroup={id=>void browser.organize({kind:"newInGroup",id}).catch(console.error)}
           onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}

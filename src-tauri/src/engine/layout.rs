@@ -6,6 +6,18 @@ use std::sync::Mutex;
 #[derive(Default)]
 pub struct SuggestionBounds(Mutex<Option<[u32; 4]>>);
 
+#[derive(Default)]
+pub struct NoticeBounds(Mutex<Option<[u32; 4]>>);
+
+pub fn set_notice_bounds(window: &Window, rect: Option<[u32; 4]>) -> Result<(), String> {
+    *window
+        .state::<NoticeBounds>()
+        .0
+        .lock()
+        .map_err(|e| e.to_string())? = rect;
+    clip_pages(window, &super::snapshot(window.app_handle())?)
+}
+
 pub fn set_suggestion_bounds(window: &Window, rect: Option<[u32; 4]>) -> Result<(), String> {
     *window
         .state::<SuggestionBounds>()
@@ -164,6 +176,9 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
         .lock()
         .map_err(|e| e.to_string())?;
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let notice = window
+        .try_state::<NoticeBounds>()
+        .and_then(|state| state.0.lock().ok().and_then(|v| *v));
     let dropdown = *window
         .state::<SuggestionBounds>()
         .0
@@ -194,7 +209,7 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
                     if view.controller().ParentWindow(&mut host).is_err() || host.is_invalid() {
                         return;
                     }
-                    if left == 0 && dropdown.is_none() {
+                    if left == 0 && dropdown.is_none() && notice.is_none() {
                         SetWindowRgn(host, None, true);
                         return;
                     }
@@ -231,6 +246,9 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
                     };
                     if let Some([l, t, r, b]) = dropdown {
                         exclude(px(l), px(t), px(r), px(b), px(20));
+                    }
+                    if let Some([l, t, r, b]) = notice {
+                        exclude(px(l), px(t), px(r), px(b), px(24));
                     }
                     if overlay > 8 {
                         exclude(px(8), px(8), px(overlay), frame.bottom - px(8), px(16));

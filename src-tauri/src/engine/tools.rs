@@ -6,6 +6,8 @@ use tauri::{Manager, Webview};
 pub struct Options {
     darken: bool,
     strict: bool,
+    #[serde(default)]
+    pub block_notifications: bool,
 }
 
 #[cfg(windows)]

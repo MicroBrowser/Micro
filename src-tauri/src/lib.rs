@@ -147,6 +147,7 @@ fn configure_pages(
     zoom: u32,
     options: engine::tools::Options,
 ) -> Result<(), String> {
+    engine::notifications::configure(&app, options.block_notifications);
     engine::configure_pages(&app, bindings, zoom, options)
 }
 
@@ -163,6 +164,11 @@ fn recent_visits(
     state: tauri::State<'_, engine::recent::Recent>,
 ) -> Result<Vec<engine::recent::Visit>, String> {
     state.list()
+}
+
+#[tauri::command]
+fn notice_bounds(window: tauri::Window, rect: Option<[u32; 4]>) -> Result<(), String> {
+    engine::layout::set_notice_bounds(&window, rect)
 }
 
 #[tauri::command]
@@ -387,6 +393,8 @@ pub fn run() {
     };
     builder
         .manage(engine::media::Icons::default())
+        .manage(engine::notifications::Policy::default())
+        .manage(engine::layout::NoticeBounds::default())
         .manage(engine::video::Player::default())
         .manage(engine::sleep::Activity::default())
         .manage(engine::profile::Sites::default())
@@ -499,6 +507,7 @@ pub fn run() {
             get_browser_state,
             recent_visits,
             forget_visits,
+            notice_bounds,
             suggestion_bounds,
             set_insets,
             set_page_zoom,

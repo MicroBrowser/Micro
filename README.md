@@ -61,6 +61,10 @@ Use **Settings → General** to turn automatic floating video on or off. Support
 
 Choose **Settings → General → Make Micro my default browser** and confirm your choice in Windows Default apps. HTTP and HTTPS links from other apps open in a regular Micro tab.
 
+### Notifications
+
+Use **Settings → Notifications** to manage pinned-tab counts, download alerts, bookmark confirmations and privacy messages. You can also silence website notifications and new requests without resetting saved permissions. To manage one site, open site controls in the address bar and choose **Ask**, **Allow** or **Block**.
+
 ### Windows command line
 
 Run `micro.exe` to open the browser. A single HTTP or HTTPS URL opens a compact window without changing your Windows defaults. Quote URLs containing shell characters.

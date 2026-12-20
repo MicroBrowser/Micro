@@ -72,6 +72,10 @@ export type BrowserSettings = {
   siteIcons: boolean;
   showFavorites: boolean;
   searchEngine: SearchEngine;
+  blockNotifications:boolean;
+  downloadAlerts:boolean;
+  bookmarkAlerts:boolean;
+  pinBadges:boolean;
   privacyFeedback:boolean;
   tintSpaces:boolean;
   theme: Theme;
@@ -105,6 +109,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   siteIcons: true,
   showFavorites: true,
   searchEngine: "duckduckgo",
+  blockNotifications:false,downloadAlerts:true,bookmarkAlerts:true,pinBadges:true,
   privacyFeedback:true,
   tintSpaces:true,
   theme: "system",

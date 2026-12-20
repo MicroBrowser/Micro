@@ -23,11 +23,7 @@ pub struct Downloads {
     entries: Vec<Entry>,
 }
 
-pub struct Store(Mutex<Downloads>);
-
-fn file(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(super::launch::directory(app)?.join("downloads.json"))
-}
+pub struct Store(Mutex<Downloads>, PathBuf);
 
 pub fn init(directory: &Path) -> Result<Store, String> {
     let mut data: Downloads = match fs::read(directory.join("downloads.json")) {
@@ -40,7 +36,7 @@ pub fn init(directory: &Path) -> Result<Store, String> {
             entry.status = "Interrupted".into();
         }
     }
-    Ok(Store(Mutex::new(data)))
+    Ok(Store(Mutex::new(data), directory.join("downloads.json")))
 }
 
 fn directory(app: &AppHandle, separate: bool) -> Result<PathBuf, String> {
@@ -80,7 +76,7 @@ fn destination(dir: &Path, suggested: &Path, entries: &[Entry]) -> Option<PathBu
 }
 
 fn save(app: &AppHandle, data: &Downloads) -> Result<(), String> {
-    let path = file(app)?;
+    let path = app.state::<Store>().1.clone();
     let tmp = path.with_extension("tmp");
     fs::write(&tmp, serde_json::to_vec(data).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
@@ -150,6 +146,14 @@ pub fn event(page: tauri::Webview, event: DownloadEvent<'_>) -> bool {
             }) {
                 entry.status = if success { "Completed" } else { "Failed" }.into();
                 entry.source.clear();
+                let _ = app.emit_to(
+                    "main",
+                    "download-result",
+                    (
+                        entry.path.file_name().unwrap_or_default().to_string_lossy(),
+                        success,
+                    ),
+                );
             }
         }
         _ => return true,

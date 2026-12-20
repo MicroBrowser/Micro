@@ -1,27 +1,56 @@
-import {useEffect,useState,useCallback} from "react";
-export function enqueue(queue:string[],message:string){
+import {useEffect,useLayoutEffect,useState,useCallback,useRef} from "react";
+
+type Action={label:string;run:()=>void};
+type Notice={text:string;action?:Action;key:string};
+export function enqueue<T>(queue:T[],message:T){
   return queue.includes(message)?queue:[...queue.slice(-3),message];
 }
-export function useNotices(){
-  const [queue,set]=useState<string[]>([]);
-  const notify=useCallback((message:string)=>set(q=>enqueue(q,message)),[]);
-  const dismiss=useCallback(()=>set(q=>q.slice(1)),[]);
+
+export function useNotices(bounds?:(rect:number[]|null)=>Promise<void>){
+  const [queue,set]=useState<Notice[]>([]);
+  const notify=useCallback((text:string,action?:Action,key=text)=>set(q=>{
+    const next={text,action,key};
+    const previous=q.find(n=>n.key===key);
+    return previous?q.map(n=>n===previous?next:n):enqueue(q,next);
+  }),[]);
+  const dismiss=useCallback(()=>{set(q=>q.slice(1));pause(false)},[]);
   const [paused,pause]=useState(false);
-  const message=queue[0];
+  const current=queue[0];
   useEffect(()=>{
-    if(!message||paused)return;
-    const timer=setTimeout(dismiss,4500);
+    if(!current||paused)return;
+    const timer=setTimeout(dismiss,current.action?6500:4500);
     return ()=>clearTimeout(timer);
-  },[message,paused,dismiss]);
-  return {message,notify,dismiss,pause,pending:queue.length-1};
+  },[current,paused,dismiss]);
+  return {message:current?.text,action:current?.action,notify,dismiss,pause,pending:queue.length-1,bounds};
 }
+
 export function Notices({notices:n,inline}:{notices:ReturnType<typeof useNotices>;inline?:boolean}){
+  const card=useRef<HTMLDivElement>(null);
   useEffect(()=>()=>n.pause(false),[n.pause]);
+  useLayoutEffect(()=>{
+    const el=card.current,send=n.bounds;
+    if(!el||!send||inline)return;
+    const place=()=>{
+      const r=el.getBoundingClientRect();
+      void send([r.left,r.top,r.right,r.bottom].map(x=>Math.max(0,Math.round(x)))).catch(console.error);
+    };
+    const observer=new ResizeObserver(place);
+    observer.observe(el);
+    window.addEventListener("resize",place);
+    return ()=>{
+      observer.disconnect();
+      window.removeEventListener("resize",place);
+      void send(null).catch(console.error);
+    };
+  },[inline,!!n.message,n.bounds]);
   return <div role="status" aria-live="polite" aria-atomic="true" className={inline?"sticky bottom-0":"pointer-events-none fixed inset-x-4 bottom-6 z-[120] flex justify-center"}>
-    {n.message&&<div onPointerEnter={()=>n.pause(true)} onPointerLeave={()=>n.pause(false)}
-      className="pointer-events-auto flex max-w-md items-center gap-3 rounded-xl border border-zinc-500/20 bg-zinc-900 px-4 py-3 text-sm text-white shadow-xl dark:bg-zinc-100 dark:text-zinc-900">
-      <span>{n.message}</span>{n.pending>0&&<small>+{n.pending}</small>}
-      <button aria-label="Dismiss notification" onClick={()=>{n.pause(false);n.dismiss()}} className="size-6 rounded hover:bg-zinc-500/20">×</button>
+    {n.message&&<div ref={card} onPointerEnter={()=>n.pause(true)} onPointerLeave={()=>n.pause(false)}
+      onFocus={()=>n.pause(true)} onBlur={()=>n.pause(false)}
+      className="pointer-events-auto flex min-w-0 max-w-md items-center gap-3 rounded-xl border border-zinc-500/20 bg-zinc-900 px-4 py-3 text-sm text-white shadow-xl dark:bg-zinc-100 dark:text-zinc-900">
+      <span className="truncate" title={n.message}>{n.message}</span>
+      {n.pending>0&&<small>+{n.pending}</small>}
+      {n.action&&<button className="shrink-0 font-medium text-indigo-300 hover:underline dark:text-indigo-700" onClick={()=>{n.action?.run();n.dismiss()}}>{n.action.label}</button>}
+      <button aria-label="Dismiss notification" onClick={n.dismiss} className="size-6 shrink-0 rounded hover:bg-zinc-500/20">×</button>
     </div>}
   </div>;
 }

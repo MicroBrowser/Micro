@@ -38,6 +38,7 @@ type Props = {
   vertical: boolean;
   sleeping: number[];
   onMute:(ids:number[],muted:boolean)=>Promise<void>;
+  pinBadges?:boolean;
   siteIcons: boolean;
   hidden: boolean;
   newTabKey: string;
@@ -61,7 +62,7 @@ export function Favicon({url}:{url:string}) {
 }
 
 function Tabs({
-  onMute,failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
+  pinBadges=true,onMute,failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs,
   activeId,
   onSelect,
@@ -111,7 +112,7 @@ function Tabs({
   }
 
   function renderTab(tab: Tab, position?: string) {
-          const count=tab.pinned&&unreadCount(tab.title);
+          const count=pinBadges&&tab.pinned&&unreadCount(tab.title);
           const active = tab.id === activeId;
           const selected = selectedIds.includes(tab.id);
           const error=failed.includes(tab.id);

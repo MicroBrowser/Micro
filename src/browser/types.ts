@@ -6,7 +6,7 @@ export type Organization =
   | {kind:"space";theme?:Theme|null;icon?:string;name:string;color:string}
   | {kind:"group";ids:number[];name:string;color:string}
   | {kind:"rename";theme?:Theme|null;icon?:string;id:number;name:string;color:string}
-  | {kind:"toggle"|"remove"|"switch";id:number}
+  | {kind:"toggle"|"remove"|"switch"|"newInGroup"|"closeGroup";id:number}
   | {kind:"assign";ids:number[];group:number|null};
 export type Tab = {
   space:number;

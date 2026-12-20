@@ -17,6 +17,7 @@ const {default:Settings}=await vite.ssrLoadModule("/src/shell/components/Setting
 const {default:Organizer,availableGroupName}=await vite.ssrLoadModule("/src/shell/components/Organizer.tsx");
 const {displayUrl}=await vite.ssrLoadModule("/src/shell/components/AddressInput.tsx");
 const {loadSettings}=await vite.ssrLoadModule("/src/shell/settings.ts");
+const {default:Tabs}=await vite.ssrLoadModule("/src/shell/components/Tabs.tsx");
 function home(overrides) {
   return renderToStaticMarkup(createElement(Screen,{
     blocked:42,preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
@@ -168,4 +169,24 @@ test("legacy branding defaults change once and later opt-ins are remembered",t=>
   assert.equal(loadSettings().greeting,true);
   assert.equal(loadSettings().edgeStrength,45);
   assert.equal(loadSettings().edgeTexture,"fine");
+});
+
+test("collapsed groups retain the active tab or split pair in either layout",()=>{
+  const tabs=[1,2,3,4].map(id=>({id,title:"Page "+id,url:"",group:id===4?null:10}));
+  for(const vertical of [true,false]){
+    const render=(activeId,split=null,collapsed=true)=>renderToStaticMarkup(createElement(Tabs,{
+      vertical,tabs,groups:[{id:10,name:"Projects",color:"#6366f1",collapsed}],activeId,sleeping:[],split,
+    }));
+    const single=render(2);
+    assert.match(single,/aria-expanded="false"/);
+    assert.match(single,/data-tab-id="2"/);
+    assert.doesNotMatch(single,/data-tab-id="[13]"/);
+    assert.doesNotMatch(render(4),/data-tab-id="[123]"/);
+    const pair=render(3,{firstId:3,secondId:2,orientation:"sideBySide"});
+    assert.match(pair,/data-tab-id="3".*data-tab-id="2"/s);
+    assert.doesNotMatch(pair,/data-tab-id="1"/);
+    const expanded=render(2,null,false);
+    assert.equal(expanded.match(/class="collection-tabs"/g).length,1);
+    assert.equal(expanded.match(/data-tab-id=/g).length,4);
+  }
 });

@@ -16,6 +16,7 @@ export default function Organizer({browser,panel}:{browser:Browser;panel:NonNull
   const {groups,tabs}=browser;
   const {ids}=panel;
   const edit=groups.find(group=>group.id===panel.id);
+  const [confirmClose,setConfirmClose]=useState(false);
   const [error,setError]=useState("");
   const [color,setColor]=useState(edit?.color??colors.find(c=>!groups.some(g=>g.color===c))??colors[0]);
   const suggested=availableGroupName(groups);
@@ -23,6 +24,18 @@ export default function Organizer({browser,panel}:{browser:Browser;panel:NonNull
   const submit=(action:Organization)=>browser.organize(action).catch(e=>setError(String(e)));
   const title=edit?"Edit group":"New group";
   const anchor=edit?'[data-group-id="'+edit.id+'"]':'[data-tab-id="'+ids[0]+'"]';
+
+  if(edit && confirmClose)return <ChromePanel browser={browser} label="Close group" anchor={anchor}>
+    <div role="alertdialog" aria-label="Close group" className="space-y-3 p-2">
+      <h2 className="break-words font-semibold">Close “{edit.name}”?</h2>
+      <p>This will close {count===1?"one tab":count+" tabs"}. Choose Ungroup to keep the tabs open.</p>
+      {error&&<p role="alert">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button autoFocus onClick={()=>setConfirmClose(false)}>Cancel</button>
+        <button className="rounded-lg bg-red-600 px-2 py-1.5 text-white" onClick={()=>submit({kind:"closeGroup",id:edit.id})}>Close group</button>
+      </div>
+    </div>
+  </ChromePanel>;
 
   return <ChromePanel browser={browser} label={title} anchor={anchor}>
     <form className="space-y-3 p-2" onSubmit={event=>{
@@ -43,10 +56,14 @@ export default function Organizer({browser,panel}:{browser:Browser;panel:NonNull
       <ColorPicker value={color} onChange={setColor}/>
       {error&&<p role="alert">{error}</p>}
       <div className="flex flex-wrap justify-between gap-1 border-t border-zinc-500/15 pt-2">
-        {edit&&<button type="button" title="Keep all tabs and remove the group" onClick={()=>submit({kind:"remove",id:edit.id})}>Ungroup</button>}
         <button className="ml-auto rounded-lg bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700">{edit?"Done":"Create group"}</button>
       </div>
     </form>
+    {edit&&<div className="border-t border-zinc-500/15 pt-1">
+      <button className={row} onClick={()=>submit({kind:"newInGroup",id:edit.id})}>New tab in group</button>
+      <button className={row} title="Keep all tabs and remove the group" onClick={()=>submit({kind:"remove",id:edit.id})}>Ungroup</button>
+      <button className={row+" text-red-600 dark:text-red-400"} onClick={()=>setConfirmClose(true)}>Close group…</button>
+    </div>}
     {!edit&&groups.length>0&&<div className="border-t border-zinc-500/15 pt-2">
       <h3 className="px-2 pb-1 text-xs opacity-65">Add to existing group</h3>
       {groups.map(group=><button key={group.id} className={row} onClick={()=>submit({kind:"assign",ids,group:group.id})}>

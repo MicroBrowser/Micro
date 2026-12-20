@@ -52,6 +52,12 @@ pub enum Organization {
         name: String,
         color: String,
     },
+    NewInGroup {
+        id: u32,
+    },
+    CloseGroup {
+        id: u32,
+    },
     Toggle {
         id: u32,
     },
@@ -203,13 +209,42 @@ impl BrowserInner {
                         .any(|t| t.space == here && t.group == group) =>
             {
                 let ids = selection(ids)?;
+                if group.is_some() {
+                    // Anchor the destination at its original position. Packing then
+                    // appends incoming members in the order they had in the strip.
+                    self.tabs
+                        .sort_by_key(|t| t.group != group && ids.contains(&t.id));
+                }
                 for t in &mut self.tabs {
                     if ids.contains(&t.id) {
                         t.group = group;
                     }
                 }
-                if let Some(g) = self.groups.iter_mut().find(|g| Some(g.id) == group) {
-                    g.collapsed = false;
+            }
+            NewInGroup { id }
+                if self
+                    .tabs
+                    .iter()
+                    .any(|t| t.space == here && t.group == Some(id)) =>
+            {
+                self.blank(here);
+                self.tabs.last_mut().unwrap().group = Some(id);
+                self.activate_tab(self.active_id);
+            }
+            CloseGroup { id }
+                if self
+                    .tabs
+                    .iter()
+                    .any(|t| t.space == here && t.group == Some(id)) =>
+            {
+                let members: Vec<_> = self
+                    .tabs
+                    .iter()
+                    .filter(|t| t.group == Some(id) && t.space == here)
+                    .map(|t| t.id)
+                    .collect();
+                for tab in members {
+                    self.close_tab(tab);
                 }
             }
             Toggle { id } => {
@@ -265,8 +300,18 @@ impl BrowserInner {
 pub fn organize(app: &AppHandle, action: Organization) -> Result<BrowserState, String> {
     let closed = with_browser_store(app, |store| {
         let mut closed = Vec::new();
-        if let Organization::Remove { id } = &action {
-            closed.extend(store.tabs.iter().filter(|t| t.space == *id).map(|t| t.id));
+        match &action {
+            Organization::Remove { id } => {
+                closed.extend(store.tabs.iter().filter(|t| t.space == *id).map(|t| t.id))
+            }
+            Organization::CloseGroup { id } => closed.extend(
+                store
+                    .tabs
+                    .iter()
+                    .filter(|t| t.space == store.space() && t.group == Some(*id))
+                    .map(|t| t.id),
+            ),
+            _ => {}
         }
         store.organize(action).map(|_| closed)
     })??;
@@ -333,6 +378,60 @@ mod tests {
         b.organize(Remove { id }).unwrap();
         assert!(b.groups.is_empty() && b.tabs.iter().all(|t| t.group.is_none()));
     }
+    #[test]
+    fn dropping_an_earlier_tab_preserves_the_destination_position() {
+        let mut b = BrowserInner::initial();
+        b.blank(0);
+        b.blank(0);
+        b.organize(Group {
+            ids: vec![3],
+            name: "Docs".into(),
+            color: "#abcdef".into(),
+        })
+        .unwrap();
+        let id = b.groups[0].id;
+        b.organize(Assign {
+            ids: vec![1],
+            group: Some(id),
+        })
+        .unwrap();
+        assert_eq!(
+            b.tabs.iter().map(|t| t.id).collect::<Vec<_>>(),
+            vec![2, 3, 1]
+        );
+    }
+
+    #[test]
+    fn group_drop_add_and_close_keep_split_tabs_together() {
+        let mut b = BrowserInner::initial();
+        b.organize(Group {
+            ids: vec![1],
+            name: "Work".into(),
+            color: "#123456".into(),
+        })
+        .unwrap();
+        let id = b.groups[0].id;
+        b.organize(Toggle { id }).unwrap();
+        b.blank(0);
+        b.blank(0);
+        assert!(b.split_tabs(3, 4));
+        b.organize(Assign {
+            ids: vec![3],
+            group: Some(id),
+        })
+        .unwrap();
+        assert!(b.groups[0].collapsed);
+        assert!(b.tabs.iter().all(|t| t.group == Some(id)));
+        b.organize(NewInGroup { id }).unwrap();
+        assert!(!b.groups[0].collapsed);
+        assert_eq!(b.tabs.last().unwrap().group, Some(id));
+        assert_eq!(b.tabs.last().unwrap().id, b.active_id);
+        b.organize(CloseGroup { id }).unwrap();
+        assert!(b.is_valid() && b.groups.is_empty() && b.tabs.len() == 1);
+        assert!(b.tabs[0].group.is_none());
+        assert!(b.organize(NewInGroup { id }).is_err());
+    }
+
     #[test]
     fn closing_last_tab_keeps_space() {
         let mut b = BrowserInner::initial();

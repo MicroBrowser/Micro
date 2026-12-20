@@ -362,6 +362,7 @@ mod tests {
                 .map(|id| TabState {
                     space: 0,
                     pinned: false,
+                    private: false,
                     group: None,
                     id,
                     title: String::new(),

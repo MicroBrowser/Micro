@@ -98,7 +98,8 @@ pub fn trim(app: &AppHandle, critical: bool) -> Result<(), String> {
         .filter_map(|tab| {
             let id = tab.id;
             let url = tauri::Url::parse(&tab.url).ok()?;
-            if tab.pinned
+            if tab.private
+                || tab.pinned
                 || id == state.active_id
                 || tracker.visible.contains(&id)
                 || tracker.deferred.contains(&id)

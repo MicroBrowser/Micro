@@ -11,6 +11,8 @@ pub struct TabState {
     #[serde(default)]
     pub pinned: bool,
     #[serde(default)]
+    pub private: bool,
+    #[serde(default)]
     pub group: Option<u32>,
     pub title: String,
     pub url: String,
@@ -22,6 +24,7 @@ impl TabState {
             id,
             space: 0,
             pinned: false,
+            private: false,
             group: None,
             title: "New Tab".to_string(),
             url: String::new(),
@@ -60,7 +63,7 @@ pub enum SplitOrientation {
     Stacked,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct BrowserInner {
     // A chain of foreground opens, not a global most-recently-used list.
     #[serde(skip)]
@@ -153,6 +156,7 @@ impl BrowserInner {
             title,
             url,
             space: self.space(),
+            private: false,
             pinned: false,
             group: None,
         });
@@ -345,6 +349,17 @@ impl BrowserStore {
     }
 
     fn persist(&self, inner: &BrowserInner) -> Result<(), String> {
+        let mut safe;
+        let inner = if inner.tabs.iter().any(|t| t.private) {
+            safe = inner.clone();
+            for tab in inner.tabs.iter().filter(|t| t.private) {
+                safe.close_tab(tab.id);
+                safe.journeys.remove(&tab.id);
+            }
+            &safe
+        } else {
+            inner
+        };
         let bytes = serde_json::to_vec(inner).map_err(|error| error.to_string())?;
         let temporary_path = self.session_path.with_extension("json.tmp");
         fs::write(&temporary_path, bytes)
@@ -412,6 +427,20 @@ pub fn emit_snapshot(app: &AppHandle) {
 
 pub fn active_id(app: &AppHandle) -> Option<u32> {
     read_browser_store(app, |store| store.active_id()).ok()
+}
+
+pub fn private(app: &AppHandle, id: u32) -> bool {
+    read_browser_store(app, |s| {
+        s.tabs.iter().find(|t| t.id == id).is_none_or(|t| t.private)
+    })
+    .unwrap_or(true)
+}
+pub fn add_private(app: &AppHandle) -> Result<u32, String> {
+    with_browser_store(app, |s| {
+        let id = s.add_tab("Private tab".into(), String::new());
+        s.tabs.iter_mut().find(|t| t.id == id).unwrap().private = true;
+        id
+    })
 }
 
 pub fn add_tab(app: &AppHandle, title: String, url: String) -> Result<u32, String> {

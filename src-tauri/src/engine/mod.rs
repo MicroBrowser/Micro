@@ -21,7 +21,7 @@ mod webviews;
 
 pub use state::{BrowserState, BrowserStore, Organization, SplitOrientation, organize, snapshot};
 pub use tabs::{
-    TabMenu, activate, close, create, navigate, open_url, restore, reverse_split,
+    TabMenu, activate, close, create, navigate, open_url, private_tab, restore, reverse_split,
     set_split_orientation, show_split_menu, split, unsplit,
 };
 pub use webviews::{

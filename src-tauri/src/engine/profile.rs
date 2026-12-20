@@ -55,7 +55,7 @@ pub fn record(app: &AppHandle, id: u32) {
     if let Ok(tabs) = super::state::tabs(app) {
         if let Some(url) = tabs
             .iter()
-            .find(|t| t.id == id)
+            .find(|t| !t.private && t.id == id)
             .and_then(|t| tauri::Url::parse(&t.url).ok())
         {
             let origin = url.origin().ascii_serialization();

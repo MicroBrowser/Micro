@@ -105,7 +105,10 @@ pub fn record(app: &AppHandle, id: u32, url: &Url) {
     let Ok(tabs) = super::state::tabs(app) else {
         return;
     };
-    let Some(tab) = tabs.iter().find(|t| t.id == id && t.url == url.as_str()) else {
+    let Some(tab) = tabs
+        .iter()
+        .find(|t| !t.private && t.id == id && t.url == url.as_str())
+    else {
         return;
     };
     let state = app.state::<Recent>();

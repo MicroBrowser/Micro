@@ -9,6 +9,7 @@ export const actions = {
   back: ["Back", "Alt+ArrowLeft"],
   forward: ["Forward", "Alt+ArrowRight"],
   bookmark: ["Bookmark page", "Ctrl+D"],
+  downloads: ["Downloads", "Ctrl+J"],
   settings: ["Settings", "Ctrl+,"],
   split: ["Split with previous tab / unsplit", "Ctrl+Shift+S"],
   swap: ["Swap split panes", "Ctrl+Shift+X"],

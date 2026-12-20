@@ -1,4 +1,5 @@
 mod constants;
+pub mod downloads;
 pub mod layout;
 mod payloads;
 pub mod profile;

@@ -80,7 +80,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   zoom: 100,
   font: "system-ui",
   edgeTexture:"fine", edgeStrength:20,
-  wordmark:false,greeting:false,showTime:true,
+  wordmark:false,greeting:true,showTime:true,
   clock: "system",
   clockStyle: "modern",
   showDate: true,

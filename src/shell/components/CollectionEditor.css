@@ -33,7 +33,7 @@
 .theme-options b { z-index:1; font: bold 10px/14px system-ui; width:14px; border-radius:50%;  }
 .collection-editor footer { display:flex; align-items:center; gap:4px; }
 .collection-editor footer button { padding:0 9px; height:29px; border-radius:15px; font-weight:500; font-size:12px; }
-.collection-editor footer button:hover { background:var(--wash); }
+.collection-editor footer button:where(:not(.primary,.confirm,.danger)):hover { background:var(--wash); }
 .collection-editor footer .danger { color:#c02e36; }
 .dark .collection-editor footer .danger { color:#ff898f; }
 .collection-editor footer .danger:hover { background:#ef444417; }
@@ -42,7 +42,10 @@
   box-shadow:0 1px 3px #0002;
 }
 .dark .collection-editor footer .primary { color:#222226; background:#ededf0; }
-.collection-editor footer .primary:hover { opacity:.85; }
+.collection-editor footer .primary:hover { background:#404047; }
+.dark .collection-editor footer .primary:hover { background:#d4d4da; }
+.collection-editor footer .primary:active { transform:translateY(1px); }
+.collection-editor.group-editor { gap:10px; }
 .collection-editor footer .confirm { background:#bd2732; color:white; }
 .collection-editor footer .confirm:hover { background:#a31e29; }
 .collection-editor[role=alertdialog] { background:#ef44440e; padding:10px; border-radius:11px; gap:8px; }

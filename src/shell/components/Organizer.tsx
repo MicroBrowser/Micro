@@ -10,7 +10,7 @@ export function availableGroupName(groups: Pick<Collection,"name">[]) {
   return "Group "+index;
 }
 
-const row="flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-zinc-500/10";
+const row="flex w-full items-center gap-2 rounded-lg h-7 px-1.5 text-left text-[12px] hover:bg-zinc-500/10";
 
 export default function Organizer({browser,panel}:{browser:Browser;panel:NonNullable<Browser["panel"]>}) {
   const {groups,tabs}=browser;
@@ -40,7 +40,7 @@ export default function Organizer({browser,panel}:{browser:Browser;panel:NonNull
   </ChromePanel>;
 
   return <ChromePanel browser={browser} label={title} anchor={anchor}>
-    <form className="collection-editor" onSubmit={event=>{
+    <form className="collection-editor group-editor" onSubmit={event=>{
       event.preventDefault();
       const name=draft.trim()||suggested;
       void submit(edit?{kind:"rename",id:edit.id,name,color}:{kind:"group",ids,name,color});
@@ -52,13 +52,13 @@ export default function Organizer({browser,panel}:{browser:Browser;panel:NonNull
         <span className="text-xs opacity-60">{count} {count===1?"tab":"tabs"}</span>
       </label>
       <ColorPicker value={color} onChange={setColor}/>
-      {edit&&<div className="border-y border-zinc-500/15 py-1">
+      {edit&&<div className="border-y border-zinc-500/15 py-0.5">
         <button type="button" className={row} onClick={()=>submit({kind:"newInGroup",id:edit.id})}>
-          <svg width="16" height="16" aria-hidden stroke="currentColor" strokeWidth="1.5"><path d="M8 2v12M2 8h12"/></svg>
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden stroke="currentColor" strokeWidth="1.5"><path d="M8 2v12M2 8h12"/></svg>
           Add a tab
         </button>
         <button type="button" className={row} title="Keep tabs open without the group" onClick={()=>submit({kind:"remove",id:edit.id})}>
-          <svg width="16" height="16" aria-hidden stroke="currentColor" fill="none" strokeWidth="1.4"><rect x="1" y="3" width="5" height="10" rx="1.5"/><rect x="10" y="3" width="5" height="10" rx="1.5"/></svg>
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden stroke="currentColor" fill="none" strokeWidth="1.4"><rect x="1" y="3" width="5" height="10" rx="1.5"/><rect x="10" y="3" width="5" height="10" rx="1.5"/></svg>
           Ungroup tabs
         </button>
       </div>}

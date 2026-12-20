@@ -32,7 +32,7 @@ export function loadSettings(): BrowserSettings {
       edgeTexture: !oldTexture && (parsed.edgeTexture==="off"||parsed.edgeTexture==="bold")?parsed.edgeTexture:DEFAULT_SETTINGS.edgeTexture,
       edgeStrength: !oldTexture && Number.isInteger(parsed.edgeStrength)?Math.max(10,Math.min(100,parsed.edgeStrength)):DEFAULT_SETTINGS.edgeStrength,
       wordmark: !oldBranding && parsed.wordmark===true,
-      greeting: !oldBranding && parsed.greeting===true,
+      greeting: typeof parsed.greeting==="boolean" ? parsed.greeting : DEFAULT_SETTINGS.greeting,
       showTime: parsed.showTime!==false && parsed.clock!=="off",
       clock: ["12","24"].includes(parsed.clock) ? parsed.clock : "system",
       clockStyle: parsed.clockStyle === "classic" ? "classic" : "modern",

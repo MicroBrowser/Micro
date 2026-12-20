@@ -8,15 +8,19 @@ const vite=await createServer({configFile:false,server:{middlewareMode:true,hmr:
   optimizeDeps:{noDiscovery:true},appType:"custom"});
 after(()=>vite.close());
 const {default:SiteControls}=await vite.ssrLoadModule("/src/shell/components/SiteControls.tsx");
-const {default:SpaceBar}=await vite.ssrLoadModule("/src/shell/components/SpaceBar.tsx");
+const {default:SpaceBar,SpaceEditor}=await vite.ssrLoadModule("/src/shell/components/SpaceBar.tsx");
 const {default:BookmarkButton}=await vite.ssrLoadModule("/src/shell/components/BookmarkButton.tsx");
 const {DEFAULT_SETTINGS}=await vite.ssrLoadModule("/src/browser/types.ts");
 const {default:Screen}=await vite.ssrLoadModule("/src/shell/components/Screen.tsx");
 const {default:Settings}=await vite.ssrLoadModule("/src/shell/components/Settings.tsx");
 
+const {default:Organizer,availableGroupName}=await vite.ssrLoadModule("/src/shell/components/Organizer.tsx");
+const {displayUrl}=await vite.ssrLoadModule("/src/shell/components/AddressInput.tsx");
+const {loadSettings}=await vite.ssrLoadModule("/src/shell/settings.ts");
+const {default:Tabs}=await vite.ssrLoadModule("/src/shell/components/Tabs.tsx");
 function home(overrides) {
   return renderToStaticMarkup(createElement(Screen,{
-    preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
+    blocked:42,preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
   }));
 }
 
@@ -41,7 +45,6 @@ test("appearance offers preview buttons for all theme modes",()=>{
   assert.match(html,/Ads &amp; trackers/);
 });
 
-const {displayUrl}=await vite.ssrLoadModule("/src/shell/components/AddressInput.tsx");
 
 test("resting addresses retain local ports, paths and internal schemes",()=>{
   assert.equal(displayUrl("http://localhost:8000/index"),"localhost:8000/index");
@@ -88,7 +91,142 @@ test("a saved page offers removal and appears in the vertical bookmark list",()=
     suggestions:{},panel:{kind:"bookmarks"}};
   const html=renderToStaticMarkup(createElement(BookmarkButton,{browser}));
   assert.match(html,/aria-label="Remove bookmark" aria-pressed="true"/);
-  assert.match(html,/>Saved</);
+  assert.doesNotMatch(html,/>Saved</);
+  assert.match(html,/Actions for Example/);
   assert.match(html,/aria-current="page"/);
   assert.match(html,/Example/);
+});
+
+test("new tab shows the measured session total and app mark",()=>{
+  const html=home({wordmark:true});
+  assert.match(html,/micro-icon.png/);
+  assert.match(html,/Ads &amp; trackers blocked.*>42<.*this session/);
+});
+
+test("group suggestions reuse gaps and ignore custom names",()=>{
+  const names=["Research","Group 2","group 3"].map(name=>({name}));
+  assert.equal(availableGroupName(names),"Group 1");
+  assert.equal(availableGroupName([...names,{name:"Group 1"}]),"Group 4");
+  assert.equal(availableGroupName([]),"Group 1");
+});
+
+test("space color is a background for a chosen icon only",()=>{
+  const render=icon=>renderToStaticMarkup(createElement(SpaceBar,{browser:{
+    vertical:true,space:{id:1,name:"Work",icon,color:"#ea580c"},settings:DEFAULT_SETTINGS,
+  }}));
+  assert.doesNotMatch(render(null),/#ea580c/);
+  assert.match(render("★"),/background-color:#ea580c/);
+});
+
+test("group creation uses a sidebar panel and the first unused name",()=>{
+  const browser={vertical:true,groups:[{id:8,name:"Group 2",color:"#64748b"}],tabs:[{id:3,group:null}],suggestions:{}};
+  const html=renderToStaticMarkup(createElement(Organizer,{browser,panel:{kind:"group",ids:[3]}}));
+  assert.match(html,/placeholder="Group 1"/);
+  assert.match(html,/Add to existing group/);
+  assert.doesNotMatch(html,/<dialog|Move tabs/);
+});
+
+test("bookmark toggle stays separate from the saved list in both layouts",()=>{
+  const active={url:"https://example.org",title:"Example"};
+  for(const vertical of [true,false]){
+    for(const isBookmarked of [true,false]){
+      const browser={active,vertical,isBookmarked,bookmarks:[active],panel:null};
+      const html=renderToStaticMarkup(createElement(BookmarkButton,{browser}));
+      assert.match(html,isBookmarked?/Remove bookmark/:/Bookmark page/);
+      assert.doesNotMatch(html,/role="dialog"|Actions for Example/);
+    }
+  }
+});
+
+test("wallpaper edges use the same static effect for color and images",()=>{
+  for(const wallpaperMode of ["image","color","landscape"]){
+    const html=renderToStaticMarkup(createElement(Screen,{
+      preferences:DEFAULT_SETTINGS,sources:{tabs:[],bookmarks:[]},bookmarks:[],
+      wallpaperMode,wallpaperColor:"#abc",wallpaperImage:"test.png",
+    }));
+    assert.match(html,/wallpaper-shade pointer-events-none/);
+  }
+});
+
+test("new tabs start without branding and keep the clock and search",()=>{
+  const html=home({});
+  assert.doesNotMatch(html,/micro-icon.png|<h1|Bookmark a page/);
+  assert.match(html,/Good (morning|afternoon|evening).*<time.*<\/time><span/);
+  assert.match(html,/<time/);
+  assert.match(html,/Search from new tab/);
+  assert.match(html,/data-texture="fine" style="opacity:0.2"/);
+  assert.doesNotMatch(home({edgeTexture:"off"}),/edge-dither/);
+  assert.match(home({edgeTexture:"fine",edgeStrength:40}),/data-texture="fine" style="opacity:0.4"/);
+});
+
+test("legacy branding defaults change once and later opt-ins are remembered",t=>{
+  let stored={wordmark:true,greeting:true};
+  const previous=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
+  Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:()=>JSON.stringify(stored)}});
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,"localStorage",previous);else delete globalThis.localStorage;});
+  assert.equal(loadSettings().wordmark,false);
+  stored={...loadSettings(),wordmark:true,greeting:true,edgeTexture:"fine",edgeStrength:45};
+  assert.equal(loadSettings().wordmark,true);
+  assert.equal(loadSettings().greeting,true);
+  assert.equal(loadSettings().edgeStrength,45);
+  assert.equal(loadSettings().edgeTexture,"fine");
+  stored={};
+  assert.equal(loadSettings().greeting,true);
+  stored={greeting:false};
+  assert.equal(loadSettings().greeting,false);
+  stored={edgeTexture:"bold",edgeStrength:65};
+  assert.equal(loadSettings().edgeStrength,20);
+  stored.textureVersion=2;
+  assert.equal(loadSettings().edgeTexture,"bold");
+  assert.equal(loadSettings().edgeStrength,65);
+});
+
+test("collapsed groups retain the active tab or split pair in either layout",()=>{
+  const tabs=[1,2,3,4].map(id=>({id,title:"Page "+id,url:"",group:id===4?null:10}));
+  for(const vertical of [true,false]){
+    const render=(activeId,split=null,collapsed=true)=>renderToStaticMarkup(createElement(Tabs,{
+      vertical,tabs,groups:[{id:10,name:"Projects",color:"#6366f1",collapsed}],activeId,sleeping:[],split,
+    }));
+    const single=render(2);
+    assert.match(single,/aria-expanded="false"/);
+    assert.match(single,/data-tab-id="2"/);
+    assert.doesNotMatch(single,/data-tab-id="[13]"/);
+    assert.doesNotMatch(render(4),/data-tab-id="[123]"/);
+    const pair=render(3,{firstId:3,secondId:2,orientation:"sideBySide"});
+    assert.match(pair,/data-tab-id="3".*data-tab-id="2"/s);
+    assert.doesNotMatch(pair,/data-tab-id="1"/);
+    const expanded=render(2,null,false);
+    assert.equal(expanded.match(/class="collection-tabs"/g).length,1);
+    assert.equal(expanded.match(/data-tab-id=/g).length,4);
+  }
+});
+
+test("space and group editors put destructive actions before Done",()=>{
+  const item={id:7,name:"Travel",color:"#64748b",theme:"light"};
+  const space=renderToStaticMarkup(createElement(SpaceEditor,{item,count:2,canDelete:true}));
+  assert.match(space,/aria-label="Light" aria-pressed="true"/);
+  assert.match(space,/<footer>.*Delete.*Done/);
+  const browser={vertical:true,tabs:[{id:1,group:7}],groups:[item],suggestions:{}};
+  const edit=renderToStaticMarkup(createElement(Organizer,{browser,panel:{kind:"edit",id:7,ids:[]}}));
+  assert.match(edit,/Add a tab.*Ungroup tabs.*<footer>.*Close group.*Done/);
+  for(const html of [space,edit])assert.match(html,/aria-label="Slate" aria-pressed="true"/);
+});
+
+test("drop position follows the midpoint on either axis",async()=>{
+  const {dropSide}=await vite.ssrLoadModule("/src/shell/components/useTabDrag.ts");
+  for(const [start,size] of [[79,36],[8,240],[-54,112]]){
+    assert.equal(dropSide(start+size/2-1,start,size),"before");
+    assert.equal(dropSide(start+size/2,start,size),"after");
+  }
+});
+
+test("search settings show the chosen engine icon and menu label",()=>{
+  for(const [searchEngine,label] of [["brave","Brave Search"],["duckduckgo","DuckDuckGo"]]){
+    const html=renderToStaticMarkup(createElement(Settings,{
+      request:{page:"Search"},profile:{},settings:{...DEFAULT_SETTINGS,searchEngine},
+    }));
+    assert.ok(html.includes('aria-haspopup="menu"'));
+    assert.ok(html.includes('src="/'+searchEngine+'.png"'));
+    assert.ok(html.includes('id="engine-name">'+label));
+  }
 });

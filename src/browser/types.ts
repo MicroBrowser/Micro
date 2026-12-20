@@ -1,13 +1,14 @@
+import { defaultSites, type SearchSite } from "./search";
 import { defaults, type Shortcuts } from "./shortcuts";
-export type Collection = {id:number;icon?:string|null;name:string;color:string;collapsed:boolean};
+export type Collection = {id:number;theme?:Theme|null;icon?:string|null;name:string;color:string;collapsed:boolean};
 export type Organization =
   | {kind:"order";id:number;index:number}
-  | {kind:"space";icon?:string;name:string;color:string}
-  | {kind:"group"|"moveNew";ids:number[];name:string;color:string}
-  | {kind:"rename";icon?:string;id:number;name:string;color:string}
-  | {kind:"toggle"|"remove"|"switch";id:number}
-  | {kind:"assign";ids:number[];group:number|null}
-  | {kind:"move";ids:number[];space:number};
+  | {kind:"space";theme?:Theme|null;icon?:string;name:string;color:string}
+  | {kind:"group";ids:number[];name:string;color:string}
+  | {kind:"rename";theme?:Theme|null;icon?:string;id:number;name:string;color:string}
+  | {kind:"toggle"|"remove"|"switch"|"newInGroup"|"closeGroup";id:number}
+  | {kind:"move";ids:number[];target:number;after:boolean;outside:boolean}
+  | {kind:"assign";ids:number[];group:number|null};
 export type Tab = {
   space:number;
   group:number|null;
@@ -40,6 +41,8 @@ export type BrowserSettings = {
   shortcuts: Shortcuts;
   zoom: number;
   font: "system-ui" | "Georgia" | "Verdana" | "Consolas";
+  edgeTexture:"off"|"fine"|"bold";
+  edgeStrength:number;
   wordmark:boolean;
   greeting:boolean;
   showTime:boolean;
@@ -53,6 +56,7 @@ export type BrowserSettings = {
     preference: "speed" | "balanced" | "memory";
     exceptions: string[];
   };
+  searchSites: SearchSite[];
   searchAliases: Record<SearchEngine, string>;
   bookmarkBar: boolean;
   siteIcons: boolean;
@@ -75,12 +79,14 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   shortcuts: defaults,
   zoom: 100,
   font: "system-ui",
-  wordmark:true,greeting:true,showTime:true,
+  edgeTexture:"fine", edgeStrength:20,
+  wordmark:false,greeting:true,showTime:true,
   clock: "system",
   clockStyle: "modern",
   showDate: true,
   startup: "restore",
   sleep: { enabled:true, minutes:30, preference:"balanced", exceptions:[] },
+  searchSites: defaultSites,
   searchAliases: { google: "g", bing: "b", duckduckgo: "d", brave: "br", startpage: "sp" },
   bookmarkBar: false,
   siteIcons: true,

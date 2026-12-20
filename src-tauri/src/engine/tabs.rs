@@ -162,15 +162,7 @@ pub fn show_split_menu(
         })
         .build(app)
         .map_err(|e| e.to_string())?;
-    let selected = selected_ids.clone();
-    let menu_app = app.clone();
-    let space = MenuItemBuilder::with_id("move-space", "Move tabs to space…")
-        .handler(move |_, _| {
-            let _ = menu_app.emit("organizer", ("move", &selected));
-        })
-        .build(app)
-        .map_err(|e| e.to_string())?;
-    handles.extend([group.kind(), space.kind()]);
+    handles.push(group.kind());
     let mut submenu = SubmenuBuilder::new(app, "Arrange split view");
 
     if current.split.is_none() {
@@ -282,19 +274,15 @@ pub fn show_split_menu(
     let mut builder = MenuBuilder::new(app)
         .item(&submenu)
         .item(&group)
-        .item(&space)
         .separator();
     if let Some(tab) = current.tabs.iter().find(|t| {
-        t.id == target_id && (t.url.starts_with("https://") || t.url.starts_with("http://"))
+        !bookmarked
+            && t.id == target_id
+            && (t.url.starts_with("https://") || t.url.starts_with("http://"))
     }) {
         let target = tab.clone();
         let bookmark_app = app.clone();
-        let label = if bookmarked {
-            "Remove bookmark"
-        } else {
-            "Bookmark tab"
-        };
-        let bookmark = MenuItemBuilder::with_id("bookmark-tab", label)
+        let bookmark = MenuItemBuilder::with_id("bookmark-tab", "Bookmark tab")
             .handler(move |_, _| {
                 let _ = bookmark_app.emit("bookmark-tab", &target);
             })
@@ -303,14 +291,7 @@ pub fn show_split_menu(
         handles.push(bookmark.kind());
         builder = builder.item(&bookmark);
     }
-    let mut saved = SubmenuBuilder::new(
-        app,
-        if vertical && bookmarks.len() > 5 {
-            "More bookmarks"
-        } else {
-            "Bookmarks"
-        },
-    );
+    let mut saved = SubmenuBuilder::new(app, "Bookmarks");
     if !vertical {
         let bar_app = app.clone();
         let toggle = CheckMenuItemBuilder::with_id("bookmark-bar", "Show bookmarks bar")
@@ -333,18 +314,6 @@ pub fn show_split_menu(
         saved = saved.item(&empty);
         handles.push(empty.kind());
     }
-    // Show the latest saves directly in the vertical tab menu. Keep long
-    // collections reachable without pushing the tab commands off screen.
-    let inline = if vertical { bookmarks.len().min(5) } else { 0 };
-    let overflow = bookmarks.len() > inline;
-    if inline > 0 {
-        let heading = MenuItemBuilder::with_id("bookmark-heading", "Bookmarks")
-            .enabled(false)
-            .build(app)
-            .map_err(|e| e.to_string())?;
-        handles.push(heading.kind());
-        builder = builder.separator().item(&heading);
-    }
     for (i, bookmark) in bookmarks.into_iter().rev().enumerate() {
         let target = app.clone();
         let label = bookmark
@@ -359,19 +328,10 @@ pub fn show_split_menu(
             })
             .build(app)
             .map_err(|e| e.to_string())?;
-        if i < inline {
-            builder = builder.item(&item);
-        } else {
-            saved = saved.item(&item);
-        }
+        saved = saved.item(&item);
         handles.push(item.kind());
     }
-    if inline == 0 || overflow {
-        builder = builder.item(&saved.build().map_err(|e| e.to_string())?);
-    }
-    if inline > 0 {
-        builder = builder.separator();
-    }
+    builder = builder.item(&saved.build().map_err(|e| e.to_string())?);
     handles.push(layout.kind());
     drop(handles);
     let menu = builder.item(&layout).build().map_err(|e| e.to_string())?;
@@ -384,11 +344,6 @@ pub fn show_split_menu(
 
 pub fn activate(app: &AppHandle, id: u32) -> Result<BrowserState, String> {
     webviews::activate(app, id)?;
-    finish(app)
-}
-
-pub fn reorder(app: &AppHandle, source_id: u32, target_id: u32) -> Result<BrowserState, String> {
-    state::reorder_tab(app, source_id, target_id)?;
     finish(app)
 }
 

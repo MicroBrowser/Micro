@@ -6,17 +6,18 @@ export type Browser = ReturnType<typeof useBrowser>;
 type Props = {
   browser: Browser;
   label: string;
+  anchor?:string;
   children: ReactNode;
   align?: "left" | "right" | "above";
 };
 
-export default function ChromePanel({browser, label, children, align="left"}:Props) {
+export default function ChromePanel({browser, label, children, anchor, align="left"}:Props) {
   const ref = useRef<HTMLDivElement>(null);
   const {vertical, setPanel, suggestions:{suggestionBounds}} = browser;
 
   useLayoutEffect(()=>{
     const panel = ref.current!;
-    const trigger = panel.parentElement!.querySelector<HTMLButtonElement>("[aria-expanded=true]");
+    const trigger = panel.parentElement!.querySelector<HTMLElement>(anchor??"[aria-expanded=true]");
     const dismiss = () => setPanel(null);
     function outside(event:PointerEvent) {
       const path=event.composedPath();
@@ -28,7 +29,7 @@ export default function ChromePanel({browser, label, children, align="left"}:Pro
       dismiss();
       trigger?.focus({preventScroll:true});
     }
-    panel.focus({preventScroll:true});
+    if(!panel.contains(document.activeElement))panel.focus({preventScroll:true});
     window.addEventListener("pointerdown",outside,true);
     window.addEventListener("keydown",escape);
     window.addEventListener("blur",dismiss);
@@ -36,6 +37,19 @@ export default function ChromePanel({browser, label, children, align="left"}:Pro
     // The vertical rail already owns its full column. Horizontal panels
     // share the same native clipping region as address suggestions.
     const measure=()=>{
+      if(anchor) {
+        const parent=panel.parentElement!.getBoundingClientRect();
+        const target=trigger?.getBoundingClientRect()??parent;
+        if(vertical){
+          const below=target.bottom-parent.top+4;
+          const above=target.top-parent.top-panel.offsetHeight-4;
+          const top=below+panel.offsetHeight>parent.height-6?above:below;
+          panel.style.top=Math.max(6,top)+"px";
+          panel.style.insetInline="8px";
+        }else{
+          panel.style.left=Math.max(0,Math.min(target.left,innerWidth-panel.offsetWidth-8)-parent.left)+"px";
+        }
+      }
       if(vertical)return;
       const r=panel.getBoundingClientRect();
       void suggestionBounds([r.left,r.top,r.right,r.bottom].map(n=>Math.max(0,Math.round(n)))).catch(console.error);
@@ -51,11 +65,11 @@ export default function ChromePanel({browser, label, children, align="left"}:Pro
       window.removeEventListener("blur",dismiss);
       if(!vertical)void suggestionBounds(null).catch(console.error);
     };
-  },[vertical,setPanel,suggestionBounds]);
+  },[vertical,setPanel,suggestionBounds,anchor]);
 
   return <div ref={ref} role="dialog" tabIndex={-1} aria-label={label}
     onContextMenu={event=>event.stopPropagation()}
-    className={"chrome-panel absolute z-50 "+(align==="above"?"bottom-full mb-1 ":"top-full mt-1.5 ")+"max-h-[min(560px,calc(100vh-136px))] overflow-y-auto overscroll-contain rounded-2xl border border-black/10 bg-white p-1.5 text-left text-[13px] font-normal text-zinc-900 shadow-xl outline-none dark:border-white/10 dark:bg-[#29292d] dark:text-zinc-100 "+
+    className={"chrome-panel absolute z-50 "+(align==="above"?"bottom-full mb-1 ":"top-full mt-1.5 ")+"max-h-[min(560px,calc(100vh-136px))] overflow-y-auto rounded-2xl border border-black/10 bg-white p-1.5 text-left text-[13px] font-normal text-zinc-900 shadow-xl outline-none dark:border-white/10 dark:bg-[#29292d] dark:text-zinc-100 "+
       (vertical?"inset-x-0":align==="left"?"left-0 w-64":"right-0 w-72")}>
     {children}
   </div>;

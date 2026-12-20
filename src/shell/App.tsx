@@ -28,16 +28,21 @@ export default function App() {
   const { active, settings } = browser;
 
   const tabList = (
-    <Tabs bookmarks={browser.bookmarks} groups={browser.groups} onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
+    <><Tabs groups={browser.groups}
+          onAssign={(ids,group)=>void browser.organize({kind:"assign",ids,group}).catch(console.error)}
+          onNewInGroup={id=>void browser.organize({kind:"newInGroup",id}).catch(console.error)}
+          onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
           tabs={browser.tabs}
           activeId={browser.activeId}
           onSelect={browser.selectTab}
           onClose={browser.closeTab}
           onAdd={browser.addTab}
-          onReorder={browser.reorderTabs}
+          onReorder={(ids,target,after,outside)=>void browser.organize({kind:"move",ids,target,after,outside}).catch(console.error)}
           split={browser.split}
           onOpenSplitMenu={browser.openSplitMenu}
     />
+    {(browser.panel?.kind==="group"||browser.panel?.kind==="edit") &&
+      <Organizer browser={browser} panel={browser.panel}/>}</>
   );
   const changeLayout = (tabLayout: typeof settings.tabLayout) =>
     browser.setSettings({ ...settings, tabLayout });
@@ -97,7 +102,7 @@ export default function App() {
     </>
   );
   const bookmarks = browser.bookmarks.map((item) => (
-    <button key={item.url} type="button" title={item.url} onClick={() => browser.openBookmark(item.url)}
+    <button key={item.url} type="button" title={item.url} onContextMenu={event=>browser.bookmarkMenu(event,item.url)} onClick={() => browser.openBookmark(item.url)}
       className="max-w-36 shrink-0 truncate rounded-md px-2 py-1 text-xs hover:bg-black/5 dark:hover:bg-white/10">{item.title}</button>
   ));
   const findBar = (
@@ -169,13 +174,13 @@ export default function App() {
           onPointerEnter={caption.onPointerEnter} onPointerLeave={caption.onPointerLeave}
           onPointerDown={caption.onPointerDown} onFocus={caption.onPointerEnter}
           onBlur={(event) => { if (!event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
-          style={{ height: vertical && !settingsOpen ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen ? -6 : 0, transition: browser.slidePage ? "height 180ms ease-out" : undefined }}
-          className={"group relative flex shrink-0 items-center bg-transparent pl-2 "+(browser.panel?.kind==="spaces"&&!vertical?"z-50":"z-20")}>
+          style={{ height: settingsOpen ? 6 : vertical ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen ? -6 : 0, transition: browser.slidePage ? "height 180ms ease-out" : undefined }}
+          className={"group flex shrink-0 items-center bg-transparent pl-2 "+(settingsOpen?"absolute inset-x-0 top-0 ":"relative ")+(browser.panel&&!vertical?"z-50":"z-20")}>
           {settingsOpen ? null : !vertical ? <>{spaces}{tabList}</> : browser.findOpen ? findBar : null}
           <div className="h-full min-w-8 flex-1" data-tauri-drag-region />
-        <div inert={vertical && !settingsOpen && !caption.shown}
+        <div inert={(vertical || settingsOpen) && !caption.shown}
           className={"window-actions flex h-10 shrink-0 overflow-hidden rounded-bl-lg bg-transparent " +
-            (vertical && !settingsOpen ? "absolute right-0 top-0 "+(caption.shown?"":"concealed"):"relative")}>
+            (vertical || settingsOpen ? "absolute right-0 top-0 "+(caption.shown?"":"concealed"):"relative")}>
           <button
             aria-label="Minimize" title="Minimize"
             onClick={() => getCurrentWindow().minimize()}
@@ -201,7 +206,7 @@ export default function App() {
         </div>
         </header>
         {!vertical && !settingsOpen && <>
-          <div className="flex h-10 shrink-0 items-center gap-1 px-2" onContextMenu={contextMenu}>
+          <div className="relative flex h-10 shrink-0 items-center gap-1 px-2" onContextMenu={contextMenu}>
             {browser.findOpen ? findBar : <>{navigation}{address}{tools}</>}
           </div>
           {settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
@@ -219,14 +224,13 @@ export default function App() {
             const tab = browser.tabs.find(item => item.id === id);
             return <div key={id} className="min-h-0 min-w-0 overflow-hidden rounded-[9px]"
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
-              {tab && !tab.url && <Screen sources={browser.suggestions} preferences={settings} siteIcons={settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
+              {tab && !tab.url && <Screen blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
                 wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
                 wallpaperImage={settings.wallpaperImage} showFavorites={settings.showFavorites} bookmarks={browser.bookmarks}
                 onNavigate={raw => browser.navigate(raw, id)} />}
             </div>;
           })}
         </main>
-        {browser.panel && !browser.inlinePanel && <Organizer browser={browser} panel={browser.panel} />}
         {browser.searchOpen && (
           <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-5 backdrop-blur-sm"
             onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}

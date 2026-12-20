@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local Windows measurements and interpreter cache
+/benchmark/results/windows/
+/benchmark/__pycache__/

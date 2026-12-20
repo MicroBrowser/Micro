@@ -1,22 +1,23 @@
 import { useRef, useState } from "react";
-import type { Collection, Organization, Tab } from "../../browser/types";
+import type { Collection, Organization, Tab, Theme } from "../../browser/types";
 import ChromePanel, { type Browser } from "./ChromePanel";
 import { ChevronDownIcon, GlobeIcon, PlusIcon } from "./Icons";
 import { Favicon } from "./Tabs";
-import { colors } from "./Organizer";
+import { colors, ColorPicker } from "./ColorPicker";
 
 const hover="rounded-lg transition-colors hover:bg-black/[.06] dark:hover:bg-white/10";
 const smallButton="grid size-7 shrink-0 place-items-center "+hover;
 
-function Mark({space}:{space?:Collection}) {
-  if(space?.icon) return <span className="w-4 shrink-0 truncate text-center text-sm" style={{color:space.color}}>{space.icon}</span>;
-  return <span className="mx-0.5 size-3 shrink-0 rounded-[4px]" style={{backgroundColor:space?.color}}/>;
+function Mark({space}:{space?:Pick<Collection,"icon"|"color">}) {
+  if(!space?.icon) return null;
+  return <span aria-hidden className="grid size-5 shrink-0 place-items-center overflow-hidden rounded-md text-[13px] leading-none text-white"
+    style={{backgroundColor:space.color}}>{space.icon}</span>;
 }
 
 function Preview({tabs,icons}:{tabs:Tab[];icons:boolean}) {
   return <span aria-hidden className="ml-auto flex -space-x-1">
     {tabs.slice(0,3).map(tab=><span key={tab.id} className="grid size-5 place-items-center rounded-full bg-white ring-1 ring-black/10 dark:bg-zinc-700 [&_img]:size-3.5">
-      {!tab.url ? <img src="/micro-logo.png" alt=""/> : icons && /^https?:/.test(tab.url)
+      {!tab.url ? <img src="/micro-icon.png" alt=""/> : icons && /^https?:/.test(tab.url)
         ? <Favicon host={new URL(tab.url).hostname}/> : <GlobeIcon className="size-3.5"/>}
     </span>)}
     {tabs.length>3 && <span className="pl-2 text-xs opacity-60">+{tabs.length-3}</span>}
@@ -51,31 +52,8 @@ function Switcher({browser}:{browser:Browser}) {
   }
   if(edit) {
     const item=edit==="new"?null:edit;
-    const destination=item?.id===space?.id?spaces.find(s=>s.id!==item?.id):space;
-    return <form className="space-y-3 p-1.5" onKeyDown={e=>{
-      if(e.key==="Escape"){e.preventDefault();setEdit(null);}
-    }} onSubmit={event=>{
-      event.preventDefault();
-      const data=new FormData(event.currentTarget);
-      const fields={name:String(data.get("name")),color:String(data.get("color")),icon:String(data.get("icon")).trim()};
-      void submit(item?{kind:"rename",id:item.id,...fields}:{kind:"space",...fields});
-    }}>
-      <div className="flex items-center gap-2 font-semibold"><button type="button" className={smallButton} onClick={()=>setEdit(null)} aria-label="Back to spaces">←</button>{item?"Edit space":"New space"}</div>
-      <div className="flex gap-1">
-        <input className="w-9 rounded-lg bg-zinc-500/10 p-1 text-center" name="icon" aria-label="Emoji or initial" title="Emoji or initial" maxLength={8} placeholder="◈" defaultValue={item?.icon??""}/>
-        <input className="min-w-0 flex-1 rounded-lg bg-zinc-500/10 p-2" autoFocus required maxLength={48} name="name" aria-label="Space name" placeholder="Space name" defaultValue={item?.name}/>
-      </div>
-      <div className="flex flex-wrap justify-between gap-1.5 px-1">{colors.map((c,i)=>
-        <input key={c} name="color" type="radio" value={c} defaultChecked={c===(item?.color??colors[1])}
-          aria-label={["Slate","Indigo","Purple","Pink","Orange","Teal"][i]}
-          className="size-4 cursor-pointer appearance-none rounded-full checked:ring-2 checked:ring-zinc-400 checked:ring-offset-2 dark:ring-offset-zinc-800" style={{background:c}}/>)}</div>
-      <button className="w-full rounded-lg bg-indigo-600 py-1.5 font-medium text-white hover:bg-indigo-700">{item?"Save":"Create space"}</button>
-      {item && spaces.length>1 && <div className="border-t border-zinc-500/20 pt-2 text-xs">
-        <p className="break-words opacity-70">Removing this space moves its tabs to {destination?.name}.</p>
-        <button type="button" className="mt-2 text-red-500" onClick={()=>void submit({kind:"remove",id:item.id})}>Remove space</button>
-      </div>}
-      {error&&<p role="alert">{error}</p>}
-    </form>;
+    return <SpaceEditor item={item} count={allTabs.filter(t=>t.space===item?.id).length}
+      error={error} back={()=>{setError("");setEdit(null);}} canDelete={spaces.length>1} submit={submit}/>;
   }
   return <div role="menu" aria-label="Switch space" ref={list}>
     {spaces.map((item,index)=>{
@@ -89,7 +67,7 @@ function Switcher({browser}:{browser:Browser}) {
         }}>
         <button draggable onDragStart={e=>e.dataTransfer.setData("application/x-micro-space",String(item.id))}
           className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5"
-          role="menuitemradio" aria-checked={item.id===space?.id} aria-label={item.name+", "+tabs.length+" tabs"}
+          role="menuitemradio" aria-checked={item.id===space?.id} aria-label={item.name+", "+tabs.length+(tabs.length===1?" tab":" tabs")}
           title={item.name+" · Alt+↑/↓ to reorder"} onClick={()=>void submit({kind:"switch",id:item.id})}
           onKeyDown={e=>{
             if(e.key!=="ArrowUp"&&e.key!=="ArrowDown")return;
@@ -110,4 +88,60 @@ function Switcher({browser}:{browser:Browser}) {
     <button role="menuitem" className={"flex h-8 w-full items-center gap-2 px-2 "+hover} onClick={()=>setEdit("new")}><PlusIcon className="size-4"/>New space</button>
     {error&&<p role="alert">{error}</p>}
   </div>;
+}
+
+export function SpaceEditor({item,count,error,back,canDelete,submit}:{
+  item:Collection|null;count:number;error:string;back:()=>void;canDelete:boolean;submit:(action:Organization)=>void;
+}) {
+  const [icon,setIcon]=useState(item?.icon??"");
+  const [color,setColor]=useState(item?.color??colors[1]);
+  const [theme,setTheme]=useState<Theme|null>(item?.theme??null);
+  const [confirm,setConfirm]=useState(false);
+  const [name,setName]=useState(item?.name??"");
+  if(confirm && item && canDelete) return <div role="alertdialog" aria-labelledby="delete-space" aria-describedby="delete-impact"
+    className="collection-editor" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();setConfirm(false);}}}>
+    <h3 id="delete-space" className="break-words font-semibold">Delete “{item.name}”?</h3>
+    <p id="delete-impact" className="opacity-75">{!count?"It has no tabs open.":count===1?"Its one tab will close.":"Its "+count+" tabs will close."}</p>
+    {error&&<p role="alert">{error}</p>}
+    <footer>
+      <button autoFocus className={hover+" px-2"} onClick={()=>setConfirm(false)}>Cancel</button>
+      <button className="confirm" onClick={()=>submit({kind:"remove",id:item.id})}>Delete space</button>
+    </footer>
+  </div>;
+  return <form className="collection-editor" onKeyDown={e=>{
+    if(e.key==="Escape"){e.preventDefault();back();}
+  }} onSubmit={event=>{
+    event.preventDefault();
+    const fields={name:name.trim(),color,icon,theme};
+    submit(item?{kind:"rename",id:item.id,...fields}:{kind:"space",...fields});
+  }}>
+    <div className="name">
+      <Mark space={{icon,color}}/>
+      <input className="min-w-0 flex-1 py-2" autoFocus required maxLength={48} name="name" aria-label="Space name" placeholder="Space name" value={name} onChange={e=>setName(e.target.value)}/>
+    </div>
+    <section><div className="caption">Icon<input aria-label="Emoji" maxLength={8} placeholder="Emoji" value={icon} onChange={e=>setIcon(e.target.value)}/></div>
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(24px,1fr))] gap-px">{["","⌂","☆","♡","☼","✈","♧","♬","☕","◈","⚑","⚙"].map(g=>
+      <button key={g} type="button" aria-label={g||"No icon"} aria-pressed={g===icon} onClick={()=>setIcon(g)}
+        style={g&&icon===g?{backgroundColor:color,color:"white"}:undefined} className={hover+" h-[26px] text-base aria-pressed:bg-zinc-500/20"}>{g||"⊘"}</button>)}</div></section>
+    <ColorPicker value={color} onChange={setColor}/>
+    <div role="group" aria-label="Space theme">
+      <div className="caption">Theme<span className="capitalize">{theme??"Default"}</span></div>
+      <div className="theme-options">
+        {([null,"system","light","dark"] as const).map((t,i)=>{
+          const label=["Default","System","Light","Dark"][i];
+          return <button key={label} type="button" title={label} aria-label={label} aria-pressed={theme===t}
+            onClick={()=>setTheme(t)} style={{background:["transparent","linear-gradient(135deg,#fafafa 50%,#28282b 50%)","#fafafa","#28282b"][i]}}>
+            {t?<i style={{backgroundColor:color}}/>:"⊘"}
+            {t&&theme===t&&<b className="bg-black text-white dark:bg-white dark:text-black">✓</b>}
+          </button>;
+        })}
+      </div>
+    </div>
+    {error&&<p role="alert">{error}</p>}
+    <footer>
+      {item&&canDelete?<button type="button" className="danger" onClick={()=>setConfirm(true)}>Delete…</button>
+        :<button type="button" onClick={back}>Back</button>}
+      <button className="primary">{item?"Done":"Create"}</button>
+    </footer>
+  </form>;
 }

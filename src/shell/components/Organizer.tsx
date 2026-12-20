@@ -1,64 +1,82 @@
-import {useEffect,useRef,useState} from "react";
-import type {useBrowser} from "../useBrowser";
-import type {Collection,Organization} from "../../browser/types";
+import { useState } from "react";
+import type { Collection, Organization } from "../../browser/types";
+import ChromePanel, { type Browser } from "./ChromePanel";
+import { ColorPicker, colors } from "./ColorPicker";
 
-type Browser=ReturnType<typeof useBrowser>;
-type Panel=NonNullable<Browser["panel"]>;
-export const colors=["#64748b","#6366f1","#a855f7","#db2777","#ea580c","#0d9488"];
-const button="rounded-lg px-3 py-2 text-sm hover:bg-black/5 dark:hover:bg-white/10";
+export function availableGroupName(groups: Pick<Collection,"name">[]) {
+  const used=new Set(groups.map(group=>group.name.trim().toLowerCase()));
+  let index=1;
+  while(used.has("group "+index)) index++;
+  return "Group "+index;
+}
 
-export default function Organizer({browser,panel}:{browser:Browser;panel:Panel}) {
-  const {spaces,space,groups,tabs}=browser;
-  const {kind,ids}=panel;
-  const groupMode=kind==="group" || kind==="edit";
-  const edit:Collection|undefined=groups.find(g=>g.id===panel.id);
+const row="flex w-full items-center gap-2 rounded-lg h-7 px-1.5 text-left text-[12px] hover:bg-zinc-500/10";
+
+export default function Organizer({browser,panel}:{browser:Browser;panel:NonNullable<Browser["panel"]>}) {
+  const {groups,tabs}=browser;
+  const {ids}=panel;
+  const edit=groups.find(group=>group.id===panel.id);
+  const [confirmClose,setConfirmClose]=useState(false);
   const [error,setError]=useState("");
-  const dialog=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{dialog.current?.showModal();dialog.current?.querySelector("input")?.focus();},[]);
-  const close=()=>browser.setPanel(null);
+  const [color,setColor]=useState(edit?.color??colors.find(c=>!groups.some(g=>g.color===c))??colors[0]);
+  const [draft,setDraft]=useState(edit?.name??"");
+  const suggested=availableGroupName(groups);
+  const count=edit?tabs.filter(t=>t.group===edit.id).length:ids.length;
   const submit=(action:Organization)=>browser.organize(action).catch(e=>setError(String(e)));
-  const items=groupMode?groups:spaces;
-  const title=edit ? groupMode?"Edit group":"Edit space" : groupMode?"Add tabs to group":"Move tabs to space";
-  return <dialog ref={dialog} aria-label={title} onCancel={close}
-    onClick={e=>{if(e.target===e.currentTarget)close();}}
-    className="m-auto max-h-[80vh] w-[min(400px,90vw)] rounded-2xl bg-white text-zinc-900 shadow-2xl backdrop:bg-black/30 dark:bg-zinc-800 dark:text-white">
-    <div className="p-5">
-      <header className="mb-3 flex items-center justify-between"><h2 className="font-semibold">{title}</h2>
-        <button className={button} aria-label="Close" onClick={close}>×</button></header>
-      {!edit && items.map(item=><div key={item.id} className="flex items-center gap-1">
-        <button disabled={kind==="move" && item.id===space?.id}
-          className={button+" flex min-w-0 flex-1 items-center gap-2 disabled:opacity-50"}
-          onClick={()=>submit(groupMode?{kind:"assign",ids,group:item.id}:kind==="move"?{kind:"move",ids,space:item.id}:{kind:"switch",id:item.id})}>
-          <span className="size-3 shrink-0 rounded" style={{backgroundColor:item.color}}/>
-          <span className="truncate">{item.name}</span>
-          {space?.id===item.id && <span className="ml-auto text-xs opacity-60">Current</span>}
-        </button>
+  const title=edit?"Edit group":"New group";
+  const anchor=edit?'[data-group-id="'+edit.id+'"]':'[data-tab-id="'+ids[0]+'"]';
 
-      </div>)}
-      {kind==="group" && tabs.some(t=>ids.includes(t.id)&&t.group!==null) &&
-        <button className={button} onClick={()=>submit({kind:"assign",ids,group:null})}>Remove from group</button>}
-      <form key={edit?.id??"new"} className="mt-3 border-t border-black/10 pt-4 dark:border-white/10" onSubmit={e=>{
-        e.preventDefault();
-        const data=new FormData(e.currentTarget);
-        const fields={name:String(data.get("name")),color:String(data.get("color"))};
-        if(edit) return void submit({kind:"rename",id:edit.id,...fields});
-        if(kind==="move")return void submit({kind:"moveNew",ids,...fields});
-        void submit(groupMode?{kind:"group",ids,...fields}:{kind:"space",...fields});
-      }}>
-        <input name="name" required pattern=".*\S.*" autoFocus maxLength={48} defaultValue={edit?.name}
-          placeholder={groupMode?"New group name":"New space name"} aria-label="Name"
-          className="w-full rounded-lg border border-zinc-400/50 bg-transparent p-2 text-sm"/>
-        <div className="my-4 flex gap-3">{colors.map(color=><input key={color} type="radio" name="color" value={color}
-          aria-label={color} defaultChecked={color===(edit?.color??colors[1])}
-          className="size-5 cursor-pointer appearance-none rounded-full checked:ring-2 checked:ring-zinc-400 checked:ring-offset-2"
-          style={{backgroundColor:color}}/>)}</div>
-        {edit&&!groupMode&&spaces.length>1&&<p className="mb-3 text-xs opacity-70">Removing this space moves its tabs to {edit.id===space?.id?spaces.find(s=>s.id!==edit.id)?.name:space?.name}.</p>}
-        {error&&<p role="alert">{error}</p>}
-        <div className="flex justify-between">
-          {edit&&(groupMode||spaces.length>1)&&<button className={button} type="button" onClick={()=>submit({kind:"remove",id:edit.id})}>{groupMode?"Ungroup":"Remove space"}</button>}
-          <button className="ml-auto rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">{edit?"Save":groupMode?"Create group":kind==="move"?"Create and move":"Create space"}</button>
-        </div>
-      </form>
+  if(edit && confirmClose)return <ChromePanel browser={browser} label="Close group" anchor={anchor}>
+    <div role="alertdialog" aria-label="Close group" className="collection-editor"
+      onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();setConfirmClose(false);}}}>
+      <h2 className="break-words font-semibold">Close “{edit.name}”?</h2>
+      <p>{count===1?"The tab will close.":`All ${count} tabs will close.`} To keep them open, choose Ungroup tabs.</p>
+      {error&&<p role="alert">{error}</p>}
+      <footer>
+        <button autoFocus onClick={()=>setConfirmClose(false)}>Cancel</button>
+        <button className="confirm" onClick={()=>submit({kind:"closeGroup",id:edit.id})}>Close group</button>
+      </footer>
     </div>
-  </dialog>;
+  </ChromePanel>;
+
+  return <ChromePanel browser={browser} label={title} anchor={anchor}>
+    <form className="collection-editor group-editor" onSubmit={event=>{
+      event.preventDefault();
+      const name=draft.trim()||suggested;
+      void submit(edit?{kind:"rename",id:edit.id,name,color}:{kind:"group",ids,name,color});
+    }}>
+      <label className="name">
+        <span className="size-2.5 shrink-0 rounded-full" style={{backgroundColor:color}}/>
+        <input name="name" autoFocus maxLength={48} value={draft} onChange={e=>setDraft(e.target.value)}
+          onFocus={e=>e.target.select()} placeholder={suggested} aria-label="Group name"/>
+        <span className="text-xs opacity-60">{count} {count===1?"tab":"tabs"}</span>
+      </label>
+      <ColorPicker value={color} onChange={setColor}/>
+      {edit&&<div className="border-y border-zinc-500/15 py-0.5">
+        <button type="button" className={row} onClick={()=>submit({kind:"newInGroup",id:edit.id})}>
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden stroke="currentColor" strokeWidth="1.5"><path d="M8 2v12M2 8h12"/></svg>
+          Add a tab
+        </button>
+        <button type="button" className={row} title="Keep tabs open without the group" onClick={()=>submit({kind:"remove",id:edit.id})}>
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden stroke="currentColor" fill="none" strokeWidth="1.4"><rect x="1" y="3" width="5" height="10" rx="1.5"/><rect x="10" y="3" width="5" height="10" rx="1.5"/></svg>
+          Ungroup tabs
+        </button>
+      </div>}
+      {error&&<p role="alert">{error}</p>}
+      <footer>
+        {edit?<button type="button" className="danger" onClick={()=>setConfirmClose(true)}>Close group…</button>
+          :<button type="button" onClick={()=>browser.setPanel(null)}>Cancel</button>}
+        <button className="primary">{edit?"Done":"Create"}</button>
+      </footer>
+    </form>
+    {!edit&&groups.length>0&&<div className="border-t border-zinc-500/15 pt-2">
+      <h3 className="px-2 pb-1 text-xs opacity-65">Add to existing group</h3>
+      {groups.map(group=><button key={group.id} className={row} onClick={()=>submit({kind:"assign",ids,group:group.id})}>
+        <span className="size-2.5 shrink-0 rounded-full" style={{backgroundColor:group.color}}/>
+        <span className="truncate">{group.name}</span>
+      </button>)}
+      {tabs.some(t=>ids.includes(t.id)&&t.group!==null)&&
+        <button className={row} onClick={()=>submit({kind:"assign",ids,group:null})}>Remove from group</button>}
+    </div>}
+  </ChromePanel>;
 }

@@ -1,15 +1,14 @@
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  blockerSettings,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  blockedCount,setPageZoom,blockerSettings,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,
   getBrowserState,
   navigate as navigateEngine,
   openUrl,
   reloadPage,
-  reorderTab,
-  showSplitMenu,
+  showSplitMenu,showBookmarkMenu,
   setWebviewBackground,
   setInsets,
   setSearchOpen,
@@ -18,7 +17,7 @@ import {
   findInPage,
 } from "../browser/api";
 import { listenBrowserEvents } from "../browser/events";
-import { actionNames, chord, type Action } from "../browser/shortcuts";
+import { stepZoom, actionNames, chord, type Action } from "../browser/shortcuts";
 import { ENGINE } from "../browser/types";
 import { resolveInput } from "../browser/url";
 import type { BrowserSettings, BrowserState, Tab } from "../browser/types";
@@ -73,9 +72,8 @@ export function useBrowser() {
   const autoHide = vertical && (narrow || settings.tabLayout === "compact");
   const sidebar = useEdgeReveal();
   const caption = useEdgeReveal();
-  const [panel,setPanel] = useState<{kind:"bookmarks"|"spaces"|"move"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
-  const inlinePanel=panel?.kind==="site" || panel?.kind==="spaces" || panel?.kind==="bookmarks";
-  const sidebarHidden = autoHide && !sidebar.shown && !inlinePanel;
+  const [panel,setPanel] = useState<{kind:"bookmarks"|"spaces"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
+  const sidebarHidden = autoHide && !sidebar.shown && !panel;
   const cardRef = useRef<HTMLDivElement>(null);
   const nativeOverlay = navigator.userAgent.includes("Windows");
   const sidebarWidth = !vertical ? 0 : autoHide && (nativeOverlay || sidebarHidden) ? 6 : settings.sidebarWidth + 6;
@@ -91,6 +89,7 @@ export function useBrowser() {
   );
 
   const space = browserState.spaces.find(s=>s.id===browserState.tabs.find(t=>t.id===browserState.activeId)?.space);
+  const appearance = space?.theme ?? settings.theme;
   const tabs = browserState.tabs.filter(t=>t.space===(space?.id ?? 0));
   const groups = browserState.groups.filter(g=>tabs.some(t=>t.group===g.id));
   const activeId = browserState.activeId;
@@ -102,6 +101,15 @@ export function useBrowser() {
   const hasPage = split
     ? tabs.some(tab => tab.url && (tab.id === split.firstId || tab.id === split.secondId))
     : Boolean(active.url);
+  const [blocked,setBlocked]=useState(0);
+  const newTabVisible=!active.url || !!split && tabs.some(t=>!t.url&&(t.id===split.firstId||t.id===split.secondId));
+  useEffect(()=>{
+    if(!newTabVisible)return;
+    const refresh=()=>blockedCount().then(n=>setBlocked(old=>Math.max(old,n))).catch(console.error);
+    void refresh();
+    window.addEventListener("focus",refresh);
+    return ()=>window.removeEventListener("focus",refresh);
+  },[newTabVisible,activeId,loadingTabs]);
   const headerRef=useRef<HTMLElement>(null);
   const slidePage = vertical && !settingsOpen && !findOpen && hasPage;
   const headerHeight = !vertical ? (settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 6;
@@ -134,13 +142,13 @@ export function useBrowser() {
   }, [sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
 
   useLayoutEffect(() => {
-    if (!searchOpen && (!panel || inlinePanel)) return;
+    if (!searchOpen) return;
     let cancelled = false;
     setSearchOpen(true).then(() => {
       if (!cancelled && !panel) addressRef.current?.focus();
     }).catch(console.error);
     return () => { cancelled = true; setSearchOpen(false).catch(console.error); };
-  }, [searchOpen,panel,inlinePanel]);
+  }, [searchOpen,panel]);
 
   const dark = resolvedTheme === "dark";
   const openLinksInNewTab = settings.openLinksInNewTab;
@@ -186,21 +194,21 @@ export function useBrowser() {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
       const resolved =
-        settings.theme === "system"
+        appearance === "system"
           ? media.matches
             ? "dark"
             : "light"
-          : settings.theme;
+          : appearance;
       setResolvedTheme(resolved);
       document.documentElement.classList.toggle("dark", resolved === "dark");
       document.documentElement.style.colorScheme = resolved;
     };
     apply();
-    if (settings.theme === "system") {
+    if (appearance === "system") {
       media.addEventListener("change", apply);
       return () => media.removeEventListener("change", apply);
     }
-  }, [settings.theme]);
+  }, [appearance]);
 
   useEffect(() => {
     setWebviewBackground(dark).catch(console.error);
@@ -233,13 +241,6 @@ export function useBrowser() {
         setBrowserState(state);
         setAddress(state.tabs.find((tab) => tab.id === state.activeId)?.url ?? "");
       }).catch(console.error);
-    },
-    [applyState],
-  );
-
-  const reorderTabs = useCallback(
-    (sourceId: number, targetId: number) => {
-      reorderTab(sourceId, targetId).then(applyState).catch(console.error);
     },
     [applyState],
   );
@@ -277,10 +278,10 @@ export function useBrowser() {
       const input = raw.trim();
       if (!input) return;
       setEditing(false);
-      const url = resolveInput(input, settings.searchEngine, settings.searchAliases);
+      const url = resolveInput(input, settings.searchEngine, settings.searchAliases, settings.searchSites);
       navigateEngine(targetId, url, dark).then(applyState).catch(console.error);
     },
-    [activeId, applyState, dark, settings.searchEngine, settings.searchAliases],
+    [activeId, applyState, dark, settings.searchEngine, settings.searchAliases, settings.searchSites],
   );
 
   const goHistory = useCallback(
@@ -325,7 +326,20 @@ export function useBrowser() {
         : [...current.bookmarks, { url, title: title || new URL(url).hostname }],
     }));
   }, []);
-  const toggleBookmark = () => bookmarkTab(active);
+  const toggleBookmark = () => {
+    setPanel(null);
+    bookmarkTab(active);
+  };
+  const bookmarkMenu=(event:React.MouseEvent,url:string)=>{
+    event.stopPropagation();
+    event.preventDefault();
+    const rect=event.currentTarget.getBoundingClientRect();
+    const x=event.clientX||rect.left;
+    const y=event.clientY||rect.bottom;
+    showBookmarkMenu(x,y,()=>setSettings(current=>({
+      ...current,bookmarks:current.bookmarks.filter(b=>b.url!==url),
+    }))).catch(console.error);
+  };
   const openBookmark = useCallback((url: string) => {
     setPanel(null);
     const target=bookmarkTarget(latest.current,url);
@@ -347,12 +361,25 @@ export function useBrowser() {
     return () => cancelAnimationFrame(frame);
   }, [activeId, active.url, focusSearch, focusOnNewTab, settingsOpen]);
 
+  const zooms=useRef(new Map<number,number>());
+  useEffect(()=>{zooms.current.clear();},[settings.zoom]);
+  useEffect(()=>{
+    for(const id of zooms.current.keys())if(!browserState.tabs.some(tab=>tab.id===id))zooms.current.delete(id);
+  },[browserState.tabs]);
   const run = useRef<(action: Action) => void>(() => {});
   useLayoutEffect(() => {
     run.current = (action) => {
       if (searchOpen && action !== "address") dismissSearch();
       const index = tabs.findIndex(tab => tab.id === activeId);
       switch (action) {
+        case "zoomIn": case "zoomOut": case "zoomReset": {
+          if(settingsOpen||!active.url)return;
+          const before=zooms.current.get(activeId)??settings.zoom;
+          const next=action==="zoomReset"?settings.zoom:stepZoom(before,action==="zoomIn"?1:-1);
+          zooms.current.set(activeId,next);
+          setPageZoom(activeId,next).catch(console.error);
+          return;
+        }
         case "newTab": return addTab();
         case "close": return closeTabAt(activeId);
         case "address": return focusSearch();
@@ -433,13 +460,13 @@ export function useBrowser() {
   }, [openBookmark,bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
 
   return {
-    manageDownloads, downloadList, openDownloads, settingsRequest,
+    blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
     suggestions: { recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
     autoHide,
-    allTabs:browserState.tabs,inlinePanel,panel,setPanel,space,spaces:browserState.spaces,groups,
+    allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
     organize: async (action:import("../browser/types").Organization) => {
       applyState(await organizeTabs(action));
       if(action.kind!=="order") setPanel(null);
@@ -471,7 +498,6 @@ export function useBrowser() {
     addTab,
     selectTab,
     closeTab: closeTabAt,
-    reorderTabs,
     sleeping: browserState.sleeping,
     split: browserState.split,
     openSplitMenu,
@@ -488,7 +514,7 @@ export function useBrowser() {
     searchPage,
     bookmarks: settings.bookmarks,
     isBookmarked: settings.bookmarks.some((bookmark) => bookmark.url === active.url),
-    toggleBookmark,
+    toggleBookmark,bookmarkMenu,
     openBookmark,
   };
 }

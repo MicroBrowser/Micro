@@ -26,10 +26,6 @@ export async function activateTab(id: number): Promise<BrowserState> {
   return invoke("activate_tab", { id });
 }
 
-export async function reorderTab(sourceId: number, targetId: number): Promise<BrowserState> {
-  return invoke("reorder_tab", { sourceId, targetId });
-}
-
 export async function splitTabs(firstId: number, secondId: number): Promise<BrowserState> {
   return invoke("split_tabs", { firstId, secondId });
 }
@@ -88,12 +84,20 @@ export async function webviewHistory(id: number, delta: -1 | 1): Promise<void> {
   await invoke("webview_history", { id, delta });
 }
 
+export const setPageZoom=(id:number,zoom:number)=>invoke("set_page_zoom",{id,zoom});
+
 export function configurePages(shortcuts: Shortcuts, zoom: number) {
   const bindings = Object.fromEntries(Object.entries(shortcuts).map(([id, key]) => [key, id]));
   return invoke("configure_pages", { bindings, zoom });
 }
 
 // Native menus stay above child webviews even when both split panes are visible.
+export async function showBookmarkMenu(x:number,y:number,remove:()=>void) {
+  const menu=await Menu.new({items:[{text:"Remove bookmark",action:remove}]});
+  try { await menu.popup(new LogicalPosition(x,y)); }
+  finally { await menu.close(); }
+}
+
 export async function chooseEngine(x: number, y: number, select: (engine: SearchEngine) => void) {
   const items = await Promise.all((Object.keys(SEARCH_LABELS) as SearchEngine[]).map(async id => {
     const image = new Image();
@@ -137,5 +141,6 @@ export const recentVisits = () => invoke<import("./suggestions").Visit[]>("recen
 export const suggestionBounds = (rect:number[]|null) => invoke<void>("suggestion_bounds",{rect});
 
 export type BlockingPolicy = {ads:boolean; trackers:boolean; exceptions:string[]};
+export const blockedCount=()=>invoke<number>("blocked_count");
 export const blockerSettings = (update:BlockingPolicy|null=null) =>
   invoke<BlockingPolicy>("blocker_settings",{update});

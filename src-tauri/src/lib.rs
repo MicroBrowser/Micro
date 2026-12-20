@@ -9,6 +9,11 @@ use tauri::{
 use engine::BrowserState;
 
 #[tauri::command]
+fn blocked_count(blocker: tauri::State<'_, engine::blocker::Blocker>) -> u64 {
+    blocker.count()
+}
+
+#[tauri::command]
 fn blocker_settings(
     blocker: tauri::State<'_, engine::blocker::Blocker>,
     update: Option<engine::blocker::Policy>,
@@ -60,6 +65,11 @@ async fn clear_profile(app: AppHandle, options: engine::profile::Clear) -> Resul
 #[tauri::command]
 fn set_startup(store: tauri::State<'_, engine::BrowserStore>, fresh: bool) -> Result<(), String> {
     store.set_startup(fresh)
+}
+
+#[tauri::command]
+fn set_page_zoom(app: AppHandle, id: u32, zoom: u32) -> Result<(), String> {
+    engine::set_page_zoom(&app, id, zoom)
 }
 
 #[tauri::command]
@@ -117,11 +127,6 @@ fn close_tab(app: AppHandle, id: u32) -> Result<BrowserState, String> {
 #[tauri::command]
 fn activate_tab(app: AppHandle, id: u32) -> Result<BrowserState, String> {
     engine::activate(&app, id)
-}
-
-#[tauri::command]
-fn reorder_tab(app: AppHandle, source_id: u32, target_id: u32) -> Result<BrowserState, String> {
-    engine::reorder(&app, source_id, target_id)
 }
 
 #[tauri::command]
@@ -253,7 +258,10 @@ pub fn run() {
         .manage(engine::layout::Insets::default())
         .plugin(tauri_plugin_opener::init())
         .setup(move |app| {
-            let app_data_dir = app.path().app_data_dir().map_err(io_error)?;
+            let app_data_dir = match (&benchmark_url, std::env::var_os("MICRO_BENCHMARK_PROFILE")) {
+                (Some(_), Some(profile)) => std::path::PathBuf::from(profile),
+                _ => app.path().app_data_dir().map_err(io_error)?,
+            };
             fs::create_dir_all(&app_data_dir).map_err(io_error)?;
             app.manage(engine::blocker::Blocker::open(
                 app_data_dir.join("blocker.json"),
@@ -261,7 +269,7 @@ pub fn run() {
             app.manage(engine::recent::Recent::open(
                 app_data_dir.join("recent.json"),
             ));
-            app.manage(engine::downloads::init(app.handle()).map_err(io_error)?);
+            app.manage(engine::downloads::init(&app_data_dir).map_err(io_error)?);
             let browser_store =
                 engine::BrowserStore::open(app_data_dir.join("browser-session.json"))
                     .map_err(io_error)?;
@@ -309,8 +317,10 @@ pub fn run() {
             recent_visits,
             suggestion_bounds,
             set_insets,
+            set_page_zoom,
             configure_pages,
             set_startup,
+            blocked_count,
             blocker_settings,
             check_inactive_tabs,
             downloads,
@@ -320,7 +330,6 @@ pub fn run() {
             create_tab,
             close_tab,
             activate_tab,
-            reorder_tab,
             split_tabs,
             unsplit_tabs,
             reverse_split,

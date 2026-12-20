@@ -1,4 +1,5 @@
-import { loadShortcuts } from "../browser/shortcuts";
+import { readSites } from "../browser/search";
+import { loadShortcuts, zoomLevels } from "../browser/shortcuts";
 import type { BrowserSettings, SearchEngine, Theme } from "../browser/types";
 import { DEFAULT_SETTINGS, SEARCH_URLS } from "../browser/types";
 
@@ -13,6 +14,9 @@ export function loadSettings(): BrowserSettings {
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return DEFAULT_SETTINGS;
+    // Earlier versions persisted both defaults automatically on every launch.
+    const oldBranding = parsed.edgeTexture === undefined && parsed.wordmark === true && parsed.greeting === true;
+    const oldTexture = !parsed.textureVersion && parsed.edgeTexture==="bold" && parsed.edgeStrength===65;
     const themes: Theme[] = ["light", "dark", "system"];
     return {
       tabLayout: parsed.tabLayout === "horizontal" || parsed.tabLayout === "compact"
@@ -25,15 +29,18 @@ export function loadSettings(): BrowserSettings {
       },
       startup: parsed.startup === "new" ? "new" : "restore",
       font: ["Georgia","Verdana","Consolas"].includes(parsed.font) ? parsed.font : "system-ui",
-      wordmark: parsed.wordmark!==false,
-      greeting: parsed.greeting!==false,
+      edgeTexture: !oldTexture && (parsed.edgeTexture==="off"||parsed.edgeTexture==="bold")?parsed.edgeTexture:DEFAULT_SETTINGS.edgeTexture,
+      edgeStrength: !oldTexture && Number.isInteger(parsed.edgeStrength)?Math.max(10,Math.min(100,parsed.edgeStrength)):DEFAULT_SETTINGS.edgeStrength,
+      wordmark: !oldBranding && parsed.wordmark===true,
+      greeting: typeof parsed.greeting==="boolean" ? parsed.greeting : DEFAULT_SETTINGS.greeting,
       showTime: parsed.showTime!==false && parsed.clock!=="off",
       clock: ["12","24"].includes(parsed.clock) ? parsed.clock : "system",
       clockStyle: parsed.clockStyle === "classic" ? "classic" : "modern",
       showDate: parsed.showDate !== false,
+      searchSites: readSites(parsed.searchSites),
       searchAliases: { ...DEFAULT_SETTINGS.searchAliases, ...parsed.searchAliases },
       shortcuts: loadShortcuts(parsed.shortcuts),
-      zoom: [75, 90, 100, 110, 125, 150, 175, 200].includes(parsed.zoom) ? parsed.zoom : 100,
+      zoom: zoomLevels.includes(parsed.zoom) ? parsed.zoom : 100,
       bookmarkBar: parsed.bookmarkBar === true,
       siteIcons: parsed.siteIcons !== false,
       showFavorites: parsed.showFavorites !== false,
@@ -75,5 +82,5 @@ export function loadSettings(): BrowserSettings {
 }
 
 export function saveSettings(settings: BrowserSettings): void {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify({...settings,textureVersion:2}));
 }

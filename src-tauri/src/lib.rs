@@ -84,6 +84,17 @@ fn set_page_zoom(app: AppHandle, id: u32, zoom: u32) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn video(webview: tauri::Webview, id: u32, action: String) -> Result<(), String> {
+    if !matches!(webview.label(), "main" | "player") {
+        return Err("Use the browser controls".into());
+    }
+    let app = webview.app_handle().clone();
+    tauri::async_runtime::spawn_blocking(move || engine::video::control(&app, id, &action))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn page_tool(webview: tauri::Webview, id: u32, action: String) -> Result<String, String> {
     engine::tools::run(webview, id, action).await
 }
@@ -297,6 +308,7 @@ pub fn run() {
     };
     let benchmark_url = benchmark_url_from_args();
     tauri::Builder::default()
+        .manage(engine::video::Player::default())
         .manage(engine::sleep::Activity::default())
         .manage(engine::profile::Sites::default())
         .manage(engine::search::Search::default())
@@ -353,6 +365,28 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() == "player" {
+                match event {
+                    WindowEvent::Resized(_) => engine::video::resize(window),
+                    WindowEvent::CloseRequested { api, .. } => {
+                        api.prevent_close();
+                        let app = window.app_handle().clone();
+                        tauri::async_runtime::spawn_blocking(move || {
+                            let _ = engine::video::control(&app, 0, "close");
+                        });
+                    }
+                    _ => {}
+                }
+                return;
+            }
+            if window.label() != "main" {
+                return;
+            }
+            if matches!(event, WindowEvent::Destroyed) {
+                if let Some(player) = window.get_window("player") {
+                    let _ = player.destroy();
+                }
+            }
             if matches!(
                 event,
                 WindowEvent::Destroyed | WindowEvent::CloseRequested { .. }
@@ -377,6 +411,7 @@ pub fn run() {
             set_insets,
             set_page_zoom,
             page_tool,
+            video,
             configure_pages,
             set_startup,
             blocked_count,

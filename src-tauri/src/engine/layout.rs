@@ -67,6 +67,9 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
 }
 
 pub fn apply_bounds(window: &Window, id: u32) -> Result<(), String> {
+    if super::video::current(window.app_handle()) == Some(id) {
+        return Ok(());
+    }
     let Some(webview) = window.app_handle().get_webview(&tab_label(id)) else {
         return Ok(());
     };
@@ -125,6 +128,9 @@ fn position_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
         }
     };
     for (id, pane_x, pane_y, pane_width, pane_height) in panes {
+        if super::video::current(window.app_handle()) == Some(id) {
+            continue;
+        }
         if let Some(webview) = window.app_handle().get_webview(&tab_label(id)) {
             webview
                 .set_position(LogicalPosition::new(pane_x, pane_y))
@@ -168,6 +174,9 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
         None => [Some(state.active_id), None],
     };
     for id in ids.into_iter().flatten() {
+        if super::video::current(window.app_handle()) == Some(id) {
+            continue;
+        }
         if let Some(page) = window.get_webview(&tab_label(id)) {
             page.with_webview(move |view| {
                 use windows::Win32::{

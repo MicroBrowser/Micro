@@ -42,6 +42,7 @@ export function loadSettings(): BrowserSettings {
       shortcuts: loadShortcuts(parsed.shortcuts),
       zoom: zoomLevels.includes(parsed.zoom) ? parsed.zoom : 100,
       strictTracking:parsed.strictTracking===true,
+      autoFloat:parsed.autoFloat!==false,
       darkenPages:parsed.darkenPages===true,
       sidebarBookmarks:parsed.sidebarBookmarks===true,
       bookmarkBar: parsed.bookmarkBar === true,

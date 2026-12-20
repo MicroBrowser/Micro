@@ -2,7 +2,7 @@ import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,privateTab,
   getBrowserState,
@@ -99,6 +99,16 @@ export function useBrowser() {
   const tabs = browserState.tabs.filter(t=>t.space===(space?.id ?? 0));
   const groups = browserState.groups.filter(g=>tabs.some(t=>t.group===g.id));
   const activeId = browserState.activeId;
+  const [floating,setFloating]=useState(0);
+  const previous=useRef(activeId);
+  useEffect(()=>{
+    const id=previous.current;
+    previous.current=activeId;
+    if(id===activeId||floating||!settings.autoFloat||browserState.split?.firstId===id||browserState.split?.secondId===id)return;
+    if(browserState.tabs.some(t=>t.id===id&&/^https?:/.test(t.url))){
+      void video("auto",id).catch(()=>{});
+    }
+  },[activeId,floating,settings.autoFloat,browserState.split,browserState.tabs]);
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
   const settingsOpen = active.url === "micro://settings";
   const [dropEdge,setDropEdge]=useState<import("./components/useTabDrag").Edge>(null);
@@ -489,6 +499,7 @@ export function useBrowser() {
           setPageZoom(activeId,next).catch(console.error);
           return;
         }
+        case "floatVideo":return void video("toggle",activeId).catch(e=>notify(String(e)));
         case "capture":case "inspect":
           void pageTool(activeId,action).then(message=>{if(message)notify(message)}).catch(e=>notify(String(e)));
           return;
@@ -567,6 +578,7 @@ export function useBrowser() {
         if(!url)void peek("close").catch(console.error);
       },
       onLocation:url=>{if(/^https?:/.test(url))setPreviewLocation(url)},
+      onFloating:setFloating,
       onPrivateLink:url=>{privateTab(dark,url).then(applyState).catch(console.error)},
       onLink:url=>{openUrl(url,dark,true).then(applyState).catch(console.error)},
 
@@ -599,7 +611,7 @@ export function useBrowser() {
   }, [openBookmark,bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
 
   return {
-    failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
+    floating,returnVideo:()=>video('return'),failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       preview:setDropEdge,
       eligible:(id:number)=>!split && id!==activeId && !active.url.startsWith("micro://") &&

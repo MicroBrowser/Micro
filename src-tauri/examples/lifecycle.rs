@@ -201,6 +201,33 @@ mod suite {
                 return Err("Normal profile contaminated".into());
             }
             sample(app, "privateIsolation", start);
+            let before = probe(app, 1).ok_or("Missing source")?;
+            page(app, 1)?
+                .eval(
+                    r#"const v=document.createElement('video'),c=document.createElement('canvas');
+                document.body.append(v);v.controls=v.muted=true;v.srcObject=c.captureStream();
+                setInterval(()=>c.getContext('2d').fillRect(0,0,20,20),80);v.play();"#,
+                )
+                .map_err(|e| e.to_string())?;
+            wait("video playing", || {
+                page(app,1).unwrap().eval("if(document.querySelector('video')?.readyState>=2)document.cookie='ready=1;path=/'").ok();
+                probe(app, 1).is_some_and(|v| v[4].as_str().unwrap_or_default().contains("ready=1"))
+            })?;
+            let next = engine::create(app)?.active_id;
+            engine::video::control(app, 1, "auto")?;
+            if !visible(app, 1)? || engine::video::current(app) != Some(1) {
+                return Err("Player hidden".into());
+            }
+            engine::video::control(app, 1, "pause")?;
+            engine::video::control(app, 1, "return")?;
+            if !visible(app, 1)?
+                || probe(app, 1).is_none_or(|v| v[1] != before[1])
+                || engine::snapshot(app)?.active_id != 1
+            {
+                return Err("Player lost its document".into());
+            }
+            engine::close(app, next)?;
+            sample(app, "floatingVideo", start);
             return Ok(());
         }
         loaded(app, 1, "/1")?;
@@ -347,6 +374,7 @@ mod suite {
         window.additional_browser_args = Some(engine::WEBVIEW_ARGS.into());
         window.visible = false;
         tauri::Builder::default()
+            .manage(engine::video::Player::default())
             .manage(engine::sleep::Activity::default())
             .manage(engine::profile::Sites::default())
             .manage(engine::search::Search::default())

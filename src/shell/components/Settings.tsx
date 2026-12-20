@@ -143,6 +143,9 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                     <option value="new">Open a new tab</option><option value="restore">Continue where you left off</option>
                   </select>
                 </label>
+                <label className={row}>Float playing videos when switching tabs
+                  <Toggle checked={settings.autoFloat} onChange={e=>update({autoFloat:e.target.checked})}/>
+                </label>
                 <label className={row}>Focus the address bar on new tabs
                   <Toggle checked={settings.focusAddressOnNewTab} onChange={(e) => update({focusAddressOnNewTab: e.target.checked})} />
                 </label>

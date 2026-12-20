@@ -166,3 +166,5 @@ export function peek(action:"open"|"resize"|"close",url?:string,bounds?:number[]
 export function splitGuide(id:number,edge:string|null){
   return invoke<void>("split_guide",{id,edge});
 }
+
+export const video=(action:"auto"|"toggle"|"return"|"back"|"pause"|"skip",id=0)=>invoke<void>("video",{action,id});

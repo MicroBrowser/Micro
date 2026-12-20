@@ -4,11 +4,10 @@ export type Collection = {id:number;theme?:Theme|null;icon?:string|null;name:str
 export type Organization =
   | {kind:"order";id:number;index:number}
   | {kind:"space";theme?:Theme|null;icon?:string;name:string;color:string}
-  | {kind:"group"|"moveNew";ids:number[];name:string;color:string}
+  | {kind:"group";ids:number[];name:string;color:string}
   | {kind:"rename";theme?:Theme|null;icon?:string;id:number;name:string;color:string}
   | {kind:"toggle"|"remove"|"switch";id:number}
-  | {kind:"assign";ids:number[];group:number|null}
-  | {kind:"move";ids:number[];space:number};
+  | {kind:"assign";ids:number[];group:number|null};
 export type Tab = {
   space:number;
   group:number|null;

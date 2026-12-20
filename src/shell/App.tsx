@@ -28,7 +28,7 @@ export default function App() {
   const { active, settings } = browser;
 
   const tabList = (
-    <Tabs groups={browser.groups} onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
+    <><Tabs groups={browser.groups} onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
           tabs={browser.tabs}
           activeId={browser.activeId}
           onSelect={browser.selectTab}
@@ -38,6 +38,8 @@ export default function App() {
           split={browser.split}
           onOpenSplitMenu={browser.openSplitMenu}
     />
+    {(browser.panel?.kind==="group"||browser.panel?.kind==="edit") &&
+      <Organizer browser={browser} panel={browser.panel}/>}</>
   );
   const changeLayout = (tabLayout: typeof settings.tabLayout) =>
     browser.setSettings({ ...settings, tabLayout });
@@ -170,7 +172,7 @@ export default function App() {
           onPointerDown={caption.onPointerDown} onFocus={caption.onPointerEnter}
           onBlur={(event) => { if (!event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
           style={{ height: vertical && !settingsOpen ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen ? -6 : 0, transition: browser.slidePage ? "height 180ms ease-out" : undefined }}
-          className={"group relative flex shrink-0 items-center bg-transparent pl-2 "+(browser.panel?.kind==="spaces"&&!vertical?"z-50":"z-20")}>
+          className={"group relative flex shrink-0 items-center bg-transparent pl-2 "+(browser.panel&&!vertical?"z-50":"z-20")}>
           {settingsOpen ? null : !vertical ? <>{spaces}{tabList}</> : browser.findOpen ? findBar : null}
           <div className="h-full min-w-8 flex-1" data-tauri-drag-region />
         <div inert={vertical && !settingsOpen && !caption.shown}
@@ -226,7 +228,6 @@ export default function App() {
             </div>;
           })}
         </main>
-        {browser.panel && !browser.inlinePanel && <Organizer browser={browser} panel={browser.panel} />}
         {browser.searchOpen && (
           <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-5 backdrop-blur-sm"
             onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}

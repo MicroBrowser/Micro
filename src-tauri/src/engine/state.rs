@@ -65,6 +65,8 @@ pub enum SplitOrientation {
 
 #[derive(Clone, Serialize, Deserialize)]
 struct BrowserInner {
+    #[serde(skip)]
+    private_window: bool,
     // A chain of foreground opens, not a global most-recently-used list.
     #[serde(skip)]
     openers: Vec<u32>,
@@ -99,6 +101,7 @@ impl BrowserInner {
         self.next_id += 1;
         self.tabs.push(TabState {
             space,
+            private: self.private_window,
             ..TabState::new(id)
         });
         self.active_id = id;
@@ -107,6 +110,7 @@ impl BrowserInner {
 
     fn initial() -> Self {
         Self {
+            private_window: false,
             spaces: default_spaces(),
             groups: vec![],
             openers: Vec::new(),
@@ -156,7 +160,7 @@ impl BrowserInner {
             title,
             url,
             space: self.space(),
-            private: false,
+            private: self.private_window,
             pinned: false,
             group: None,
         });
@@ -340,6 +344,15 @@ impl BrowserStore {
         })
     }
 
+    pub fn make_private(&self) -> Result<(), String> {
+        let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
+        inner.private_window = true;
+        for tab in &mut inner.tabs {
+            tab.private = true;
+        }
+        Ok(())
+    }
+
     pub fn set_startup(&self, fresh: bool) -> Result<(), String> {
         fs::write(
             self.session_path.with_file_name("startup"),
@@ -349,6 +362,9 @@ impl BrowserStore {
     }
 
     fn persist(&self, inner: &BrowserInner) -> Result<(), String> {
+        if inner.private_window {
+            return Ok(());
+        }
         let mut safe;
         let inner = if inner.tabs.iter().any(|t| t.private) {
             safe = inner.clone();
@@ -488,6 +504,22 @@ pub fn tabs(app: &AppHandle) -> Result<Vec<TabState>, String> {
 
 #[cfg(test)]
 mod session_tests {
+    #[test]
+    fn private_windows_never_restore_or_write_tabs() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("session.json");
+        let store = BrowserStore::open(path.clone()).unwrap();
+        store.make_private().unwrap();
+        let mut state = store.inner.lock().unwrap();
+        let id = state.add_tab("Secret".into(), "https://example.org/secret".into());
+        assert!(state.tabs.iter().all(|t| t.private));
+        store.persist(&state).unwrap();
+        assert!(!path.exists());
+        state.close_tab(id);
+        state.close_tab(1);
+        assert!(state.tabs.iter().all(|t| t.private));
+    }
+
     #[test]
     fn quick_lookups_return_to_their_openers_even_after_navigation() {
         let mut b = BrowserInner::initial();

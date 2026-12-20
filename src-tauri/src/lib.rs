@@ -174,6 +174,14 @@ fn get_browser_state(app: AppHandle) -> Result<BrowserState, String> {
 }
 
 #[tauri::command]
+fn private_window(webview: tauri::Webview) -> Result<(), String> {
+    if webview.label() != "main" {
+        return Err("Use Micro's tab menu".into());
+    }
+    engine::launch::private_window()
+}
+
+#[tauri::command]
 fn private_tab(app: AppHandle, url: Option<String>, dark: bool) -> Result<BrowserState, String> {
     engine::private_tab(&app, url, dark)
 }
@@ -309,10 +317,16 @@ fn io_error(error: impl std::fmt::Display) -> io::Error {
 pub fn run() {
     use engine::launch::Launch;
     let launch = engine::launch::read();
+    let private = matches!(launch, Launch::Private);
     let context = tauri::generate_context!();
     #[cfg(windows)]
     let context = {
         let mut context = context;
+        if private {
+            let window = &mut context.config_mut().app.windows[0];
+            window.title = "Micro · Private window".into();
+            window.incognito = true;
+        }
         context.config_mut().app.windows[0].additional_browser_args =
             Some(engine::WEBVIEW_ARGS.into());
         context
@@ -328,6 +342,15 @@ pub fn run() {
         Launch::Benchmark(url) => Some(url),
         _ => None,
     };
+    let mut root = private.then(|| {
+        tempfile::Builder::new()
+            .prefix("micro-private-")
+            .tempdir()
+            .expect("Create private session")
+    });
+    let private_dir = root
+        .as_ref()
+        .map(|dir| engine::launch::PrivateDirectory(dir.path().to_path_buf()));
     tauri::Builder::default()
         .manage(engine::video::Player::default())
         .manage(engine::sleep::Activity::default())
@@ -340,9 +363,12 @@ pub fn run() {
         .manage(engine::layout::Insets::default())
         .plugin(tauri_plugin_opener::init())
         .setup(move |app| {
+            if let Some(dir) = private_dir {
+                app.manage(dir);
+            }
             let app_data_dir = match (&benchmark_url, std::env::var_os("MICRO_BENCHMARK_PROFILE")) {
                 (Some(_), Some(profile)) => std::path::PathBuf::from(profile),
-                _ => app.path().app_data_dir().map_err(io_error)?,
+                _ => engine::launch::directory(app.handle()).map_err(io_error)?,
             };
             fs::create_dir_all(&app_data_dir).map_err(io_error)?;
             app.manage(engine::blocker::Blocker::open(
@@ -355,6 +381,9 @@ pub fn run() {
             let browser_store =
                 engine::BrowserStore::open(app_data_dir.join("browser-session.json"))
                     .map_err(io_error)?;
+            if private {
+                browser_store.make_private().map_err(io_error)?;
+            }
             if !app.manage(browser_store) {
                 return Err(io::Error::other("browser store already initialized").into());
             }
@@ -449,6 +478,7 @@ pub fn run() {
             site_permissions,
             clear_profile,
             create_tab,
+            private_window,
             private_tab,
             close_tab,
             activate_tab,
@@ -468,6 +498,11 @@ pub fn run() {
             find_in_page,
             webview_history
         ])
-        .run(context)
-        .expect("error while running tauri application");
+        .build(context)
+        .expect("error while building Micro")
+        .run(move |_app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                drop(root.take());
+            }
+        });
 }

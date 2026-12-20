@@ -70,9 +70,9 @@ micro.exe "https://example.org/"
 micro.exe --external "https://example.org/"
 ```
 
-### Private tabs
+### Private windows
 
-Private tabs share a WebView2 InPrivate session until the last private tab closes. Micro leaves their pages out of saved sessions and history. Bookmarks and files you save explicitly remain. Private mode does not hide your activity from websites or your network.
+Use `Ctrl+Shift+N` or `micro.exe --private-window`. Every tab opened in that window uses WebView2 InPrivate. Close all private windows to end the session. Micro leaves these pages out of saved sessions and history. Downloaded files remain. Private mode does not hide your activity from websites or your network.
 
 ### Keyboard shortcuts
 
@@ -85,7 +85,7 @@ Private tabs share a WebView2 InPrivate session until the last private tab close
 | Toggle a bookmark | `Ctrl+D` |
 | Open downloads | `Ctrl+J` |
 | Toggle recent downloads | `Ctrl+Shift+J` |
-| Open a private tab | `Ctrl+Shift+N` |
+| Open a private window | `Ctrl+Shift+N` |
 | Capture the visible page | `Ctrl+Shift+E` |
 | Float or return a video | `Ctrl+Shift+P` |
 | Toggle a sleep exception for the current site | `Ctrl+Alt+K` |

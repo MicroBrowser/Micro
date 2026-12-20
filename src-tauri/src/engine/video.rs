@@ -132,6 +132,7 @@ pub fn control(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
             "player",
             tauri::WebviewUrl::App("index.html#player".into()),
         )
+        .incognito(super::state::private(app, id))
         .additional_browser_args(super::WEBVIEW_ARGS)
         .title("Micro · Floating video")
         .always_on_top(true)

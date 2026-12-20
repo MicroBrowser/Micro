@@ -346,9 +346,9 @@ pub fn show_split_menu(
         .build(app)
         .map_err(|e| e.to_string())?;
     let owner = app.clone();
-    let private = MenuItemBuilder::new("New private tab")
+    let private = MenuItemBuilder::new("New private window")
         .handler(move |_, _| {
-            let _ = owner.emit("browser-shortcut", "privateTab");
+            let _ = owner.emit("browser-shortcut", "privateWindow");
         })
         .build(app)
         .map_err(|e| e.to_string())?;

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import {
   linkHandler,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
-  createTab,privateTab,
+  createTab,privateTab,privateWindow,
   getBrowserState,
   navigate as navigateEngine,
   openUrl,
@@ -524,7 +524,7 @@ export function useBrowser() {
           notify(exists?"Removed sleep exception for "+host:"Keeping "+host+" awake");
           return;
         }
-        case "privateTab":return void privateTab(dark).then(applyState).catch(console.error);
+        case "privateWindow":return void privateWindow().catch(()=>notify('Could not open a private window.'));
         case "newTab": return addTab();
         case "close": return closeTabAt(activeId);
         case "address": return focusSearch();

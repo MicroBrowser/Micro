@@ -62,6 +62,9 @@ pub enum SplitOrientation {
 
 #[derive(Serialize, Deserialize)]
 struct BrowserInner {
+    // A chain of foreground opens, not a global most-recently-used list.
+    #[serde(skip)]
+    openers: Vec<u32>,
     #[serde(default)]
     journeys: std::collections::HashMap<u32, journey::Journey>,
     #[serde(default = "default_spaces")]
@@ -88,6 +91,7 @@ impl BrowserInner {
             .map_or(0, |t| t.space)
     }
     fn blank(&mut self, space: u32) {
+        self.openers.clear();
         let id = self.next_id;
         self.next_id += 1;
         self.tabs.push(TabState {
@@ -102,6 +106,7 @@ impl BrowserInner {
         Self {
             spaces: default_spaces(),
             groups: vec![],
+            openers: Vec::new(),
             journeys: Default::default(),
             next_id: 2,
             tabs: vec![TabState::new(1)],
@@ -140,6 +145,7 @@ impl BrowserInner {
     }
 
     fn add_tab(&mut self, title: String, url: String) -> u32 {
+        self.openers.push(self.active_id);
         let id = self.next_id;
         self.next_id += 1;
         self.tabs.push(TabState {
@@ -160,23 +166,33 @@ impl BrowserInner {
             return;
         };
         let was_active = self.active_id == id;
-        if self
-            .split
-            .as_ref()
-            .is_some_and(|split| split.first_id == id || split.second_id == id)
-        {
+        let partner = self.split.as_ref().and_then(|split| {
+            if split.first_id == id {
+                Some(split.second_id)
+            } else if split.second_id == id {
+                Some(split.first_id)
+            } else {
+                None
+            }
+        });
+        if partner.is_some() {
             self.split = None;
         }
         let space = self.tabs.remove(index).space;
+        self.openers.retain(|&opener| opener != id);
         if was_active {
-            if let Some(next) = self
-                .tabs
-                .iter()
-                .skip(index)
-                .chain(self.tabs.iter().take(index).rev())
-                .find(|t| t.space == space)
-            {
-                self.activate_tab(next.id);
+            let next = partner
+                .or_else(|| self.openers.pop())
+                .and_then(|next| self.tabs.iter().find(|t| t.id == next && t.space == space))
+                .or_else(|| {
+                    self.tabs
+                        .iter()
+                        .skip(index)
+                        .chain(self.tabs.iter().take(index).rev())
+                        .find(|t| t.space == space)
+                });
+            if let Some(next) = next {
+                self.focus_tab(next.id);
             } else {
                 self.blank(space);
             }
@@ -186,18 +202,25 @@ impl BrowserInner {
 
     fn activate_tab(&mut self, id: u32) {
         if self.tabs.iter().any(|tab| tab.id == id) {
-            if self
-                .split
-                .as_ref()
-                .is_some_and(|split| split.first_id != id && split.second_id != id)
-            {
-                self.split = None;
+            if self.active_id != id {
+                self.openers.clear();
             }
-            self.active_id = id;
-            if let Some(group) = self.tabs.iter().find(|t| t.id == id).and_then(|t| t.group) {
-                if let Some(g) = self.groups.iter_mut().find(|g| g.id == group) {
-                    g.collapsed = false;
-                }
+            self.focus_tab(id);
+        }
+    }
+
+    fn focus_tab(&mut self, id: u32) {
+        if self
+            .split
+            .as_ref()
+            .is_some_and(|split| split.first_id != id && split.second_id != id)
+        {
+            self.split = None;
+        }
+        self.active_id = id;
+        if let Some(group) = self.tabs.iter().find(|t| t.id == id).and_then(|t| t.group) {
+            if let Some(g) = self.groups.iter_mut().find(|g| g.id == group) {
+                g.collapsed = false;
             }
         }
     }
@@ -232,6 +255,7 @@ impl BrowserInner {
         {
             return false;
         }
+        self.openers.clear();
         self.activate_tab(second_id);
         self.split = Some(SplitView {
             first_id,
@@ -435,6 +459,50 @@ pub fn tabs(app: &AppHandle) -> Result<Vec<TabState>, String> {
 
 #[cfg(test)]
 mod session_tests {
+    #[test]
+    fn quick_lookups_return_to_their_openers_even_after_navigation() {
+        let mut b = BrowserInner::initial();
+        b.blank(0);
+        b.blank(0);
+        b.activate_tab(2);
+        let lookup = b.add_tab("New Tab".into(), String::new());
+        b.activate_tab(lookup);
+        b.set_url(lookup, "https://example.org/".into(), "Lookup".into());
+        let nested = b.add_tab("Nested".into(), String::new());
+        b.close_tab(nested);
+        assert_eq!(b.active_id, lookup);
+        b.close_tab(lookup);
+        assert_eq!(b.active_id, 2);
+    }
+
+    #[test]
+    fn explicit_selection_and_restart_forget_temporary_openers() {
+        let mut b = BrowserInner::initial();
+        b.blank(0);
+        b.activate_tab(1);
+        let lookup = b.add_tab("New Tab".into(), String::new());
+        let mut restored: BrowserInner =
+            serde_json::from_slice(&serde_json::to_vec(&b).unwrap()).unwrap();
+        restored.close_tab(lookup);
+        assert_eq!(restored.active_id, 2);
+        b.activate_tab(2);
+        b.activate_tab(lookup);
+        b.close_tab(lookup);
+        assert_eq!(b.active_id, 2);
+    }
+
+    #[test]
+    fn closing_the_opener_in_background_keeps_focus_and_uses_a_neighbor() {
+        let mut b = BrowserInner::initial();
+        b.blank(0);
+        b.activate_tab(1);
+        let lookup = b.add_tab("New Tab".into(), String::new());
+        b.close_tab(1);
+        assert_eq!(b.active_id, lookup);
+        b.close_tab(lookup);
+        assert_eq!(b.active_id, 2);
+    }
+
     use super::*;
     #[test]
     fn fresh_start_keeps_only_pins_and_a_blank_tab() {

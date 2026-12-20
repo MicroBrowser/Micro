@@ -314,7 +314,7 @@ impl BrowserInner {
                     .iter()
                     .any(|t| t.space == here && t.group == Some(id)) =>
             {
-                self.blank(here);
+                self.add_tab("New Tab".into(), String::new());
                 self.tabs.last_mut().unwrap().group = Some(id);
                 self.activate_tab(self.active_id);
             }

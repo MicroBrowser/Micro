@@ -263,7 +263,10 @@ pub fn run() {
         .manage(engine::layout::Insets::default())
         .plugin(tauri_plugin_opener::init())
         .setup(move |app| {
-            let app_data_dir = app.path().app_data_dir().map_err(io_error)?;
+            let app_data_dir = match (&benchmark_url, std::env::var_os("MICRO_BENCHMARK_PROFILE")) {
+                (Some(_), Some(profile)) => std::path::PathBuf::from(profile),
+                _ => app.path().app_data_dir().map_err(io_error)?,
+            };
             fs::create_dir_all(&app_data_dir).map_err(io_error)?;
             app.manage(engine::blocker::Blocker::open(
                 app_data_dir.join("blocker.json"),
@@ -271,7 +274,7 @@ pub fn run() {
             app.manage(engine::recent::Recent::open(
                 app_data_dir.join("recent.json"),
             ));
-            app.manage(engine::downloads::init(app.handle()).map_err(io_error)?);
+            app.manage(engine::downloads::init(&app_data_dir).map_err(io_error)?);
             let browser_store =
                 engine::BrowserStore::open(app_data_dir.join("browser-session.json"))
                     .map_err(io_error)?;

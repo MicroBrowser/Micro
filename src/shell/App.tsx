@@ -3,6 +3,7 @@ import { useState, type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
 import SidebarGrip from "./components/SidebarGrip";
+import SiteControls from "./components/SiteControls";
 import Organizer from "./components/Organizer";
 import Tabs from "./components/Tabs";
 import Screen from "./components/Screen";
@@ -92,6 +93,13 @@ export default function App() {
         aria-label="Address bar" className="min-w-0 flex-1 truncate bg-transparent text-[13px] outline-none" />
     </form>
   );
+  const siteControls = page && /^https?:/.test(active.url) && <button type="button" className={button}
+    onClick={()=>{ browser.dismissSearch();browser.setPanel({kind:"site",ids:[active.id]}); }}
+    title="Site controls and cookies" aria-label="Site controls">
+    <svg viewBox="0 0 20 20" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <path d="M2 6h3m4 0h9M2 14h9m4 0h3"/><circle cx="7" cy="6" r="2"/><circle cx="13" cy="14" r="2"/>
+    </svg>
+  </button>;
   const tools = (
     <>
       <button title={browser.isBookmarked ? "Remove bookmark" : "Bookmark page"} aria-label="Bookmark page"
@@ -160,11 +168,13 @@ export default function App() {
             <div className="h-full flex-1" data-tauri-drag-region />
             {navigation}
           </div>
-          <button className="mx-2 mb-2 mt-1 flex h-8 shrink-0 items-center gap-2 rounded-lg bg-black/5 px-2.5 text-[13px] hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15"
+          <div className="mx-2 mb-2 mt-1 flex shrink-0 items-center gap-1">
+          <button className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg bg-black/5 px-2.5 text-[13px] hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15"
             title={active.url || "Search or enter URL"} aria-label="Search or edit address" onClick={browser.focusSearch}>
             <SearchIcon className="size-4 shrink-0 opacity-60" />
             <span className="truncate">{display(active.url) || "Search or enter URL"}</span>
           </button>
+          {siteControls}</div>
           {settings.sidebarBookmarks && bookmarks.length > 0 && <div className="mx-2 flex max-h-24 flex-wrap overflow-y-auto border-b border-black/10 pb-2 dark:border-white/10">{bookmarks}</div>}
           {spaces}{tabList}
           <div className="mx-2 flex shrink-0 items-center gap-1 border-t border-black/10 py-2 dark:border-white/10">
@@ -212,7 +222,7 @@ export default function App() {
         </header>
         {!vertical && <>
           <div className="flex h-10 shrink-0 items-center gap-1 px-2" onContextMenu={contextMenu}>
-            {browser.findOpen ? findBar : <>{navigation}{address}{tools}</>}
+            {browser.findOpen ? findBar : <>{navigation}{address}{siteControls}{tools}</>}
           </div>
           {settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
         </>}
@@ -236,7 +246,7 @@ export default function App() {
             </div>;
           })}
         </main>
-        {browser.panel && <Organizer browser={browser} panel={browser.panel} />}
+        {browser.panel?.kind==="site" && page ? <SiteControls browser={browser}/> : browser.panel && <Organizer browser={browser} panel={browser.panel} />}
         {browser.searchOpen && (
           <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-5 backdrop-blur-sm"
             onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}

@@ -32,6 +32,17 @@ async fn site_data(
 }
 
 #[tauri::command]
+async fn site_permissions(
+    app: AppHandle,
+    origin: String,
+    change: Option<engine::profile::PermissionChange>,
+) -> Result<std::collections::BTreeMap<String, String>, String> {
+    tauri::async_runtime::spawn_blocking(move || engine::profile::permissions(&app, origin, change))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn clear_profile(app: AppHandle, options: engine::profile::Clear) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || engine::profile::clear(&app, options))
         .await
@@ -274,6 +285,7 @@ pub fn run() {
             check_inactive_tabs,
             downloads,
             site_data,
+            site_permissions,
             clear_profile,
             create_tab,
             close_tab,

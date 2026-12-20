@@ -1,3 +1,5 @@
+import SearchSites from "./SearchSites";
+import { SearchIcon } from "./Icons";
 import { actions, actionNames, defaults, chord, loadShortcuts, type Action } from "../../browser/shortcuts";
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, SEARCH_LABELS, type BrowserSettings, type SearchEngine } from "../../browser/types";
@@ -27,6 +29,19 @@ const descriptions = {
   Downloads: "Choose a download folder and find saved files.",
   Bookmarks: "Search and manage saved pages.",
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
+};
+const icons: Record<keyof typeof descriptions,string> = {
+  General:"M3 6h4m4 0h10M3 18h10m4 0h4M7 3h4v6H7zM13 15h4v6h-4z",
+  Appearance:"M12 3a9 9 0 1 0 9 9A9 9 0 0 1 12 3Z",
+  Tabs:"M3 5h18v14H3zM3 10h18M10 5v5",
+  "New tab":"M4 4h16v16H4zM8 12h8m-4-4v8",
+  Search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6",
+  Privacy:"M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3",
+  "Ads & trackers":"M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6",
+  Performance:"M3 18a10 10 0 1 1 18 0ZM12 15l5-6",
+  Downloads:"M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
+  Bookmarks:"M6 3h12v18l-6-4-6 4Z",
+  Shortcuts:"M2 5h20v14H2zM6 9h1m4 0h1m4 0h1M8 15h8",
 };
 const sections = Object.keys(descriptions) as (keyof typeof descriptions)[];
 const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-zinc-800";
@@ -85,9 +100,9 @@ export default function Settings({ onClose,request, profile, settings, onChange,
     });
 
     return (
-      <div ref={scroller} className="@container h-full min-w-0 overflow-auto rounded-xl bg-zinc-100 dark:bg-[#202124]">
+      <div ref={scroller} className="@container h-full min-w-0 overflow-auto rounded-xl bg-[linear-gradient(110deg,#e1e1e4,#c4c4c8_256px)] dark:bg-[linear-gradient(110deg,#28292d,#1f2023_256px)]">
         <div className="flex min-h-full flex-col @3xl:flex-row">
-          <nav aria-label="Settings categories" className="flex shrink-0 flex-wrap content-start gap-1 p-5 @3xl:sticky @3xl:top-0 @3xl:max-h-[calc(100vh-6rem)] @3xl:overflow-auto [scrollbar-width:thin] @3xl:w-56 @3xl:flex-col @3xl:flex-nowrap @3xl:self-start @3xl:pt-[clamp(18px,5vh,52px)]">
+          <nav aria-label="Settings categories" className="flex shrink-0 flex-wrap content-start gap-1 p-4 @3xl:sticky @3xl:top-0 @3xl:max-h-[calc(100vh-6rem)] @3xl:overflow-auto [scrollbar-width:thin] @3xl:w-64 @3xl:flex-col @3xl:flex-nowrap @3xl:self-start @3xl:pt-[clamp(18px,5vh,52px)]">
             <h1 className="mb-4 flex w-full items-center gap-3 px-2 text-lg font-semibold">
               <img src="/micro-logo.png" alt="" className="size-7 rounded-lg" />Settings
               <button className="ml-auto grid size-7 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-500/15 dark:text-zinc-300"
@@ -95,8 +110,11 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                 <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="m4 4 8 8m0-8-8 8"/></svg>
               </button>
             </h1>
-            <input type="search" placeholder="Search settings" aria-label="Search settings"
-              className={field + " mb-3 w-full"} value={query} onChange={event => setQuery(event.target.value)} />
+            <label className="mb-3 flex h-7 w-full items-center gap-2 rounded-lg bg-white/65 px-2.5 shadow-sm focus-within:ring-2 focus-within:ring-indigo-400 dark:bg-white/10">
+              <SearchIcon className="size-3.5 opacity-60"/>
+              <input type="search" placeholder="Search settings" aria-label="Search settings"
+              className="min-w-0 flex-1 bg-transparent text-[13px] outline-none" value={query} onChange={event => setQuery(event.target.value)} />
+            </label>
             {!matches.length && <p className="px-2 text-sm opacity-70">No matching settings</p>}
             {matches.map(name => (
                 <button key={name} aria-current={category === name ? "page" : undefined}
@@ -106,12 +124,13 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                     setError("");
                     scroller.current?.scrollTo(0, 0);
                   }}
-                  className="shrink-0 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-black/5 aria-[current=page]:bg-white aria-[current=page]:font-medium aria-[current=page]:shadow-sm dark:hover:bg-white/5 dark:aria-[current=page]:bg-white/10">
+                  className="flex h-9 shrink-0 items-center gap-3 rounded-[10px] px-3 text-left text-sm transition-colors hover:bg-black/5 aria-[current=page]:bg-white aria-[current=page]:font-medium aria-[current=page]:shadow-sm dark:hover:bg-white/5 dark:aria-[current=page]:bg-white/10">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={icons[name]}/></svg>
                   {name}
                 </button>
             ))}
           </nav>
-          <div className="m-1.5 min-w-0 flex-1 rounded-2xl bg-zinc-50 ring-1 ring-black/5 dark:ring-white/5 dark:bg-[#17181b] @container">
+          <div className="m-2 min-w-0 flex-1 rounded-2xl bg-[#f1f1f3] @3xl:ml-0 ring-1 ring-black/5 dark:ring-white/5 dark:bg-[#17181b] @container">
             <section className="mx-auto [&>label]:px-3 [&>label]:rounded-xl [&>label]:border-transparent [&>label]:hover:bg-black/[.035] dark:[&>label]:hover:bg-white/[.045] max-w-[850px] px-[clamp(22px,5cqi,60px)] pb-16 pt-[52px]">
               <h2 className="text-[27px] font-semibold tracking-tight">{category}</h2>
               <p className="mb-6 mt-2 text-sm text-zinc-600 dark:text-zinc-400">{descriptions[category]}</p>
@@ -136,19 +155,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                     {Object.entries(SEARCH_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>
-                <p className="mt-5 text-sm opacity-75">Type @ followed by a shortcut and your search, for example @g mountains.</p>
-                {(Object.keys(SEARCH_LABELS) as SearchEngine[]).map(id =>
-                  <label key={id} className={row}>
-                    <span className="flex items-center gap-2"><img alt="" src={"/"+id+".png"} className="size-4"/>{SEARCH_LABELS[id]}</span>
-                    <span>@ <input className={field+" w-20"} defaultValue={settings.searchAliases[id]} maxLength={10}
-                      onChange={e => {
-                        const alias = e.target.value.trim().toLowerCase();
-                        const valid = /^\w+$/.test(alias) && !Object.entries(settings.searchAliases).some(([key,v]) => key !== id && v === alias);
-                        e.target.setCustomValidity(valid ? "" : "Choose a unique shortcut using letters, digits or underscores.");
-                        if (!valid) e.target.reportValidity();
-                        else update({searchAliases:{...settings.searchAliases,[id]:alias}});
-                      }} onBlur={e => {e.target.value = settings.searchAliases[id]; e.target.setCustomValidity("");}} /></span>
-                  </label>)}
+                <SearchSites sites={settings.searchSites} save={searchSites=>update({searchSites})}/>
               </>}
               {category === "Appearance" && <>
                 <fieldset className="mb-5"><legend className="mb-3 text-sm font-medium">Theme</legend>

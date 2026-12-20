@@ -5,6 +5,7 @@ from ctypes import wintypes as wt
 import os
 from pathlib import Path
 import subprocess
+import time
 
 kernel = ct.WinDLL("kernel32", use_last_error=True)
 
@@ -109,11 +110,29 @@ class WindowsRun:
                     _winapi.CloseHandle(handle)
         return ticks, rss / 1024
 
+    def wait_for_exit(self, timeout):
+        # The main process can exit before WebView2 releases the profile.
+        # Wait for the entire job, including the browser and renderer children.
+        deadline = time.monotonic() + timeout
+        accounting = (ct.c_int64 * 6)()
+        while True:
+            if not query(self.job, 1, accounting, ct.sizeof(accounting), None):
+                raise ct.WinError(ct.get_last_error())
+            # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION.ActiveProcesses
+            if wt.DWORD.from_buffer(accounting, 40).value == 0:
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.05)
+
     def close(self):
         try:
             if self.process:
-                terminate(self.job, 0)
-                _winapi.WaitForSingleObject(self.process, 3000)
-                _winapi.CloseHandle(self.process)
+                try:
+                    terminate(self.job, 0)
+                    if not self.wait_for_exit(5):
+                        raise TimeoutError("Browser processes did not exit")
+                finally:
+                    _winapi.CloseHandle(self.process)
         finally:
             _winapi.CloseHandle(self.job)

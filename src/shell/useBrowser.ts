@@ -73,9 +73,8 @@ export function useBrowser() {
   const autoHide = vertical && (narrow || settings.tabLayout === "compact");
   const sidebar = useEdgeReveal();
   const caption = useEdgeReveal();
-  const [panel,setPanel] = useState<{kind:"bookmarks"|"spaces"|"move"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
-  const inlinePanel=panel?.kind==="site" || panel?.kind==="spaces" || panel?.kind==="bookmarks";
-  const sidebarHidden = autoHide && !sidebar.shown && !inlinePanel;
+  const [panel,setPanel] = useState<{kind:"bookmarks"|"spaces"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
+  const sidebarHidden = autoHide && !sidebar.shown && !panel;
   const cardRef = useRef<HTMLDivElement>(null);
   const nativeOverlay = navigator.userAgent.includes("Windows");
   const sidebarWidth = !vertical ? 0 : autoHide && (nativeOverlay || sidebarHidden) ? 6 : settings.sidebarWidth + 6;
@@ -144,13 +143,13 @@ export function useBrowser() {
   }, [sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
 
   useLayoutEffect(() => {
-    if (!searchOpen && (!panel || inlinePanel)) return;
+    if (!searchOpen) return;
     let cancelled = false;
     setSearchOpen(true).then(() => {
       if (!cancelled && !panel) addressRef.current?.focus();
     }).catch(console.error);
     return () => { cancelled = true; setSearchOpen(false).catch(console.error); };
-  }, [searchOpen,panel,inlinePanel]);
+  }, [searchOpen,panel]);
 
   const dark = resolvedTheme === "dark";
   const openLinksInNewTab = settings.openLinksInNewTab;
@@ -462,7 +461,7 @@ export function useBrowser() {
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
     autoHide,
-    allTabs:browserState.tabs,inlinePanel,panel,setPanel,space,spaces:browserState.spaces,groups,
+    allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
     organize: async (action:import("../browser/types").Organization) => {
       applyState(await organizeTabs(action));
       if(action.kind!=="order") setPanel(null);

@@ -14,6 +14,8 @@ const {DEFAULT_SETTINGS}=await vite.ssrLoadModule("/src/browser/types.ts");
 const {default:Screen}=await vite.ssrLoadModule("/src/shell/components/Screen.tsx");
 const {default:Settings}=await vite.ssrLoadModule("/src/shell/components/Settings.tsx");
 
+const {availableGroupName}=await vite.ssrLoadModule("/src/shell/components/Organizer.tsx");
+const {displayUrl}=await vite.ssrLoadModule("/src/shell/components/AddressInput.tsx");
 function home(overrides) {
   return renderToStaticMarkup(createElement(Screen,{
     blocked:42,preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
@@ -41,7 +43,6 @@ test("appearance offers preview buttons for all theme modes",()=>{
   assert.match(html,/Ads &amp; trackers/);
 });
 
-const {displayUrl}=await vite.ssrLoadModule("/src/shell/components/AddressInput.tsx");
 
 test("resting addresses retain local ports, paths and internal schemes",()=>{
   assert.equal(displayUrl("http://localhost:8000/index"),"localhost:8000/index");
@@ -98,4 +99,19 @@ test("new tab shows the measured session total and app mark",()=>{
   const html=home({wordmark:true});
   assert.match(html,/micro-icon.png/);
   assert.match(html,/Ads &amp; trackers blocked.*>42<.*this session/);
+});
+
+test("group suggestions reuse gaps and ignore custom names",()=>{
+  const names=["Research","Group 2","group 3"].map(name=>({name}));
+  assert.equal(availableGroupName(names),"Group 1");
+  assert.equal(availableGroupName([...names,{name:"Group 1"}]),"Group 4");
+  assert.equal(availableGroupName([]),"Group 1");
+});
+
+test("space color is a background for a chosen icon only",()=>{
+  const render=icon=>renderToStaticMarkup(createElement(SpaceBar,{browser:{
+    vertical:true,space:{id:1,name:"Work",icon,color:"#ea580c"},settings:DEFAULT_SETTINGS,
+  }}));
+  assert.doesNotMatch(render(null),/#ea580c/);
+  assert.match(render("★"),/background-color:#ea580c/);
 });

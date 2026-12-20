@@ -3,14 +3,15 @@ import type { Collection, Organization, Tab, Theme } from "../../browser/types";
 import ChromePanel, { type Browser } from "./ChromePanel";
 import { ChevronDownIcon, GlobeIcon, PlusIcon } from "./Icons";
 import { Favicon } from "./Tabs";
-import { colors } from "./Organizer";
+import { colors, ColorPicker } from "./ColorPicker";
 
 const hover="rounded-lg transition-colors hover:bg-black/[.06] dark:hover:bg-white/10";
 const smallButton="grid size-7 shrink-0 place-items-center "+hover;
 
-function Mark({space}:{space?:Collection}) {
-  if(space?.icon) return <span className="w-4 shrink-0 truncate text-center text-sm" style={{color:space.color}}>{space.icon}</span>;
-  return <span className="mx-0.5 size-3 shrink-0 rounded-[4px]" style={{backgroundColor:space?.color}}/>;
+function Mark({space}:{space?:Pick<Collection,"icon"|"color">}) {
+  if(!space?.icon) return null;
+  return <span aria-hidden className="grid size-5 shrink-0 place-items-center overflow-hidden rounded-md text-[13px] leading-none text-white"
+    style={{backgroundColor:space.color}}>{space.icon}</span>;
 }
 
 function Preview({tabs,icons}:{tabs:Tab[];icons:boolean}) {
@@ -116,16 +117,14 @@ export function SpaceEditor({item,count,error,back,canDelete,submit}:{
   }}>
     <div className="flex items-center gap-2 font-semibold"><button type="button" className={smallButton} onClick={back} aria-label="Back to spaces">←</button>{item?"Edit space":"New space"}</div>
     <div className="flex items-center gap-2 rounded-lg bg-zinc-500/10 px-2">
-      <span style={{color}}>{icon||"●"}</span>
+      <Mark space={{icon,color}}/>
       <input className="min-w-0 flex-1 py-2" autoFocus required maxLength={48} name="name" aria-label="Space name" placeholder="Space name" defaultValue={item?.name}/>
     </div>
     <div className="flex items-center justify-between">Icon<input className="w-20 rounded-md bg-zinc-500/10 p-1 text-center" aria-label="Emoji" maxLength={8} placeholder="Emoji" value={icon} onChange={e=>setIcon(e.target.value)}/></div>
     <div className="grid grid-cols-6 gap-1">{["","⌂","☆","♡","☼","✈","♧","♬","☕","◈","⚑","⚙"].map(g=>
       <button key={g} type="button" aria-label={g||"No icon"} aria-pressed={g===icon} onClick={()=>setIcon(g)}
-        className={hover+" h-8 text-lg aria-pressed:bg-zinc-500/20"}>{g||"⊘"}</button>)}</div>
-    <fieldset><legend>Color</legend><div className="mt-2 grid grid-cols-8 gap-1">{colors.map(c=>
-      <button key={c} type="button" onClick={()=>setColor(c)} aria-pressed={color===c} aria-label={c}
-        className="aspect-square w-full max-w-5 rounded-full text-xs text-white" style={{background:c}}>{color===c?"✓":""}</button>)}</div></fieldset>
+        style={g&&icon===g?{backgroundColor:color,color:"white"}:undefined} className={hover+" h-8 text-lg aria-pressed:bg-zinc-500/20"}>{g||"⊘"}</button>)}</div>
+    <ColorPicker value={color} onChange={setColor}/>
     <fieldset><legend>Theme</legend><div className="mt-2 grid grid-cols-4 gap-1">
       {([null,"system","light","dark"] as const).map((t,i)=><button key={i} type="button" aria-pressed={theme===t} onClick={()=>setTheme(t)}
         className="rounded-md p-1 text-[11px] capitalize aria-pressed:ring-2 aria-pressed:ring-indigo-500">

@@ -162,15 +162,7 @@ pub fn show_split_menu(
         })
         .build(app)
         .map_err(|e| e.to_string())?;
-    let selected = selected_ids.clone();
-    let menu_app = app.clone();
-    let space = MenuItemBuilder::with_id("move-space", "Move tabs to space…")
-        .handler(move |_, _| {
-            let _ = menu_app.emit("organizer", ("move", &selected));
-        })
-        .build(app)
-        .map_err(|e| e.to_string())?;
-    handles.extend([group.kind(), space.kind()]);
+    handles.push(group.kind());
     let mut submenu = SubmenuBuilder::new(app, "Arrange split view");
 
     if current.split.is_none() {
@@ -282,7 +274,6 @@ pub fn show_split_menu(
     let mut builder = MenuBuilder::new(app)
         .item(&submenu)
         .item(&group)
-        .item(&space)
         .separator();
     if let Some(tab) = current.tabs.iter().find(|t| {
         t.id == target_id && (t.url.starts_with("https://") || t.url.starts_with("http://"))

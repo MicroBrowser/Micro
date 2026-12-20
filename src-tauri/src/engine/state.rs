@@ -277,7 +277,7 @@ pub struct BrowserStore {
 impl BrowserStore {
     pub fn open(session_path: PathBuf) -> Result<Self, String> {
         let fresh = fs::read(session_path.with_file_name("startup")).is_ok_and(|v| v == b"new");
-        let inner = if fresh {
+        let mut inner = if fresh {
             BrowserInner::initial()
         } else {
             match fs::read(&session_path) {
@@ -291,6 +291,7 @@ impl BrowserStore {
                 Err(error) => return Err(format!("read browser session: {error}")),
             }
         };
+        inner.migrate_collections();
         Ok(Self {
             inner: Mutex::new(inner),
             session_path,

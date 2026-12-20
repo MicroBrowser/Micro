@@ -16,7 +16,7 @@ pub struct Collection {
 pub(super) fn default_spaces() -> Vec<Collection> {
     vec![Collection {
         id: 0,
-        name: "Personal".into(),
+        name: "Space".into(),
         color: "#64748b".into(),
         icon: None,
         theme: None,
@@ -65,18 +65,20 @@ pub enum Organization {
     Switch {
         id: u32,
     },
-    MoveNew {
-        ids: Vec<u32>,
-        name: String,
-        color: String,
-    },
-    Move {
-        ids: Vec<u32>,
-        space: u32,
-    },
 }
 
 impl BrowserInner {
+    pub(super) fn migrate_collections(&mut self) {
+        if let Some(default) = self
+            .spaces
+            .iter_mut()
+            .find(|s| s.id == 0 && s.name == "Personal")
+        {
+            default.name = "Space".into();
+        }
+        self.prune_groups();
+    }
+
     pub(super) fn prune_groups(&mut self) {
         self.groups
             .retain(|g| self.tabs.iter().any(|t| t.group == Some(g.id)));
@@ -158,13 +160,6 @@ impl BrowserInner {
             theme.filter(|v| matches!(v.as_str(), "dark" | "light" | "system"))
         };
         match action {
-            MoveNew { ids, name, color } => {
-                let ids = selection(ids)?;
-                let space = self.next_id;
-                self.spaces.push(label(space, name, color)?);
-                self.next_id += 1;
-                return self.organize(Move { ids, space });
-            }
             Order { id, index } if index < self.spaces.len() => {
                 let old = self
                     .spaces
@@ -189,22 +184,6 @@ impl BrowserInner {
                 self.switch(id);
             }
             Switch { id } if self.spaces.iter().any(|s| s.id == id) => self.switch(id),
-            Move { ids, space } if space != here && self.spaces.iter().any(|s| s.id == space) => {
-                let ids = selection(ids)?;
-                for t in &mut self.tabs {
-                    if ids.contains(&t.id) {
-                        t.space = space;
-                        t.group = None;
-                    }
-                }
-                if ids.contains(&self.active_id) {
-                    if let Some(t) = self.tabs.iter().find(|t| t.space == here) {
-                        self.activate_tab(t.id);
-                    } else {
-                        self.blank(here);
-                    }
-                }
-            }
             Group { ids, name, color } => {
                 let ids = selection(ids)?;
                 let id = self.next_id;
@@ -355,24 +334,22 @@ mod tests {
         assert!(b.groups.is_empty() && b.tabs.iter().all(|t| t.group.is_none()));
     }
     #[test]
-    fn move_split_and_close_last_keeps_space() {
+    fn closing_last_tab_keeps_space() {
         let mut b = BrowserInner::initial();
-        b.blank(0);
-        assert!(b.split_tabs(1, 2));
-        b.organize(MoveNew {
-            ids: vec![1],
+        let home = b.active_id;
+        b.organize(Space {
             name: "Work".into(),
             color: "#abcdef".into(),
+            theme: None,
+            icon: None,
         })
         .unwrap();
-        assert!(b.split.is_none());
-        assert_eq!(b.space(), 0);
-        let home = b.active_id;
-        let id = b.spaces[1].id;
-        b.organize(Switch { id }).unwrap();
-        assert_eq!(b.space(), id);
-        b.close_tab(1);
-        b.close_tab(2);
+        let id = b.space();
+        let first = b.active_id;
+        b.blank(id);
+        assert!(b.split_tabs(first, b.active_id));
+        b.close_tab(first);
+        b.close_tab(b.active_id);
         assert_eq!(b.space(), id);
         b.organize(Switch { id: 0 }).unwrap();
         assert_eq!(home, b.active_id);
@@ -388,5 +365,13 @@ mod tests {
         )
         .unwrap();
         assert_eq!(b.space(), b.spaces[0].id);
+        assert_eq!(b.spaces[0].name, "Space");
+        let mut b = b;
+        b.spaces[0].name = "Personal".into();
+        b.migrate_collections();
+        assert_eq!(b.spaces[0].name, "Space");
+        b.spaces[0].name = "Research".into();
+        b.migrate_collections();
+        assert_eq!(b.spaces[0].name, "Research");
     }
 }

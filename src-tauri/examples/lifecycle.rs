@@ -97,7 +97,34 @@ mod suite {
     fn exercise(app: &AppHandle, base: &str) -> Result<(), String> {
         let start = Instant::now();
         engine::restore(app)?;
+        let phase = env::var("MICRO_PHASE").unwrap();
+        if phase == "restart" {
+            loaded(app, 1, "/second")?;
+            for (delta, path) in [(-1, "/1"), (1, "/second"), (1, "/third"), (-1, "/second")] {
+                wait("restored controls", || {
+                    engine::snapshot(app).is_ok_and(|s| {
+                        s.navigation
+                            .get(&1)
+                            .is_some_and(|flags| flags[usize::from(delta > 0)])
+                    })
+                })?;
+                engine::history(app, 1, delta)?;
+                loaded(app, 1, path)?;
+            }
+            sample(app, "restartHistory", start);
+            return Ok(());
+        }
         loaded(app, 1, "/1")?;
+        if phase == "seed" {
+            for path in ["/second", "/third"] {
+                engine::navigate(app, 1, format!("{base}{path}"), false)?;
+                loaded(app, 1, path)?;
+            }
+            engine::history(app, 1, -1)?;
+            loaded(app, 1, "/second")?;
+            sample(app, "savedMiddle", start);
+            return Ok(());
+        }
         log(json!({"stage":"engineReady"}));
         sample(app, "restore50", start);
         if app

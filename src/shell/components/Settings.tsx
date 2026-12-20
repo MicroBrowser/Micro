@@ -2,7 +2,10 @@ import { actions, actionNames, defaults, chord, loadShortcuts, type Action } fro
 import { useRef, useState } from "react";
 import { DEFAULT_SETTINGS, SEARCH_LABELS, type BrowserSettings, type SearchEngine } from "../../browser/types";
 
+import Privacy, { type Profile } from "./Privacy";
+
 type Props = {
+  profile: Profile;
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
   onNavigate: (url: string) => void;
@@ -14,7 +17,7 @@ const descriptions = {
   "New tab": "Time, date, wallpaper and favorites.",
   Appearance: "Browser font, theme and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
-  Privacy: "Control requests for site icons and how pop-ups open.",
+  Privacy: "Clear browsing data, manage site data, cookies, history, cache and pop-ups.",
   Bookmarks: "Search and manage saved pages.",
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
 };
@@ -22,7 +25,7 @@ const sections = Object.keys(descriptions) as (keyof typeof descriptions)[];
 const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-zinc-800";
 const row = "flex flex-wrap items-center justify-between gap-3 border-b border-black/10 py-4 text-sm last:border-0 dark:border-white/10 [&_input]:accent-indigo-500";
 
-export default function Settings({ settings, onChange, onNavigate }: Props) {
+export default function Settings({ profile, settings, onChange, onNavigate }: Props) {
     const scroller = useRef<HTMLDivElement>(null);
     const [category, setCategory] = useState<typeof sections[number]>("General");
     const [query, setQuery] = useState("");
@@ -188,6 +191,7 @@ export default function Settings({ settings, onChange, onNavigate }: Props) {
                 </label>
               </>}
               {category === "Privacy" && <>
+                <Privacy profile={profile} />
                 <label className={row}>Fetch site icons from Google
                   <input type="checkbox" checked={settings.siteIcons} onChange={e => update({siteIcons: e.target.checked})} />
                 </label>

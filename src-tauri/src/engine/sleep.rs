@@ -117,7 +117,12 @@ fn update_activity(
     visible: &[u32],
     now: Instant,
 ) -> Vec<TabState> {
-    let open: HashSet<_> = state.tabs.iter().map(|t| t.id).collect();
+    let open: HashSet<_> = state
+        .tabs
+        .iter()
+        .map(|t| t.id)
+        .chain(state.parked.iter().copied())
+        .collect();
     #[cfg(windows)]
     tracker
         .probes
@@ -356,6 +361,9 @@ mod tests {
 
     fn sample() -> BrowserState {
         BrowserState {
+            parked: vec![],
+            private_count: 0,
+            can_return: false,
             groups: vec![],
             spaces: vec![],
             tabs: (1..=5)

@@ -160,7 +160,7 @@ function Tabs({
                 <rect x="1" y="2" width="14" height="12" rx="2" stroke="currentColor" fill="none"/>
                 <rect x={tab.id === split?.firstId ? 3 : 9} y="4" width="4" height="8" rx="1" fill="currentColor"/>
               </svg>}
-              {tab.private?<span className="rounded bg-violet-500/15 px-1 text-xs text-violet-700 dark:text-violet-300" title="Private tab" aria-label="Private tab">{tab.pinned?"P":"Private"}</span>:error?<span aria-label="Page failed to load" className="grid size-4 shrink-0 place-items-center rounded-full bg-orange-500/20 text-xs font-bold text-orange-700 dark:text-orange-300">!</span>:tab.url === "micro://settings" ? <SettingsIcon className="size-4 shrink-0" /> : host ? (
+              {error?<span aria-label="Page failed to load" className="grid size-4 shrink-0 place-items-center rounded-full bg-orange-500/20 text-xs font-bold text-orange-700 dark:text-orange-300">!</span>:tab.url === "micro://settings" ? <SettingsIcon className="size-4 shrink-0" /> : host ? (
                 siteIcons ? <Favicon url={tab.url} /> : <span className="size-4 text-xs uppercase">{host[0]}</span>
               ) : (
                 <img src="/micro-icon.png" alt="" className="size-4 shrink-0 object-contain" />

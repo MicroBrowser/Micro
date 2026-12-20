@@ -14,7 +14,7 @@ export async function getBrowserState(): Promise<BrowserState> {
   return invoke("get_browser_state");
 }
 
-export const privateWindow=()=>invoke<void>("private_window");
+export const privateWindow=(close=false)=>invoke<BrowserState>("private_window",{close});
 export const privateTab=(dark:boolean,url?:string)=>invoke<BrowserState>("private_tab",{dark,url});
 export async function createTab(): Promise<BrowserState> {
   return invoke("create_tab");

@@ -39,6 +39,23 @@ fn finish(app: &AppHandle) -> Result<BrowserState, String> {
     Ok(state)
 }
 
+pub fn switch_session(app: &AppHandle, close: bool) -> Result<BrowserState, String> {
+    if !cfg!(windows) {
+        return Err("Private browsing requires Windows".into());
+    }
+    if let Some(id) = super::video::current(app) {
+        super::video::restore(app, id)?;
+    }
+    let closed = state::switch_session(app, close)?;
+    if close {
+        super::media::forget_private(app);
+    }
+    for id in closed {
+        webviews::close_webview(app, id)?;
+    }
+    activate(app, state::active_id(app).ok_or("Missing session")?)
+}
+
 pub fn private_tab(
     app: &AppHandle,
     url: Option<String>,
@@ -53,7 +70,18 @@ pub fn private_tab(
             return Err("Expected web address".into());
         }
     }
-    let id = state::add_private(app)?;
+    let current = state::snapshot(app)?;
+    let id = if current.tabs.iter().any(|t| !t.private) {
+        let first = current.private_count == 0;
+        let switched = switch_session(app, false)?;
+        if first {
+            switched.active_id
+        } else {
+            state::add_tab(app, "New Tab".into(), String::new())?
+        }
+    } else {
+        state::add_tab(app, "New Tab".into(), String::new())?
+    };
     if let Some(href) = url {
         return navigate(app, id, href, dark);
     }
@@ -106,6 +134,10 @@ pub fn open_url(
 }
 
 pub fn close(app: &AppHandle, id: u32) -> Result<BrowserState, String> {
+    let current = state::snapshot(app)?;
+    if current.can_return && current.tabs.len() == 1 && current.active_id == id {
+        return switch_session(app, true);
+    }
     state::close_tab(app, id)?;
     webviews::close_webview(app, id)?;
 
@@ -346,7 +378,17 @@ pub fn show_split_menu(
         .build(app)
         .map_err(|e| e.to_string())?;
     let owner = app.clone();
-    let private = MenuItemBuilder::new("New private window")
+    let in_private = current.tabs.iter().any(|t| t.private);
+    let label = if current.can_return {
+        "Back to Micro"
+    } else if in_private {
+        "New private tab"
+    } else if current.private_count > 0 {
+        "Back to private window"
+    } else {
+        "New private window"
+    };
+    let private = MenuItemBuilder::new(label)
         .handler(move |_, _| {
             let _ = owner.emit("browser-shortcut", "privateWindow");
         })
@@ -400,7 +442,10 @@ pub fn show_split_menu(
             .build(app)
             .map_err(|e| e.to_string())?;
         handles.extend([save.kind(), close.kind()]);
-        builder = builder.item(&save).item(&close).separator();
+        if !in_private {
+            builder = builder.item(&save);
+        }
+        builder = builder.item(&close).separator();
     }
     let mut saved = SubmenuBuilder::new(app, "Bookmarks and lists");
     if let Some(tab) = current.tabs.iter().find(|t| t.id == target_id) {
@@ -444,7 +489,9 @@ pub fn show_split_menu(
         saved = saved.item(&toggle);
         handles.push(toggle.kind());
     }
-    builder = builder.item(&saved.build().map_err(|e| e.to_string())?);
+    if !in_private {
+        builder = builder.item(&saved.build().map_err(|e| e.to_string())?);
+    }
     handles.push(layout.kind());
     drop(handles);
     let menu = builder.item(&layout).build().map_err(|e| e.to_string())?;

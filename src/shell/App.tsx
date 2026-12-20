@@ -9,6 +9,7 @@ import Peek from "./components/Peek";
 import {Notices} from "./components/Notices";
 import Library, {HistoryButton} from "./components/Library";
 import BookmarkButton from "./components/BookmarkButton";
+import PrivateBar from "./components/PrivateBar";
 import SpaceBar from "./components/SpaceBar";
 import SiteControls from "./components/SiteControls";
 import Organizer from "./components/Organizer";
@@ -61,7 +62,8 @@ export default function App() {
     event.preventDefault();
     browser.openSplitMenu(event.clientX, event.clientY, [active.id]);
   }
-  const spaces = <SpaceBar browser={browser}/>;
+  const sessionBar = <PrivateBar browser={browser} onClose={()=>browser.canReturn?browser.switchSession(true):void getCurrentWindow().close()}/>;
+  const spaces = active.private ? null : <SpaceBar browser={browser}/>;
   const navigation = (
     <>
       <button title="Back" aria-label="Back" className={button+" nav-action nav-back"} disabled={!page||!browser.navigation[0]} onClick={() => browser.goHistory(-1)}><ArrowLeftIcon className="size-4" /></button>
@@ -88,7 +90,7 @@ export default function App() {
       className="engine-picker address-field relative z-40 flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-transparent bg-black/5 pl-2.5 pr-1 focus-within:border-indigo-400 focus-within:bg-white dark:bg-white/10 dark:focus-within:bg-zinc-900">
       {progress}
       {picker}
-      {active.private&&<span className="text-xs font-medium text-violet-600 dark:text-violet-300">Private</span>}
+
       {active.url && (active.url.startsWith("https://") ? <LockIcon className="size-3.5 shrink-0 opacity-60" /> : <GlobeIcon className="size-4 shrink-0 opacity-60" />)}
       <AddressInput sources={browser.suggestions} inputRef={browser.addressRef} address={browser.address}
         current={active.url} setAddress={browser.setAddress} onNavigate={browser.navigate}
@@ -97,7 +99,7 @@ export default function App() {
       <SiteControls browser={browser} editor={browser.searchOpen}/>
     </form>
   );
-  const tools = (
+  const tools = active.private ? null : (
     <>
       <HistoryButton browser={browser} className={button}/>
       <BookmarkButton browser={browser}/>
@@ -165,15 +167,16 @@ export default function App() {
           <button className="flex h-full min-w-0 flex-1 items-center gap-2 text-[13px] text-zinc-600 dark:text-zinc-300"
             title={active.url || "Search or enter URL"} aria-label="Search or edit address" onClick={browser.focusSearch}>
             <SearchIcon className="size-4 shrink-0 opacity-60" />
-            {active.private&&<span className="text-xs font-medium text-violet-600 dark:text-violet-300">Private</span>}
+
             <span className="truncate">{displayUrl(active.url) || "Search or enter URL"}</span>
           </button>
           {progress}<SiteControls browser={browser}/></div>
-          {settings.sidebarBookmarks&&bookmarks.length>0&&<nav aria-label="Saved bookmarks" className="mx-2 mb-1 flex max-h-28 shrink-0 flex-col overflow-auto border-b border-zinc-500/15 pb-1 [&_button]:text-left">{bookmarks}</nav>}
+          {!active.private&&settings.sidebarBookmarks&&bookmarks.length>0&&<nav aria-label="Saved bookmarks" className="mx-2 mb-1 flex max-h-28 shrink-0 flex-col overflow-auto border-b border-zinc-500/15 pb-1 [&_button]:text-left">{bookmarks}</nav>}
           {spaces}{tabList}
-          <div className="relative mx-2 flex shrink-0 flex-wrap items-center justify-between gap-0.5 border-t border-black/10 py-1.5 dark:border-white/10">
+          {sessionBar}
+          {!active.private&&<div className="relative mx-2 flex shrink-0 flex-wrap items-center justify-between gap-0.5 border-t border-black/10 py-1.5 dark:border-white/10">
             {tools}
-          </div>
+          </div>}
           {!autoHide && <SidebarGrip width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
           </div>
         </aside>
@@ -185,7 +188,7 @@ export default function App() {
           onBlur={(event) => { if (!event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
           style={{ height: settingsOpen ? 6 : vertical ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen ? -8 : 0, transition: browser.slidePage ? "height 180ms ease-out" : undefined }}
           className={"group flex shrink-0 items-center bg-transparent pl-2 "+(settingsOpen?"absolute inset-x-0 top-0 ":"relative ")+(browser.panel&&!vertical?"z-50":"z-20")}>
-          {settingsOpen ? null : !vertical ? <>{spaces}{tabList}</> : browser.findOpen ? findBar : null}
+          {settingsOpen ? null : !vertical ? <>{sessionBar}{spaces}{tabList}</> : browser.findOpen ? findBar : null}
           <div className="h-full min-w-8 flex-1" data-tauri-drag-region />
         <div inert={(vertical || settingsOpen) && !caption.shown}
           className={"window-actions flex h-10 shrink-0 overflow-hidden rounded-bl-lg bg-transparent " +
@@ -220,7 +223,7 @@ export default function App() {
               ? <div className="min-w-0 flex-1 truncate rounded-lg bg-black/5 px-3 py-2 text-[13px] dark:bg-white/10">{displayUrl(active.url)}</div>
               : address}{tools}</>}
           </div>
-          {settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
+          {!active.private && settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
         </>}
         <main className="relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg bg-white dark:bg-[#151517]"
           style={{
@@ -250,7 +253,7 @@ export default function App() {
               </div>}
               {tab && !tab.url && <Screen isPrivate={tab.private} blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={!tab.private&&settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
                 wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
-                wallpaperImage={settings.wallpaperImage} showFavorites={settings.showFavorites} bookmarks={browser.bookmarks}
+                wallpaperImage={settings.wallpaperImage} showFavorites={!tab.private&&settings.showFavorites} bookmarks={browser.bookmarks}
                 onNavigate={raw => browser.navigate(raw, id)} />}
             </div>;
           })}

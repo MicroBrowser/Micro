@@ -57,11 +57,7 @@ export default function Screen({ isPrivate, blocked=0,sources,preferences, showF
       <WallpaperShade edgeTexture={preferences.edgeTexture} edgeStrength={preferences.edgeStrength}/>
       <section className="relative z-10 grid has-[form_input[aria-expanded=true]]:[&_footer]:invisible min-h-full w-full max-w-2xl grid-rows-[1fr_auto_1fr_auto] text-center">
         <div className="self-end pb-7">
-          {isPrivate?<div className="mx-auto max-w-md rounded-2xl bg-zinc-950/75 px-6 py-5 text-white">
-            <svg className="mx-auto mb-3 size-7 text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m12 2 9 4v5q0 7-9 11-9-4-9-11V6zM8 12l3 3 5-6"/></svg>
-            <h1 className="text-xl font-semibold">Private window</h1>
-            <p className="mt-2 text-sm leading-relaxed text-zinc-300">Micro won’t save these tabs or visits. Close all private windows to clear cookies. Files you download stay on your device.</p>
-          </div>:<Clock {...preferences} />}
+          <Clock {...preferences} />
         </div>
         <form onSubmit={(event) => {
           event.preventDefault();
@@ -86,11 +82,13 @@ export default function Screen({ isPrivate, blocked=0,sources,preferences, showF
             })}
           </div>
         )}
-        <footer title="Requests blocked today across all spaces" className="row-start-4 mx-auto mt-6 flex items-center gap-2 text-xs font-medium wallpaper-ink">
+        {isPrivate?<footer className="row-start-4 mx-auto mt-6 max-w-md text-xs leading-5 wallpaper-ink">
+          Site data from this private window is cleared when you close it.
+        </footer>:<footer title="Requests blocked today across all spaces" className="row-start-4 mx-auto mt-6 flex items-center gap-2 text-xs font-medium wallpaper-ink">
           <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6"/></svg>
           Ads &amp; trackers blocked <strong className="tabular-nums">{blocked.toLocaleString()}</strong>
           <span className="text-[11px] opacity-75">today</span>
-        </footer>
+        </footer>}
       </section>
     </div>
   );

@@ -41,6 +41,10 @@ impl TabState {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserState {
+    pub private_count: usize,
+    pub can_return: bool,
+    #[serde(skip)]
+    pub parked: Vec<u32>,
     pub spaces: Vec<Collection>,
     pub groups: Vec<Collection>,
     pub tabs: Vec<TabState>,
@@ -73,6 +77,8 @@ pub enum SplitOrientation {
 struct BrowserInner {
     #[serde(skip)]
     private_window: bool,
+    #[serde(skip)]
+    aside: Option<Box<BrowserInner>>,
     // A chain of foreground opens, not a global most-recently-used list.
     #[serde(skip)]
     openers: Vec<u32>,
@@ -95,6 +101,34 @@ use collections::default_spaces;
 pub use collections::{Collection, Organization, organize};
 
 impl BrowserInner {
+    // Both sessions share one native webview namespace. Never recycle an id,
+    // even after the private session is destroyed.
+    fn switch_session(&mut self, close: bool) -> Result<Vec<u32>, String> {
+        if close && !self.private_window {
+            return Err("No active private session".into());
+        }
+        let mut next = match self.aside.take() {
+            Some(other) => *other,
+            None if self.private_window => return Err("Standalone private window".into()),
+            None => {
+                let mut s = Self::initial();
+                s.private_window = true;
+                s.tabs.clear();
+                s.next_id = self.next_id;
+                s.blank(s.space());
+                s
+            }
+        };
+        next.next_id = next.next_id.max(self.next_id);
+        let previous = std::mem::replace(self, next);
+        if close {
+            Ok(previous.tabs.into_iter().map(|t| t.id).collect())
+        } else {
+            self.aside = Some(Box::new(previous));
+            Ok(Vec::new())
+        }
+    }
+
     fn space(&self) -> u32 {
         self.tabs
             .iter()
@@ -117,6 +151,7 @@ impl BrowserInner {
     fn initial() -> Self {
         Self {
             private_window: false,
+            aside: None,
             spaces: default_spaces(),
             groups: vec![],
             openers: Vec::new(),
@@ -146,6 +181,17 @@ impl BrowserInner {
 
     fn snapshot(&self) -> BrowserState {
         BrowserState {
+            private_count: self
+                .aside
+                .as_ref()
+                .filter(|s| s.private_window)
+                .map_or(0, |s| s.tabs.len()),
+            can_return: self.private_window && self.aside.is_some(),
+            parked: self
+                .aside
+                .iter()
+                .flat_map(|s| s.tabs.iter().map(|t| t.id))
+                .collect(),
             spaces: self.spaces.clone(),
             groups: self.groups.clone(),
             tabs: self.tabs.clone(),
@@ -303,15 +349,22 @@ impl BrowserInner {
         true
     }
 
+    fn tab_mut(&mut self, id: u32) -> Option<&mut TabState> {
+        self.tabs
+            .iter_mut()
+            .chain(self.aside.iter_mut().flat_map(|s| s.tabs.iter_mut()))
+            .find(|t| t.id == id)
+    }
+
     fn set_url(&mut self, id: u32, url: String, title: String) {
-        if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
+        if let Some(tab) = self.tab_mut(id) {
             tab.url = url;
             tab.title = title;
         }
     }
 
     fn set_title(&mut self, id: u32, title: String) {
-        if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
+        if let Some(tab) = self.tab_mut(id) {
             tab.title = title;
         }
     }
@@ -459,12 +512,8 @@ pub fn private(app: &AppHandle, id: u32) -> bool {
     })
     .unwrap_or(true)
 }
-pub fn add_private(app: &AppHandle) -> Result<u32, String> {
-    with_browser_store(app, |s| {
-        let id = s.add_tab("Private tab".into(), String::new());
-        s.tabs.iter_mut().find(|t| t.id == id).unwrap().private = true;
-        id
-    })
+pub fn switch_session(app: &AppHandle, close: bool) -> Result<Vec<u32>, String> {
+    with_browser_store(app, |s| s.switch_session(close))?
 }
 
 pub fn add_tab(app: &AppHandle, title: String, url: String) -> Result<u32, String> {
@@ -511,7 +560,7 @@ pub fn audio(app: &AppHandle, id: u32, audible: Option<bool>, muted: Option<bool
     let Ok(mut inner) = store.inner.lock() else {
         return;
     };
-    let Some(tab) = inner.tabs.iter_mut().find(|tab| tab.id == id) else {
+    let Some(tab) = inner.tab_mut(id) else {
         return;
     };
     let next = (audible.unwrap_or(tab.audible), muted.unwrap_or(tab.muted));
@@ -532,6 +581,25 @@ pub fn tabs(app: &AppHandle) -> Result<Vec<TabState>, String> {
 
 #[cfg(test)]
 mod session_tests {
+    #[test]
+    fn switching_preserves_regular_tabs_and_isolates_private_data() {
+        let mut s = BrowserInner::initial();
+        s.add_tab("Regular".into(), "https://example.com".into());
+        s.switch_session(false).unwrap();
+        let id = s.add_tab("Secret".into(), "https://secret.test".into());
+        assert!(s.tabs.iter().all(|t| t.private && t.id > 2));
+        s.switch_session(false).unwrap();
+        assert_eq!(s.snapshot().private_count, 2);
+        assert!(!serde_json::to_string(&s).unwrap().contains("Secret"));
+        let regular = s.add_tab("Regular".into(), String::new());
+        assert!(regular > id);
+        s.switch_session(false).unwrap();
+        assert_eq!(s.active_id, id);
+        assert_eq!(s.switch_session(true).unwrap().len(), 2);
+        assert_eq!(s.active_id, regular);
+        assert!(s.aside.is_none());
+    }
+
     #[test]
     fn private_windows_never_restore_or_write_tabs() {
         let dir = tempfile::tempdir().unwrap();

@@ -102,6 +102,7 @@ pub fn clear(app: &AppHandle, options: Clear) -> Result<(), String> {
     }
     if options.history || options.cache {
         native(&page, None, options.history, options.cache)?;
+        super::media::forget_regular(app);
     }
     if options.history {
         super::state::journey::clear(app)?;

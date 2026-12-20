@@ -385,6 +385,15 @@ impl BrowserInner {
 }
 
 pub fn organize(app: &AppHandle, action: Organization) -> Result<BrowserState, String> {
+    if let Organization::CloseTabs { ids } = &action {
+        let current = snapshot(app)?;
+        if current.can_return
+            && ids.len() == current.tabs.len()
+            && current.tabs.iter().all(|t| ids.contains(&t.id))
+        {
+            return super::super::tabs::switch_session(app, true);
+        }
+    }
     let closed = with_browser_store(app, |store| {
         let mut closed = Vec::new();
         match &action {

@@ -22,6 +22,13 @@ function dispatch(overrides, shortcuts = defaults) {
   return {sent, key: chord(event)};
 }
 
+test("new tabs and private sessions respect the configured shortcuts",()=>{
+  assert.deepEqual(dispatch({key:"n"}).sent,[]);
+  assert.deepEqual(dispatch({key:"t"}).sent,["newTab"]);
+  assert.deepEqual(dispatch({key:"n",shiftKey:true}).sent,["privateWindow"]);
+  assert.deepEqual(dispatch({key:"n"},{...defaults,newTab:"Ctrl+N"}).sent,["newTab"]);
+});
+
 test("page and shell agree on normal reload, hard reload and address focus", () => {
   for (const [event,action] of [[{}, "reload"], [{shiftKey:true}, "hardReload"], [{key:"l"}, "address"]]) {
     const {sent,key}=dispatch(event);

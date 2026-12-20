@@ -28,6 +28,25 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
+        if self.path == "/recovered":
+            self.wfile.write(b"""<!doctype html><title>Scroll boundaries</title>
+                <style>html {overscroll-behavior:auto} body {height:300vh}
+                section {height:100px;overflow:auto} article {height:600px}</style>
+                <section><article></article></section>
+                <script>
+                  const root = document.scrollingElement;
+                  const panel = document.querySelector('section');
+                  root.scrollTop = root.scrollHeight + 100;
+                  const bottom = root.scrollTop > 0 &&
+                    Math.abs(root.scrollHeight - root.clientHeight - root.scrollTop) <= 1;
+                  root.scrollTop = -100;
+                  panel.scrollTop = 80;
+                  window.scrollChecks = bottom && root.scrollTop === 0 &&
+                    Math.abs(panel.scrollTop - 80) <= 1 &&
+                    getComputedStyle(panel).overscrollBehaviorY === 'auto' &&
+                    getComputedStyle(root).overscrollBehaviorY === 'none';
+                </script>""")
+            return
         self.wfile.write(b"""<!doctype html><title>Lifecycle</title><p>Local test page</p>
         <input><script>if(location.pathname==='/3')document.querySelector('input').value='draft';
         setInterval(()=>{document.body.dataset.tick=performance.now()},100)</script>""")

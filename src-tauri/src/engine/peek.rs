@@ -100,6 +100,9 @@ pub fn manage(
  view.app_handle().state::<Blocker>().hide_banners(&view,load.url());
  let _=view.app_handle().emit("peek-location",load.url().as_str());
  }});
+    let builder = builder.initialization_script(include_str!("page_scroll.js"));
+    #[cfg(windows)]
+    let builder = builder.additional_browser_args(super::WEBVIEW_ARGS);
     let view = window
         .add_child(builder, position, size)
         .map_err(|e| e.to_string())?;

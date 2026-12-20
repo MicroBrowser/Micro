@@ -17,7 +17,9 @@ function loadPage(properties) {
   class CSSStyleSheet {
     replaceSync(css) { this.css = css; }
   }
-  vm.runInNewContext(source, {document, CSSStyleSheet});
+  const window={};
+  window.top=window;
+  vm.runInNewContext(source, {window,document, CSSStyleSheet});
   return document;
 }
 
@@ -27,13 +29,19 @@ test("viewport defaults preserve existing site styles and forced colors", () => 
   assert.equal(adoptedStyleSheets.length, 2);
   assert.equal(adoptedStyleSheets[0], existing);
   const {css} = adoptedStyleSheets[1];
-  assert.match(css, /:root \{ overscroll-behavior-y: none/);
+  assert.match(css, /:root \{ overscroll-behavior-y: none !important/);
   assert.match(css, /@media \(forced-colors: none\)/);
   assert.match(css, /:root::-webkit-scrollbar-thumb/);
 });
 
 test("older webviews retain horizontal gestures", () => {
-  const style = {overscrollBehaviorX:"auto"};
-  loadPage({documentElement:{style}});
-  assert.deepEqual(style,{overscrollBehaviorX:"auto",overscrollBehaviorY:"none"});
+  const writes=[];
+  loadPage({documentElement:{style:{setProperty(...args){writes.push(args)}}}});
+  assert.deepEqual(writes,[["overscroll-behavior-y","none","important"]]);
+});
+
+test("install before first paint without intercepting gestures or changing frames",()=>{
+  const page=loadPage({adoptedStyleSheets:[],addEventListener:assert.fail});
+  assert.doesNotMatch(page.adoptedStyleSheets[0].css,/overscroll-behavior-x|touch-action/);
+  vm.runInNewContext(source,{window:{top:{}}});
 });

@@ -1,3 +1,8 @@
+// WebView2 shares a browser process across the shell and child views. Custom
+// arguments replace Wry 0.58's defaults, so retain its menu and autoplay options.
+#[cfg(windows)]
+pub(crate) const WEBVIEW_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,ElasticOverscroll --autoplay-policy=no-user-gesture-required";
+
 pub mod blocker;
 mod constants;
 pub mod downloads;

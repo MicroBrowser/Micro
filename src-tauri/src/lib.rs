@@ -273,6 +273,14 @@ fn io_error(error: impl std::fmt::Display) -> io::Error {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    #[cfg(windows)]
+    let context = {
+        let mut context = context;
+        context.config_mut().app.windows[0].additional_browser_args =
+            Some(engine::WEBVIEW_ARGS.into());
+        context
+    };
     let benchmark_url = benchmark_url_from_args();
     tauri::Builder::default()
         .manage(engine::sleep::Activity::default())
@@ -381,6 +389,6 @@ pub fn run() {
             find_in_page,
             webview_history
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }

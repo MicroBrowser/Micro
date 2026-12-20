@@ -76,7 +76,13 @@ export function useBrowser() {
       const next={...old};
       delete next[origin];
       next[origin]=png;
-      if(Object.keys(next).length>512)delete next[Object.keys(next)[0]];
+      const origins=Object.keys(next);
+      if(origins.length>512){
+        // Keep sleeping tabs recognizable without loading their pages.
+        const open=new Set(latest.current.tabs.flatMap(({url})=>URL.canParse(url)?[new URL(url).origin]:[]));
+        const oldest=origins.find(key=>key!==origin&&!open.has(key))??origins[0];
+        delete next[oldest];
+      }
       return next;
     });
   },[]);

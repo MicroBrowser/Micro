@@ -180,8 +180,12 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 }
 [role=tab] > button { opacity:0; pointer-events:none; transition:opacity .12s; }
 [role=tab]:hover > button, [role=tab] > button:focus-visible { opacity:1; pointer-events:auto }
-[role=tab][data-asleep] > :is(img,span.tab-name,span.uppercase) {opacity:.67;filter:grayscale(1);transition:opacity .15s}
-[role=tab][data-asleep]:hover > :is(img,span.tab-name,span.uppercase){opacity:.9}
+[role=tab][data-asleep] > :is(.site-icon,.tab-name) {opacity:.67}
+[role=tab][data-asleep] > .site-icon {filter:saturate(.25)}
+[role=tab][data-asleep]:is(:hover,:focus-within) > :is(.site-icon,.tab-name) {opacity:.9}
+@media(prefers-reduced-motion:no-preference) {
+  [role=tab] > :is(.site-icon,.tab-name) {transition:opacity .15s,filter .15s}
+}
 .pin-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px;padding-bottom:7px;border-bottom:1px solid #8883 }
 [role=tab][data-pin] {width:44px;min-width:0;padding:0;justify-content:center}
 [role=tab][data-pin][data-active=false] {background-color:#8882}

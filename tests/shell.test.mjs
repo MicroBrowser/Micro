@@ -316,6 +316,20 @@ test("pin badges only accept leading unread counts",()=>{
   assert.equal(unreadCount("(0) Chat"),"");
 });
 
+test("sleeping tabs retain cached logos and use a globe for missing or disabled icons",async()=>{
+  const {SiteIcons}=await vite.ssrLoadModule("/src/shell/components/Tabs.tsx");
+  const tabs=["cached","unknown"].map((host,i)=>({id:i+1,title:"Page "+i,url:"https://"+host+".test",group:null,pinned:i===0}));
+  for(const vertical of [true,false]){
+    for(const siteIcons of [true,false]){
+      const row=createElement(Tabs,{vertical,tabs,groups:[],activeId:2,sleeping:[1],failed:[],split:null,siteIcons});
+      const html=renderToStaticMarkup(createElement(SiteIcons.Provider,{value:{"https://cached.test":"data:image/png;base64,AAAA"}},row));
+      assert.equal(html.match(/site-globe/g)?.length,siteIcons?1:2);
+      assert.equal(html.includes('src="data:image/png;base64,AAAA"'),siteIcons);
+      assert.doesNotMatch(html,/>[CU]<|src="https?:/);
+    }
+  }
+});
+
 test("audio is scoped to tabs and icons come from the local origin cache",async()=>{
  const {SiteIcons}=await vite.ssrLoadModule("/src/shell/components/Tabs.tsx");
  const tabs=[1,2,3].map(id=>({id,title:"Page "+id,url:"https://example.org/"+id,group:null,pinned:id===1,muted:id===1,audible:id===2}));

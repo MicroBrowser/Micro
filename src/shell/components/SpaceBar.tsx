@@ -97,43 +97,51 @@ export function SpaceEditor({item,count,error,back,canDelete,submit}:{
   const [color,setColor]=useState(item?.color??colors[1]);
   const [theme,setTheme]=useState<Theme|null>(item?.theme??null);
   const [confirm,setConfirm]=useState(false);
-  const primary="rounded-lg px-3 py-1.5 font-medium text-white ";
+  const [name,setName]=useState(item?.name??"");
   if(confirm && item && canDelete) return <div role="alertdialog" aria-labelledby="delete-space" aria-describedby="delete-impact"
-    className="space-y-3 p-3" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();setConfirm(false);}}}>
+    className="collection-editor" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();setConfirm(false);}}}>
     <h3 id="delete-space" className="break-words font-semibold">Delete “{item.name}”?</h3>
     <p id="delete-impact" className="opacity-75">{!count?"It has no tabs open.":count===1?"Its one tab will close.":"Its "+count+" tabs will close."}</p>
     {error&&<p role="alert">{error}</p>}
-    <div className="flex justify-end gap-2">
+    <footer>
       <button autoFocus className={hover+" px-2"} onClick={()=>setConfirm(false)}>Cancel</button>
-      <button className={primary+"bg-red-600 hover:bg-red-700"} onClick={()=>submit({kind:"remove",id:item.id})}>Delete Space</button>
-    </div>
+      <button className="confirm" onClick={()=>submit({kind:"remove",id:item.id})}>Delete space</button>
+    </footer>
   </div>;
-  return <form className="space-y-3 p-2" onKeyDown={e=>{
+  return <form className="collection-editor" onKeyDown={e=>{
     if(e.key==="Escape"){e.preventDefault();back();}
   }} onSubmit={event=>{
     event.preventDefault();
-    const fields={name:String(new FormData(event.currentTarget).get("name")),color,icon,theme};
+    const fields={name:name.trim(),color,icon,theme};
     submit(item?{kind:"rename",id:item.id,...fields}:{kind:"space",...fields});
   }}>
-    <div className="flex items-center gap-2 font-semibold"><button type="button" className={smallButton} onClick={back} aria-label="Back to spaces">←</button>{item?"Edit space":"New space"}</div>
-    <div className="flex items-center gap-2 rounded-lg bg-zinc-500/10 px-2">
+    <div className="name">
       <Mark space={{icon,color}}/>
-      <input className="min-w-0 flex-1 py-2" autoFocus required maxLength={48} name="name" aria-label="Space name" placeholder="Space name" defaultValue={item?.name}/>
+      <input className="min-w-0 flex-1 py-2" autoFocus required maxLength={48} name="name" aria-label="Space name" placeholder="Space name" value={name} onChange={e=>setName(e.target.value)}/>
     </div>
-    <div className="flex items-center justify-between">Icon<input className="w-20 rounded-md bg-zinc-500/10 p-1 text-center" aria-label="Emoji" maxLength={8} placeholder="Emoji" value={icon} onChange={e=>setIcon(e.target.value)}/></div>
-    <div className="grid grid-cols-6 gap-1">{["","⌂","☆","♡","☼","✈","♧","♬","☕","◈","⚑","⚙"].map(g=>
+    <section><div className="caption">Icon<input aria-label="Emoji" maxLength={8} placeholder="Emoji" value={icon} onChange={e=>setIcon(e.target.value)}/></div>
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(24px,1fr))] gap-px">{["","⌂","☆","♡","☼","✈","♧","♬","☕","◈","⚑","⚙"].map(g=>
       <button key={g} type="button" aria-label={g||"No icon"} aria-pressed={g===icon} onClick={()=>setIcon(g)}
-        style={g&&icon===g?{backgroundColor:color,color:"white"}:undefined} className={hover+" h-8 text-lg aria-pressed:bg-zinc-500/20"}>{g||"⊘"}</button>)}</div>
+        style={g&&icon===g?{backgroundColor:color,color:"white"}:undefined} className={hover+" h-[26px] text-base aria-pressed:bg-zinc-500/20"}>{g||"⊘"}</button>)}</div></section>
     <ColorPicker value={color} onChange={setColor}/>
-    <fieldset><legend>Theme</legend><div className="mt-2 grid grid-cols-4 gap-1">
-      {([null,"system","light","dark"] as const).map((t,i)=><button key={i} type="button" aria-pressed={theme===t} onClick={()=>setTheme(t)}
-        className="rounded-md p-1 text-[11px] capitalize aria-pressed:ring-2 aria-pressed:ring-indigo-500">
-        <span className="mb-1 block h-6 rounded border border-zinc-500/25" style={{background:["transparent","linear-gradient(135deg,#fafafa 50%,#28282b 50%)","#fafafa","#28282b"][i]}}/>{t??"Default"}</button>)}
-    </div></fieldset>
-    {error&&<p role="alert">{error}</p>}
-    <div className="flex justify-between border-t border-zinc-500/15 pt-2">
-      {item&&canDelete&&<button type="button" className="px-1 text-red-500" onClick={()=>setConfirm(true)}>Delete…</button>}
-      <button className={primary+"ml-auto bg-indigo-600 hover:bg-indigo-700"}>{item?"Done":"Create space"}</button>
+    <div role="group" aria-label="Space theme">
+      <div className="caption">Theme<span className="capitalize">{theme??"Default"}</span></div>
+      <div className="theme-options">
+        {([null,"system","light","dark"] as const).map((t,i)=>{
+          const label=["Default","System","Light","Dark"][i];
+          return <button key={label} type="button" title={label} aria-label={label} aria-pressed={theme===t}
+            onClick={()=>setTheme(t)} style={{background:["transparent","linear-gradient(135deg,#fafafa 50%,#28282b 50%)","#fafafa","#28282b"][i]}}>
+            {t?<i style={{backgroundColor:color}}/>:"⊘"}
+            {t&&theme===t&&<b className="bg-black text-white dark:bg-white dark:text-black">✓</b>}
+          </button>;
+        })}
+      </div>
     </div>
+    {error&&<p role="alert">{error}</p>}
+    <footer>
+      {item&&canDelete?<button type="button" className="danger" onClick={()=>setConfirm(true)}>Delete…</button>
+        :<button type="button" onClick={back}>Back</button>}
+      <button className="primary">{item?"Done":"Create"}</button>
+    </footer>
   </form>;
 }

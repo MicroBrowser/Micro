@@ -8,7 +8,7 @@ const vite=await createServer({configFile:false,server:{middlewareMode:true,hmr:
   optimizeDeps:{noDiscovery:true},appType:"custom"});
 after(()=>vite.close());
 const {default:SiteControls}=await vite.ssrLoadModule("/src/shell/components/SiteControls.tsx");
-const {default:SpaceBar}=await vite.ssrLoadModule("/src/shell/components/SpaceBar.tsx");
+const {default:SpaceBar,SpaceEditor}=await vite.ssrLoadModule("/src/shell/components/SpaceBar.tsx");
 const {default:BookmarkButton}=await vite.ssrLoadModule("/src/shell/components/BookmarkButton.tsx");
 const {DEFAULT_SETTINGS}=await vite.ssrLoadModule("/src/browser/types.ts");
 const {default:Screen}=await vite.ssrLoadModule("/src/shell/components/Screen.tsx");
@@ -194,4 +194,15 @@ test("collapsed groups retain the active tab or split pair in either layout",()=
     assert.equal(expanded.match(/class="collection-tabs"/g).length,1);
     assert.equal(expanded.match(/data-tab-id=/g).length,4);
   }
+});
+
+test("space and group editors put destructive actions before Done",()=>{
+  const item={id:7,name:"Travel",color:"#64748b",theme:"light"};
+  const space=renderToStaticMarkup(createElement(SpaceEditor,{item,count:2,canDelete:true}));
+  assert.match(space,/aria-label="Light" aria-pressed="true"/);
+  assert.match(space,/<footer>.*Delete.*Done/);
+  const browser={vertical:true,tabs:[{id:1,group:7}],groups:[item],suggestions:{}};
+  const edit=renderToStaticMarkup(createElement(Organizer,{browser,panel:{kind:"edit",id:7,ids:[]}}));
+  assert.match(edit,/Add a tab.*Ungroup tabs.*<footer>.*Close group.*Done/);
+  for(const html of [space,edit])assert.match(html,/aria-label="Slate" aria-pressed="true"/);
 });

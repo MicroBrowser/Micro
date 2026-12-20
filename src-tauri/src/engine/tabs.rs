@@ -8,9 +8,16 @@ use super::{BrowserState, SplitOrientation, state, url::title_for, webviews};
 const SETTINGS: &str = "micro://settings";
 
 fn open_settings(app: &AppHandle) -> Result<BrowserState, String> {
-    let existing = state::tabs(app)?
+    let current = state::snapshot(app)?;
+    let space = current
+        .tabs
+        .iter()
+        .find(|t| t.id == current.active_id)
+        .map(|t| t.space);
+    let existing = current
+        .tabs
         .into_iter()
-        .find(|tab| tab.url == SETTINGS);
+        .find(|tab| tab.url == SETTINGS && Some(tab.space) == space);
     let id = match existing {
         Some(tab) => tab.id,
         None => state::add_tab(app, "Settings".into(), SETTINGS.into())?,
@@ -147,10 +154,35 @@ pub fn show_split_menu(
         .filter(|tab| selected_ids.contains(&tab.id))
         .map(|tab| tab.id)
         .collect();
+    let selected = selected_ids.clone();
+    let menu_app = app.clone();
+    let group = MenuItemBuilder::with_id("group", "Add tabs to group…")
+        .handler(move |_, _| {
+            let _ = menu_app.emit("organizer", ("group", &selected));
+        })
+        .build(app)
+        .map_err(|e| e.to_string())?;
+    let selected = selected_ids.clone();
+    let menu_app = app.clone();
+    let space = MenuItemBuilder::with_id("move-space", "Move tabs to space…")
+        .handler(move |_, _| {
+            let _ = menu_app.emit("organizer", ("move", &selected));
+        })
+        .build(app)
+        .map_err(|e| e.to_string())?;
+    handles.extend([group.kind(), space.kind()]);
     let mut submenu = SubmenuBuilder::new(app, "Arrange split view");
 
     if current.split.is_none() {
         let can_split = selected_ids.len() == 2
+            && current
+                .tabs
+                .iter()
+                .filter(|t| selected_ids.contains(&t.id))
+                .map(|t| t.group)
+                .collect::<std::collections::HashSet<_>>()
+                .len()
+                == 1
             && !current
                 .tabs
                 .iter()
@@ -247,7 +279,11 @@ pub fn show_split_menu(
         })
         .build(app)
         .map_err(|e| e.to_string())?;
-    let mut builder = MenuBuilder::new(app).item(&submenu).separator();
+    let mut builder = MenuBuilder::new(app)
+        .item(&submenu)
+        .item(&group)
+        .item(&space)
+        .separator();
     if let Some(tab) = current.tabs.iter().find(|t| {
         t.id == target_id && (t.url.starts_with("https://") || t.url.starts_with("http://"))
     }) {

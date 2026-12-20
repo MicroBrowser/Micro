@@ -38,7 +38,7 @@ export function TexturePicker({settings,update}:{settings:BrowserSettings;update
     <p className="mt-1 text-xs opacity-70">Soften the edges with a light texture that follows your theme.</p>
     <div className="my-3 grid grid-cols-3 gap-3">
       {(["off","fine","bold"] as const).map((mode,index)=>
-        <label key={mode} className="cursor-pointer text-center text-xs">
+        <label key={mode} className="relative cursor-pointer text-center text-xs">
           <input type="radio" name="texture" className="peer sr-only" value={mode}
             checked={settings.edgeTexture===mode} onChange={()=>update({edgeTexture:mode})}/>
           <span className="relative mb-2 block h-24 overflow-hidden rounded-xl bg-cover bg-center ring-1 ring-zinc-500/25 peer-checked:ring-2 peer-checked:ring-indigo-500 peer-checked:ring-offset-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 dark:ring-offset-zinc-800"

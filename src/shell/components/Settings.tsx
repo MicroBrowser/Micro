@@ -103,7 +103,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
     return (
       <div ref={scroller} className="@container h-full min-w-0 overflow-auto rounded-xl bg-[linear-gradient(110deg,#e1e1e4,#c4c4c8_256px)] dark:bg-[linear-gradient(110deg,#28292d,#1f2023_256px)]">
         <div className="flex min-h-full flex-col @3xl:flex-row">
-          <nav aria-label="Settings categories" className="flex shrink-0 flex-wrap content-start gap-1 px-4 pb-4 pt-2 @3xl:sticky @3xl:top-0 @3xl:max-h-screen @3xl:overflow-auto [scrollbar-width:thin] @3xl:w-64 @3xl:flex-col @3xl:flex-nowrap @3xl:self-start">
+          <nav aria-label="Settings categories" className="flex shrink-0 flex-wrap content-start gap-1 px-4 pb-4 pt-2 @3xl:sticky @3xl:top-0 @3xl:max-h-screen @3xl:overflow-auto @3xl:w-64 @3xl:flex-col @3xl:flex-nowrap @3xl:self-start">
             <h1 data-tauri-drag-region className="mb-0.5 flex h-8 w-full shrink-0 items-center gap-2 pl-1 text-sm font-semibold tracking-tight">
               <img src="/micro-icon.png" alt="" className="size-5" />Settings
               <button className="ml-auto grid size-7 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-500/15 dark:text-zinc-300"

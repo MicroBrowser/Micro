@@ -6,6 +6,13 @@ html,
 body,
 #root {
     height: 100%;
+    overflow: clip;
+    overscroll-behavior: none;
+}
+
+/* Contain the shell's scroll surfaces, including short windows and flyouts. */
+:where(.overflow-auto, .overflow-y-auto, .overflow-x-auto, .chrome-panel) {
+  overscroll-behavior: none;
 }
 
 .split-pair [data-pane] { flex: 1 1 0; min-width: 0; gap: 5px; padding: 0 6px; height: 28px; }
@@ -22,6 +29,9 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 :root { --thumb:#52525b60; --thumb-hover:#3f3f4699; --frame:#d4d4d8; }
 :root.dark { --thumb:#e4e4e450; --thumb-hover:#f4f4f580; --frame:#45454c; }
 @media (forced-colors:none) {
+  @supports not selector(::-webkit-scrollbar) {
+    :root { scrollbar-color:var(--thumb) transparent; }
+  }
   ::-webkit-scrollbar { width:10px; height:10px; }
   ::-webkit-scrollbar-track { background:transparent; margin:5px; }
   ::-webkit-scrollbar-thumb {

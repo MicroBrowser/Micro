@@ -55,7 +55,7 @@ Press `Ctrl+Shift+E` to save a JPEG of the visible page to Downloads. Pinned tab
 
 Under **Settings → Search**, enter a custom HTTPS search URL with `{query}` where the search text belongs. Address completions come from open tabs, history and bookmarks. Google site icon lookups are off by default under **Settings → Privacy**.
 
-Use **Settings → General** to turn automatic floating video on or off. Supported videos in the main page can follow you across tabs. The player keeps the original tab awake. Select **Back to tab** to return, or use the ten-second controls on seekable videos.
+Use **Settings → General** to turn automatic floating video on or off. Supported videos in the main page can follow you across tabs. The player keeps the original tab awake. Use **Space** to play or pause, **M** to mute, and the arrow keys to skip ten seconds on seekable videos. Select **Back to tab** to return.
 
 To open links from other apps in a compact window, choose **Add to Windows** under **General**. In Windows Default apps, select **Micro Link Window** for HTTP and HTTPS. Change the defaults back before removing the registration.
 

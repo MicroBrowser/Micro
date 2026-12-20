@@ -10,6 +10,16 @@ pub fn current(app: &AppHandle) -> Option<u32> {
     (id != 0).then_some(id)
 }
 
+// A page may only describe its own current playback, never request a native action.
+pub fn report(app: &AppHandle, id: u32, raw: &str) {
+    if raw.len() > 96 || current(app) != Some(id) {
+        return;
+    }
+    if let Ok(status) = serde_json::from_str::<(bool, bool, u32, u32, bool)>(raw) {
+        let _ = app.emit_to("player", "playback", status);
+    }
+}
+
 fn set(app: &AppHandle, id: u32) {
     app.state::<Player>().0.store(id, Ordering::Release);
     let _ = app.emit("floating-tab", id);
@@ -29,7 +39,7 @@ pub fn resize(window: &Window) {
             let _ = view.set_position(tauri::LogicalPosition::new(0., 0.));
             let _ = view.set_size(tauri::LogicalSize::new(
                 size.width as f64 / scale,
-                (size.height as f64 / scale - 44.).max(1.),
+                (size.height as f64 / scale - 64.).max(1.),
             ));
         }
     }
@@ -83,9 +93,15 @@ pub fn control(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
         let view = page(app, source)?;
         match action {
             "auto" => return Ok(()),
-            "pause" | "back" | "skip" => {
+            "pause" | "back" | "skip" | "mute" | "status" => {
                 return view
                     .eval(format!("window.__microFloat?.('{action}')"))
+                    .map_err(|e| e.to_string());
+            }
+            seek if seek.starts_with("seek:") => {
+                let seconds = seek[5..].parse::<u32>().map_err(|_| "Invalid position")?;
+                return view
+                    .eval(format!("window.__microFloat?.('seek',{seconds})"))
                     .map_err(|e| e.to_string());
             }
             "return" | "toggle" | "close" => {
@@ -121,8 +137,8 @@ pub fn control(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
         .always_on_top(true)
         .visible(false)
         .focused(false)
-        .inner_size(400., 269.)
-        .min_inner_size(260., 190.)
+        .inner_size(432., 307.)
+        .min_inner_size(292., 210.)
         .build()
         .map_err(|e| e.to_string())?;
         let window = app.get_window("player").ok_or("Missing player")?;

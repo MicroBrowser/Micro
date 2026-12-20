@@ -153,6 +153,7 @@ fn page_signal(app: &AppHandle, id: u32, action: &str) {
         return;
     }
     match action {
+        status if status.starts_with("playback:") => super::video::report(app, id, &status[9..]),
         "storage" => super::profile::record(app, id),
         "activate" => {
             if state::active_id(app) != Some(id)
@@ -237,6 +238,7 @@ fn load_page_with_activation(
     let transport = "window.location.href='https://micro.internal/'+token+'/?action='+encodeURIComponent(action)";
     let links = include_str!("links.js");
     let scroll_defaults = include_str!("page_scroll.js");
+    let playback = include_str!("playback.js");
     let script = format!(
         r#"
       (() => {{
@@ -246,6 +248,7 @@ fn load_page_with_activation(
         {KEY_SCRIPT}
         {links}
         {scroll_defaults}
+        {playback}
         window.addEventListener('pointerdown', event => {{ if (event.isTrusted) send('activate'); }}, true);
         window.addEventListener('load', async () => {{
           try {{

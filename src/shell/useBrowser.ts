@@ -101,10 +101,20 @@ export function useBrowser() {
   const activeId = browserState.activeId;
   const [floating,setFloating]=useState(0);
   const previous=useRef(activeId);
+  const playerSource=useRef(0);
+  const returningTo=useRef(0);
+  const returnVideo=useCallback(()=>{
+    returningTo.current=playerSource.current;
+    return video("return").catch(error=>{returningTo.current=0;console.error(error)});
+  },[]);
   useEffect(()=>{
     const id=previous.current;
     previous.current=activeId;
-    if(id===activeId||floating||!settings.autoFloat||browserState.split?.firstId===id||browserState.split?.secondId===id)return;
+    if(id===activeId)return;
+    // Returning to the source is a player action, even if the outgoing tab plays video too.
+    const returning=returningTo.current===activeId;
+    returningTo.current=0;
+    if(returning||floating||!settings.autoFloat||browserState.split?.firstId===id||browserState.split?.secondId===id)return;
     if(browserState.tabs.some(t=>t.id===id&&/^https?:/.test(t.url))){
       void video("auto",id).catch(()=>{});
     }
@@ -500,7 +510,8 @@ export function useBrowser() {
           setPageZoom(activeId,next).catch(console.error);
           return;
         }
-        case "floatVideo":return void video("toggle",activeId).catch(e=>notify(String(e)));
+        case "floatVideo":if(floating)return void returnVideo();
+          return void video("toggle",activeId).catch(e=>notify(String(e)));
         case "capture":case "inspect":
           void pageTool(activeId,action).then(message=>{if(message)notify(message)}).catch(e=>notify(String(e)));
           return;
@@ -585,8 +596,8 @@ export function useBrowser() {
         if(!url)void peek("close").catch(console.error);
       },
       onLocation:url=>{if(/^https?:/.test(url))setPreviewLocation(url)},
-      onReturnVideo:()=>{void video('return').catch(console.error)},
-      onFloating:setFloating,
+      onReturnVideo:returnVideo,
+      onFloating:id=>{playerSource.current=id;setFloating(id)},
       onPrivateLink:url=>{privateTab(dark,url).then(applyState).catch(console.error)},
       onLink:url=>{openUrl(url,dark,true).then(applyState).catch(console.error)},
 
@@ -616,10 +627,10 @@ export function useBrowser() {
       disposed = true;
       unlisten?.();
     };
-  }, [openBookmark,bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
+  }, [returnVideo,openBookmark,bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
 
   return {
-    floating,returnVideo:()=>video('return'),failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
+    floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       preview:setDropEdge,
       eligible:(id:number)=>!split && id!==activeId && !active.url.startsWith("micro://") &&

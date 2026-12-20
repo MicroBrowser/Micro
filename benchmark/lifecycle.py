@@ -79,6 +79,7 @@ def trial(root, port, scale, phase):
                     if item.get("done"):
                         if item["error"]:
                             raise RuntimeError(item["error"])
+                        proc.wait_for_exit(3)
                         return events
                     item["workingSetMiB"] = round(kb / 1024, 2)
                     if item["stage"]=="engineReady":

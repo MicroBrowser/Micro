@@ -40,7 +40,7 @@ pub fn run(mut context: tauri::Context<tauri::Wry>, raw: &str) {
 }
 
 // Register an available handler only. Windows owns the user's HTTP(S) choices.
-pub fn register(enable: bool) -> Result<(), String> {
+pub fn register() -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let path = exe.to_str().ok_or("Unsupported installation path")?;
@@ -59,19 +59,14 @@ pub fn register(enable: bool) -> Result<(), String> {
         }
     };
     let apps = r"HKCU\Software\RegisteredApplications";
-    let name = "Micro Link Window";
-    let class = r"HKCU\Software\Classes\MicroBrowser.LinkWindow";
-    let caps = r"Software\MicroBrowser\LinkWindow\Capabilities";
+    let name = "Micro";
+    let class = r"HKCU\Software\Classes\MicroBrowser.Web";
+    let caps = r"Software\MicroBrowser\Browser\Capabilities";
     let key = format!(r"HKCU\{caps}");
-    if !enable {
-        reg(&["delete", apps, "/v", name, "/f"])?;
-        reg(&["delete", class, "/f"])?;
-        return reg(&["delete", &key, "/f"]);
-    }
     let put = |key: &str, name: &str, value: &str| {
         reg(&["add", key, "/v", name, "/t", "REG_SZ", "/d", value, "/f"])
     };
-    let command = format!(r#""{path}" --external "%1""#);
+    let command = format!(r#""{path}" --open-url "%1""#);
     reg(&[
         "add",
         &format!(r"{class}\shell\open\command"),
@@ -89,17 +84,15 @@ pub fn register(enable: bool) -> Result<(), String> {
         "/f",
     ])?;
     put(class, "URL Protocol", "")?;
+    put(class, "FriendlyTypeName", "Micro web link")?;
+    put(&key, "ApplicationIcon", &format!("{path},0"))?;
     put(&key, "ApplicationName", name)?;
-    put(
-        &key,
-        "ApplicationDescription",
-        "Open web links in a compact Micro window",
-    )?;
+    put(&key, "ApplicationDescription", "Browse the web with Micro")?;
     for scheme in ["http", "https"] {
         put(
             &format!(r"{key}\URLAssociations"),
             scheme,
-            "MicroBrowser.LinkWindow",
+            "MicroBrowser.Web",
         )?;
     }
     put(apps, name, caps)

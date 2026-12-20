@@ -170,5 +170,6 @@ export function splitGuide(id:number,edge:string|null){
 
 export const video=(action:"auto"|"toggle"|"return"|"back"|"pause"|"skip"|"mute"|"status",id=0)=>invoke<void>("video",{action,id});
 
-export const linkHandler=(enable:boolean)=>invoke<void>("link_handler",{enable});
+export const defaultBrowser=()=>invoke<void>("default_browser");
+export {getVersion as appVersion} from "@tauri-apps/api/app";
 export const seekVideo=(position:number)=>invoke<void>("video",{action:"seek:"+Math.round(position),id:0});

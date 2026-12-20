@@ -11,6 +11,7 @@ mod payloads;
 pub mod peek;
 pub mod profile;
 pub mod recent;
+pub mod search;
 pub mod sleep;
 mod state;
 mod tabs;
@@ -23,6 +24,6 @@ pub use tabs::{
     set_split_orientation, show_split_menu, split, unsplit,
 };
 pub use webviews::{
-    PagePreferences, configure_pages, find, hide_all, history, reload, set_background,
-    set_page_zoom, split_guide, stop, sync_visible,
+    PagePreferences, configure_pages, find, history, reload, set_background, set_page_zoom,
+    split_guide, stop,
 };

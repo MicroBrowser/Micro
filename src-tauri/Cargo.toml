@@ -36,5 +36,6 @@ strip = true
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
+base64 = "0.21.7"
 tokio = { version = "1", features = ["time"] }
-windows = { version = "0.62", features = ["Win32_System_SystemInformation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Win32_System_SystemInformation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_System_Com"] }

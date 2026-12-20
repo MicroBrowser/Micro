@@ -12,7 +12,7 @@ import {
   showSplitMenu,showBookmarkMenu,
   setWebviewBackground,
   setInsets,
-  peek,splitGuide,setSearchOpen,setSplitOrientation,
+  peek,splitGuide,searchBackdrop,setSearchOpen,setSplitOrientation,
   webviewHistory,
   stopPage,
   findInPage,
@@ -111,7 +111,8 @@ export function useBrowser() {
     if(id!==null)void splitGuide(id,dropEdge).catch(console.error);
   },[activeId,active.url,dropEdge]);
   useEffect(()=>()=>{if(dragPage.current!==null)void splitGuide(dragPage.current,null).catch(console.error)},[]);
-  const searchOpen = !panel && editing && vertical && Boolean(active.url);
+  const searchOpen = !panel && !preview && editing && Boolean(active.url);
+  const [backdrop,setBackdrop]=useState<Record<number,string>>({});
   const split = browserState.split;
   useEffect(()=>{setPanel(null);},[activeId, active.url]);
   const hasPage = split
@@ -180,11 +181,27 @@ export function useBrowser() {
   useLayoutEffect(() => {
     if (!searchOpen) return;
     let cancelled = false;
-    setSearchOpen(true).then(() => {
-      if (!cancelled && searchOpen && !panel) addressRef.current?.focus();
-    }).catch(console.error);
-    return () => { cancelled = true; setSearchOpen(false).catch(console.error); };
-  }, [searchOpen,panel]);
+    // Keep the native panes visible until their in-memory stand-ins are ready.
+    const show = async () => {
+      const frames = await searchBackdrop().catch(()=>({} as Record<number,string>));
+      if(cancelled)return;
+      const urls:Record<number,string>={};
+      await Promise.all(Object.entries(frames).map(async ([id,data])=>{
+        const image=new Image();
+        image.src="data:image/jpeg;base64,"+data;
+        try {await image.decode(); urls[Number(id)]=image.src;} catch { /* Use the theme surface. */ }
+      }));
+      if(cancelled)return;
+      setBackdrop(urls);
+      await setSearchOpen(true);
+    };
+    show().catch(()=>setEditing(false));
+    return () => {
+      cancelled=true;
+      setBackdrop({});
+      setSearchOpen(false).catch(console.error);
+    };
+  }, [searchOpen,activeId]);
 
   const dark = resolvedTheme === "dark";
   const openLinksInNewTab = settings.openLinksInNewTab;
@@ -289,13 +306,15 @@ export function useBrowser() {
     setFindOpen(false);
     const state = latest.current;
     const url = state.tabs.find((tab) => tab.id === state.activeId)?.url ?? "";
-    setEditing(vertical && !!url);
+    setPanel(null);
+    if(preview){setPreview(null);void peek('close').catch(console.error);}
+    setEditing(Boolean(url));
     requestAnimationFrame(() => {
       const input = vertical && !url ? homeRef.current : addressRef.current;
       input?.focus();
       input?.select();
     });
-  }, [vertical]);
+  }, [vertical,preview]);
 
   const dismissSearch = useCallback(() => {
     setEditing(false);
@@ -597,7 +616,7 @@ export function useBrowser() {
     cardRef,
     headerRef,headerHeight,
     slidePage,
-    searchOpen,
+    searchOpen,backdrop,
     dismissSearch,
     homeRef,
     openEngineMenu,

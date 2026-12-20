@@ -1,4 +1,5 @@
 import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
+import "./components/SearchOverlay.css";
 import AddressInput,{ displayUrl } from "./components/AddressInput";
 import { type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -90,9 +91,9 @@ export default function App() {
       {active.url && (active.url.startsWith("https://") ? <LockIcon className="size-3.5 shrink-0 opacity-60" /> : <GlobeIcon className="size-4 shrink-0 opacity-60" />)}
       <AddressInput sources={browser.suggestions} inputRef={browser.addressRef} address={browser.address}
         current={active.url} setAddress={browser.setAddress} onNavigate={browser.navigate}
-        dismiss={vertical ? browser.dismissSearch : undefined}
+        dismiss={browser.searchOpen ? browser.dismissSearch : undefined}
         placeholder={vertical ? "Search or enter URL" : "Search " + SEARCH_LABEL[settings.searchEngine] + " or type a URL"} />
-      <SiteControls browser={browser} editor={vertical}/>
+      <SiteControls browser={browser} editor={browser.searchOpen}/>
     </form>
   );
   const tools = (
@@ -216,7 +217,9 @@ export default function App() {
         </header>
         {!vertical && !settingsOpen && <>
           <div className="relative flex h-10 shrink-0 items-center gap-1 px-2" onContextMenu={contextMenu}>
-            {browser.findOpen ? findBar : <>{navigation}{address}{tools}</>}
+            {browser.findOpen ? findBar : <>{navigation}{browser.searchOpen
+              ? <div className="min-w-0 flex-1 truncate rounded-lg bg-black/5 px-3 py-2 text-[13px] dark:bg-white/10">{displayUrl(active.url)}</div>
+              : address}{tools}</>}
           </div>
           {settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
         </>}
@@ -234,6 +237,8 @@ export default function App() {
             const tab = browser.tabs.find(item => item.id === id);
             return <div key={id} data-leaving-home={!tab?.url && browser.loadingTabs[id] || undefined} className="min-h-0 min-w-0 overflow-hidden rounded-lg"
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
+              {browser.searchOpen && browser.backdrop[id] && <img alt="" draggable={false}
+                className="pointer-events-none size-full select-none object-fill" src={browser.backdrop[id]}/>}
               {tab&&browser.failed.includes(id)&&<div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
                 <img src="/micro-icon.png" alt="Micro" className="mb-1 size-10" />
                 <h2 className="text-lg font-semibold">Micro couldn’t load this page</h2>
@@ -253,11 +258,11 @@ export default function App() {
           </div>}
         </main>
         {browser.searchOpen && (
-          <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-5 backdrop-blur-sm"
+          <div className="search-shade"
             onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}
             onKeyDown={(event) => { if (!event.defaultPrevented && event.key === "Tab" && !event.ctrlKey) browser.dismissSearch(); }}>
             <div role="dialog" aria-modal="true" aria-label="Search or enter URL"
-              className="w-full max-w-xl rounded-2xl border border-black/10 bg-white p-3 shadow-2xl dark:border-white/10 dark:bg-zinc-800 [&_form]:h-12 [&_input]:text-base">
+              className="search-surface">
               {address}
             </div>
           </div>

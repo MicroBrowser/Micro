@@ -156,6 +156,14 @@ mod suite {
                 return Err("Viewport or nested scroll boundaries failed".into());
             }
             sample(app, "connectionRefused", start);
+            if tauri::async_runtime::block_on(engine::search::backdrop(page(app, 1)?)).is_ok() {
+                return Err("Page could request a search backdrop".into());
+            }
+            engine::search::set_open(app, true)?;
+            engine::search::set_open(app, false)?;
+            if !visible(app, 1)? {
+                return Err("Page stayed hidden after search".into());
+            }
             return Ok(());
         }
         loaded(app, 1, "/1")?;
@@ -227,6 +235,15 @@ mod suite {
         let start = Instant::now();
         engine::split(app, 1, 2)?;
         sample(app, "split", start);
+        engine::search::set_open(app, true)?;
+        engine::reverse_split(app)?;
+        if visible(app, 1)? || visible(app, 2)? {
+            return Err("Split covered search".into());
+        }
+        engine::search::set_open(app, false)?;
+        if !visible(app, 1)? || !visible(app, 2)? {
+            return Err("Missing split pane after search".into());
+        }
         engine::unsplit(app)?;
         if env::var_os("MICRO_SCALE").is_some() {
             for id in 3..=100 {
@@ -295,6 +312,7 @@ mod suite {
         tauri::Builder::default()
             .manage(engine::sleep::Activity::default())
             .manage(engine::profile::Sites::default())
+            .manage(engine::search::Search::default())
             .manage(engine::PagePreferences::default())
             .manage(engine::layout::SuggestionBounds::default())
             .manage(engine::layout::Insets::default())

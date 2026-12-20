@@ -14,11 +14,11 @@ function Clock({ wordmark,greeting,showTime,clock, clockStyle, showDate }: Brows
     tick();
     return () => clearTimeout(timer);
   }, []);
-  return <div className="text-white drop-shadow-lg">
+  return <div className="wallpaper-ink">
     {wordmark && <h1 className="mb-2 text-[clamp(3rem,8vw,6rem)] font-semibold leading-none tracking-[-0.065em] flex items-center justify-center gap-[.2em]"><img alt="" src="/micro-icon.png" className="size-[.82em]"/>Micro</h1>}
     {greeting && <p className="mb-3 text-lg font-medium">Good {now.getHours()<12?"morning":now.getHours()<18?"afternoon":"evening"}</p>}
     {showTime && <time className={"block leading-none tracking-tight tabular-nums " +
-      (wordmark?"text-3xl ":"text-[clamp(3rem,7vw,6rem)] ") +
+      (wordmark?"text-3xl ":"text-[clamp(1.875rem,3vw,2.25rem)] ") +
       (clockStyle === "classic" ? "font-serif" : "font-light")}>
       {now.toLocaleTimeString(undefined, {hour:"2-digit", minute:"2-digit", hour12: clock === "system" ? undefined : clock === "12"})}
     </time>}
@@ -68,16 +68,16 @@ export default function Screen({ blocked=0,sources,preferences, showFavorites, s
             {bookmarks.slice(0, 8).map((bookmark) => {
               let host = "";
               try { host = new URL(bookmark.url).hostname.replace(/^www\./, ""); } catch { /* validated at save */ }
-              return <button key={bookmark.url} type="button" onClick={() => onNavigate(bookmark.url)} className="flex min-w-0 items-center gap-2 rounded-xl border border-white/15 bg-black/25 px-3 py-3 text-left text-white shadow-lg backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-black/35 focus-visible:outline-2 focus-visible:outline-white">
+              return <button key={bookmark.url} type="button" onClick={() => onNavigate(bookmark.url)} className="flex min-w-0 items-center gap-2 rounded-xl border border-white/15 bg-white/75 px-3 py-3 text-left text-zinc-900 dark:bg-black/40 dark:text-white shadow-sm backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-white/90 dark:hover:bg-black/55 focus-visible:outline-2 focus-visible:outline-white">
                 {siteIcons && <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`} alt="" className="size-5 shrink-0 rounded-sm" />}
                 <span className="truncate text-xs font-medium">{bookmark.title || host}</span>
               </button>;
             })}
           </div>
         )}
-        <footer title="Requests blocked since Micro started" className="row-start-4 mx-auto mt-6 flex items-center gap-2 text-xs font-medium text-white/85 drop-shadow-md ">
+        <footer title="Requests blocked since Micro started" className="row-start-4 mx-auto mt-6 flex items-center gap-2 text-xs font-medium wallpaper-ink">
           <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6"/></svg>
-          Ads &amp; trackers blocked <strong className="text-white tabular-nums">{blocked.toLocaleString()}</strong>
+          Ads &amp; trackers blocked <strong className="tabular-nums">{blocked.toLocaleString()}</strong>
           <span className="text-[11px] opacity-75">this session</span>
         </footer>
       </section>

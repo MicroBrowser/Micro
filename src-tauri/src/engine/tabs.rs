@@ -276,16 +276,13 @@ pub fn show_split_menu(
         .item(&group)
         .separator();
     if let Some(tab) = current.tabs.iter().find(|t| {
-        t.id == target_id && (t.url.starts_with("https://") || t.url.starts_with("http://"))
+        !bookmarked
+            && t.id == target_id
+            && (t.url.starts_with("https://") || t.url.starts_with("http://"))
     }) {
         let target = tab.clone();
         let bookmark_app = app.clone();
-        let label = if bookmarked {
-            "Remove bookmark"
-        } else {
-            "Bookmark tab"
-        };
-        let bookmark = MenuItemBuilder::with_id("bookmark-tab", label)
+        let bookmark = MenuItemBuilder::with_id("bookmark-tab", "Bookmark tab")
             .handler(move |_, _| {
                 let _ = bookmark_app.emit("bookmark-tab", &target);
             })

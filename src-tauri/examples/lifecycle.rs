@@ -164,6 +164,13 @@ mod suite {
             if !visible(app, 1)? {
                 return Err("Page stayed hidden after search".into());
             }
+            // The opener is first in a restored strip of 50 tabs, far from the new tab.
+            let lookup = engine::create(app)?.active_id;
+            let back = engine::close(app, lookup)?;
+            if back.active_id != 1 || !visible(app, 1)? {
+                return Err("Closing the new tab did not return to its opener".into());
+            }
+            loaded(app, 1, "/recovered")?;
             return Ok(());
         }
         loaded(app, 1, "/1")?;

@@ -118,7 +118,9 @@ impl Blocker {
             .unwrap_or_default();
         Self {
             #[cfg(windows)]
-            blocked: daily::Daily::start(path.with_file_name("blocked-today.json")),
+            blocked: Arc::new(daily::Daily::open(
+                path.with_file_name("blocked-today.json"),
+            )),
             path,
             policy: Arc::new(RwLock::new(policy)),
         }
@@ -240,7 +242,7 @@ impl Blocker {
                         w!("Cache-Control: no-store"),
                     )?;
                     args.SetResponse(&empty)?;
-                    blocked.record(daily::today());
+                    blocked.blocked();
                 }
                 Ok(())
             }));

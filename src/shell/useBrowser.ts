@@ -106,23 +106,27 @@ export function useBrowser() {
   useEffect(()=>{
     if(!newTabVisible)return;
     let generation=0;
+    let midnight:number;
     const refresh=()=>{
+      window.clearTimeout(midnight);
       const request=++generation;
+      if(document.hidden)return;
       void blockedCount().then(n=>{
-        // A new local day may legitimately return a lower count.
         if(request===generation)setBlocked(n);
       }).catch(console.error);
+      // Schedule only the calendar rollover. Navigation and focus events
+      // already refresh the visible count, including in a split view.
+      const next=new Date();
+      next.setHours(24,0,0,0);
+      midnight=window.setTimeout(refresh,Math.max(1,next.getTime()-Date.now()));
     };
-    let timer:number;
-    function tick(){
-      refresh();
-      timer=window.setTimeout(tick,60000-Date.now()%60000);
-    }
-    tick();
+    refresh();
+    document.addEventListener("visibilitychange",refresh);
     window.addEventListener("focus",refresh);
     return ()=>{
       generation++;
-      window.clearTimeout(timer);
+      window.clearTimeout(midnight);
+      document.removeEventListener("visibilitychange",refresh);
       window.removeEventListener("focus",refresh);
     };
   },[newTabVisible,activeId,loadingTabs]);

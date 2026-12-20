@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import platform
@@ -319,6 +320,15 @@ def run_once(server, browser, executable, repeat):
         shutil.rmtree(profile, ignore_errors=True)
 
 
+def spread(values):
+    """Keep outliers visible alongside a robust estimate of typical variation."""
+    center = median(values)
+    return {
+        "min": min(values), "max": max(values),
+        "mad": round(median(abs(v - center) for v in values), 2),
+    }
+
+
 def combine_runs(runs):
     page_keys = ("loadToScriptMs", "jsMs", "jsOpsPerSecond", "domMs", "domNodesPerSecond", "navigationLoadMs", "heapMb")
     combined = {}
@@ -328,6 +338,11 @@ def combine_runs(runs):
     for key in ("cpuCorePercent", "cpuSystemPercent", "cpuCorePeakPercent", "rssAverageMb", "rssPeakMb"):
         combined[key] = round(median(run[key] for run in runs), 2)
     combined["runs"] = len(runs)
+    combined["variation"] = {
+        "pageReadyMs": spread([r["page"]["loadToScriptMs"] for r in runs]),
+        "rssPeakMb": spread([r["rssPeakMb"] for r in runs]),
+        "cpuCorePercent": spread([r["cpuCorePercent"] for r in runs]),
+    }
     return combined
 
 
@@ -371,6 +386,8 @@ def write_report(data):
         f"Machine: {data['machine']['processor']} · {data['machine']['cpuLogicalCores']} logical CPUs · {format_value(data['machine']['ramTotalMb'], ' MB')} RAM<br>",
         f"OS: {data['machine']['platform']}",
         "",
+        f"Measured launches per browser: {data['method']['runs']}. Excluded warmups: {data['method'].get('warmups', 0)}.",
+        "",
         "## Measured browsers",
         "",
         "| Browser | Engine | Mode | Version | Page ready (ms) | Page load (ms) | JS ops/s | DOM nodes/s | CPU avg (% of one core) | CPU peak (% of one core) | RAM avg (MB) | RAM peak (MB) |",
@@ -388,6 +405,18 @@ def write_report(data):
             )
     else:
         lines.append("| No supported browser was detected | — | — | — | — | — | — | — | — | — | — | — |")
+    if any("variation" in item for item in data["results"]):
+        lines.extend(["", "## Run variation", "",
+                      "Ranges include every measured launch. MAD is the median absolute deviation from the median. Smaller values mean more consistent results.", "",
+                      "| Browser | Ready range (ms) | Ready MAD (ms) | Peak RAM range (MB) | Peak RAM MAD (MB) |",
+                      "| --- | --- | ---: | --- | ---: |"])
+        for item in data["results"]:
+            if "variation" not in item:
+                continue
+            ready = item["variation"]["pageReadyMs"]
+            ram = item["variation"]["rssPeakMb"]
+            lines.append(f"| {item['name']} | {ready['min']:.2f} to {ready['max']:.2f} | {ready['mad']:.2f} | "
+                         f"{ram['min']:.2f} to {ram['max']:.2f} | {ram['mad']:.2f} |")
     lines.extend([
         "",
         "## Browser availability",
@@ -411,11 +440,14 @@ def write_report(data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runs", type=int, default=3, help="independent cold runs per installed browser (default: 3)")
+    parser.add_argument("--runs", type=int, default=5, help="fresh-profile launches per browser (default: 5)")
+    parser.add_argument("--warmups", type=int, default=1, help="excluded launches per browser (default: 1)")
     parser.add_argument("--browser", action="append", help="benchmark only this browser id; can be repeated")
     parser.add_argument("--list", action="store_true", help="list the browser catalog and installed commands")
     parser.add_argument("--report-only", action="store_true", help="regenerate the Markdown report from the latest JSON results")
     args = parser.parse_args()
+    if args.warmups < 0:
+        parser.error("--warmups cannot be negative")
     if args.runs < 1:
         parser.error("--runs must be at least 1")
     if not WINDOWS and not sys.platform.startswith("linux"):
@@ -469,6 +501,9 @@ def main():
             version = browser_version(browser, executable)
             print(f"Benchmarking {browser.name} ({version})…", flush=True)
             runs = []
+            for warmup in range(args.warmups):
+                print(f"  warmup {warmup+1}/{args.warmups} (excluded)", flush=True)
+                run_once(server, browser, executable, -(warmup+1))
             for repeat in range(1, args.runs + 1):
                 print(f"  run {repeat}/{args.runs}", flush=True)
                 runs.append(run_once(server, browser, executable, repeat))
@@ -493,6 +528,8 @@ def main():
                 "rssAverageMb": metrics["rssAverageMb"],
                 "rssPeakMb": metrics["rssPeakMb"],
                 "runs": metrics["runs"],
+                "variation": metrics["variation"],
+                "measurements": runs,
                 "processSamplesPerRun": [run["processSamples"] for run in runs],
             })
             print(
@@ -509,6 +546,8 @@ def main():
         "machine": machine_info(),
         "method": {
             "runs": args.runs,
+            "warmups": args.warmups,
+            "workloadSha256": hashlib.sha256((ROOT / "workload.html").read_bytes()).hexdigest(),
             "mode": "headless (Chrome/Firefox), native window (Micro)",
             "workload": "local navigation plus JavaScript arithmetic and DOM creation",
             "sampleIntervalSeconds": SAMPLE_SECONDS,

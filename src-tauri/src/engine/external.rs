@@ -98,6 +98,34 @@ pub fn register() -> Result<(), String> {
     put(apps, name, caps)
 }
 
+#[cfg(windows)]
+pub fn is_default() -> bool {
+    use windows::Win32::UI::Shell::{ASSOCF_IS_PROTOCOL, ASSOCSTR_PROGID, AssocQueryStringW};
+    use windows::core::{PWSTR, w};
+
+    [w!("http"), w!("https")].into_iter().all(|scheme| {
+        let mut buffer = [0u16; 256];
+        let mut len = buffer.len() as u32;
+        // Ask Windows for the effective protocol handler, including user choices.
+        let result = unsafe {
+            AssocQueryStringW(
+                ASSOCF_IS_PROTOCOL,
+                ASSOCSTR_PROGID,
+                scheme,
+                None,
+                Some(PWSTR(buffer.as_mut_ptr())),
+                &mut len,
+            )
+        };
+        result == windows::core::HRESULT(0)
+            && buffer
+                .get(..(len as usize).saturating_sub(1))
+                .is_some_and(|value| {
+                    String::from_utf16_lossy(value).eq_ignore_ascii_case("MicroBrowser.Web")
+                })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

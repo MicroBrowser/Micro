@@ -60,15 +60,18 @@ pub async fn run(shell: Webview, id: u32, action: String) -> Result<String, Stri
     #[cfg(windows)]
     match action.as_str() {
         "inspect" => {
-            page.with_webview(|v| unsafe {
-                if let Ok(core) = v.controller().CoreWebView2() {
-                    if let Ok(settings) = core.Settings() {
-                        let _ = settings.SetAreDevToolsEnabled(true);
-                    }
-                    let _ = core.OpenDevToolsWindow();
-                }
+            // Open only the requested inspector. Leave WebView2's built-in
+            // menu and accelerators disabled after the inspector closes.
+            let (tx, mut rx) = tauri::async_runtime::channel(1);
+            page.with_webview(move |v| unsafe {
+                let result = v
+                    .controller()
+                    .CoreWebView2()
+                    .and_then(|core| core.OpenDevToolsWindow());
+                let _ = tx.try_send(result.map_err(|_| "Could not open Web Inspector"));
             })
             .map_err(|e| e.to_string())?;
+            rx.recv().await.ok_or("Tab closed")??;
             return Ok(String::new());
         }
         "capture" => {

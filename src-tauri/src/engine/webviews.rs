@@ -370,7 +370,10 @@ fn load_page_with_activation(
 
     let builder = builder.initialization_script(&script);
     #[cfg(windows)]
-    let builder = builder.additional_browser_args(super::WEBVIEW_ARGS);
+    // Micro owns the configurable inspector shortcut, including in debug builds.
+    let builder = builder
+        .devtools(false)
+        .additional_browser_args(super::WEBVIEW_ARGS);
     window
         .add_child(
             builder,

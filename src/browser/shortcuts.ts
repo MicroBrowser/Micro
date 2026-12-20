@@ -1,6 +1,6 @@
 export const actions = {
   capture:["Capture visible page","Ctrl+Shift+E"],
-  inspect:["Developer tools","Ctrl+Shift+I"],
+  inspect:["Web Inspector","Ctrl+Shift+I"],
   keepAwake:["Keep this site awake","Ctrl+Alt+K"],
   floatVideo:["Float video","Ctrl+Shift+P"],
   privateWindow:["Toggle private window","Ctrl+Shift+N"],

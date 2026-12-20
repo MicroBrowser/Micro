@@ -17,6 +17,7 @@ mod state;
 mod tabs;
 pub mod tools;
 pub mod url;
+pub mod video;
 mod webviews;
 
 pub use state::{BrowserState, BrowserStore, Organization, SplitOrientation, organize, snapshot};

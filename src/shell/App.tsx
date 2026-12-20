@@ -240,6 +240,8 @@ export default function App() {
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
               {browser.searchOpen && browser.backdrop[id] && <img alt="" draggable={false}
                 className="pointer-events-none size-full select-none object-fill" src={browser.backdrop[id]}/>}
+              {browser.floating===id&&<div className="grid h-full place-content-center gap-3 text-center text-sm"><p>Playing in a floating window</p>
+                <button className="rounded-lg bg-zinc-500/15 px-4 py-2 hover:bg-zinc-500/25" onClick={browser.returnVideo}>Bring video back</button></div>}
               {tab&&browser.failed.includes(id)&&<div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
                 <img src="/micro-icon.png" alt="Micro" className="mb-1 size-10" />
                 <h2 className="text-lg font-semibold">Micro couldn’t load this page</h2>

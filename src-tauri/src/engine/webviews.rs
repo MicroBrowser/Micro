@@ -192,6 +192,7 @@ fn load_page_with_activation(
     dark: bool,
     activate: bool,
 ) -> Result<(), String> {
+    super::video::restore(app, id)?;
     let label = tab_label(id);
     let parsed: tauri::Url = url.parse().map_err(|e| format!("invalid url: {e}"))?;
     let window = app
@@ -291,6 +292,10 @@ fn load_page_with_activation(
             }
             match payload.event() {
                 PageLoadEvent::Started => {
+                    if super::video::current(&app_nav) == Some(id) {
+                        let _ = super::video::restore(&app_nav, id);
+                        let _ = sync_visible(&app_nav);
+                    }
                     let retry = app_nav
                         .state::<PagePreferences>()
                         .0
@@ -512,6 +517,7 @@ fn load_page_with_activation(
 }
 
 pub fn activate(app: &AppHandle, id: u32) -> Result<(), String> {
+    super::video::restore(app, id)?;
     state::activate_tab(app, id)?;
     sync_visible(app)?;
     if app.get_webview(&tab_label(id)).is_some() {
@@ -526,10 +532,14 @@ pub fn activate(app: &AppHandle, id: u32) -> Result<(), String> {
 
 pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
     let state = state::snapshot(app)?;
-    let visible: Vec<u32> = state.split.as_ref().map_or_else(
+    let mut visible: Vec<u32> = state.split.as_ref().map_or_else(
         || vec![state.active_id],
         |split| vec![split.first_id, split.second_id],
     );
+    let player = super::video::current(app);
+    if let Some(id) = player {
+        visible.push(id);
+    }
     let wake = super::sleep::observe(app, &state, &visible)?;
     for tab in wake {
         if let Err(error) = restore_page(app, tab.id, tab.url, false) {
@@ -545,6 +555,9 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
             .strip_prefix("tab-")
             .and_then(|value| value.parse::<u32>().ok())
         {
+            if player == Some(id) {
+                continue;
+            }
             if visible.contains(&id) && !failed.contains(&id) && !preview {
                 view.show().map_err(|e| e.to_string())?;
             } else {
@@ -559,6 +572,7 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
 }
 
 pub fn close_webview(app: &AppHandle, id: u32) -> Result<(), String> {
+    super::video::restore(app, id)?;
     {
         let prefs = app.state::<PagePreferences>();
         let mut config = prefs.0.lock().map_err(|e| e.to_string())?;
@@ -584,7 +598,9 @@ pub fn set_background(app: &AppHandle, dark: bool) -> Result<(), String> {
 
 pub fn hide_all(app: &AppHandle) -> Result<(), String> {
     for (webview_label, webview) in app.webviews() {
-        if webview_label.starts_with("tab-") {
+        if webview_label.starts_with("tab-")
+            && super::video::current(app).is_none_or(|id| tab_label(id) != webview_label)
+        {
             webview.hide().map_err(|e| e.to_string())?;
         }
     }

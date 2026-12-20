@@ -8,7 +8,7 @@ use tauri::{
 #[derive(Default)]
 pub struct LinkMenu(std::sync::Mutex<Option<tauri::menu::Menu<tauri::Wry>>>);
 
-fn allowed(url: &Url) -> bool {
+pub(super) fn allowed(url: &Url) -> bool {
     matches!(url.scheme(), "https" | "http")
         && url
             .host_str()

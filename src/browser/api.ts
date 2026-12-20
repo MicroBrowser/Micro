@@ -168,3 +168,5 @@ export function splitGuide(id:number,edge:string|null){
 }
 
 export const video=(action:"auto"|"toggle"|"return"|"back"|"pause"|"skip",id=0)=>invoke<void>("video",{action,id});
+
+export const linkHandler=(enable:boolean)=>invoke<void>("link_handler",{enable});

@@ -200,6 +200,13 @@ mod suite {
             if probe(app, 1).is_none_or(|v| v[4] != "ordinary=1") {
                 return Err("Normal profile contaminated".into());
             }
+            let reopened =
+                engine::private_tab(app, Some(format!("{base}/private-next")), false)?.active_id;
+            loaded(app, reopened, "/private-next")?;
+            if probe(app, reopened).is_none_or(|v| v[4] != "") {
+                return Err("Private cookie survived final tab close".into());
+            }
+            engine::close(app, reopened)?;
             sample(app, "privateIsolation", start);
             let before = probe(app, 1).ok_or("Missing source")?;
             page(app, 1)?

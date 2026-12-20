@@ -2,7 +2,7 @@ import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  linkHandler,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,privateTab,
   getBrowserState,
@@ -551,6 +551,11 @@ export function useBrowser() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.getModifierState("AltGraph")) return;
+      if(panel?.kind==="downloads" && chord(event)===settings.shortcuts.downloadPanel){
+        event.preventDefault();
+        setPanel(null);
+        return;
+      }
       if (panel || (event.target instanceof HTMLInputElement && event.target.getAttribute("role")==="combobox" && event.key==="Escape")) return;
       if (searchOpen && event.key === "Escape") {
         event.preventDefault();
@@ -628,7 +633,7 @@ export function useBrowser() {
         }catch(error){console.error(error);}
       }
     },
-    openLibrary,openPrivacy,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
+    linkHandler,openLibrary,openPrivacy,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
     suggestions: { provider:active.private||split&&tabs.some(t=>t.private&&(t.id===split.firstId||t.id===split.secondId))?undefined:settings.provider,sites:settings.searchSites,command:(action:Action)=>{dismissSearch();run.current(action)}, recentVisits, suggestionBounds, tabs:tabs.filter(t=>!t.private&&t.id!==activeId), bookmarks:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,

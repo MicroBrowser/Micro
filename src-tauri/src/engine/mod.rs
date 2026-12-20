@@ -6,6 +6,8 @@ pub(crate) const WEBVIEW_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,ms
 pub mod blocker;
 mod constants;
 pub mod downloads;
+#[cfg(windows)]
+pub mod external;
 pub mod layout;
 mod payloads;
 pub mod peek;

@@ -102,6 +102,19 @@ async fn video(webview: tauri::Webview, id: u32, action: String) -> Result<(), S
 }
 
 #[tauri::command]
+async fn link_handler(webview: tauri::Webview, enable: bool) -> Result<(), String> {
+    if webview.label() != "main" {
+        return Err("Use Micro settings".into());
+    }
+    #[cfg(windows)]
+    return tauri::async_runtime::spawn_blocking(move || engine::external::register(enable))
+        .await
+        .map_err(|e| e.to_string())?;
+    #[cfg(not(windows))]
+    Err("Available on Windows".into())
+}
+
+#[tauri::command]
 async fn page_tool(webview: tauri::Webview, id: u32, action: String) -> Result<String, String> {
     engine::tools::run(webview, id, action).await
 }
@@ -313,6 +326,13 @@ pub fn run() {
             Some(engine::WEBVIEW_ARGS.into());
         context
     };
+    #[cfg(windows)]
+    if std::env::args().nth(1).as_deref() == Some("--external") {
+        if let Some(url) = std::env::args().nth(2) {
+            engine::external::run(context, &url);
+        }
+        return;
+    }
     let benchmark_url = benchmark_url_from_args();
     tauri::Builder::default()
         .manage(engine::video::Player::default())
@@ -417,6 +437,7 @@ pub fn run() {
             suggestion_bounds,
             set_insets,
             set_page_zoom,
+            link_handler,
             page_tool,
             video,
             configure_pages,

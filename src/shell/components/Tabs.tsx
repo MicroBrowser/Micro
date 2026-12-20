@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { CloseIcon, PlusIcon, SettingsIcon } from "./Icons";
-import type { Tab } from "../../browser/types";
+import type { Collection, Tab } from "../../browser/types";
 
 type SplitView = {
   firstId: number;
@@ -11,7 +11,10 @@ type SplitView = {
 };
 
 type Props = {
+  groups:Collection[];
+  onGroup:(id:number,edit:boolean)=>void;
   vertical: boolean;
+  sleeping: number[];
   siteIcons: boolean;
   hidden: boolean;
   newTabKey: string;
@@ -45,7 +48,7 @@ function Favicon({ host }: { host: string }) {
 }
 
 function Tabs({
-  vertical, hidden, siteIcons, newTabKey,
+  groups,onGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs,
   activeId,
   onSelect,
@@ -116,24 +119,20 @@ function Tabs({
     onOpenSplitMenu(event.clientX, event.clientY, menuSelectedIds, tabId);
   }
 
-  return (
-    <div className={vertical ? "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]" : "flex h-10 min-w-0 items-center gap-1"}>
-      <div role="tablist" aria-orientation={vertical ? "vertical" : "horizontal"}
-        className={vertical
-          ? "flex shrink-0 flex-col gap-1 p-2 [scrollbar-width:none]"
-          : "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"}>
-        {tabs.map((tab) => {
+  function renderTab(tab: Tab, position?: string) {
           const active = tab.id === activeId;
           const selected = selectedIds.includes(tab.id);
-          const inSplit = split?.firstId === tab.id || split?.secondId === tab.id;
+          const asleep = sleeping.includes(tab.id);
+          const inSplit = position !== undefined;
           const host = tab.url && tab.url !== "micro://settings" ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
           return (
             <div
               key={tab.id}
               role="tab"
+              data-pane={position}
               aria-selected={active}
               aria-label={`${tab.title}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
-              title={tab.title + (inSplit ? " · Split view" : "")}
+              title={(asleep ? "Sleeping - " : "") + tab.title + (position ? " - " + position : "")}
               tabIndex={0}
               draggable
               onDragStart={(event) => {
@@ -172,13 +171,19 @@ function Tabs({
                   : "border-transparent bg-transparent text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-[#303034] dark:hover:text-zinc-100"
               } ${selected && selectedIds.length > 1 ? "ring-1 ring-indigo-500 ring-offset-1 ring-offset-zinc-100 dark:ring-offset-[#1f1f22]" : ""}`}
             >
+              {position && <svg aria-label={position} viewBox="0 0 16 16" className="size-3.5 shrink-0 opacity-70"
+                style={{transform: split?.orientation === "stacked" ? "rotate(90deg)" : undefined}}>
+                <rect x="1" y="2" width="14" height="12" rx="2" stroke="currentColor" fill="none"/>
+                <rect x={tab.id === split?.firstId ? 3 : 9} y="4" width="4" height="8" rx="1" fill="currentColor"/>
+              </svg>}
               {tab.url === "micro://settings" ? <SettingsIcon className="size-4 shrink-0" /> : host ? (
                 siteIcons ? <Favicon host={host} /> : <span className="size-4 text-xs uppercase">{host[0]}</span>
               ) : (
                 <img src="/micro-logo.png" alt="" className="size-4 shrink-0 rounded-md object-contain" />
               )}
-              <span className="truncate">{tab.title}</span>
-              {inSplit && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-indigo-500" />}
+              <span className={asleep ? "truncate italic opacity-60" : "truncate"}>{tab.title}</span>
+              {asleep && <span aria-label="Sleeping" className="text-xs opacity-60">Zz</span>}
+
               <button
                 type="button"
                 aria-label={`Close ${tab.title}`}
@@ -192,6 +197,40 @@ function Tabs({
               </button>
             </div>
           );
+  }
+
+  return (
+    <div className={vertical ? "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]" : "flex h-10 min-w-0 items-center gap-1"}>
+      <div role="tablist" aria-orientation={vertical ? "vertical" : "horizontal"}
+        className={vertical
+          ? "flex shrink-0 flex-col gap-1 p-2 [scrollbar-width:none]"
+          : "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"}>
+        {tabs.map((tab,index) => {
+          const group=groups.find(g=>g.id===tab.group);
+          const head=group && tabs[index-1]?.group!==group.id;
+          const label=head && <button key={"group"+group.id} aria-expanded={!group.collapsed}
+            title={group.name+" · Right-click to edit or ungroup"}
+            className="flex h-7 max-w-44 shrink-0 items-center gap-2 rounded-lg px-2 text-xs font-semibold hover:brightness-95"
+            style={{backgroundColor:group.color+"27"}}
+            onClick={()=>onGroup(group.id,false)}
+            onContextMenu={e=>{e.stopPropagation();e.preventDefault();onGroup(group.id,true);}}>
+            <span className="size-2.5 shrink-0 rounded" style={{backgroundColor:group.color}}/>
+            <span className="truncate">{group.name}</span>
+            <span className="opacity-60">{tabs.filter(t=>t.group===group.id).length}</span>
+            <span aria-hidden>{group.collapsed?"›":"⌄"}</span>
+          </button>;
+          if(group?.collapsed)return label;
+          const member=(child:React.ReactNode)=>group ? [label,<div key={tab.id}
+            style={{borderColor:group.color}} className={vertical?"min-w-0 border-l-2 pl-1":"shrink-0 border-b-2"}>{child}</div>] : child;
+          if (!split || (tab.id !== split.firstId && tab.id !== split.secondId)) return member(renderTab(tab));
+          if (tab !== tabs.find(t => t.id === split.firstId || t.id === split.secondId)) return null;
+          const stacked = split.orientation === "stacked";
+          return member(<div key="split" role="group" aria-label={stacked ? "Stacked split" : "Side by side split"}
+            className={"split-pair flex shrink-0 gap-0.5 rounded-xl bg-black/[.07] p-0.5 ring-1 ring-inset ring-black/10 dark:bg-white/10 dark:ring-white/15 " +
+              (vertical && stacked ? "flex-col" : vertical ? "w-full" : "w-96 max-w-[48vw]")}>
+            {renderTab(tabs.find(t => t.id === split.firstId)!, stacked ? "Top" : "Left")}
+            {renderTab(tabs.find(t => t.id === split.secondId)!, stacked ? "Bottom" : "Right")}
+          </div>);
         })}
       </div>
         <button

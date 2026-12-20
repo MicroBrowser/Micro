@@ -1,6 +1,6 @@
-﻿import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  activateTab, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  blockerSettings,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,
   getBrowserState,
@@ -24,8 +24,9 @@ import type { BrowserSettings, BrowserState, Tab } from "../browser/types";
 import { loadSettings, saveSettings } from "./settings";
 
 const INITIAL_STATE: BrowserState = {
-  tabs: [{ id: 1, title: "New Tab", url: "" }],
+  spaces:[],groups:[], tabs: [{ id: 1,space:0,group:null, title: "New Tab", url: "" }],
   activeId: 1,
+  sleeping: [],
   split: null,
 };
 
@@ -50,7 +51,7 @@ function useEdgeReveal() {
     cancel();
     timer.current = window.setTimeout(() => setShown(false), 240);
   }
-  return { shown, onPointerEnter: reveal, onPointerLeave: dismiss, onPointerDown: reveal };
+  return { shown, hide: () => { cancel(); setShown(false); }, onPointerEnter: reveal, onPointerLeave: dismiss, onPointerDown: reveal };
 }
 
 export function useBrowser() {
@@ -71,7 +72,9 @@ export function useBrowser() {
   const autoHide = vertical && (narrow || settings.tabLayout === "compact");
   const sidebar = useEdgeReveal();
   const caption = useEdgeReveal();
-  const sidebarHidden = autoHide && !sidebar.shown;
+  const [panel,setPanel] = useState<{kind:"spaces"|"move"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
+  const inlinePanel=panel?.kind==="site";
+  const sidebarHidden = autoHide && !sidebar.shown && !inlinePanel;
   const cardRef = useRef<HTMLDivElement>(null);
   const nativeOverlay = navigator.userAgent.includes("Windows");
   const sidebarWidth = !vertical ? 0 : autoHide && (nativeOverlay || sidebarHidden) ? 6 : settings.sidebarWidth + 6;
@@ -86,30 +89,42 @@ export function useBrowser() {
     initialResolvedTheme(settings.theme),
   );
 
-  const tabs = browserState.tabs;
+  const space = browserState.spaces.find(s=>s.id===browserState.tabs.find(t=>t.id===browserState.activeId)?.space);
+  const tabs = browserState.tabs.filter(t=>t.space===(space?.id ?? 0));
+  const groups = browserState.groups.filter(g=>tabs.some(t=>t.group===g.id));
   const activeId = browserState.activeId;
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
   const settingsOpen = active.url === "micro://settings";
-  const searchOpen = editing && vertical && Boolean(active.url);
+  const searchOpen = !panel && editing && vertical && Boolean(active.url);
   const split = browserState.split;
+  useEffect(()=>{setPanel(null);},[activeId, active.url]);
   const hasPage = split
     ? tabs.some(tab => tab.url && (tab.id === split.firstId || tab.id === split.secondId))
     : Boolean(active.url);
-  const slidePage = vertical && caption.shown && !findOpen && hasPage;
-  const headerHeight = !vertical ? (settings.showBookmarks ? ENGINE.CHROME_HEIGHT : 80) : findOpen || slidePage ? 40 : 6;
+  const headerRef=useRef<HTMLElement>(null);
+  const slidePage = vertical && !settingsOpen && !findOpen && hasPage;
+  const headerHeight = !vertical ? (settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 6;
   useLayoutEffect(() => {
     const card = cardRef.current;
     let frame = 0;
     let previous = -1;
+    let lastWidth = -1;
+    let lastTop = -1;
+    const header=headerRef.current;
     const sync = () => {
       const right = autoHide && nativeOverlay && card
         ? Math.max(0, Math.round(card.getBoundingClientRect().right)) : 0;
-      if (right !== previous) {
+      const rail = card?.parentElement;
+      const width = rail ? Math.round(rail.getBoundingClientRect().width) : sidebarWidth;
+      const top = slidePage && header ? Math.round(header.getBoundingClientRect().height) : headerHeight;
+      if (right !== previous || width !== lastWidth || top !== lastTop) {
+        lastTop=top;
+        lastWidth = width;
         previous = right;
-        setInsets(sidebarWidth, headerHeight, right, slidePage).catch(console.error);
+        setInsets(width,top,right,slidePage && top>6).catch(console.error);
       }
       // Only track the card while its CSS transition is actually running.
-      if (autoHide && nativeOverlay && card?.getAnimations().some((a) => a.playState === "running")) {
+      if ((slidePage && header?.getAnimations().length) || rail?.getAnimations().length || (autoHide && nativeOverlay && card?.getAnimations().length)) {
         frame = requestAnimationFrame(sync);
       }
     };
@@ -118,13 +133,13 @@ export function useBrowser() {
   }, [sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
 
   useLayoutEffect(() => {
-    if (!searchOpen) return;
+    if (!searchOpen && (!panel || inlinePanel)) return;
     let cancelled = false;
     setSearchOpen(true).then(() => {
-      if (!cancelled) addressRef.current?.focus();
+      if (!cancelled && !panel) addressRef.current?.focus();
     }).catch(console.error);
     return () => { cancelled = true; setSearchOpen(false).catch(console.error); };
-  }, [searchOpen]);
+  }, [searchOpen,panel,inlinePanel]);
 
   const dark = resolvedTheme === "dark";
   const openLinksInNewTab = settings.openLinksInNewTab;
@@ -151,6 +166,18 @@ export function useBrowser() {
       button.form?.querySelector("input")?.focus();
     }).catch(console.error);
   }
+
+  useEffect(() => {
+    setStartup(settings.startup === "new").catch(console.error);
+  }, [settings.startup]);
+
+  useEffect(() => {
+    if (!navigator.userAgent.includes("Windows") || browserState.tabs.length < 2) return;
+    const timer = window.setInterval(() => {
+      checkInactiveTabs(settings.sleep).catch(console.error);
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [settings.sleep, browserState.tabs.length]);
 
   useEffect(() => saveSettings(settings), [settings]);
 
@@ -219,12 +246,23 @@ export function useBrowser() {
   const openSplitMenu = useCallback((x: number, y: number, selectedIds: number[], targetId = latest.current.activeId) => {
     const url = latest.current.tabs.find((tab) => tab.id === targetId)?.url;
     const saved = settings.bookmarks.some((item) => item.url === url);
-    showSplitMenu(x, y, selectedIds, targetId, vertical, saved).catch(console.error);
-  }, [settings.bookmarks, vertical]);
+    showSplitMenu(x, y, selectedIds, targetId, vertical, saved, settings.bookmarkBar, settings.bookmarks).catch(console.error);
+  }, [settings.bookmarks, settings.bookmarkBar, vertical]);
 
+  const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
+  const [settingsRequest, setSettingsRequest] = useState<{page:"Downloads"|"General"}>({page:"General"});
   const openSettings = useCallback(() => {
+    setSettingsRequest({page:"General"});
     openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
   }, [dark, applyState]);
+
+  const openDownloads = () => {
+    openSettings();
+    setSettingsRequest({page:"Downloads"});
+  };
+  const manageDownloads = useCallback(async (...args:Parameters<typeof downloads>)=>{
+    setDownloadList(await downloads(...args));
+  },[]);
 
   const closeTabAt = useCallback(
     (id: number) => {
@@ -238,10 +276,10 @@ export function useBrowser() {
       const input = raw.trim();
       if (!input) return;
       setEditing(false);
-      const url = resolveInput(input, settings.searchEngine);
+      const url = resolveInput(input, settings.searchEngine, settings.searchAliases);
       navigateEngine(targetId, url, dark).then(applyState).catch(console.error);
     },
-    [activeId, applyState, dark, settings.searchEngine],
+    [activeId, applyState, dark, settings.searchEngine, settings.searchAliases],
   );
 
   const goHistory = useCallback(
@@ -316,9 +354,13 @@ export function useBrowser() {
         case "address": return focusSearch();
         case "find": return openFind();
         case "reload": return reload();
+        case "hardReload":
+          if(active.url && !settingsOpen) reloadPage(activeId,true).catch(console.error);
+          return;
         case "back": return goHistory(-1);
         case "forward": return goHistory(1);
         case "bookmark": return toggleBookmark();
+        case "downloads": return openDownloads();
         case "settings": return openSettings();
         case "next": case "previous":
           return selectTab(tabs[(index + (action === "next" ? 1 : -1) + tabs.length) % tabs.length].id);
@@ -339,6 +381,7 @@ export function useBrowser() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.getModifierState("AltGraph")) return;
+      if (panel || (event.target instanceof HTMLInputElement && event.target.getAttribute("role")==="combobox" && event.key==="Escape")) return;
       if (searchOpen && event.key === "Escape") {
         event.preventDefault();
         dismissSearch();
@@ -355,13 +398,17 @@ export function useBrowser() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [settings.shortcuts, searchOpen, dismissSearch]);
+  }, [settings.shortcuts, searchOpen, dismissSearch,panel]);
 
   useEffect(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
     void listenBrowserEvents({
+      onDownloads: setDownloadList,
+      onOrganizer: ([kind,ids])=>setPanel({kind,ids}),
       onBookmark: bookmarkTab,
+      onBar: ([,visible]) => setSettings(current => ({...current,bookmarkBar:visible})),
+      onSavedPage: url => navigateEngine(latest.current.activeId,url,dark).then(applyState).catch(console.error),
       onVerticalTabs: (enabled) => setSettings((current) => ({
         ...current, tabLayout: enabled ? "expanded" : "horizontal",
       })),
@@ -382,13 +429,22 @@ export function useBrowser() {
   }, [bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
 
   return {
+    manageDownloads, downloadList, openDownloads, settingsRequest,
+    suggestions: { recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:settings.bookmarks,
+      switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
+    blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
     autoHide,
+    inlinePanel,panel,setPanel,space,spaces:browserState.spaces,groups,
+    organize: async (action:import("../browser/types").Organization) => {
+      applyState(await organizeTabs(action));
+      setPanel(null);
+    },
     sidebar,
     caption,
     sidebarHidden,
     cardRef,
-    headerHeight,
+    headerRef,headerHeight,
     slidePage,
     searchOpen,
     dismissSearch,
@@ -412,6 +468,7 @@ export function useBrowser() {
     selectTab,
     closeTab: closeTabAt,
     reorderTabs,
+    sleeping: browserState.sleeping,
     split: browserState.split,
     openSplitMenu,
     navigate,

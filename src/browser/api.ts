@@ -6,6 +6,10 @@ import type { Shortcuts } from "./shortcuts";
 import { invoke } from "@tauri-apps/api/core";
 import type { BrowserState } from "./types";
 
+export function organizeTabs(action:import("./types").Organization) {
+  return invoke<BrowserState>("organize_tabs",{action});
+}
+
 export async function getBrowserState(): Promise<BrowserState> {
   return invoke("get_browser_state");
 }
@@ -44,8 +48,8 @@ export async function setSplitOrientation(
   return invoke("set_split_orientation", { orientation });
 }
 
-export async function showSplitMenu(x: number, y: number, selectedIds: number[], targetId: number, vertical: boolean, bookmarked: boolean): Promise<void> {
-  await invoke("show_split_menu", { x, y, selectedIds, targetId, vertical, bookmarked });
+export async function showSplitMenu(x: number, y: number, selectedIds: number[], targetId: number, vertical: boolean, bookmarked: boolean, visible:boolean, bookmarks:import("./types").Bookmark[]): Promise<void> {
+  await invoke("show_split_menu", { x, y, selectedIds, targetId, vertical, bookmarked, visible, bookmarks });
 }
 
 export async function navigate(id: number, url: string, dark: boolean): Promise<BrowserState> {
@@ -68,8 +72,8 @@ export async function setInsets(left: number, top: number, overlay: number, cont
   await invoke("set_insets", { left, top, overlay, controls });
 }
 
-export async function reloadPage(id: number): Promise<void> {
-  await invoke("reload_page", { id });
+export async function reloadPage(id: number, hard = false): Promise<void> {
+  await invoke("reload_page", { id, hard });
 }
 
 export async function stopPage(id: number): Promise<void> {
@@ -110,3 +114,28 @@ export async function chooseEngine(x: number, y: number, select: (engine: Search
     await Promise.all(items.map(item => item.icon.close()));
   }
 }
+
+export const setStartup = (fresh: boolean) => invoke<void>("set_startup", { fresh });
+
+export type SiteData = Record<string, { cookies: number; storage: boolean }>;
+export type DataChoice = { history: boolean; cache: boolean; cookies: boolean; storage: boolean };
+export const siteData = () => invoke<SiteData>("site_data");
+export const clearProfile = (options: DataChoice & {site?: string}) => invoke<void>("clear_profile", {options});
+
+export type Downloads = {separate: boolean; entries: {path: string;status:string}[]};
+export const downloads = (action: "list"|"folder"|"show"|"clear"|"separate"|"default",index?:number) =>
+  invoke<Downloads>("downloads",{action,index});
+
+export const checkInactiveTabs = (policy: import("./types").BrowserSettings["sleep"]) =>
+  invoke<void>("check_inactive_tabs", {policy});
+
+export function sitePermissions(origin:string,change?:{kind:string;value:string}){
+  return invoke<Record<string,string>>("site_permissions",{origin,change:change??null});
+}
+
+export const recentVisits = () => invoke<import("./suggestions").Visit[]>("recent_visits");
+export const suggestionBounds = (rect:number[]|null) => invoke<void>("suggestion_bounds",{rect});
+
+export type BlockingPolicy = {ads:boolean; trackers:boolean; exceptions:string[]};
+export const blockerSettings = (update:BlockingPolicy|null=null) =>
+  invoke<BlockingPolicy>("blocker_settings",{update});

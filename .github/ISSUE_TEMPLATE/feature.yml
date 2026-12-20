@@ -1,0 +1,20 @@
+name: Feature request
+description: Propose an improvement to Micro
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What browser task is difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What should the user be able to do?
+    validations:
+      required: true
+  - type: textarea
+    id: tradeoffs
+    attributes:
+      label: Alternatives, privacy or performance considerations

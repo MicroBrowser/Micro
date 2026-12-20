@@ -8,9 +8,16 @@ use super::{BrowserState, SplitOrientation, state, url::title_for, webviews};
 const SETTINGS: &str = "micro://settings";
 
 fn open_settings(app: &AppHandle) -> Result<BrowserState, String> {
-    let existing = state::tabs(app)?
+    let current = state::snapshot(app)?;
+    let space = current
+        .tabs
+        .iter()
+        .find(|t| t.id == current.active_id)
+        .map(|t| t.space);
+    let existing = current
+        .tabs
         .into_iter()
-        .find(|tab| tab.url == SETTINGS);
+        .find(|tab| tab.url == SETTINGS && Some(tab.space) == space);
     let id = match existing {
         Some(tab) => tab.id,
         None => state::add_tab(app, "Settings".into(), SETTINGS.into())?,
@@ -119,6 +126,12 @@ pub fn set_split_orientation(
 #[derive(Default)]
 pub struct TabMenu(std::sync::Mutex<Vec<tauri::menu::MenuItemKind<tauri::Wry>>>);
 
+#[derive(serde::Deserialize)]
+pub struct Bookmark {
+    title: String,
+    url: String,
+}
+
 pub fn show_split_menu(
     app: &AppHandle,
     x: f64,
@@ -127,6 +140,8 @@ pub fn show_split_menu(
     target_id: u32,
     vertical: bool,
     bookmarked: bool,
+    visible: bool,
+    bookmarks: Vec<Bookmark>,
 ) -> Result<(), String> {
     use tauri::menu::IsMenuItem;
     let menu_state = app.state::<TabMenu>();
@@ -139,10 +154,35 @@ pub fn show_split_menu(
         .filter(|tab| selected_ids.contains(&tab.id))
         .map(|tab| tab.id)
         .collect();
+    let selected = selected_ids.clone();
+    let menu_app = app.clone();
+    let group = MenuItemBuilder::with_id("group", "Add tabs to group…")
+        .handler(move |_, _| {
+            let _ = menu_app.emit("organizer", ("group", &selected));
+        })
+        .build(app)
+        .map_err(|e| e.to_string())?;
+    let selected = selected_ids.clone();
+    let menu_app = app.clone();
+    let space = MenuItemBuilder::with_id("move-space", "Move tabs to space…")
+        .handler(move |_, _| {
+            let _ = menu_app.emit("organizer", ("move", &selected));
+        })
+        .build(app)
+        .map_err(|e| e.to_string())?;
+    handles.extend([group.kind(), space.kind()]);
     let mut submenu = SubmenuBuilder::new(app, "Arrange split view");
 
     if current.split.is_none() {
         let can_split = selected_ids.len() == 2
+            && current
+                .tabs
+                .iter()
+                .filter(|t| selected_ids.contains(&t.id))
+                .map(|t| t.group)
+                .collect::<std::collections::HashSet<_>>()
+                .len()
+                == 1
             && !current
                 .tabs
                 .iter()
@@ -239,7 +279,11 @@ pub fn show_split_menu(
         })
         .build(app)
         .map_err(|e| e.to_string())?;
-    let mut builder = MenuBuilder::new(app).item(&submenu).separator();
+    let mut builder = MenuBuilder::new(app)
+        .item(&submenu)
+        .item(&group)
+        .item(&space)
+        .separator();
     if let Some(tab) = current.tabs.iter().find(|t| {
         t.id == target_id && (t.url.starts_with("https://") || t.url.starts_with("http://"))
     }) {
@@ -259,6 +303,47 @@ pub fn show_split_menu(
         handles.push(bookmark.kind());
         builder = builder.item(&bookmark);
     }
+    let mut saved = SubmenuBuilder::new(app, "Bookmarks");
+    if !vertical {
+        let bar_app = app.clone();
+        let toggle = CheckMenuItemBuilder::with_id("bookmark-bar", "Show bookmarks bar")
+            .checked(visible)
+            .handler(move |_, _| {
+                let _ = bar_app.emit("bookmark-bar", (false, !visible));
+            })
+            .build(app)
+            .map_err(|e| e.to_string())?;
+        saved = saved.item(&toggle);
+        handles.push(toggle.kind());
+        if !bookmarks.is_empty() {
+            saved = saved.separator();
+        }
+    } else if bookmarks.is_empty() {
+        let empty = MenuItemBuilder::with_id("empty-bookmarks", "No bookmarks yet")
+            .enabled(false)
+            .build(app)
+            .map_err(|e| e.to_string())?;
+        saved = saved.item(&empty);
+        handles.push(empty.kind());
+    }
+    for (i, bookmark) in bookmarks.into_iter().enumerate() {
+        let target = app.clone();
+        let label = bookmark
+            .title
+            .chars()
+            .take(60)
+            .collect::<String>()
+            .replace('&', "&&");
+        let item = MenuItemBuilder::with_id(format!("saved-{i}"), label)
+            .handler(move |_, _| {
+                let _ = target.emit("saved-page", &bookmark.url);
+            })
+            .build(app)
+            .map_err(|e| e.to_string())?;
+        saved = saved.item(&item);
+        handles.push(item.kind());
+    }
+    builder = builder.item(&saved.build().map_err(|e| e.to_string())?);
     handles.push(layout.kind());
     drop(handles);
     let menu = builder.item(&layout).build().map_err(|e| e.to_string())?;

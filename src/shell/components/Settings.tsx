@@ -1,18 +1,30 @@
 import { actions, actionNames, defaults, chord, loadShortcuts, type Action } from "../../browser/shortcuts";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, SEARCH_LABELS, type BrowserSettings, type SearchEngine } from "../../browser/types";
 
+import BlockingSettings from "./BlockingSettings";
+import PerformanceSettings from "./Performance";
+import Privacy, { type Profile } from "./Privacy";
+
 type Props = {
+  onClose:()=>void;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "manageDownloads"|"downloadList"|"blockerSettings">;
+  request: {page:"Downloads"|"General"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
   onNavigate: (url: string) => void;
 };
 
 const descriptions = {
-  General: "Choose a search engine, page zoom and address bar behavior.",
-  Appearance: "Set your theme, wallpaper and new tab favorites.",
+  General: "Startup and address bar behavior.",
+  Appearance: "Browser font, theme and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
-  Privacy: "Control requests for site icons and how pop-ups open.",
+  "New tab": "Time, date, wallpaper and favorites.",
+  Search: "Default search engine and search shortcuts.",
+  Privacy: "Clear browsing data, manage site data, cookies, history, cache and pop-ups.",
+  "Ads & trackers": "Block advertising and tracking requests, or allow specific websites.",
+  Performance: "Keep the browser responsive with automatic tab sleep and site exceptions.",
+  Downloads: "Choose a download folder and find saved files.",
   Bookmarks: "Search and manage saved pages.",
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
 };
@@ -20,9 +32,19 @@ const sections = Object.keys(descriptions) as (keyof typeof descriptions)[];
 const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-zinc-800";
 const row = "flex flex-wrap items-center justify-between gap-3 border-b border-black/10 py-4 text-sm last:border-0 dark:border-white/10 [&_input]:accent-indigo-500";
 
-export default function Settings({ settings, onChange, onNavigate }: Props) {
+export default function Settings({ onClose,request, profile, settings, onChange, onNavigate }: Props) {
     const scroller = useRef<HTMLDivElement>(null);
-    const [category, setCategory] = useState<typeof sections[number]>("General");
+    const [category, setCategory] = useState<typeof sections[number]>(request.page);
+    const [downloadError,setDownloadError] = useState("");
+    const {downloadList,manageDownloads}=profile;
+    useEffect(()=>{setCategory(request.page);setQuery("");scroller.current?.scrollTo(0,0);},[request]);
+    useEffect(()=>{
+      if (category==="Downloads") manageDownloads("list").catch(e=>setDownloadError(String(e)));
+    },[category,manageDownloads]);
+    function downloadAction(...args:Parameters<typeof manageDownloads>) {
+      setDownloadError("");
+      manageDownloads(...args).catch(e=>setDownloadError(String(e)));
+    }
     const [query, setQuery] = useState("");
     const [recording, setRecording] = useState<Action | null>(null);
     const [error, setError] = useState("");
@@ -63,11 +85,15 @@ export default function Settings({ settings, onChange, onNavigate }: Props) {
     });
 
     return (
-      <div ref={scroller} className="@container h-full overflow-auto bg-zinc-50 dark:bg-[#191a1d]">
+      <div ref={scroller} className="@container h-full min-w-0 overflow-auto rounded-xl bg-zinc-100 dark:bg-[#202124]">
         <div className="flex min-h-full flex-col @3xl:flex-row">
-          <nav aria-label="Settings categories" className="flex shrink-0 flex-wrap content-start gap-1 p-5 @3xl:sticky @3xl:top-0 @3xl:max-h-full @3xl:w-56 @3xl:flex-col @3xl:flex-nowrap @3xl:self-start @3xl:pt-[52px]">
+          <nav aria-label="Settings categories" className="flex shrink-0 flex-wrap content-start gap-1 p-5 @3xl:sticky @3xl:top-0 @3xl:max-h-[calc(100vh-6rem)] @3xl:overflow-auto [scrollbar-width:thin] @3xl:w-56 @3xl:flex-col @3xl:flex-nowrap @3xl:self-start @3xl:pt-[clamp(18px,5vh,52px)]">
             <h1 className="mb-4 flex w-full items-center gap-3 px-2 text-lg font-semibold">
               <img src="/micro-logo.png" alt="" className="size-7 rounded-lg" />Settings
+              <button className="ml-auto grid size-7 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-500/15 dark:text-zinc-300"
+                type="button" title="Close settings" aria-label="Close settings" onClick={onClose}>
+                <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="m4 4 8 8m0-8-8 8"/></svg>
+              </button>
             </h1>
             <input type="search" placeholder="Search settings" aria-label="Search settings"
               className={field + " mb-3 w-full"} value={query} onChange={event => setQuery(event.target.value)} />
@@ -80,25 +106,20 @@ export default function Settings({ settings, onChange, onNavigate }: Props) {
                     setError("");
                     scroller.current?.scrollTo(0, 0);
                   }}
-                  className="rounded-lg px-3 py-2 text-left text-sm hover:bg-black/5 aria-[current=page]:bg-indigo-500/10 aria-[current=page]:text-indigo-700 dark:hover:bg-white/5 dark:aria-[current=page]:text-indigo-300">
+                  className="shrink-0 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-black/5 aria-[current=page]:bg-white aria-[current=page]:font-medium aria-[current=page]:shadow-sm dark:hover:bg-white/5 dark:aria-[current=page]:bg-white/10">
                   {name}
                 </button>
             ))}
           </nav>
-          <div className="min-w-0 flex-1 @container">
-            <section className="mx-auto max-w-[850px] px-[clamp(22px,5cqi,60px)] pb-16 pt-[52px]">
+          <div className="m-1.5 min-w-0 flex-1 rounded-2xl bg-zinc-50 ring-1 ring-black/5 dark:ring-white/5 dark:bg-[#17181b] @container">
+            <section className="mx-auto [&>label]:px-3 [&>label]:rounded-xl [&>label]:border-transparent [&>label]:hover:bg-black/[.035] dark:[&>label]:hover:bg-white/[.045] max-w-[850px] px-[clamp(22px,5cqi,60px)] pb-16 pt-[52px]">
               <h2 className="text-[27px] font-semibold tracking-tight">{category}</h2>
-              <p className="mb-[34px] mt-2 text-sm text-zinc-600 dark:text-zinc-400">{descriptions[category]}</p>
+              <p className="mb-6 mt-2 text-sm text-zinc-600 dark:text-zinc-400">{descriptions[category]}</p>
               <div className="rounded-2xl border border-black/5 bg-white px-5 py-1 shadow-sm dark:border-white/5 dark:bg-white/[.04]">
               {category === "General" && <>
-                <label className={row}>Default search engine
-                  <select className={field} value={settings.searchEngine} onChange={(e) => update({searchEngine: e.target.value as SearchEngine})}>
-                    {Object.entries(SEARCH_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                </label>
-                <label className={row}>Default page zoom
-                  <select className={field} value={settings.zoom} onChange={event => update({zoom: Number(event.target.value)})}>
-                    {[75,90,100,110,125,150,175,200].map(zoom => <option key={zoom} value={zoom}>{zoom}%</option>)}
+                <label className={row}>On startup
+                  <select className={field} value={settings.startup} onChange={e => update({ startup: e.target.value === "new" ? "new" : "restore" })}>
+                    <option value="new">Open a new tab</option><option value="restore">Continue where you left off</option>
                   </select>
                 </label>
                 <label className={row}>Focus the address bar on new tabs
@@ -109,12 +130,69 @@ export default function Settings({ settings, onChange, onNavigate }: Props) {
                   Reset preferences and keep bookmarks and wallpaper image
                 </button>
               </>}
-              {category === "Appearance" && <>
-                <label className={row}>Theme
-                  <select className={field} value={settings.theme} onChange={(e) => update({theme: e.target.value as BrowserSettings["theme"]})}>
-                    <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+              {category === "Search" && <>
+                <label className={row}>Default search engine
+                  <select className={field} value={settings.searchEngine} onChange={(e) => update({searchEngine: e.target.value as SearchEngine})}>
+                    {Object.entries(SEARCH_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>
+                <p className="mt-5 text-sm opacity-75">Type @ followed by a shortcut and your search, for example @g mountains.</p>
+                {(Object.keys(SEARCH_LABELS) as SearchEngine[]).map(id =>
+                  <label key={id} className={row}>
+                    <span className="flex items-center gap-2"><img alt="" src={"/"+id+".png"} className="size-4"/>{SEARCH_LABELS[id]}</span>
+                    <span>@ <input className={field+" w-20"} defaultValue={settings.searchAliases[id]} maxLength={10}
+                      onChange={e => {
+                        const alias = e.target.value.trim().toLowerCase();
+                        const valid = /^\w+$/.test(alias) && !Object.entries(settings.searchAliases).some(([key,v]) => key !== id && v === alias);
+                        e.target.setCustomValidity(valid ? "" : "Choose a unique shortcut using letters, digits or underscores.");
+                        if (!valid) e.target.reportValidity();
+                        else update({searchAliases:{...settings.searchAliases,[id]:alias}});
+                      }} onBlur={e => {e.target.value = settings.searchAliases[id]; e.target.setCustomValidity("");}} /></span>
+                  </label>)}
+              </>}
+              {category === "Appearance" && <>
+                <fieldset className="mb-5"><legend className="mb-3 text-sm font-medium">Theme</legend>
+                  <div className="grid grid-cols-3 gap-3">
+                    {(["system","light","dark"] as const).map(mode=>
+                      <button key={mode} aria-pressed={settings.theme===mode} onClick={()=>update({theme:mode})}
+                        className="rounded-2xl border border-zinc-500/20 p-2 text-sm capitalize aria-pressed:ring-2 aria-pressed:ring-indigo-500">
+                        <span className="mb-2 flex h-16 gap-1 overflow-hidden rounded-xl p-2" style={{background:mode==="light"?"#e4e4e7":mode==="dark"?"#27272a":"linear-gradient(115deg,#e4e4e7 50%,#27272a 50%)"}}>
+                          <span className="mt-1 h-2 w-1/4 rounded bg-indigo-400"/>
+                          <span className="flex-1 rounded-md bg-white/40 p-2 shadow-sm"><span className="block h-1 w-2/3 rounded-full bg-zinc-500/50"/></span>
+                        </span>{mode}
+                      </button>)}
+                  </div>
+                </fieldset>
+                <label className={row}>Default page zoom
+                  <select className={field} value={settings.zoom} onChange={event => update({zoom: Number(event.target.value)})}>
+                    {[75,90,100,110,125,150,175,200].map(zoom => <option key={zoom} value={zoom}>{zoom}%</option>)}
+                  </select>
+                </label>
+                <label className={row}>Browser font
+                  <select className={field} value={settings.font} onChange={e => update({font:e.target.value as BrowserSettings["font"]})}>
+                    {["system-ui","Georgia","Verdana","Consolas"].map(font => <option key={font} value={font}>{font === "system-ui" ? "System" : font}</option>)}
+                  </select>
+                </label>
+
+              </>}
+              {category === "New tab" && <>
+                <h3 className="text-sm font-semibold">Content</h3>
+                {([["wordmark","Wordmark","Display the Micro name."],["greeting","Show greeting","Welcome you by time of day."],["showTime","Show the time","Display the clock and optional date."]] as const).map(([key,title,help])=>
+                  <label key={key} className={row}><span>{title}<small className="block opacity-65">{help}</small></span>
+                    <input type="checkbox" checked={settings[key]} onChange={e=>update({[key]:e.target.checked})}/></label>)}
+                {settings.showTime && <>
+                <label className={row}>Clock format
+                  <select className={field} value={settings.clock} onChange={e => update({clock:e.target.value as BrowserSettings["clock"]})}>
+                    <option value="system">System</option><option value="12">12-hour</option><option value="24">24-hour</option>
+                  </select>
+                </label>
+                <label className={row}>Clock style
+                  <select className={field} value={settings.clockStyle} onChange={e => update({clockStyle:e.target.value === "classic" ? "classic":"modern"})}>
+                    <option value="modern">Modern</option><option value="classic">Classic</option>
+                  </select>
+                </label>
+                <label className={row}>Show date<input type="checkbox" checked={settings.showDate} onChange={e=>update({showDate:e.target.checked})}/></label>
+                </>}
                 <label className={row}>Show favorites on new tabs
                   <input type="checkbox" checked={settings.showFavorites} onChange={e => update({showFavorites: e.target.checked})} />
                 </label>
@@ -144,16 +222,37 @@ export default function Settings({ settings, onChange, onNavigate }: Props) {
                     onChange={e => update({sidebarWidth: Number(e.target.value)})} />{settings.sidebarWidth} px</span>
                 </label>}
                 <label className={row}>Show bookmarks bar
-                  <input type="checkbox" checked={settings.showBookmarks} onChange={e => update({showBookmarks: e.target.checked})} />
+                  <input type="checkbox" checked={settings.bookmarkBar} onChange={e => update({bookmarkBar: e.target.checked})} />
                 </label>
+
               </>}
+              {category === "Ads & trackers" && <BlockingSettings configure={profile.blockerSettings}/>}
+              {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
               {category === "Privacy" && <>
+                <Privacy profile={profile} />
                 <label className={row}>Fetch site icons from Google
                   <input type="checkbox" checked={settings.siteIcons} onChange={e => update({siteIcons: e.target.checked})} />
                 </label>
                 <label className={row}>Open pop-up links in a new tab
                   <input type="checkbox" checked={settings.openLinksInNewTab} onChange={(e) => update({openLinksInNewTab: e.target.checked})} />
                 </label>
+              </>}
+              {category === "Downloads" && <>
+                <label className={row}>Save files to
+                  <select value={downloadList.separate ? "separate":"default"} className={field}
+                    onChange={e=>downloadAction(e.target.value==="separate"?"separate":"default")}>
+                    <option value="default">Downloads</option><option value="separate">Downloads / Micro</option>
+                  </select>
+                </label>
+                <div className={row}><button className={field} onClick={()=>downloadAction("folder")}>Open folder</button>
+                  <button disabled={!downloadList.entries.length} className="text-xs disabled:opacity-50" onClick={()=>downloadAction("clear")}>Clear list and keep files</button>
+                </div>
+                {downloadError && <p role="alert" className={row}>{downloadError}</p>}
+                {!downloadList.entries.length && <p className={row}>New downloads will appear here.</p>}
+                {downloadList.entries.map(({path,status},index)=><div key={index} className={row}>
+                  <span className="min-w-0 flex-1 truncate" title={path}>{path.split(/[\\/]/).pop()}<small className="block opacity-70">{status}</small></span>
+                  {status==="Completed" && <button className={field} onClick={()=>downloadAction("show",index)}>Show in folder</button>}
+                </div>)}
               </>}
               {category === "Bookmarks" && <>
                 <input type="search" aria-label="Search bookmarks" placeholder="Search bookmarks" className={field + " mt-4 w-full"}

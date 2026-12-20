@@ -1,6 +1,34 @@
-import type { Bookmark, WallpaperMode } from "../../browser/types";
+import AddressInput,{type Sources} from "./AddressInput";
+import { useEffect, useState } from "react";
+import type { Bookmark, WallpaperMode, BrowserSettings } from "../../browser/types";
+
+function Clock({ wordmark,greeting,showTime,clock, clockStyle, showDate }: BrowserSettings) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let timer: number;
+    const tick = () => {
+      setNow(new Date());
+      timer = window.setTimeout(tick, 60000 - Date.now() % 60000);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, []);
+  return <div className="text-white drop-shadow-lg">
+    {wordmark && <h1 className="mb-2 text-[clamp(3rem,8vw,6rem)] font-semibold leading-none tracking-[-0.065em]">Micro</h1>}
+    {greeting && <p className="mb-3 text-lg font-medium">Good {now.getHours()<12?"morning":now.getHours()<18?"afternoon":"evening"}</p>}
+    {showTime && <time className={"block leading-none tracking-tight tabular-nums " +
+      (wordmark?"text-3xl ":"text-[clamp(3rem,7vw,6rem)] ") +
+      (clockStyle === "classic" ? "font-serif" : "font-light")}>
+      {now.toLocaleTimeString(undefined, {hour:"2-digit", minute:"2-digit", hour12: clock === "system" ? undefined : clock === "12"})}
+    </time>}
+    {showTime && showDate && <div className="mt-3 text-sm font-medium tracking-wide">{now.toLocaleDateString(undefined,
+      {weekday:"long", month:"long", day:"numeric"})}</div>}
+  </div>;
+}
 
 type Props = {
+  sources:Sources;
+  preferences: BrowserSettings;
   inputRef?: React.RefObject<HTMLInputElement | null>;
   siteIcons: boolean;
   showFavorites: boolean;
@@ -12,7 +40,7 @@ type Props = {
   onNavigate: (url: string) => void;
 };
 
-export default function Screen({ showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
+export default function Screen({ sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
   const background = wallpaperMode === "image" && wallpaperImage
     ? { backgroundImage: `url(${wallpaperImage})` }
     : wallpaperMode !== "color"
@@ -24,18 +52,16 @@ export default function Screen({ showFavorites, siteIcons, picker, inputRef, wal
       <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/25 to-black/40" />
       <section className="relative z-10 grid min-h-full w-full max-w-2xl grid-rows-[1fr_auto_1fr] text-center">
         <div className="self-end pb-7">
-        <img src="/micro-logo.png" alt="" className="mx-auto size-[4.5rem] rounded-[22px] shadow-xl ring-1 ring-white/20" />
-        <h1 className="mt-5 text-3xl font-semibold tracking-tight text-white drop-shadow-md">A little room to think.</h1>
-        <p className="mt-2 text-sm text-white/80 drop-shadow">Search the web or jump back into a favorite.</p>
+          <Clock {...preferences} />
         </div>
         <form onSubmit={(event) => {
           event.preventDefault();
           const form = event.currentTarget;
           const input = new FormData(form).get("home-search");
           if (typeof input === "string" && input.trim()) onNavigate(input);
-        }} className="mx-auto flex h-12 w-full max-w-xl focus-within:ring-2 focus-within:ring-indigo-400 items-center gap-3 rounded-2xl border border-white/20 bg-white/90 px-4 shadow-2xl backdrop-blur-xl dark:bg-[#202124]/90">
+        }} className="engine-picker relative z-10 mx-auto flex h-12 w-full max-w-xl focus-within:ring-2 focus-within:ring-indigo-400 items-center gap-3 rounded-2xl border border-white/20 bg-white/90 px-4 shadow-2xl backdrop-blur-xl dark:bg-[#202124]/90">
           {picker}
-          <input ref={inputRef} name="home-search" aria-label="Search from new tab" placeholder="Search or enter a website" className="min-w-0 flex-1 bg-transparent text-sm text-zinc-900 outline-none placeholder:text-zinc-500 dark:text-white" />
+          <AddressInput sources={sources} inputRef={inputRef} placeholder="Search or enter a website" onNavigate={onNavigate}/>
           <kbd className="rounded border border-zinc-200 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:border-white/10">↵</kbd>
         </form>
 

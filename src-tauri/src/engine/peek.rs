@@ -97,6 +97,9 @@ pub fn manage(
     if !allowed(&target) {
         return Err("Unsupported link".into());
     }
+    if super::focus::blocked(app, &target) {
+        return Err(super::focus::BLOCKED.into());
+    }
     if let Some(view) = app.get_webview("peek") {
         view.navigate(target).map_err(|e| e.to_string())?;
         return Ok(None);
@@ -107,6 +110,7 @@ pub fn manage(
  .initialization_script("if (window===top) addEventListener('keydown',e=>{if(e.isTrusted&&e.key==='Escape')location.href='https://micro.internal/close-peek'},true)")
  .on_navigation(move|url|{
  if url.as_str()=="https://micro.internal/close-peek"{let _=owner.emit("peek-dismiss",());return false;}
+ if super::focus::blocked(&owner, url) {let _=owner.emit("focus-blocked",());return false;}
  allowed(url)||url.as_str()=="about:blank"
  })
  .on_new_window(|_,_|NewWindowResponse::Deny)

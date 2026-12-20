@@ -2,6 +2,7 @@ import { Favicon } from "./Tabs";
 import { wallpaperStyle, WallpaperShade } from "./Wallpaper";
 import AddressInput,{type Sources} from "./AddressInput";
 import { useEffect, useState } from "react";
+import { FocusActions, type FocusControls } from "./Focus";
 import type { Bookmark, WallpaperMode, BrowserSettings } from "../../browser/types";
 
 function Clock({ wordmark,greeting,showTime,clock, clockStyle, showDate }: BrowserSettings) {
@@ -34,6 +35,7 @@ function Clock({ wordmark,greeting,showTime,clock, clockStyle, showDate }: Brows
 }
 
 type Props = {
+  focus: FocusControls;
   blocked:number;
   sources:Sources;
   preferences: BrowserSettings;
@@ -49,7 +51,7 @@ type Props = {
   onNavigate: (url: string) => void;
 };
 
-export default function Screen({ isPrivate, blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
+export default function Screen({ focus, isPrivate, blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
   const background = wallpaperStyle({wallpaperMode,wallpaperColor,wallpaperImage});
 
   return (
@@ -84,11 +86,16 @@ export default function Screen({ isPrivate, blocked=0,sources,preferences, showF
         )}
         {isPrivate?<footer className="row-start-4 mx-auto mt-6 max-w-md text-xs leading-5 wallpaper-ink">
           Site data from this private window is cleared when you close it.
-        </footer>:<footer title="Requests blocked today across all spaces" className="row-start-4 mx-auto mt-6 flex items-center gap-2 text-xs font-medium wallpaper-ink">
-          <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6"/></svg>
-          Ads &amp; trackers blocked <strong className="tabular-nums">{blocked.toLocaleString()}</strong>
-          <span className="text-[11px] opacity-75">today</span>
-        </footer>}
+        </footer>:(preferences.focus.showOnNewTab || preferences.showBlockedCount) && (
+          <footer className="row-start-4 mx-auto mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium wallpaper-ink">
+            {preferences.focus.showOnNewTab && <FocusActions focus={focus} settings={preferences.focus} />}
+            {preferences.showBlockedCount && <div title="Requests blocked today across all spaces" className="flex items-center gap-2">
+              <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6"/></svg>
+              Ads &amp; trackers blocked <strong className="tabular-nums">{blocked.toLocaleString()}</strong>
+              <span className="text-[11px] opacity-75">today</span>
+            </div>}
+          </footer>
+        )}
       </section>
     </div>
   );

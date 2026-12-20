@@ -18,15 +18,18 @@ const {default:Organizer,availableGroupName}=await vite.ssrLoadModule("/src/shel
 const {displayUrl}=await vite.ssrLoadModule("/src/shell/components/AddressInput.tsx");
 const {loadSettings}=await vite.ssrLoadModule("/src/shell/settings.ts");
 const {default:Tabs,selectIds,unreadCount}=await vite.ssrLoadModule("/src/shell/components/Tabs.tsx");
+const idleFocus = { session: null, pending: false, deadline: 0 };
 function home(overrides) {
   return renderToStaticMarkup(createElement(Screen,{
-    blocked:42,preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
+    focus:idleFocus,blocked:42,preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
   }));
 }
 
 test("new tab can hide all optional text while keeping search",()=>{
-  const html=home({showTime:false,wordmark:false,greeting:false});
+  const html=home({showTime:false,wordmark:false,greeting:false,showBlockedCount:false,
+    focus:{...DEFAULT_SETTINGS.focus,showOnNewTab:false}});
   assert.doesNotMatch(html,/<time|<h1|Good (morning|afternoon|evening)/);
+  assert.doesNotMatch(html,/Start focus|Ads &amp; trackers blocked/);
   assert.match(html,/Search from new tab/);
 });
 
@@ -101,6 +104,15 @@ test("new tab shows the measured daily total and app mark",()=>{
   const html=home({wordmark:true});
   assert.match(html,/micro-icon.png/);
   assert.match(html,/Ads &amp; trackers blocked.*>42<.*today/);
+});
+
+test("Focus and the blocker count can be hidden independently",()=>{
+  const focusOnly = home({showBlockedCount:false});
+  assert.match(focusOnly,/Start focus/);
+  assert.doesNotMatch(focusOnly,/Ads &amp; trackers blocked/);
+  const countOnly = home({focus:{...DEFAULT_SETTINGS.focus,showOnNewTab:false}});
+  assert.doesNotMatch(countOnly,/Start focus/);
+  assert.match(countOnly,/Ads &amp; trackers blocked/);
 });
 
 test("group suggestions reuse gaps and ignore custom names",()=>{
@@ -187,7 +199,7 @@ test("split drops choose the nearest edge and cancel in the middle or outside",a
 test("wallpaper edges use the same static effect for color and images",()=>{
   for(const wallpaperMode of ["image","color","landscape"]){
     const html=renderToStaticMarkup(createElement(Screen,{
-      preferences:DEFAULT_SETTINGS,sources:{tabs:[],bookmarks:[]},bookmarks:[],
+      focus:idleFocus,preferences:DEFAULT_SETTINGS,sources:{tabs:[],bookmarks:[]},bookmarks:[],
       wallpaperMode,wallpaperColor:"#abc",wallpaperImage:"test.png",
     }));
     assert.match(html,/wallpaper-shade pointer-events-none/);

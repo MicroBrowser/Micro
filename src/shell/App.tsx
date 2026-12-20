@@ -16,6 +16,8 @@ import Organizer from "./components/Organizer";
 import Tabs, {SiteIcons} from "./components/Tabs";
 import Screen from "./components/Screen";
 import Settings from "./components/Settings";
+import { matchesFocusSite } from "../browser/focus";
+import { FocusActions } from "./components/Focus";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -233,7 +235,7 @@ export default function App() {
                 browser.split.ratio + "fr " + (1 - browser.split.ratio) + "fr",
             }),
           }}>
-          {settingsOpen && <Settings onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
+          {settingsOpen && <Settings focus={browser.focus} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
           {library && <Library browser={browser} key={active.id}/>}
           {!settingsOpen && !library && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
             const tab = browser.tabs.find(item => item.id === id);
@@ -243,7 +245,13 @@ export default function App() {
                 className="pointer-events-none size-full select-none object-fill" src={browser.backdrop[id]}/>}
               {browser.floating===id&&<div className="grid h-full place-content-center gap-3 text-center text-sm"><p>Playing in a floating window</p>
                 <button className="rounded-lg bg-zinc-500/15 px-4 py-2 hover:bg-zinc-500/25" onClick={browser.returnVideo}>Bring video back</button></div>}
-              {tab&&browser.failed.includes(id)&&<div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
+              {tab && matchesFocusSite(tab.url, browser.focus.session) ? (
+                <div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
+                  <h2 className="text-lg font-semibold">Site blocked during Focus</h2>
+                  <p className="text-sm opacity-70">{new URL(tab.url).hostname} is available again when this focus round ends.</p>
+                  <FocusActions focus={browser.focus} settings={settings.focus} />
+                </div>
+              ) : tab&&browser.failed.includes(id)&&<div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
                 <img src="/micro-icon.png" alt="Micro" className="mb-1 size-10" />
                 <h2 className="text-lg font-semibold">Micro couldn’t load this page</h2>
                 <p className="max-w-md break-all text-sm opacity-70">{URL.canParse(tab.url) && ["localhost","127.0.0.1","[::1]"].includes(new URL(tab.url).hostname)
@@ -255,7 +263,7 @@ export default function App() {
                   <ReloadIcon className="size-3.5"/>{browser.loadingTabs[id]?"Retrying…":"Try again"}
                 </button>
               </div>}
-              {tab && !tab.url && <Screen isPrivate={tab.private} blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={!tab.private&&settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
+              {tab && !tab.url && <Screen focus={browser.focus} isPrivate={tab.private} blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={!tab.private&&settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
                 wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
                 wallpaperImage={settings.wallpaperImage} showFavorites={!tab.private&&settings.showFavorites} bookmarks={browser.bookmarks}
                 onNavigate={raw => browser.navigate(raw, id)} />}

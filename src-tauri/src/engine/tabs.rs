@@ -103,6 +103,9 @@ pub fn navigate(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<Bro
     if parsed.scheme() == "micro" {
         return Err("Unknown browser page".into());
     }
+    if super::focus::blocked(app, &parsed) {
+        return Err(super::focus::BLOCKED.into());
+    }
     let title = title_for(&url);
     state::set_url(app, id, url.clone(), title)?;
     webviews::load_page(app, id, url, dark)?;
@@ -126,6 +129,9 @@ pub fn open_url(
     let parsed = tauri::Url::parse(&url).map_err(|_| "Invalid address")?;
     if parsed.scheme() == "micro" {
         return Err("Unknown browser page".into());
+    }
+    if super::focus::blocked(app, &parsed) {
+        return Err(super::focus::BLOCKED.into());
     }
     let title = title_for(&url);
     let id = state::add_tab(app, title, url.clone())?;

@@ -43,6 +43,8 @@ export type Theme = "light" | "dark" | "system";
 export type WallpaperMode = "color" | "image" | "landscape";
 
 export type BrowserSettings = {
+  focus: import("./focus").FocusSettings;
+  showBlockedCount: boolean;
   tabLayout: "horizontal" | "expanded" | "compact";
   sidebarWidth: number;
   shortcuts: Shortcuts;
@@ -92,6 +94,8 @@ export type BrowserSettings = {
 export type Bookmark = { title: string; url: string };
 
 export const DEFAULT_SETTINGS: BrowserSettings = {
+  focus: { showOnNewTab: true, minutes: 25, repeat: false, sites: "" },
+  showBlockedCount: true,
   tabLayout: "expanded",
   sidebarWidth: 224,
   shortcuts: defaults,

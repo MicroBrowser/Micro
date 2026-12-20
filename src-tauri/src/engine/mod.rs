@@ -8,6 +8,7 @@ mod constants;
 pub mod downloads;
 #[cfg(windows)]
 pub mod external;
+pub mod focus;
 pub mod launch;
 pub mod layout;
 pub mod media;

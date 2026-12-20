@@ -59,6 +59,17 @@ Use **Settings → General** to turn automatic floating video on or off. Support
 
 To open links from other apps in a compact window, choose **Add to Windows** under **General**. In Windows Default apps, select **Micro Link Window** for HTTP and HTTPS. Change the defaults back before removing the registration.
 
+### Windows command line
+
+Run `micro.exe` to open the browser. A single HTTP or HTTPS URL opens a compact window without changing your Windows defaults. Quote URLs containing shell characters.
+
+```powershell
+micro.exe --help
+micro.exe --version
+micro.exe "https://example.org/"
+micro.exe --external "https://example.org/"
+```
+
 ### Private tabs
 
 Private tabs share a WebView2 InPrivate session until the last private tab closes. Micro leaves their pages out of saved sessions and history. Bookmarks and files you save explicitly remain. Private mode does not hide your activity from websites or your network.

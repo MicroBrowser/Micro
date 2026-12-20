@@ -301,23 +301,14 @@ fn webview_history(app: AppHandle, id: u32, delta: i32) -> Result<(), String> {
     engine::history(&app, id, delta)
 }
 
-fn benchmark_url_from_args() -> Option<String> {
-    let args: Vec<String> = std::env::args().collect();
-    args.windows(2)
-        .find(|pair| pair[0] == "--benchmark-url")
-        .map(|pair| pair[1].clone())
-        .or_else(|| {
-            args.iter()
-                .find_map(|arg| arg.strip_prefix("--benchmark-url=").map(str::to_string))
-        })
-}
-
 fn io_error(error: impl std::fmt::Display) -> io::Error {
     io::Error::other(error.to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    use engine::launch::Launch;
+    let launch = engine::launch::read();
     let context = tauri::generate_context!();
     #[cfg(windows)]
     let context = {
@@ -326,14 +317,17 @@ pub fn run() {
             Some(engine::WEBVIEW_ARGS.into());
         context
     };
-    #[cfg(windows)]
-    if std::env::args().nth(1).as_deref() == Some("--external") {
-        if let Some(url) = std::env::args().nth(2) {
+    let benchmark_url = match launch {
+        Launch::Link(url) => {
+            #[cfg(windows)]
             engine::external::run(context, &url);
+            #[cfg(not(windows))]
+            eprintln!("Link windows require Windows: {url}");
+            return;
         }
-        return;
-    }
-    let benchmark_url = benchmark_url_from_args();
+        Launch::Benchmark(url) => Some(url),
+        _ => None,
+    };
     tauri::Builder::default()
         .manage(engine::video::Player::default())
         .manage(engine::sleep::Activity::default())

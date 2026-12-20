@@ -1,3 +1,4 @@
+import { SiteMark, useSiteOrigins } from "./SiteMark";
 import { useEffect, useState } from "react";
 import type { FocusSettings } from "../../browser/focus";
 import type { useFocus } from "../useFocus";
@@ -105,6 +106,7 @@ export function BlockedSites({ value, onChange, suggestions = [] }: {
 }) {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
+  const origins = useSiteOrigins();
   const sites = value.split(/[,\n]/).map(site => site.trim()).filter(Boolean);
   function add(input: string) {
     const text = input.trim();
@@ -138,12 +140,15 @@ export function BlockedSites({ value, onChange, suggestions = [] }: {
     </form>
     {error && <p className="text-xs text-red-600 dark:text-red-300" role="alert">{error}</p>}
     {offered.length > 0 && <div className="flex flex-wrap gap-1" aria-label="Suggested sites">
-      {offered.map(site => <button key={site} type="button" className="rounded-full bg-zinc-500/10 px-2 py-1 text-xs hover:bg-zinc-500/20"
-        onClick={() => add(site)} title={`Block ${site}`}>+ {site}</button>)}
+      <span className="w-full text-xs opacity-60">From your time</span>
+      {offered.map(site => <button key={site} type="button" className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-zinc-500/10 px-2.5 py-1.5 text-xs hover:bg-zinc-500/20"
+        onClick={() => add(site)} title={`Block ${site}`}>
+        <SiteMark site={site} origins={origins} /><span className="truncate">{site}</span><span aria-hidden="true">+</span>
+      </button>)}
     </div>}
     {sites.length ? <ul className="divide-y divide-zinc-500/15">
       {sites.map((site, index) => <li key={`${site}-${index}`} className="flex items-center justify-between gap-2 py-1">
-        <span className="truncate">{site}</span>
+        <SiteMark site={site} origins={origins} /><span className="flex-1 truncate">{site}</span>
         <button type="button" className={button} aria-label={`Remove ${site}`}
           onClick={() => onChange(sites.filter((_, position) => position !== index).join("\n"))}>×</button>
       </li>)}

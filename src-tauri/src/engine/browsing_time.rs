@@ -8,6 +8,8 @@ const DAY: i64 = 24 * HOUR;
 
 #[derive(Default, Clone, serde::Deserialize, serde::Serialize)]
 struct Hour {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    opens: BTreeMap<String, u32>,
     sites: BTreeMap<String, u64>,
     focus: u64,
 }
@@ -16,6 +18,7 @@ struct Hour {
 struct Tracker {
     hours: BTreeMap<i64, Hour>,
     site: Option<String>,
+    last_site: Option<String>,
     foreground: bool,
     private: bool,
     since: Option<u64>,
@@ -40,6 +43,7 @@ pub struct Overview {
 #[derive(Default, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Day {
+    opens: BTreeMap<String, u32>,
     day: i64,
     hours_ms: Vec<u64>,
     focus_ms: u64,
@@ -113,6 +117,20 @@ impl Tracker {
                 self.changed = true;
             });
             self.since = Some(now);
+        }
+    }
+
+    // Internal pages and window focus changes do not start another visit.
+    fn resume(&mut self, now: u64, wall: i64) {
+        self.since = self.active().then_some(now);
+        if self.since.is_none() || self.last_site == self.site {
+            return;
+        }
+        self.last_site.clone_from(&self.site);
+        if let Some(site) = &self.site {
+            let hour = self.hours.entry(wall.div_euclid(HOUR)).or_default();
+            *hour.opens.entry(site.clone()).or_default() += 1;
+            self.changed = true;
         }
     }
 
@@ -190,7 +208,7 @@ pub fn observe(app: &AppHandle, state: &super::BrowserState) {
         tracker.checkpoint(now, local_ms());
         tracker.site = site;
         tracker.private = tab.private;
-        tracker.since = tracker.active().then_some(now);
+        tracker.resume(now, local_ms());
     }
 }
 
@@ -202,7 +220,7 @@ pub fn foreground(app: &AppHandle, foreground: bool) {
         let now = awake_ms();
         tracker.checkpoint(now, local_ms());
         tracker.foreground = foreground;
-        tracker.since = tracker.active().then_some(now);
+        tracker.resume(now, local_ms());
     }
 }
 
@@ -217,7 +235,7 @@ pub fn configure(app: &AppHandle, track: bool, retention: i64) -> Result<(), Str
         tracker.checkpoint(now, local_ms());
         tracker.track = track;
         tracker.retention = retention;
-        tracker.since = tracker.active().then_some(now);
+        tracker.resume(now, local_ms());
     }
     time.flush();
     Ok(())
@@ -275,6 +293,9 @@ pub fn overview(app: &AppHandle, end: Option<i64>, days: i64) -> Result<Overview
             };
             for (hour, data) in tracker.hours.range(day * 24..(day + 1) * 24) {
                 result.focus_ms += data.focus;
+                for (site, count) in &data.opens {
+                    *result.opens.entry(site.clone()).or_default() += count;
+                }
                 for (site, ms) in &data.sites {
                     result.hours_ms[hour.rem_euclid(24) as usize] += ms;
                     *result.sites.entry(site.clone()).or_default() += ms;
@@ -300,4 +321,35 @@ fn allocates_time_across_hour_and_day_boundaries() {
     let mut got = Vec::new();
     buckets(DAY + 500, 1_500, |hour, ms| got.push((hour, ms)));
     assert_eq!(got, [(23, 1_000), (24, 500)]);
+}
+
+#[test]
+fn counts_foreground_site_transitions_only() {
+    let mut tracker = Tracker {
+        track: true,
+        foreground: true,
+        site: Some("a.test".into()),
+        ..Tracker::default()
+    };
+    tracker.resume(0, 0);
+    tracker.foreground = false;
+    tracker.resume(1, 1);
+    tracker.foreground = true;
+    tracker.resume(2, 2);
+    tracker.site = None;
+    tracker.resume(3, 3);
+    tracker.site = Some("secret.test".into());
+    tracker.private = true;
+    tracker.resume(4, 4);
+    tracker.private = false;
+    for site in ["a.test", "b.test", "a.test"] {
+        tracker.site = Some(site.into());
+        tracker.resume(5, 5);
+    }
+    let counts = &tracker.hours[&0].opens;
+    assert_eq!(counts.len(), 2);
+    assert_eq!(counts["a.test"], 2);
+    assert_eq!(counts["b.test"], 1);
+    let old: Hour = serde_json::from_str(r#"{"sites":{},"focus":0}"#).unwrap();
+    assert!(old.opens.is_empty());
 }

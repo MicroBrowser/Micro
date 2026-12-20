@@ -15,6 +15,7 @@ export type TimeDay = {
   day: number;
   hoursMs: number[];
   focusMs: number;
+  opens: Record<string, number>;
   sites: Record<string, number>;
 };
 

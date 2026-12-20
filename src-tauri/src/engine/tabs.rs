@@ -5,10 +5,10 @@ use tauri::{
 
 use super::{BrowserState, SplitOrientation, state, url::title_for, webviews};
 
-fn internal(url: &str) -> Option<&'static str> {
+pub(super) fn internal(url: &str) -> Option<&'static str> {
     match url.trim_end_matches('/') {
         "micro://settings" => Some("Settings"),
-        "micro://time" => Some("Time and Focus"),
+        "micro://time" => Some("Time"),
         "micro://tasks" => Some("Tasks"),
         "micro://downloads" => Some("Downloads"),
         "micro://history" => Some("History"),

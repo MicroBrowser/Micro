@@ -1,5 +1,7 @@
+import "./TasksPage.css";
+import { Favicon } from "./Tabs";
 import { useState, type FormEvent } from "react";
-import { dueSummary, localDay, newTask, selectTasks, taskLink, type Priority, type Scope, type Status, type Task } from "../../browser/tasks";
+import { localDay, newTask, selectTasks, taskLink, type Priority, type Scope, type Status, type Task } from "../../browser/tasks";
 import type { useTasks } from "../useTasks";
 import { FolderIcon, SearchIcon, TasksIcon } from "./Icons";
 
@@ -11,7 +13,14 @@ const priorities: Record<Priority, string> = { none: "None", low: "Low", medium:
 const button = "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors hover:bg-zinc-500/10 disabled:opacity-40 focus-visible:outline-2";
 const primary = "rounded-lg bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white";
 const field = "min-w-0 rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-900 focus-visible:outline-2 dark:bg-zinc-800 dark:text-zinc-100";
-const panel = "rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 dark:bg-zinc-900 dark:ring-white/[.07]";
+const paths: Record<Scope, string> = {
+  inbox: "M3 13l3-9h12l3 9v7H3z M3 13h5l2 3h4l2-3h5",
+  today: "M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M9 15h3",
+  upcoming: "M12 3a9 9 0 1 0 .01 0 M12 7v5l4 2",
+  all: "M3 6l2 2 3-4M11 6h10M3 13l2 2 3-4M11 13h10M11 20h10",
+  completed: "M12 3a9 9 0 1 0 .01 0 M8 12l3 3 5-6",
+  trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
+};
 
 function dueLabel(due: string, today: string) {
   if (due === today) return "Today";
@@ -51,7 +60,7 @@ function TaskEditor({ task, lists, onSave, onClose, onRemove, openLink }: {
       : draft.subtasks;
     onSave({ ...draft, title, link, subtasks });
   };
-  return <aside className={panel + " self-start"} aria-label="Task details">
+  return <aside className="task-detail" aria-label="Task details">
     <form className="grid gap-4" onSubmit={save}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-semibold">Task details</h2>
@@ -128,18 +137,35 @@ export default function TasksPage({ startScope, workspace, captured, close, open
   const [scope, setScope] = useState<Scope>(startScope);
   const [list, setList] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [dueChoice, setDueChoice] = useState<string>();
+  const [priority, setPriority] = useState<Priority>("none");
   const [title, setTitle] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [board, setBoard] = useState(false);
   const [listDraft, setListDraft] = useState<{ id: string | null; title: string } | null>(null);
   const selectedTask = store.tasks.find(task => task.id === selected && !task.trashed);
   const currentList = store.lists.find(entry => entry.id === list);
-  const due = dueSummary(store.tasks, today);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [target, setTarget] = useState<Status | null>(null);
+  const counts = { inbox: 0, today: 0, upcoming: 0, all: 0 };
+  const listCounts = new Map<string, number>();
+  for (const task of store.tasks) {
+    if (task.trashed || task.status === "done") continue;
+    counts.all++;
+    if (task.list) listCounts.set(task.list, (listCounts.get(task.list) ?? 0) + 1);
+    else counts.inbox++;
+    if (task.due) counts[task.due <= today ? "today" : "upcoming"]++;
+  }
   const rows = selectTasks(store.tasks, scope, today, list, query);
   const showBoard = board && (scope === "all" || list !== null) && !query.trim();
 
+  const tomorrow = new Date(today + "T12:00:00");
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const due = dueChoice ?? (scope === "today" ? today : scope === "upcoming" ? localDay(tomorrow) : "");
+
   function view(scope: Scope, list: string | null = null) {
     setScope(scope);
+    setDueChoice(undefined);
     setList(list);
     setQuery("");
     setSelected(null);
@@ -152,13 +178,14 @@ export default function TasksPage({ startScope, workspace, captured, close, open
 
   function addTask(text: string, link = "") {
     if (!text.trim()) return;
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const task = newTask(text.slice(0, 300), list, scope === "today" ? today : scope === "upcoming" ? localDay(tomorrow) : "", link);
+    const task = { ...newTask(text.slice(0, 300), list, due, link), priority };
     if (update(data => ({ ...data, tasks: [...data.tasks, task] }))) {
       setTitle("");
+      setDueChoice(undefined);
+      setPriority("none");
       setQuery("");
       if (scope === "completed" || scope === "trash") view("inbox");
+      if ((scope === "today" && (!due || due > today)) || (scope === "upcoming" && due <= today)) view("all");
       if (link) setSelected(task.id);
     }
   }
@@ -184,7 +211,14 @@ export default function TasksPage({ startScope, workspace, captured, close, open
   function taskRow(task: Task) {
     const done = task.status === "done";
     const overdue = !done && task.due && task.due < today;
-    return <li key={task.id} className="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-zinc-500/[.07]">
+    return <li key={task.id} draggable={showBoard} data-selected={task.id === selected || undefined}
+      onDragStart={event => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("application/x-micro-task", task.id);
+        setDragging(task.id);
+      }}
+      onDragEnd={() => { setDragging(null); setTarget(null); }}
+      className="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-zinc-500/[.07]">
       {!task.trashed && <input type="checkbox" className="size-4 shrink-0 accent-indigo-600"
         aria-label={`${done ? "Reopen" : "Complete"} ${task.title}`} checked={done}
         onChange={() => changeTask(task.id, { status: done ? "todo" : "done" })} />}
@@ -202,38 +236,47 @@ export default function TasksPage({ startScope, workspace, captured, close, open
             </span>
           )}
         </button>}
+      {!task.trashed && task.link && <button className="rounded-lg p-2 hover:bg-zinc-500/10"
+        title={task.link} aria-label={`Open link for ${task.title}`} onClick={() => openLink(task.link)}>
+        <Favicon url={task.link} />
+      </button>}
       {task.trashed && <button className={button} type="button" onClick={() => changeTask(task.id, { trashed: false })}>Restore</button>}
     </li>;
   }
 
-  return <div className="h-full overflow-auto bg-zinc-100 px-4 py-6 dark:bg-zinc-950 sm:px-8">
-    <div className="mx-auto max-w-[82rem]">
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="flex items-center gap-2 text-lg font-semibold"><TasksIcon className="size-5" />Tasks</h1>
-        <label className="flex min-w-0 items-center gap-2 rounded-lg bg-white px-3 dark:bg-zinc-900">
-          <SearchIcon className="size-4 opacity-60" />
-          <input className="h-9 min-w-0 bg-transparent text-sm outline-none" type="search" aria-label="Search tasks"
-            value={query} onChange={event => setQuery(event.target.value)} placeholder="Search tasks" />
-        </label>
-        <button className={button} type="button" onClick={close} aria-label="Close Tasks">×</button>
-      </header>
-      <div className="grid items-start gap-4 md:grid-cols-[11rem_minmax(0,1fr)]">
-        <nav className={panel + " space-y-3"} aria-label="Task views">
-          <div className="flex flex-wrap gap-1 md:grid">
-            {(Object.keys(labels) as Scope[]).map(key => <button type="button" key={key}
-              aria-current={!query && scope === key && !list ? "page" : undefined}
-              className={button + " flex justify-between gap-3 text-left aria-[current=page]:bg-zinc-500/15"}
-              onClick={() => view(key)}>{labels[key]}{key === "today" && !!(due.today + due.overdue) && <span>{due.today + due.overdue}</span>}</button>)}
-          </div>
+  function navigation(key: Scope) {
+    const count = key === "trash" || key === "completed" ? 0 : counts[key];
+    return <button key={key} type="button" className="task-view"
+      aria-current={!query.trim() && scope === key && !list ? "page" : undefined} onClick={() => view(key)}>
+      <svg className="size-4" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="1.65" strokeLinejoin="round" strokeLinecap="round"><path d={paths[key]} /></svg>
+      {labels[key]}{count > 0 && <small>{count}</small>}
+    </button>;
+  }
+
+  return <div className="tasks-page">
+    <div className="tasks-shell">
+      <nav aria-label="Task views">
+        <header className="flex items-center justify-between pb-4 pl-2">
+          <h1 className="flex items-center gap-2 font-semibold"><TasksIcon className="size-5" />Tasks</h1>
+          <button className={button} type="button" onClick={close} aria-label="Close Tasks">&times;</button>
+        </header>
+        <div className="task-scopes">
+          {navigation("inbox")}
+          {navigation("today")}
+          {navigation("upcoming")}
+          {navigation("all")}
+        </div>
           <div className="border-t border-zinc-500/15 pt-2">
             <div className="flex items-center justify-between gap-1">
               <h2 className="pl-3 text-xs font-semibold">Lists</h2>
               <button className={button} type="button" aria-label="New list" onClick={() => setListDraft({ id: null, title: "" })}>+</button>
             </div>
             {store.lists.map(entry => <button type="button" key={entry.id} aria-current={list === entry.id && !query ? "page" : undefined}
-              className={button + " flex w-full items-center gap-2 text-left aria-[current=page]:bg-zinc-500/15"}
+              className="task-view"
               onClick={() => view("all", entry.id)}><FolderIcon open={list === entry.id} className="size-4 shrink-0" />
-              <span className="truncate">{entry.title}</span></button>)}
+              <span className="truncate">{entry.title}</span>
+              <small>{listCounts.get(entry.id)}</small></button>)}
             {listDraft && <form className="mt-2 grid gap-2" onSubmit={saveList}>
               <input className={field} autoFocus aria-label="List name" placeholder="List name" maxLength={80}
                 value={listDraft.title} onChange={event => setListDraft({ ...listDraft, title: event.target.value })} />
@@ -243,31 +286,74 @@ export default function TasksPage({ startScope, workspace, captured, close, open
               </div>
             </form>}
           </div>
-        </nav>
-        <div className={`grid min-w-0 gap-4 ${selectedTask ? "xl:grid-cols-[minmax(0,1fr)_19rem]" : ""}`}>
-          <section className={panel + " min-w-0"}>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">{query.trim() ? "Search results" : currentList?.title ?? labels[scope]}</h2>
-              <div className="flex flex-wrap gap-1">
+        <div className="task-scopes mt-auto border-t border-zinc-500/15 pt-2">
+          {navigation("completed")}
+          {navigation("trash")}
+        </div>
+      </nav>
+      <div className="task-stage" data-editing={!!selectedTask || undefined}>
+        <div className="task-scroll">
+          <section className="task-column" data-board={showBoard || undefined}>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="truncate text-2xl font-semibold tracking-tight">{query.trim() ? "Search results" : currentList?.title ?? labels[scope]}</h2>
+                <p className="mt-1 text-xs opacity-60">{scope === "today" && !query.trim()
+                  ? new Date(today + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })
+                  : `${rows.length} ${rows.length === 1 ? "task" : "tasks"}`}</p>
+              </div>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <label className="flex min-w-0 items-center gap-2 rounded-lg bg-zinc-500/10 px-3 focus-within:ring-1">
+                  <SearchIcon className="size-4 opacity-60" />
+                  <input className="h-8 w-36 min-w-0 bg-transparent text-sm outline-none" type="search" aria-label="Search tasks"
+                    value={query} onChange={event => setQuery(event.target.value)} placeholder="Search tasks" />
+                </label>
                 {(scope === "all" || list) && !query.trim() && <div role="group" aria-label="Task layout" className="rounded-lg bg-zinc-500/10 p-0.5">
                   <button className={button + " aria-pressed:bg-white dark:aria-pressed:bg-zinc-700"} aria-pressed={!board} onClick={() => setBoard(false)}>List</button>
                   <button className={button + " aria-pressed:bg-white dark:aria-pressed:bg-zinc-700"} aria-pressed={board} onClick={() => setBoard(true)}>Board</button>
                 </div>}
-                {currentList && <button className={button} onClick={() => setListDraft(currentList)}>Rename list</button>}
-                {currentList && <button className={button} onClick={removeList}>Remove list</button>}
+                {currentList && <details className="relative" onBlur={event => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+                }} onKeyDown={event => { if (event.key === "Escape") event.currentTarget.open = false; }}>
+                  <summary aria-label="List options" className={button + " cursor-pointer list-none"}>&bull;&bull;&bull;</summary>
+                  <div className="absolute right-0 z-10 grid w-36 rounded-xl bg-white p-1 shadow-lg dark:bg-zinc-800">
+                    <button className={button} onClick={() => setListDraft(currentList)}>Rename list</button>
+                    <button className={button + " text-red-600 dark:text-red-400"} onClick={removeList}>Remove list</button>
+                  </div>
+                </details>}
               </div>
             </div>
             {scope !== "trash" && scope !== "completed" && <div className="mb-4">
-              <form className="flex gap-2" onSubmit={event => { event.preventDefault(); addTask(title); }}>
+              <form className="task-composer" onSubmit={event => { event.preventDefault(); addTask(title); }}>
                 <input className={field + " flex-1"} aria-label="New task" placeholder="Add a task" maxLength={300}
                   value={title} onChange={event => setTitle(event.target.value)} />
                 <button className={primary} type="submit" disabled={!title.trim()}>Add task</button>
               </form>
-              {captured && <button className={button + " mt-1 text-xs"} type="button"
-                title={captured.title} onClick={() => addTask(captured.title || captured.url, captured.url)}>Add this page</button>}
+              <div className="task-options">
+                <input aria-label="New task due date" type="date" value={due} onChange={event => setDueChoice(event.target.value)} />
+                <select aria-label="New task priority" value={priority} onChange={event => setPriority(event.target.value as Priority)}>
+                  {Object.entries(priorities).map(([key, label]) =>
+                    <option key={key} value={key}>{key === "none" ? "Priority" : label}</option>)}
+                </select>
+                {captured && <button type="button" className="flex items-center gap-2" title={captured.title}
+                  onClick={() => addTask(captured.title || captured.url, captured.url)}>
+                  <Favicon url={captured.url} />Add this page
+                </button>}
+              </div>
             </div>}
-            {showBoard ? <div className="grid gap-2 lg:grid-cols-3">
-              {(Object.keys(statuses) as Status[]).map(status => <section key={status} className="min-w-0 rounded-lg bg-zinc-500/[.06] p-2">
+            {showBoard ? <div className="task-board">
+              {(Object.keys(statuses) as Status[]).map(status => <section key={status} data-target={target === status || undefined}
+                onDragOver={event => {
+                  if (!dragging) return;
+                  event.preventDefault();
+                  setTarget(status);
+                }}
+                onDrop={event => {
+                  event.preventDefault();
+                  if (dragging) changeTask(dragging, { status });
+                  setDragging(null);
+                  setTarget(null);
+                }}
+                className="min-w-0 rounded-lg bg-zinc-500/[.06] p-2">
                 <h3 className="mb-2 px-2 text-xs font-semibold">{statuses[status]}</h3>
                 <ul>{rows.filter(task => task.status === status).map(taskRow)}</ul>
               </section>)}
@@ -276,10 +362,10 @@ export default function TasksPage({ startScope, workspace, captured, close, open
                 {query.trim() ? "No matching tasks." : scope === "today" ? "Nothing due today." : scope === "trash" ? "Trash is empty." : "No tasks here yet."}
               </p>}
           </section>
-          {selectedTask && <TaskEditor key={selectedTask.id} task={selectedTask} lists={store.lists} onClose={() => setSelected(null)}
+        </div>
+        {selectedTask && <TaskEditor key={selectedTask.id} task={selectedTask} lists={store.lists} onClose={() => setSelected(null)}
             onSave={task => { if (changeTask(task.id, task)) setSelected(null); }}
             onRemove={() => { if (changeTask(selectedTask.id, { trashed: true })) setSelected(null); }} openLink={openLink} />}
-        </div>
       </div>
     </div>
   </div>;

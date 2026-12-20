@@ -93,6 +93,30 @@ fn save(app: &AppHandle, data: &Downloads) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(windows)]
+pub(super) fn capture(app: &AppHandle, bytes: &[u8]) -> Result<String, String> {
+    use std::io::Write;
+    let state = app.state::<Store>();
+    let mut data = state.0.lock().map_err(|e| e.to_string())?;
+    let time = super::recent::now();
+    let name = format!("Micro-{time}.jpg");
+    let path = directory(app, data.separate)?.join(&name);
+    fs::File::create_new(&path)
+        .and_then(|mut file| file.write_all(bytes))
+        .map_err(|e| e.to_string())?;
+    data.entries.insert(
+        0,
+        Entry {
+            time,
+            path,
+            status: "Completed".into(),
+            source: String::new(),
+        },
+    );
+    save(app, &data)?;
+    Ok(format!("Saved {name} to Downloads"))
+}
+
 pub fn event(page: tauri::Webview, event: DownloadEvent<'_>) -> bool {
     let app = page.app_handle();
     let state = app.state::<Store>();

@@ -37,3 +37,9 @@ test("Tab completes the first typed match or the highlighted row without trappin
   assert.equal(completion([],0,"rust"),undefined);
   assert.equal(completion(options,0,"").url,page.url);
 });
+
+test("commands are explicit and never come from site titles",()=>{
+  assert.equal(suggest(">capture",[],[],history)[0].command,"capture");
+  assert.equal(suggest(">history",[],[],history)[0].command,"history");
+  assert.deepEqual(suggest(">not-a-command",[],[],history),[]);
+});

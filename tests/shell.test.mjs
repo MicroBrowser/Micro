@@ -17,7 +17,7 @@ const {default:Settings}=await vite.ssrLoadModule("/src/shell/components/Setting
 const {default:Organizer,availableGroupName}=await vite.ssrLoadModule("/src/shell/components/Organizer.tsx");
 const {displayUrl}=await vite.ssrLoadModule("/src/shell/components/AddressInput.tsx");
 const {loadSettings}=await vite.ssrLoadModule("/src/shell/settings.ts");
-const {default:Tabs,selectIds}=await vite.ssrLoadModule("/src/shell/components/Tabs.tsx");
+const {default:Tabs,selectIds,unreadCount}=await vite.ssrLoadModule("/src/shell/components/Tabs.tsx");
 function home(overrides) {
   return renderToStaticMarkup(createElement(Screen,{
     blocked:42,preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
@@ -52,12 +52,13 @@ test("resting addresses retain local ports, paths and internal schemes",()=>{
   assert.equal(displayUrl("micro://settings"),"micro://settings");
 });
 
-test("vertical layout offers no sidebar bookmark preference",()=>{
+test("vertical bookmarks are opt-in and independent of the horizontal bar",()=>{
   const html=renderToStaticMarkup(createElement(Settings,{
     request:{page:"Tabs"},profile:{},settings:{...DEFAULT_SETTINGS,tabLayout:"compact"},
   }));
-  assert.doesNotMatch(html,/sidebar bookmarks|bookmarks in vertical/i);
-  assert.match(html,/Show bookmarks bar/);
+  assert.equal(DEFAULT_SETTINGS.sidebarBookmarks,false);
+  assert.match(html,/Show bookmarks in sidebar/);
+  assert.doesNotMatch(html,/Show bookmarks bar/);
 });
 
 test("Settings closes from the right side of its own title row",()=>{
@@ -303,4 +304,11 @@ test("tab selection keeps strip order and supports additive and reversed ranges"
   assert.deepEqual(selectIds(order,[1,5],5,4,true,true),[1,4,5]);
   assert.deepEqual(selectIds(order,[2,3],2,2,true,false),[3]);
   assert.deepEqual(selectIds(order,[3],3,3,true,false),[3]);
+});
+
+test("pin badges only accept leading unread counts",()=>{
+  assert.equal(unreadCount("(4) Inbox"),"4");
+  assert.equal(unreadCount("[321] Chat"),"99+");
+  assert.equal(unreadCount("Article (2026)"),"");
+  assert.equal(unreadCount("(0) Chat"),"");
 });

@@ -15,6 +15,7 @@ pub mod search;
 pub mod sleep;
 mod state;
 mod tabs;
+pub mod tools;
 pub mod url;
 mod webviews;
 

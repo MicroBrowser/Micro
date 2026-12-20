@@ -90,9 +90,13 @@ export async function webviewHistory(id: number, delta: -1 | 1): Promise<void> {
 
 export const setPageZoom=(id:number,zoom:number)=>invoke("set_page_zoom",{id,zoom});
 
-export function configurePages(shortcuts: Shortcuts, zoom: number) {
+export function pageTool(id:number,action:"capture"|"inspect"){
+  return invoke<string>("page_tool",{id,action});
+}
+
+export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean,strict:boolean) {
   const bindings = Object.fromEntries(Object.entries(shortcuts).map(([id, key]) => [key, id]));
-  return invoke("configure_pages", { bindings, zoom });
+  return invoke("configure_pages", { bindings, zoom, options:{darken,strict} });
 }
 
 // Native menus stay above child webviews even when both split panes are visible.

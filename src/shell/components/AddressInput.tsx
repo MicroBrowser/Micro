@@ -72,7 +72,8 @@ export default function AddressInput({sources,inputRef,address,setAddress,curren
     setFocused(false);
     setCursor(-1);
     field.current?.blur();
-    if(option.id!==undefined)sources.switchTo(option.id);
+    if(option.command)sources.command(option.command);
+    else if(option.id!==undefined)sources.switchTo(option.id);
     else onNavigate(option.url);
   }
   return <>
@@ -112,6 +113,8 @@ export default function AddressInput({sources,inputRef,address,setAddress,curren
         } else if(event.key==="Enter"){
           event.preventDefault();
           if(selected)choose(selected);
+          else if(options[0]?.command)choose(options[0]);
+          else if(value.trim().startsWith(">"))return;
           else if(value.trim()){event.currentTarget.blur();onNavigate(value);}
         }
       }}/>
@@ -122,7 +125,7 @@ export default function AddressInput({sources,inputRef,address,setAddress,curren
         onMouseDown={event=>event.preventDefault()} onClick={()=>choose(item)}
         className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-sm hover:bg-zinc-500/10 aria-selected:bg-indigo-500/15">
         <span className="min-w-0 flex-1"><span className="block truncate">{item.title||displayUrl(item.url)}</span>
-          <small className="block truncate opacity-65">{displayUrl(item.url)}</small></span>
+          {!item.command&&<small className="block truncate opacity-65">{displayUrl(item.url)}</small>}</span>
         <small className="opacity-60">{item.source}</small>
         {candidate===item && <kbd title="Fill address without opening" aria-label="Tab to fill address"
           onClick={event=>{event.stopPropagation();fill(item);}}

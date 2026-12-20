@@ -12,6 +12,7 @@ pub struct PagePreferences(std::sync::Mutex<PageConfig>);
 
 #[derive(Default)]
 struct PageConfig {
+    options: super::tools::Options,
     bindings: String,
     zoom: u32,
     navigation: std::collections::HashMap<u32, [bool; 2]>,
@@ -89,7 +90,7 @@ pub fn split_guide(app: &AppHandle, id: u32, edge: Option<&str>) -> Result<(), S
 }
 
 fn apply_preferences(page: &tauri::Webview) -> Result<(), String> {
-    let (bindings, zoom) = {
+    let (bindings, zoom, options) = {
         let state = page.state::<PagePreferences>();
         let config = state.0.lock().map_err(|e| e.to_string())?;
         (
@@ -99,8 +100,10 @@ fn apply_preferences(page: &tauri::Webview) -> Result<(), String> {
                 .get(page.label())
                 .copied()
                 .unwrap_or(config.zoom),
+            config.options,
         )
     };
+    super::tools::apply(page, options);
     if !bindings.is_empty() {
         page.eval(format!("window.__microBindings = {bindings};"))
             .map_err(|e| e.to_string())?;
@@ -114,6 +117,7 @@ pub fn configure_pages(
     app: &AppHandle,
     bindings: std::collections::HashMap<String, String>,
     zoom: u32,
+    options: super::tools::Options,
 ) -> Result<(), String> {
     let json = serde_json::to_string(&bindings).map_err(|e| e.to_string())?;
     {
@@ -124,6 +128,7 @@ pub fn configure_pages(
         }
         config.zoom = zoom.clamp(50, 200);
         config.bindings = json;
+        config.options = options;
     }
     for (label, page) in app.webviews() {
         if label.starts_with("tab-") {
@@ -460,6 +465,7 @@ fn load_page_with_activation(
                 }
             })
             .map_err(|e| e.to_string())?;
+        apply_preferences(&webview)?;
         #[cfg(windows)]
         webview.navigate(parsed).map_err(|e| e.to_string())?;
         sync_visible(app)?;

@@ -1,4 +1,7 @@
 export const actions = {
+  capture:["Capture visible page","Ctrl+Shift+E"],
+  inspect:["Developer tools","Ctrl+Shift+I"],
+  keepAwake:["Keep this site awake","Ctrl+Alt+K"],
   newTab: ["New tab", "Ctrl+T"],
   close: ["Close tab", "Ctrl+W"],
   next: ["Next tab", "Ctrl+Tab"],

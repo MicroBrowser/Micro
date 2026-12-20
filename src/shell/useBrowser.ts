@@ -2,7 +2,7 @@ import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,
   getBrowserState,
@@ -252,8 +252,8 @@ export function useBrowser() {
   }, [applyState]);
 
   useEffect(() => {
-    configurePages(settings.shortcuts, settings.zoom).catch(console.error);
-  }, [settings.shortcuts, settings.zoom]);
+    configurePages(settings.shortcuts, settings.zoom, dark&&settings.darkenPages,settings.strictTracking).catch(console.error);
+  }, [settings.shortcuts, settings.zoom,dark,settings.darkenPages,settings.strictTracking]);
 
   function openEngineMenu(button: HTMLButtonElement) {
     const rect = button.getBoundingClientRect();
@@ -489,6 +489,18 @@ export function useBrowser() {
           setPageZoom(activeId,next).catch(console.error);
           return;
         }
+        case "capture":case "inspect":
+          void pageTool(activeId,action).then(message=>{if(message)notify(message)}).catch(e=>notify(String(e)));
+          return;
+        case "keepAwake": {
+          if(!/^https?:/.test(active.url))return notify("Open a website first");
+          const host=new URL(active.url).hostname;
+          const list=settings.sleep.exceptions;
+          const exists=list.includes(host);
+          setSettings(s=>({...s,sleep:{...s.sleep,exceptions:exists?list.filter(x=>x!==host):[...list,host]}}));
+          notify(exists?"Removed sleep exception for "+host:"Keeping "+host+" awake");
+          return;
+        }
         case "newTab": return addTab();
         case "close": return closeTabAt(activeId);
         case "address": return focusSearch();
@@ -600,7 +612,7 @@ export function useBrowser() {
       }
     },
     openLibrary,openPrivacy,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
-    suggestions: { recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:settings.bookmarks,
+    suggestions: { command:(action:Action)=>{dismissSearch();run.current(action)}, recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,

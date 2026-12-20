@@ -162,9 +162,13 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                     <ChevronDownIcon className="ml-1 size-3 opacity-65"/>
                   </button>
                 </div>
+                <p className="py-4 text-sm">Type <kbd>&gt;</kbd> in the address bar to run a command, such as <kbd>&gt;capture</kbd> or <kbd>&gt;history</kbd>.</p>
                 <SearchSites sites={settings.searchSites} save={searchSites=>update({searchSites})}/>
               </>}
               {category === "Appearance" && <>
+                <label className={row}>Darken light websites in dark mode
+                  <Toggle checked={settings.darkenPages} onChange={e=>update({darkenPages:e.target.checked})}/>
+                </label>
                 <label className={row}>Tint the browser with the space color<Toggle checked={settings.tintSpaces} onChange={e=>update({tintSpaces:e.target.checked})}/></label>
                 <fieldset className="mb-5"><legend className="mb-3 text-sm font-medium">Theme</legend>
                   <div className="grid grid-cols-3 gap-3">
@@ -236,14 +240,19 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                   <span className="flex items-center gap-3"><input type="range" min="176" max="360" value={settings.sidebarWidth}
                     onChange={e => update({sidebarWidth: Number(e.target.value)})} />{settings.sidebarWidth} px</span>
                 </label>}
-                <label className={row}>Show bookmarks bar
+                {settings.tabLayout==="horizontal" ? <label className={row}>Show bookmarks bar
                   <Toggle checked={settings.bookmarkBar} onChange={e => update({bookmarkBar: e.target.checked})} />
-                </label>
+                </label> : <label className={row}>Show bookmarks in sidebar
+                  <Toggle checked={settings.sidebarBookmarks} onChange={e=>update({sidebarBookmarks:e.target.checked})}/>
+                </label>}
 
               </>}
               {category === "Ads & trackers" && <div className="py-4"><BlockingSettings notify={profile.notify} configure={profile.blockerSettings}/></div>}
               {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
               {category === "Privacy" && <>
+                <label className={row}><span>Strict tracking prevention<small className="block opacity-70">Block more cross-site trackers. Some sign-ins and embedded content may break. Off uses balanced protection.</small></span>
+                  <Toggle checked={settings.strictTracking} onChange={e=>update({strictTracking:e.target.checked})}/>
+                </label>
                 <Privacy profile={profile} />
                 <label className={row}>Show confirmations for protection and permission changes
                   <Toggle checked={settings.privacyFeedback} onChange={e=>update({privacyFeedback:e.target.checked})}/>

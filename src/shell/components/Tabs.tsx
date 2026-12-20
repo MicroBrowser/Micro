@@ -15,6 +15,12 @@ export function selectIds(order:number[], current:number[], anchor:number, targe
   return order.filter(id=>current.includes(id)||id===target);
 }
 
+export function unreadCount(title:string){
+  const match=/^\s*(?:\((\d+)\)|\[(\d+)\])(?:\s|$)/.exec(title);
+  const n=Number(match?.[1]??match?.[2]);
+  return n>99?"99+":n>0?String(n):"";
+}
+
 type SplitView = {
   firstId: number;
   secondId: number;
@@ -114,6 +120,7 @@ function Tabs({
   }
 
   function renderTab(tab: Tab, position?: string) {
+          const count=tab.pinned&&unreadCount(tab.title);
           const active = tab.id === activeId;
           const selected = selectedIds.includes(tab.id);
           const error=failed.includes(tab.id);
@@ -166,6 +173,7 @@ function Tabs({
               ) : (
                 <img src="/micro-icon.png" alt="" className="size-4 shrink-0 object-contain" />
               )}
+              {count&&<span aria-label={count+" unread"} className="pointer-events-none absolute right-0 top-0 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-4 text-white ring-1 ring-white group-hover:opacity-0 dark:ring-zinc-800">{count}</span>}
               <span className="tab-name truncate">{tab.title}</span>
               {active&&selectedIds.length>1&&<span className="tab-name shrink-0 rounded-full bg-black/10 px-1.5 text-[11px] font-medium tabular-nums dark:bg-white/15" title={selectedIds.length+" tabs selected"}>{selectedIds.length}</span>}
 

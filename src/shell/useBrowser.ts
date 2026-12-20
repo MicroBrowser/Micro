@@ -105,10 +105,26 @@ export function useBrowser() {
   const newTabVisible=!active.url || !!split && tabs.some(t=>!t.url&&(t.id===split.firstId||t.id===split.secondId));
   useEffect(()=>{
     if(!newTabVisible)return;
-    const refresh=()=>blockedCount().then(n=>setBlocked(old=>Math.max(old,n))).catch(console.error);
-    void refresh();
+    let generation=0;
+    const refresh=()=>{
+      const request=++generation;
+      void blockedCount().then(n=>{
+        // A new local day may legitimately return a lower count.
+        if(request===generation)setBlocked(n);
+      }).catch(console.error);
+    };
+    let timer:number;
+    function tick(){
+      refresh();
+      timer=window.setTimeout(tick,60000-Date.now()%60000);
+    }
+    tick();
     window.addEventListener("focus",refresh);
-    return ()=>window.removeEventListener("focus",refresh);
+    return ()=>{
+      generation++;
+      window.clearTimeout(timer);
+      window.removeEventListener("focus",refresh);
+    };
   },[newTabVisible,activeId,loadingTabs]);
   const headerRef=useRef<HTMLElement>(null);
   const slidePage = vertical && !settingsOpen && !findOpen && hasPage;

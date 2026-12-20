@@ -80,10 +80,10 @@ export default function Screen({ blocked=0,sources,preferences, showFavorites, s
             })}
           </div>
         )}
-        <footer title="Requests blocked since Micro started" className="row-start-4 mx-auto mt-6 flex items-center gap-2 text-xs font-medium wallpaper-ink">
+        <footer title="Requests blocked today across all spaces" className="row-start-4 mx-auto mt-6 flex items-center gap-2 text-xs font-medium wallpaper-ink">
           <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6"/></svg>
           Ads &amp; trackers blocked <strong className="tabular-nums">{blocked.toLocaleString()}</strong>
-          <span className="text-[11px] opacity-75">this session</span>
+          <span className="text-[11px] opacity-75">today</span>
         </footer>
       </section>
     </div>

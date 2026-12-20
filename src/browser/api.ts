@@ -44,8 +44,8 @@ export async function setSplitOrientation(
   return invoke("set_split_orientation", { orientation });
 }
 
-export async function showSplitMenu(x: number, y: number, selectedIds: number[], targetId: number, vertical: boolean, bookmarked: boolean): Promise<void> {
-  await invoke("show_split_menu", { x, y, selectedIds, targetId, vertical, bookmarked });
+export async function showSplitMenu(x: number, y: number, selectedIds: number[], targetId: number, vertical: boolean, bookmarked: boolean, visible:boolean, bookmarks:import("./types").Bookmark[]): Promise<void> {
+  await invoke("show_split_menu", { x, y, selectedIds, targetId, vertical, bookmarked, visible, bookmarks });
 }
 
 export async function navigate(id: number, url: string, dark: boolean): Promise<BrowserState> {

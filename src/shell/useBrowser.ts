@@ -51,7 +51,7 @@ function useEdgeReveal() {
     cancel();
     timer.current = window.setTimeout(() => setShown(false), 240);
   }
-  return { shown, onPointerEnter: reveal, onPointerLeave: dismiss, onPointerDown: reveal };
+  return { shown, hide: () => { cancel(); setShown(false); }, onPointerEnter: reveal, onPointerLeave: dismiss, onPointerDown: reveal };
 }
 
 export function useBrowser() {
@@ -97,20 +97,24 @@ export function useBrowser() {
     ? tabs.some(tab => tab.url && (tab.id === split.firstId || tab.id === split.secondId))
     : Boolean(active.url);
   const slidePage = vertical && caption.shown && !findOpen && hasPage;
-  const headerHeight = !vertical ? (settings.showBookmarks ? ENGINE.CHROME_HEIGHT : 80) : findOpen || slidePage ? 40 : 6;
+  const headerHeight = !vertical ? (settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || slidePage ? 40 : 6;
   useLayoutEffect(() => {
     const card = cardRef.current;
     let frame = 0;
     let previous = -1;
+    let lastWidth = -1;
     const sync = () => {
       const right = autoHide && nativeOverlay && card
         ? Math.max(0, Math.round(card.getBoundingClientRect().right)) : 0;
-      if (right !== previous) {
+      const rail = card?.parentElement;
+      const width = rail ? Math.round(rail.getBoundingClientRect().width) : sidebarWidth;
+      if (right !== previous || width !== lastWidth) {
+        lastWidth = width;
         previous = right;
-        setInsets(sidebarWidth, headerHeight, right, slidePage).catch(console.error);
+        setInsets(width, headerHeight, right, slidePage).catch(console.error);
       }
       // Only track the card while its CSS transition is actually running.
-      if (autoHide && nativeOverlay && card?.getAnimations().some((a) => a.playState === "running")) {
+      if (rail?.getAnimations().length || (autoHide && nativeOverlay && card?.getAnimations().length)) {
         frame = requestAnimationFrame(sync);
       }
     };
@@ -232,8 +236,8 @@ export function useBrowser() {
   const openSplitMenu = useCallback((x: number, y: number, selectedIds: number[], targetId = latest.current.activeId) => {
     const url = latest.current.tabs.find((tab) => tab.id === targetId)?.url;
     const saved = settings.bookmarks.some((item) => item.url === url);
-    showSplitMenu(x, y, selectedIds, targetId, vertical, saved).catch(console.error);
-  }, [settings.bookmarks, vertical]);
+    showSplitMenu(x, y, selectedIds, targetId, vertical, saved, vertical ? settings.sidebarBookmarks : settings.bookmarkBar, settings.bookmarks).catch(console.error);
+  }, [settings.bookmarks, settings.sidebarBookmarks, settings.bookmarkBar, vertical]);
 
   const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
   const [settingsRequest, setSettingsRequest] = useState<{page:"Downloads"|"General"}>({page:"General"});
@@ -388,6 +392,8 @@ export function useBrowser() {
     void listenBrowserEvents({
       onDownloads: setDownloadList,
       onBookmark: bookmarkTab,
+      onBar: ([side,visible]) => setSettings(current => ({...current,[side ? "sidebarBookmarks":"bookmarkBar"]:visible})),
+      onSavedPage: url => navigateEngine(latest.current.activeId,url,dark).then(applyState).catch(console.error),
       onVerticalTabs: (enabled) => setSettings((current) => ({
         ...current, tabLayout: enabled ? "expanded" : "horizontal",
       })),

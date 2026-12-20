@@ -1,5 +1,5 @@
 import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
-import type { MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
 import SidebarGrip from "./components/SidebarGrip";
@@ -67,14 +67,16 @@ export default function App() {
       <svg className="engine-choice" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>
     </button>
   );
+  const [focused, setFocused] = useState(false);
+  const display = (url:string) => url.replace(/^https?:\/\//i, "");
   const address = (
     <form onSubmit={(event) => { event.preventDefault(); browser.navigate(browser.address); }}
       className="engine-picker flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-transparent bg-black/5 px-2.5 focus-within:border-indigo-400 focus-within:bg-white dark:bg-white/10 dark:focus-within:bg-zinc-900">
       {picker}
       {active.url && (active.url.startsWith("https://") ? <LockIcon className="size-3.5 shrink-0 opacity-60" /> : <GlobeIcon className="size-4 shrink-0 opacity-60" />)}
-      <input ref={browser.addressRef} value={browser.address} title={active.url}
+      <input ref={browser.addressRef} value={focused ? browser.address : display(browser.address)} title={active.url}
         onChange={(event) => browser.setAddress(event.target.value)}
-        onFocus={(event) => event.target.select()}
+        onBlur={() => setFocused(false)} onFocus={() => { setFocused(true); requestAnimationFrame(() => browser.addressRef.current?.select()); }}
         onKeyDown={(event) => { if (event.key === "Escape") { browser.dismissSearch(); event.currentTarget.blur(); } }}
         placeholder={vertical ? "Search or enter URL" : "Search " + SEARCH_LABEL[settings.searchEngine] + " or type a URL"}
         aria-label="Address bar" className="min-w-0 flex-1 truncate bg-transparent text-[13px] outline-none" />
@@ -131,16 +133,16 @@ export default function App() {
           onPointerLeave={sidebar.onPointerLeave}
           onFocus={autoHide ? sidebar.onPointerEnter : undefined}
           onBlur={(event) => { if (!event.currentTarget.matches(":hover")) sidebar.onPointerLeave(); }}
-          className="relative z-30 flex shrink-0 flex-col">
+          className="relative z-30 flex shrink-0 flex-col transition-[width] duration-200 ease-out motion-reduce:transition-none">
           {autoHide && <button aria-label="Show sidebar" tabIndex={sidebarHidden ? 0 : -1} className="absolute inset-0 cursor-e-resize" onClick={sidebar.onPointerEnter} />}
           <div ref={browser.cardRef} inert={sidebarHidden}
-            style={{ width: settings.sidebarWidth, transform: sidebarHidden ? "translateX(calc(-100% - 8px))" : "translateX(0)" }}
+            style={{ width: settings.sidebarWidth, transform: sidebarHidden ? "translateX(calc(-100% - 6px))" : "translateX(0)" }}
             className="absolute inset-y-[6px] left-[6px] flex flex-col rounded-xl bg-zinc-100 transition-transform duration-200 ease-out data-[overlay]:shadow-xl motion-reduce:transition-none dark:bg-[#202124]"
             data-overlay={(autoHide && !sidebarHidden) || undefined}>
           <div data-tauri-drag-region className="flex h-10 shrink-0 items-center px-2">
             <button disabled={browser.narrow} aria-label={autoHide ? "Pin sidebar" : "Hide sidebar"}
               title={browser.narrow ? "Widen window to expand tabs" : autoHide ? "Pin sidebar" : "Hide sidebar"}
-              className={button} onClick={() => { sidebar.onPointerLeave(); changeLayout(autoHide ? "expanded" : "compact"); }}>
+              className={button} onClick={() => { sidebar.hide(); changeLayout(autoHide ? "expanded" : "compact"); }}>
               <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5">
                 <rect x="1" y="2" width="18" height="16" rx="3" /><path d="M7 2v16" />
               </svg>
@@ -151,9 +153,9 @@ export default function App() {
           <button className="mx-2 mb-2 mt-1 flex h-8 shrink-0 items-center gap-2 rounded-lg bg-black/5 px-2.5 text-[13px] hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15"
             title={active.url || "Search or enter URL"} aria-label="Search or edit address" onClick={browser.focusSearch}>
             <SearchIcon className="size-4 shrink-0 opacity-60" />
-            <span className="truncate">{active.url || "Search or enter URL"}</span>
+            <span className="truncate">{display(active.url) || "Search or enter URL"}</span>
           </button>
-          {settings.showBookmarks && bookmarks.length > 0 && <div className="mx-2 flex max-h-24 flex-wrap overflow-y-auto border-b border-black/10 pb-2 dark:border-white/10">{bookmarks}</div>}
+          {settings.sidebarBookmarks && bookmarks.length > 0 && <div className="mx-2 flex max-h-24 flex-wrap overflow-y-auto border-b border-black/10 pb-2 dark:border-white/10">{bookmarks}</div>}
           {tabList}
           <div className="mx-2 flex shrink-0 items-center gap-1 border-t border-black/10 py-2 dark:border-white/10">
             <span className="mr-auto pl-1 text-xs text-zinc-500">{browser.tabs.length} {browser.tabs.length === 1 ? "tab" : "tabs"}</span>
@@ -202,7 +204,7 @@ export default function App() {
           <div className="flex h-10 shrink-0 items-center gap-1 px-2" onContextMenu={contextMenu}>
             {browser.findOpen ? findBar : <>{navigation}{address}{tools}</>}
           </div>
-          {settings.showBookmarks && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
+          {settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
         </>}
         <main className="grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-[9px] bg-white dark:bg-[#151517]"
           style={{

@@ -38,7 +38,8 @@ export type BrowserSettings = {
     exceptions: string[];
   };
   searchAliases: Record<SearchEngine, string>;
-  showBookmarks: boolean;
+  bookmarkBar: boolean;
+  sidebarBookmarks: boolean;
   siteIcons: boolean;
   showFavorites: boolean;
   searchEngine: SearchEngine;
@@ -65,7 +66,8 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   startup: "restore",
   sleep: { enabled:true, minutes:30, preference:"balanced", exceptions:[] },
   searchAliases: { google: "g", bing: "b", duckduckgo: "d", brave: "br", startpage: "sp" },
-  showBookmarks: true,
+  bookmarkBar: false,
+  sidebarBookmarks: false,
   siteIcons: true,
   showFavorites: true,
   searchEngine: "duckduckgo",

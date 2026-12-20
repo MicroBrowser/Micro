@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookmarkIcon, ChevronDownIcon } from "./Icons";
+import { BookmarkIcon } from "./Icons";
 import ChromePanel, { type Browser } from "./ChromePanel";
 import { displayUrl } from "./AddressInput";
 
@@ -7,7 +7,8 @@ export default function BookmarkButton({browser}:{browser:Browser}) {
   const {active,vertical,bookmarks,isBookmarked,toggleBookmark,setPanel,panel}=browser;
   const open=panel?.kind==="bookmarks";
   const canSave=/^https?:/.test(active.url);
-  const label=isBookmarked?"Remove bookmark":"Bookmark page";
+  const list=vertical && (isBookmarked || !canSave);
+  const label=list?"Show bookmarks":isBookmarked?"Remove bookmark":"Bookmark page";
   const showList=()=>setPanel(open?null:{kind:"bookmarks",ids:[]});
   return <>
     <div className={"flex min-w-0 items-center rounded-[10px] transition-colors "+
@@ -16,18 +17,12 @@ export default function BookmarkButton({browser}:{browser:Browser}) {
         if(!vertical)return;
         event.preventDefault();event.stopPropagation();showList();
       }}>
-      <button type="button" aria-label={canSave?label:"Bookmarks"} aria-pressed={isBookmarked}
-        title={canSave?label+" ("+browser.settings.shortcuts.bookmark+")":"Bookmarks"}
+      <button type="button" aria-label={canSave?label:"Bookmarks"} aria-pressed={isBookmarked} aria-haspopup={vertical?"dialog":undefined} aria-expanded={vertical?open:undefined}
+        title={vertical?label+" · Right-click for bookmarks":label}
         className="flex h-8 min-w-0 items-center gap-1 rounded-lg px-2 hover:bg-zinc-500/10"
-        onClick={canSave?toggleBookmark:showList}>
+        onClick={list?showList:toggleBookmark} disabled={!vertical&&!canSave}>
         <BookmarkIcon key={String(isBookmarked)} className={"size-[17px] shrink-0 "+(isBookmarked?"bookmark-saved fill-current":"")}/>
-        {vertical && isBookmarked && browser.settings.sidebarWidth>=212 &&
-          <span role="status" className="text-xs font-semibold">Saved</span>}
       </button>
-      {vertical && <button aria-label="Show bookmarks" title="Show bookmarks" aria-haspopup="dialog" aria-expanded={open}
-        className="grid h-8 w-5 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/10" onClick={showList}>
-        <ChevronDownIcon className={"size-3.5 transition-transform "+(open?"":"rotate-180")}/>
-      </button>}
     </div>
     {vertical && open && <ChromePanel browser={browser} align="above" label="Bookmarks">
       <BookmarkList browser={browser} key={bookmarks.length}/>
@@ -42,6 +37,8 @@ function BookmarkList({browser}:{browser:Browser}) {
     <div className="flex items-center justify-between px-2 py-1.5 font-semibold">
       Bookmarks <span className="text-xs font-normal opacity-60">{browser.bookmarks.length}</span>
     </div>
+    {browser.isBookmarked && <button type="button" className="mb-1 w-full rounded-lg bg-amber-500/10 p-2 text-left text-xs hover:bg-amber-500/20"
+      onClick={()=>{browser.toggleBookmark();browser.setPanel(null);}}>Remove bookmark</button>}
     {browser.bookmarks.length>5 && <input type="search" placeholder="Search bookmarks" aria-label="Search bookmarks"
       className="mb-1 w-full rounded-lg bg-zinc-500/10 p-2" value={query} onChange={event=>setQuery(event.target.value)}/>}
     {!matches.length && <p className="p-2 text-xs opacity-70">{query?"No matches":"Bookmark a page to save it here."}</p>}

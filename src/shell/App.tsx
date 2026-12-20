@@ -28,7 +28,7 @@ export default function App() {
   const { active, settings } = browser;
 
   const tabList = (
-    <Tabs bookmarks={browser.bookmarks} groups={browser.groups} onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
+    <Tabs groups={browser.groups} onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
           tabs={browser.tabs}
           activeId={browser.activeId}
           onSelect={browser.selectTab}

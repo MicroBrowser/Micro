@@ -87,8 +87,9 @@ test("a saved page offers removal and appears in the vertical bookmark list",()=
   const browser={active,vertical:true,bookmarks:[active],isBookmarked:true,settings:{...DEFAULT_SETTINGS,sidebarWidth:224},
     suggestions:{},panel:{kind:"bookmarks"}};
   const html=renderToStaticMarkup(createElement(BookmarkButton,{browser}));
-  assert.match(html,/aria-label="Remove bookmark" aria-pressed="true"/);
-  assert.match(html,/>Saved</);
+  assert.match(html,/aria-label="Show bookmarks" aria-pressed="true"/);
+  assert.doesNotMatch(html,/>Saved</);
+  assert.match(html,/>Remove bookmark</);
   assert.match(html,/aria-current="page"/);
   assert.match(html,/Example/);
 });

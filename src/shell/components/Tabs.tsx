@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
-import { BookmarkIcon,CloseIcon, PlusIcon, SettingsIcon } from "./Icons";
+import { CloseIcon, PlusIcon, SettingsIcon } from "./Icons";
 import type { Collection, Tab } from "../../browser/types";
 
 type SplitView = {
@@ -11,7 +11,6 @@ type SplitView = {
 };
 
 type Props = {
-  bookmarks: {url:string}[];
   groups:Collection[];
   onGroup:(id:number,edit:boolean)=>void;
   vertical: boolean;
@@ -49,7 +48,7 @@ export function Favicon({ host }: { host: string }) {
 }
 
 function Tabs({
-  bookmarks,groups,onGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
+  groups,onGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs,
   activeId,
   onSelect,
@@ -120,10 +119,8 @@ function Tabs({
     onOpenSplitMenu(event.clientX, event.clientY, menuSelectedIds, tabId);
   }
 
-  const savedUrls = new Set(bookmarks.map(b=>b.url));
   function renderTab(tab: Tab, position?: string) {
           const active = tab.id === activeId;
-          const saved = savedUrls.has(tab.url);
           const selected = selectedIds.includes(tab.id);
           const asleep = sleeping.includes(tab.id);
           const inSplit = position !== undefined;
@@ -131,10 +128,10 @@ function Tabs({
           return (
             <div
               key={tab.id}
-              role="tab"
+              role="tab" data-tab-id={tab.id}
               data-pane={position}
               aria-selected={active}
-              aria-label={`${tab.title}${saved ? ", bookmarked" : ""}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
+              aria-label={`${tab.title}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
               title={(asleep ? "Sleeping - " : "") + tab.title + (position ? " - " + position : "")}
               tabIndex={0}
               draggable
@@ -168,7 +165,7 @@ function Tabs({
                   onSelect(tab.id);
                 }
               }}
-              className={`group relative flex ${vertical ? "h-9 w-full gap-2.5 px-2.5" : "h-8 w-60 min-w-[7rem] gap-2 px-3"} shrink-0 cursor-pointer items-center rounded-[9px] border text-[13px] transition-colors duration-150 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-500 ${
+              className={`group relative flex ${vertical ? "h-9 w-full gap-2.5 px-2" : "h-8 w-60 min-w-[7rem] gap-2 px-3"} shrink-0 cursor-pointer items-center rounded-[9px] border text-[13px] transition-colors duration-150 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-500 ${
                 active
                   ? "border-zinc-300 bg-white shadow-sm text-zinc-900 dark:border-[#414145] dark:bg-[#3b3b3f] dark:text-white"
                   : "border-transparent bg-transparent text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-[#303034] dark:hover:text-zinc-100"
@@ -185,9 +182,7 @@ function Tabs({
                 <img src="/micro-logo.png" alt="" className="size-4 shrink-0 rounded-md object-contain" />
               )}
               <span className={asleep ? "truncate italic opacity-60" : "truncate"}>{tab.title}</span>
-              {saved && <span title="Bookmarked" className="shrink-0 text-amber-600 dark:text-amber-400">
-                <BookmarkIcon className="size-3.5 fill-current"/>
-              </span>}
+
               {asleep && <span aria-label="Sleeping" className="text-xs opacity-60">Zz</span>}
 
               <button
@@ -209,12 +204,12 @@ function Tabs({
     <div className={vertical ? "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]" : "flex h-10 min-w-0 items-center gap-1"}>
       <div role="tablist" aria-orientation={vertical ? "vertical" : "horizontal"}
         className={vertical
-          ? "flex shrink-0 flex-col gap-1 p-2 [scrollbar-width:none]"
+          ? "flex shrink-0 flex-col gap-1 px-2 py-1 [scrollbar-width:none]"
           : "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"}>
         {tabs.map((tab,index) => {
           const group=groups.find(g=>g.id===tab.group);
           const head=group && tabs[index-1]?.group!==group.id;
-          const label=head && <button key={"group"+group.id} aria-expanded={!group.collapsed}
+          const label=head && <button data-group-id={group.id} key={"group"+group.id} aria-expanded={!group.collapsed}
             title={group.name+" · Right-click to edit or ungroup"}
             className="flex h-7 max-w-44 shrink-0 items-center gap-2 rounded-lg px-2 text-xs font-semibold hover:brightness-95"
             style={{backgroundColor:group.color+"27"}}

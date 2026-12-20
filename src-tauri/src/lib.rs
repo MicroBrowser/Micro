@@ -31,8 +31,9 @@ fn downloads(
     app: AppHandle,
     action: String,
     index: Option<usize>,
+    expected: Option<String>,
 ) -> Result<engine::downloads::Downloads, String> {
-    engine::downloads::manage(&app, action, index)
+    engine::downloads::manage(&app, action, index, expected)
 }
 
 #[tauri::command]
@@ -79,6 +80,14 @@ fn configure_pages(
     zoom: u32,
 ) -> Result<(), String> {
     engine::configure_pages(&app, bindings, zoom)
+}
+
+#[tauri::command]
+fn forget_visits(
+    state: tauri::State<'_, engine::recent::Recent>,
+    urls: Vec<String>,
+) -> Result<Vec<engine::recent::Visit>, String> {
+    state.forget(urls)
 }
 
 #[tauri::command]
@@ -162,7 +171,6 @@ fn show_split_menu(
     vertical: bool,
     bookmarked: bool,
     visible: bool,
-    bookmarks: Vec<engine::Bookmark>,
 ) -> Result<(), String> {
     engine::show_split_menu(
         &app,
@@ -173,7 +181,6 @@ fn show_split_menu(
         vertical,
         bookmarked,
         visible,
-        bookmarks,
     )
 }
 
@@ -323,6 +330,7 @@ pub fn run() {
             organize_tabs,
             get_browser_state,
             recent_visits,
+            forget_visits,
             suggestion_bounds,
             set_insets,
             set_page_zoom,

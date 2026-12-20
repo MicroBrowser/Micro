@@ -6,12 +6,21 @@ use tauri::{AppHandle, Manager, Url};
 pub struct Visit {
     title: String,
     url: String,
+    #[serde(default)]
+    time: u64,
     visits: u32,
 }
 
 pub struct Recent {
     path: PathBuf,
     entries: Mutex<Vec<Visit>>,
+}
+
+pub fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
 }
 
 fn remember(entries: &mut Vec<Visit>, url: &Url, title: &str) {
@@ -45,6 +54,7 @@ fn remember(entries: &mut Vec<Visit>, url: &Url, title: &str) {
         Visit {
             url,
             title: title.chars().take(160).collect(),
+            time: now(),
             visits,
         },
     );
@@ -67,6 +77,21 @@ impl Recent {
             .lock()
             .map(|entries| entries.clone())
             .map_err(|e| e.to_string())
+    }
+    pub fn forget(&self, urls: Vec<String>) -> Result<Vec<Visit>, String> {
+        let mut entries = self.entries.lock().map_err(|e| e.to_string())?;
+        let next: Vec<_> = entries
+            .iter()
+            .filter(|e| !urls.contains(&e.url))
+            .cloned()
+            .collect();
+        fs::write(
+            &self.path,
+            serde_json::to_vec(&next).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+        *entries = next.clone();
+        Ok(next)
     }
     pub fn clear(&self) -> Result<(), String> {
         let mut entries = self.entries.lock().map_err(|e| e.to_string())?;

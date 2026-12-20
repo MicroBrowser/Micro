@@ -4,6 +4,7 @@ import { type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
 import SidebarGrip from "./components/SidebarGrip";
+import Library, {HistoryButton} from "./components/Library";
 import BookmarkButton from "./components/BookmarkButton";
 import SpaceBar from "./components/SpaceBar";
 import SiteControls from "./components/SiteControls";
@@ -49,7 +50,8 @@ export default function App() {
 
 
   const { vertical, autoHide, sidebarHidden, sidebar, caption, settingsOpen } = browser;
-  const page = Boolean(active.url) && !settingsOpen;
+  const library=/^micro:\/\/(history|bookmarks|downloads)$/.test(active.url);
+  const page = Boolean(active.url) && !settingsOpen && !library;
   const button = "grid size-8 shrink-0 place-items-center rounded-lg text-zinc-600 hover:bg-black/5 disabled:opacity-35 dark:text-zinc-300 dark:hover:bg-white/10";
   function contextMenu(event: MouseEvent) {
     if ((event.target as HTMLElement).closest("input")) return;
@@ -91,6 +93,7 @@ export default function App() {
   );
   const tools = (
     <>
+      <HistoryButton browser={browser} className={button}/>
       <BookmarkButton browser={browser}/>
       <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label="Find in page" className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
       <button title={"Downloads (" + settings.shortcuts.downloads + ")"} aria-label="Downloads" className={button} onClick={browser.openDownloads}>
@@ -162,7 +165,7 @@ export default function App() {
           </button>
           <SiteControls browser={browser}/></div>
           {spaces}{tabList}
-          <div className="relative mx-2 flex shrink-0 items-center justify-between gap-0.5 border-t border-black/10 py-2 dark:border-white/10">
+          <div className="relative mx-2 flex shrink-0 flex-wrap items-center justify-between gap-0.5 border-t border-black/10 py-2 dark:border-white/10">
             {tools}
           </div>
           {!autoHide && <SidebarGrip width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
@@ -220,7 +223,8 @@ export default function App() {
             }),
           }}>
           {settingsOpen && <Settings onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
-          {!settingsOpen && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
+          {library && <Library browser={browser} key={active.id}/>}
+          {!settingsOpen && !library && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
             const tab = browser.tabs.find(item => item.id === id);
             return <div key={id} className="min-h-0 min-w-0 overflow-hidden rounded-lg"
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>

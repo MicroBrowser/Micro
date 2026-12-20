@@ -1,6 +1,6 @@
 import type { Bookmark, Tab } from "./types";
 
-export type Visit = Bookmark & { visits: number };
+export type Visit = Bookmark & { time?:number; visits: number };
 export type Suggestion = Bookmark & { source: "Tab" | "Bookmark" | "History"; id?: number };
 
 export function suggest(query:string, tabs:Tab[], bookmarks:Bookmark[], history:Visit[]):Suggestion[] {

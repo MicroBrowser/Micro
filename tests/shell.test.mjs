@@ -285,6 +285,16 @@ test("settings expose native keyboard-operable switches",t=>{
   }
 });
 
+test("Windows performance preferences expose all three counts and the live page limit",t=>{
+  t.mock.getter(globalThis,"navigator",()=>({userAgent:"Windows"}));
+  const html=renderToStaticMarkup(createElement(Settings,{request:{page:"Performance"},profile:{},settings:DEFAULT_SETTINGS}));
+  for(const [label,n] of [["Memory saver",0],["Balanced",2],["Performance",3]]){
+    assert.ok(html.includes(label+'<small class="mt-1 block opacity-75">'+n+' tabs kept awake'));
+  }
+  assert.match(html,/checked="" value="balanced"|value="balanced" checked=""/);
+  assert.match(html,/64 pages/);
+});
+
 test("tab selection keeps strip order and supports additive and reversed ranges",()=>{
   const order=[1,2,3,4,5];
   assert.deepEqual(selectIds(order,[5],5,3,true,false),[3,5]);

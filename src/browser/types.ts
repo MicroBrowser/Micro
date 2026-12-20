@@ -78,7 +78,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   shortcuts: defaults,
   zoom: 100,
   font: "system-ui",
-  edgeTexture:"bold", edgeStrength:65,
+  edgeTexture:"fine", edgeStrength:20,
   wordmark:false,greeting:false,showTime:true,
   clock: "system",
   clockStyle: "modern",

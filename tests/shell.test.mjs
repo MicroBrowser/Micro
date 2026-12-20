@@ -153,7 +153,7 @@ test("new tabs start without branding and keep the clock and search",()=>{
   assert.doesNotMatch(html,/micro-icon.png|<h1|Good (morning|afternoon|evening)|Bookmark a page/);
   assert.match(html,/<time/);
   assert.match(html,/Search from new tab/);
-  assert.match(html,/data-texture="bold" style="opacity:0.65"/);
+  assert.match(html,/data-texture="fine" style="opacity:0.2"/);
   assert.doesNotMatch(home({edgeTexture:"off"}),/edge-dither/);
   assert.match(home({edgeTexture:"fine",edgeStrength:40}),/data-texture="fine" style="opacity:0.4"/);
 });
@@ -169,6 +169,11 @@ test("legacy branding defaults change once and later opt-ins are remembered",t=>
   assert.equal(loadSettings().greeting,true);
   assert.equal(loadSettings().edgeStrength,45);
   assert.equal(loadSettings().edgeTexture,"fine");
+  stored={edgeTexture:"bold",edgeStrength:65};
+  assert.equal(loadSettings().edgeStrength,20);
+  stored.textureVersion=2;
+  assert.equal(loadSettings().edgeTexture,"bold");
+  assert.equal(loadSettings().edgeStrength,65);
 });
 
 test("collapsed groups retain the active tab or split pair in either layout",()=>{

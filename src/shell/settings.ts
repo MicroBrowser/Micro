@@ -16,6 +16,7 @@ export function loadSettings(): BrowserSettings {
     if (!parsed || typeof parsed !== "object") return DEFAULT_SETTINGS;
     // Earlier versions persisted both defaults automatically on every launch.
     const oldBranding = parsed.edgeTexture === undefined && parsed.wordmark === true && parsed.greeting === true;
+    const oldTexture = !parsed.textureVersion && parsed.edgeTexture==="bold" && parsed.edgeStrength===65;
     const themes: Theme[] = ["light", "dark", "system"];
     return {
       tabLayout: parsed.tabLayout === "horizontal" || parsed.tabLayout === "compact"
@@ -28,8 +29,8 @@ export function loadSettings(): BrowserSettings {
       },
       startup: parsed.startup === "new" ? "new" : "restore",
       font: ["Georgia","Verdana","Consolas"].includes(parsed.font) ? parsed.font : "system-ui",
-      edgeTexture: parsed.edgeTexture==="off"||parsed.edgeTexture==="fine"?parsed.edgeTexture:DEFAULT_SETTINGS.edgeTexture,
-      edgeStrength: Number.isInteger(parsed.edgeStrength)?Math.max(10,Math.min(100,parsed.edgeStrength)):DEFAULT_SETTINGS.edgeStrength,
+      edgeTexture: !oldTexture && (parsed.edgeTexture==="off"||parsed.edgeTexture==="bold")?parsed.edgeTexture:DEFAULT_SETTINGS.edgeTexture,
+      edgeStrength: !oldTexture && Number.isInteger(parsed.edgeStrength)?Math.max(10,Math.min(100,parsed.edgeStrength)):DEFAULT_SETTINGS.edgeStrength,
       wordmark: !oldBranding && parsed.wordmark===true,
       greeting: !oldBranding && parsed.greeting===true,
       showTime: parsed.showTime!==false && parsed.clock!=="off",
@@ -81,5 +82,5 @@ export function loadSettings(): BrowserSettings {
 }
 
 export function saveSettings(settings: BrowserSettings): void {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify({...settings,textureVersion:2}));
 }

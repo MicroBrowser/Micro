@@ -9,16 +9,33 @@ export function wallpaperStyle({wallpaperMode, wallpaperImage, wallpaperColor}: 
   return {backgroundImage:"url("+JSON.stringify(source)+")"};
 }
 
+// One reusable ordered threshold tile. CSS blends the original wallpaper
+// with the current theme without decoding or sampling it on each render.
+function orderedMask() {
+  const cells:string[]=[];
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+    let rank=0;
+    for(let bit=0;bit<3;bit++){
+      const row=(y>>bit)&1;
+      rank=rank*4+2*(((x>>bit)&1)^row)+row;
+    }
+    cells.push('<rect x="'+x+'" y="'+y+'" width="1" height="1" opacity="'+(rank/63).toFixed(3)+'"/>');
+  }
+  const tile='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges">'+cells.join("")+'</svg>';
+  return 'url("data:image/svg+xml,'+encodeURIComponent(tile)+'")';
+}
+const threshold=orderedMask();
+
 export function WallpaperShade({edgeTexture,edgeStrength}: Texture) {
-  return <div aria-hidden="true" className="wallpaper-shade pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-black/25 to-black/40">
-    {edgeTexture!=="off" && <div className="edge-dither" data-texture={edgeTexture} style={{opacity:edgeStrength/100}}/>}
+  return <div aria-hidden="true" className="wallpaper-shade pointer-events-none absolute inset-0">
+    {edgeTexture!=="off" && <div className="edge-dither" data-texture={edgeTexture} style={{opacity:edgeStrength/100}}><span style={{maskImage:threshold}}/></div>}
   </div>;
 }
 
 export function TexturePicker({settings,update}:{settings:BrowserSettings;update:(patch:Partial<Texture>)=>void}) {
   return <fieldset className="my-5 px-3">
     <legend className="text-sm font-medium">Edge dithering</legend>
-    <p className="mt-1 text-xs opacity-70">Fade a pattern of dots into the edges of your background.</p>
+    <p className="mt-1 text-xs opacity-70">Soften the edges with a light texture that follows your theme.</p>
     <div className="my-3 grid grid-cols-3 gap-3">
       {(["off","fine","bold"] as const).map((mode,index)=>
         <label key={mode} className="cursor-pointer text-center text-xs">

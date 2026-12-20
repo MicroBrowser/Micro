@@ -1,5 +1,7 @@
 //! Native request filtering for known advertising and telemetry hosts.
 //! Keep page navigation intact. Only candidate requests cross into Rust on Windows.
+#[cfg(any(windows, test))]
+mod daily;
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -104,7 +106,8 @@ impl Policy {
 pub struct Blocker {
     path: PathBuf,
     policy: Arc<RwLock<Policy>>,
-    blocked: Arc<std::sync::atomic::AtomicU64>,
+    #[cfg(windows)]
+    blocked: Arc<daily::Daily>,
 }
 
 impl Blocker {
@@ -114,13 +117,30 @@ impl Blocker {
             .and_then(|s| serde_json::from_slice(&s).ok())
             .unwrap_or_default();
         Self {
+            #[cfg(windows)]
+            blocked: Arc::new(daily::Daily::open(
+                path.with_file_name("blocked-today.json"),
+            )),
             path,
-            blocked: Default::default(),
             policy: Arc::new(RwLock::new(policy)),
         }
     }
     pub fn count(&self) -> u64 {
-        self.blocked.load(std::sync::atomic::Ordering::Relaxed)
+        #[cfg(windows)]
+        {
+            self.blocked.count(daily::today())
+        }
+        #[cfg(not(windows))]
+        {
+            0
+        }
+    }
+
+    pub fn flush(&self) {
+        #[cfg(windows)]
+        if let Err(error) = self.blocked.flush() {
+            eprintln!("Could not save daily blocker count: {error}");
+        }
     }
     pub fn settings(&self, update: Option<Policy>) -> Result<Policy, String> {
         let mut state = self.policy.write().map_err(|e| e.to_string())?;
@@ -222,7 +242,7 @@ impl Blocker {
                         w!("Cache-Control: no-store"),
                     )?;
                     args.SetResponse(&empty)?;
-                    blocked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    blocked.blocked();
                 }
                 Ok(())
             }));

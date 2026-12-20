@@ -304,6 +304,14 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if matches!(
+                event,
+                WindowEvent::Destroyed | WindowEvent::CloseRequested { .. }
+            ) {
+                if let Some(blocker) = window.try_state::<engine::blocker::Blocker>() {
+                    blocker.flush();
+                }
+            }
             if matches!(event, WindowEvent::Resized(_)) {
                 let app = window.app_handle();
                 if let Ok(state) = engine::snapshot(app) {

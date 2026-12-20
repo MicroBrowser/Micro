@@ -97,10 +97,10 @@ test("a saved page offers removal and appears in the vertical bookmark list",()=
   assert.match(html,/Example/);
 });
 
-test("new tab shows the measured session total and app mark",()=>{
+test("new tab shows the measured daily total and app mark",()=>{
   const html=home({wordmark:true});
   assert.match(html,/micro-icon.png/);
-  assert.match(html,/Ads &amp; trackers blocked.*>42<.*this session/);
+  assert.match(html,/Ads &amp; trackers blocked.*>42<.*today/);
 });
 
 test("group suggestions reuse gaps and ignore custom names",()=>{

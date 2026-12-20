@@ -105,10 +105,30 @@ export function useBrowser() {
   const newTabVisible=!active.url || !!split && tabs.some(t=>!t.url&&(t.id===split.firstId||t.id===split.secondId));
   useEffect(()=>{
     if(!newTabVisible)return;
-    const refresh=()=>blockedCount().then(n=>setBlocked(old=>Math.max(old,n))).catch(console.error);
-    void refresh();
+    let generation=0;
+    let midnight:number;
+    const refresh=()=>{
+      window.clearTimeout(midnight);
+      const request=++generation;
+      if(document.hidden)return;
+      void blockedCount().then(n=>{
+        if(request===generation)setBlocked(n);
+      }).catch(console.error);
+      // Schedule only the calendar rollover. Navigation and focus events
+      // already refresh the visible count, including in a split view.
+      const next=new Date();
+      next.setHours(24,0,0,0);
+      midnight=window.setTimeout(refresh,Math.max(1,next.getTime()-Date.now()));
+    };
+    refresh();
+    document.addEventListener("visibilitychange",refresh);
     window.addEventListener("focus",refresh);
-    return ()=>window.removeEventListener("focus",refresh);
+    return ()=>{
+      generation++;
+      window.clearTimeout(midnight);
+      document.removeEventListener("visibilitychange",refresh);
+      window.removeEventListener("focus",refresh);
+    };
   },[newTabVisible,activeId,loadingTabs]);
   const headerRef=useRef<HTMLElement>(null);
   const slidePage = vertical && !settingsOpen && !findOpen && hasPage;

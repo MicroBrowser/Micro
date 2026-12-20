@@ -405,6 +405,7 @@ mod suite {
         window.visible = false;
         tauri::Builder::default()
             .manage(engine::video::Player::default())
+            .manage(engine::media::Icons::open(root.join("icons.json")))
             .manage(engine::sleep::Activity::default())
             .manage(engine::profile::Sites::default())
             .manage(engine::search::Search::default())

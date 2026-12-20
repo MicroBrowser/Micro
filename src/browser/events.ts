@@ -53,3 +53,6 @@ export async function listenBrowserEvents(handlers: BrowserEventHandlers): Promi
     for (const unlisten of unlistenFns) unlisten();
   };
 }
+
+export type Playback = [paused:boolean, muted:boolean, elapsed:number, duration:number, seekable:boolean];
+export const onPlayback=(update:(state:Playback)=>void)=>listen<Playback>("playback",event=>update(event.payload));

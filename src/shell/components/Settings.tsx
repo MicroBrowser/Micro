@@ -7,6 +7,7 @@ import PerformanceSettings from "./Performance";
 import Privacy, { type Profile } from "./Privacy";
 
 type Props = {
+  onClose:()=>void;
   profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "manageDownloads"|"downloadList"|"blockerSettings">;
   request: {page:"Downloads"|"General"};
   settings: BrowserSettings;
@@ -31,7 +32,7 @@ const sections = Object.keys(descriptions) as (keyof typeof descriptions)[];
 const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-zinc-800";
 const row = "flex flex-wrap items-center justify-between gap-3 border-b border-black/10 py-4 text-sm last:border-0 dark:border-white/10 [&_input]:accent-indigo-500";
 
-export default function Settings({ request, profile, settings, onChange, onNavigate }: Props) {
+export default function Settings({ onClose,request, profile, settings, onChange, onNavigate }: Props) {
     const scroller = useRef<HTMLDivElement>(null);
     const [category, setCategory] = useState<typeof sections[number]>(request.page);
     const [downloadError,setDownloadError] = useState("");
@@ -89,6 +90,10 @@ export default function Settings({ request, profile, settings, onChange, onNavig
           <nav aria-label="Settings categories" className="flex shrink-0 flex-wrap content-start gap-1 p-5 @3xl:sticky @3xl:top-0 @3xl:max-h-[calc(100vh-6rem)] @3xl:overflow-auto [scrollbar-width:thin] @3xl:w-56 @3xl:flex-col @3xl:flex-nowrap @3xl:self-start @3xl:pt-[clamp(18px,5vh,52px)]">
             <h1 className="mb-4 flex w-full items-center gap-3 px-2 text-lg font-semibold">
               <img src="/micro-logo.png" alt="" className="size-7 rounded-lg" />Settings
+              <button className="ml-auto grid size-7 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-500/15 dark:text-zinc-300"
+                type="button" title="Close settings" aria-label="Close settings" onClick={onClose}>
+                <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="m4 4 8 8m0-8-8 8"/></svg>
+              </button>
             </h1>
             <input type="search" placeholder="Search settings" aria-label="Search settings"
               className={field + " mb-3 w-full"} value={query} onChange={event => setQuery(event.target.value)} />

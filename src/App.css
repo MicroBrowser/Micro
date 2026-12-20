@@ -39,3 +39,15 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 @media (prefers-reduced-motion:reduce) {
   .window-actions, header, main { transition:none !important; }
 }
+
+.site-trigger[data-warning] { color: #dc6040; }
+@media (hover:hover) {
+  aside .site-trigger:not([data-warning]) { opacity: 0; }
+  aside:hover .site-trigger:not([data-warning]) { opacity: 1; transition-delay: 120ms; }
+  aside [data-overlay] .site-trigger, aside .address-field:is(:hover,:focus-within) .site-trigger,
+  aside .site-trigger[aria-expanded="true"]:not([data-warning]) { opacity: 1; transition-delay: 0ms; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .chrome-panel { animation: panel-in 135ms ease-out; }
+  @keyframes panel-in { from { opacity:0; translate:0 -3px; } }
+}

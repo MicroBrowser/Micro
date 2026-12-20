@@ -81,22 +81,16 @@ export default function App() {
   );
   const address = (
     <form onSubmit={(event) => { event.preventDefault(); browser.navigate(browser.address); }}
-      className="engine-picker relative z-40 flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-transparent bg-black/5 px-2.5 focus-within:border-indigo-400 focus-within:bg-white dark:bg-white/10 dark:focus-within:bg-zinc-900">
+      className="engine-picker address-field relative z-40 flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-transparent bg-black/5 pl-2.5 pr-1 focus-within:border-indigo-400 focus-within:bg-white dark:bg-white/10 dark:focus-within:bg-zinc-900">
       {picker}
       {active.url && (active.url.startsWith("https://") ? <LockIcon className="size-3.5 shrink-0 opacity-60" /> : <GlobeIcon className="size-4 shrink-0 opacity-60" />)}
       <AddressInput sources={browser.suggestions} inputRef={browser.addressRef} address={browser.address}
         current={active.url} setAddress={browser.setAddress} onNavigate={browser.navigate}
         dismiss={vertical ? browser.dismissSearch : undefined}
         placeholder={vertical ? "Search or enter URL" : "Search " + SEARCH_LABEL[settings.searchEngine] + " or type a URL"} />
+      <SiteControls browser={browser} editor={vertical}/>
     </form>
   );
-  const siteControls = page && /^https?:/.test(active.url) && <button type="button" className={button}
-    onClick={()=>{ browser.dismissSearch();browser.setPanel({kind:"site",ids:[active.id]}); }}
-    title="Site controls and cookies" aria-label="Site controls">
-    <svg viewBox="0 0 20 20" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-      <path d="M2 6h3m4 0h9M2 14h9m4 0h3"/><circle cx="7" cy="6" r="2"/><circle cx="13" cy="14" r="2"/>
-    </svg>
-  </button>;
   const tools = (
     <>
       {!vertical && <button title={browser.isBookmarked ? "Remove bookmark" : "Bookmark page"} aria-label="Bookmark page"
@@ -165,13 +159,13 @@ export default function App() {
             <div className="h-full flex-1" data-tauri-drag-region />
             {navigation}
           </div>
-          <div className="mx-2 mb-2 mt-1 flex shrink-0 items-center gap-1">
-          <button className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg bg-black/5 px-2.5 text-[13px] hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15"
+          <div className="address-field relative z-40 mx-2 mb-2 mt-1 flex h-[34px] shrink-0 items-center gap-1 rounded-[10px] bg-black/5 pl-2.5 pr-1 shadow-[inset_0_0_0_1px_#80808012] hover:bg-black/[.08] dark:bg-white/10 dark:hover:bg-white/15">
+          <button className="flex h-full min-w-0 flex-1 items-center gap-2 text-[13px] text-zinc-600 dark:text-zinc-300"
             title={active.url || "Search or enter URL"} aria-label="Search or edit address" onClick={browser.focusSearch}>
             <SearchIcon className="size-4 shrink-0 opacity-60" />
             <span className="truncate">{displayUrl(active.url) || "Search or enter URL"}</span>
           </button>
-          {siteControls}</div>
+          <SiteControls browser={browser}/></div>
           {spaces}{tabList}
           <div className="mx-2 flex shrink-0 items-center gap-1 border-t border-black/10 py-2 dark:border-white/10">
             <span className="mr-auto pl-1 text-xs text-zinc-500">{browser.tabs.length} {browser.tabs.length === 1 ? "tab" : "tabs"}</span>
@@ -188,9 +182,7 @@ export default function App() {
           onBlur={(event) => { if (!event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
           style={{ height: vertical && !settingsOpen ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen ? -6 : 0, transition: browser.slidePage ? "height 180ms ease-out" : undefined }}
           className="group relative z-20 flex shrink-0 items-center bg-transparent pl-2">
-          {settingsOpen ? <button aria-label="Close settings" title="Close settings" className={button} onClick={()=>browser.closeTab(active.id)}>
-            <CloseWindowIcon className="size-3.5"/>
-          </button> : !vertical ? <>{spaces}{tabList}</> : browser.findOpen ? findBar : null}
+          {settingsOpen ? null : !vertical ? <>{spaces}{tabList}</> : browser.findOpen ? findBar : null}
           <div className="h-full min-w-8 flex-1" data-tauri-drag-region />
         <div inert={vertical && !settingsOpen && !caption.shown}
           className={"window-actions flex h-10 shrink-0 overflow-hidden rounded-bl-lg bg-transparent " +
@@ -221,7 +213,7 @@ export default function App() {
         </header>
         {!vertical && !settingsOpen && <>
           <div className="flex h-10 shrink-0 items-center gap-1 px-2" onContextMenu={contextMenu}>
-            {browser.findOpen ? findBar : <>{navigation}{address}{siteControls}{tools}</>}
+            {browser.findOpen ? findBar : <>{navigation}{address}{tools}</>}
           </div>
           {settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
         </>}
@@ -233,7 +225,7 @@ export default function App() {
                 browser.split.ratio + "fr " + (1 - browser.split.ratio) + "fr",
             }),
           }}>
-          {settingsOpen && <Settings request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
+          {settingsOpen && <Settings onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
           {!settingsOpen && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
             const tab = browser.tabs.find(item => item.id === id);
             return <div key={id} className="min-h-0 min-w-0 overflow-hidden rounded-[9px]"
@@ -245,7 +237,7 @@ export default function App() {
             </div>;
           })}
         </main>
-        {browser.panel?.kind==="site" && page ? <SiteControls browser={browser}/> : browser.panel && <Organizer browser={browser} panel={browser.panel} />}
+        {browser.panel && browser.panel.kind!=="site" && <Organizer browser={browser} panel={browser.panel} />}
         {browser.searchOpen && (
           <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-5 backdrop-blur-sm"
             onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}

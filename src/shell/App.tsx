@@ -246,7 +246,7 @@ export default function App() {
                   : "Check your connection and the address for "+(URL.canParse(tab.url)?new URL(tab.url).hostname:"this site")+"."}</p>
                 <button className="rounded-lg bg-indigo-600 px-4 py-2 text-white" onClick={()=>browser.navigate(tab.url,id)}>Try again</button>
               </div>}
-              {tab && !tab.url && <Screen blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
+              {tab && !tab.url && <Screen blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={!tab.private&&settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
                 wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
                 wallpaperImage={settings.wallpaperImage} showFavorites={settings.showFavorites} bookmarks={browser.bookmarks}
                 onNavigate={raw => browser.navigate(raw, id)} />}

@@ -1,8 +1,7 @@
-import { actions, type Action } from "./shortcuts.ts";
 import type { Bookmark, Tab } from "./types";
 
 export type Visit = Bookmark & { time?:number; visits: number };
-export type Suggestion = Bookmark & { source: "Tab" | "Bookmark" | "History" | "Command" | "Search"; command?:Action; id?: number };
+export type Suggestion = Bookmark & { source: "Tab" | "Bookmark" | "History"; id?: number };
 
 // Tab completes an address without invoking the suggestion's navigation action.
 export function completion(options:Suggestion[],cursor:number,value:string,current?:string) {
@@ -12,12 +11,6 @@ export function completion(options:Suggestion[],cursor:number,value:string,curre
 }
 
 export function suggest(query:string, tabs:Tab[], bookmarks:Bookmark[], history:Visit[]):Suggestion[] {
-  if(query.trimStart().startsWith(">")){
-    const text=query.trim().slice(1).trim().toLowerCase();
-    return (Object.keys(actions) as Action[])
-      .filter(id=>id!=="close" && (id+" "+actions[id][0]).toLowerCase().includes(text))
-      .slice(0,6).map(command=>({source:"Command",command,title:actions[command][0],url:">"+actions[command][0]}));
-  }
   const terms = query.trim().toLowerCase().split(/\s+/);
   const matches = new Map<string,Suggestion & {score:number}>();
   function add(item:Bookmark, source:Suggestion["source"], weight:number, id?:number) {

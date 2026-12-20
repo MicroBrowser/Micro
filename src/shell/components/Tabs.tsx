@@ -61,7 +61,7 @@ export function Favicon({ host }: { host: string }) {
   }
   return (
     <img
-      src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
+      referrerPolicy="no-referrer" src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
       alt=""
       onError={() => setFailed(true)}
       className="size-4 shrink-0 object-contain"

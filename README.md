@@ -51,9 +51,9 @@ Choose a light, dark or system theme, set the default zoom, and customize the gr
 
 ### Windows page tools
 
-Type `>` in the address bar to browse commands. Try `>capture` to save a JPEG of the visible page to Downloads. Pinned tabs show unread counts when the title starts with a number in parentheses or square brackets.
+Press `Ctrl+Shift+E` to save a JPEG of the visible page to Downloads. Pinned tabs show unread counts when the title starts with a number in parentheses or square brackets.
 
-Under **Settings → Search**, enter a custom HTTPS search URL with `{query}` where the search text belongs. An optional OpenSearch JSON endpoint receives plain search text as you type. It must allow requests from Micro's webview. Leave it blank for local completions only.
+Under **Settings → Search**, enter a custom HTTPS search URL with `{query}` where the search text belongs. Address completions come from open tabs, history and bookmarks. Google site icon lookups are off by default under **Settings → Privacy**.
 
 Use **Settings → General** to turn automatic floating video on or off. Supported videos in the main page can follow you across tabs. The player keeps the original tab awake. Select **Back to tab** to return, or use the ten-second controls on seekable videos.
 
@@ -61,7 +61,7 @@ To open links from other apps in a compact window, choose **Add to Windows** und
 
 ### Private tabs
 
-Private tabs share a WebView2 InPrivate session until the last private tab closes. Micro leaves their pages out of saved sessions, history and remote suggestions. Bookmarks and files you save explicitly remain. Private mode does not hide your activity from websites or your network.
+Private tabs share a WebView2 InPrivate session until the last private tab closes. Micro leaves their pages out of saved sessions and history. Bookmarks and files you save explicitly remain. Private mode does not hide your activity from websites or your network.
 
 ### Keyboard shortcuts
 

@@ -74,7 +74,7 @@ export default function Screen({ blocked=0,sources,preferences, showFavorites, s
               let host = "";
               try { host = new URL(bookmark.url).hostname.replace(/^www\./, ""); } catch { /* validated at save */ }
               return <button key={bookmark.url} type="button" onClick={() => onNavigate(bookmark.url)} className="flex min-w-0 items-center gap-2 rounded-xl border border-white/15 bg-white/75 px-3 py-3 text-left text-zinc-900 dark:bg-black/40 dark:text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-white/90 dark:hover:bg-black/55 focus-visible:outline-2 focus-visible:outline-white">
-                {siteIcons && <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`} alt="" className="size-5 shrink-0 rounded-sm" />}
+                {siteIcons && <img referrerPolicy="no-referrer" src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`} alt="" className="size-5 shrink-0 rounded-sm" />}
                 <span className="truncate text-xs font-medium">{bookmark.title || host}</span>
               </button>;
             })}

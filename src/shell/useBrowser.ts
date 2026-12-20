@@ -8,7 +8,6 @@ import {
   navigate as navigateEngine,
   openUrl,
   reloadPage,
-  reorderTab,
   showSplitMenu,showBookmarkMenu,
   setWebviewBackground,
   setInsets,
@@ -242,13 +241,6 @@ export function useBrowser() {
         setBrowserState(state);
         setAddress(state.tabs.find((tab) => tab.id === state.activeId)?.url ?? "");
       }).catch(console.error);
-    },
-    [applyState],
-  );
-
-  const reorderTabs = useCallback(
-    (sourceId: number, targetId: number) => {
-      reorderTab(sourceId, targetId).then(applyState).catch(console.error);
     },
     [applyState],
   );
@@ -506,7 +498,6 @@ export function useBrowser() {
     addTab,
     selectTab,
     closeTab: closeTabAt,
-    reorderTabs,
     sleeping: browserState.sleeping,
     split: browserState.split,
     openSplitMenu,

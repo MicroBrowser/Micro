@@ -64,6 +64,12 @@ pub enum Organization {
     Remove {
         id: u32,
     },
+    Move {
+        ids: Vec<u32>,
+        target: u32,
+        after: bool,
+        outside: bool,
+    },
     Assign {
         ids: Vec<u32>,
         group: Option<u32>,
@@ -200,6 +206,46 @@ impl BrowserInner {
                         t.group = Some(id);
                     }
                 }
+            }
+            Move {
+                ids,
+                target,
+                after,
+                outside,
+            } => {
+                let ids = selection(ids)?;
+                // A split occupies a single slot, even when the two tabs were
+                // originally opened at different points in the strip.
+                let anchors = selection(vec![target])?;
+                if !outside && anchors.iter().any(|id| ids.contains(id)) {
+                    return Ok(());
+                }
+                let anchor = self.tabs.iter().find(|t| anchors.contains(&t.id)).unwrap();
+                let target_group = anchor.group;
+                let group = if outside { None } else { target_group };
+                let at_anchor = |t: &TabState| {
+                    if outside && target_group.is_some() {
+                        t.group == target_group
+                    } else {
+                        t.id == anchor.id
+                    }
+                };
+                let boundary = if after {
+                    self.tabs.iter().rposition(at_anchor).unwrap() + 1
+                } else {
+                    self.tabs.iter().position(at_anchor).unwrap()
+                };
+                let index = self.tabs[..boundary]
+                    .iter()
+                    .filter(|t| !ids.contains(&t.id))
+                    .count();
+                let (mut moved, mut remaining): (Vec<_>, Vec<_>) =
+                    self.tabs.drain(..).partition(|t| ids.contains(&t.id));
+                for tab in &mut moved {
+                    tab.group = group;
+                }
+                remaining.splice(index..index, moved);
+                self.tabs = remaining;
             }
             Assign { ids, group }
                 if group.is_none()
@@ -377,6 +423,100 @@ mod tests {
         assert!(b.groups[0].collapsed);
         b.organize(Remove { id }).unwrap();
         assert!(b.groups.is_empty() && b.tabs.iter().all(|t| t.group.is_none()));
+    }
+    #[test]
+    fn drops_use_the_requested_side_and_keep_selection_order() {
+        let mut b = BrowserInner::initial();
+        for _ in 0..4 {
+            b.blank(0);
+        }
+        let order = |b: &BrowserInner| b.tabs.iter().map(|t| t.id).collect::<Vec<_>>();
+        b.organize(Move {
+            ids: vec![3, 1],
+            target: 5,
+            after: false,
+            outside: false,
+        })
+        .unwrap();
+        assert_eq!(order(&b), vec![2, 4, 1, 3, 5]);
+        b.organize(Move {
+            ids: vec![5],
+            target: 2,
+            after: true,
+            outside: false,
+        })
+        .unwrap();
+        assert_eq!(order(&b), vec![2, 5, 4, 1, 3]);
+        assert!(
+            b.organize(Move {
+                ids: vec![2],
+                target: 99,
+                after: true,
+                outside: false
+            })
+            .is_err()
+        );
+        assert_eq!(b.active_id, 5);
+    }
+
+    #[test]
+    fn split_drop_enters_and_leaves_group_as_one_unit() {
+        let mut b = BrowserInner::initial();
+        for _ in 0..3 {
+            b.blank(0);
+        }
+        b.organize(Group {
+            ids: vec![2, 3],
+            name: "Docs".into(),
+            color: "#123abc".into(),
+        })
+        .unwrap();
+        assert!(b.split_tabs(1, 4));
+        for outside in [false, true] {
+            b.organize(Move {
+                ids: vec![4],
+                target: 2,
+                after: true,
+                outside,
+            })
+            .unwrap();
+            assert_eq!(
+                b.tabs.iter().map(|t| t.id).collect::<Vec<_>>(),
+                if outside {
+                    vec![2, 3, 1, 4]
+                } else {
+                    vec![2, 1, 4, 3]
+                }
+            );
+            assert!(
+                b.tabs
+                    .iter()
+                    .filter(|t| t.id == 1 || t.id == 4)
+                    .all(|t| t.group.is_none() == outside)
+            );
+            assert!(b.split.is_some() && b.is_valid());
+        }
+    }
+
+    #[test]
+    fn first_group_member_can_drop_outside_its_own_group() {
+        let mut b = BrowserInner::initial();
+        b.blank(0);
+        b.organize(Group {
+            ids: vec![1, 2],
+            name: "Work".into(),
+            color: "#123456".into(),
+        })
+        .unwrap();
+        b.organize(Move {
+            ids: vec![1],
+            target: 1,
+            after: true,
+            outside: true,
+        })
+        .unwrap();
+        assert_eq!(b.tabs[1].id, 1);
+        assert!(b.tabs[1].group.is_none());
     }
     #[test]
     fn dropping_an_earlier_tab_preserves_the_destination_position() {

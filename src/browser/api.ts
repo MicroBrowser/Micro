@@ -26,10 +26,6 @@ export async function activateTab(id: number): Promise<BrowserState> {
   return invoke("activate_tab", { id });
 }
 
-export async function reorderTab(sourceId: number, targetId: number): Promise<BrowserState> {
-  return invoke("reorder_tab", { sourceId, targetId });
-}
-
 export async function splitTabs(firstId: number, secondId: number): Promise<BrowserState> {
   return invoke("split_tabs", { firstId, secondId });
 }

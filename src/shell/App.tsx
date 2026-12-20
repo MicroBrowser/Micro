@@ -37,7 +37,7 @@ export default function App() {
           onSelect={browser.selectTab}
           onClose={browser.closeTab}
           onAdd={browser.addTab}
-          onReorder={browser.reorderTabs}
+          onReorder={(ids,target,after,outside)=>void browser.organize({kind:"move",ids,target,after,outside}).catch(console.error)}
           split={browser.split}
           onOpenSplitMenu={browser.openSplitMenu}
     />

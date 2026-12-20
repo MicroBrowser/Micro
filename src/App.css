@@ -78,16 +78,16 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
              linear-gradient(to bottom,#000,#0005 10%,transparent 23% 77%, #0005 90%,#000);
 }
 .wallpaper-shade:has(.edge-dither)::before {
-  backdrop-filter:blur(1.5px);
+  backdrop-filter:blur(1px);
   background:rgb(var(--paper) / .06);
 }
 .edge-dither span {
   display:block;
   height:100%;
-  background:rgb(var(--ink) / .38);
+  background:rgb(var(--ink) / .24);
   mask-size:12px 12px;
 }
-.edge-dither[data-texture="bold"] span { mask-size:24px 24px; background:rgb(var(--ink) / .55); }
+.edge-dither[data-texture="bold"] span { mask-size:24px 24px; background:rgb(var(--ink) / .36); }
 
 .tab-collection {
   --tint: color-mix(in srgb, var(--group-color) 16%, transparent);
@@ -98,7 +98,7 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   border-radius: 9px;
 }
 .tab-collection.rail { flex-direction: column; align-items: stretch; min-width: 0; }
-.tab-collection[data-drop] { background: var(--tint); box-shadow: inset 0 0 0 2px var(--group-color); }
+.tab-collection[data-drop="join"] { background: var(--tint); box-shadow: inset 0 0 0 2px var(--group-color); }
 .collection-heading, .collection-label, .collection-tabs {
   display: flex;
   align-items: center;
@@ -145,4 +145,20 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   border-bottom: 2px solid var(--group-color);
 }
 
-[data-drop-tab] { outline: 2px solid var(--group-color, #6366f1); outline-offset: -2px; }
+[data-dragging] { opacity:.45; cursor:grabbing; }
+.tab-drag-preview {
+  pointer-events:none; position:fixed; top:0; left:0; z-index:1000;
+  width:164px; padding:7px 12px; border-radius:10px;
+  background:white; color:#222226; box-shadow:0 4px 18px #0003;
+  font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.dark .tab-drag-preview { background:#414146; color:white; }
+[data-drop] { position:relative; }
+[data-drop="before"]::after, [data-drop="after"]::after {
+  content:""; position:absolute; z-index:3; pointer-events:none;
+  background:var(--group-color,#6366f1); border-radius:4px;
+}
+[aria-orientation="vertical"] [data-drop="before"]::after { inset:0 3px auto; height:3px; }
+[aria-orientation="vertical"] [data-drop="after"]::after { inset:auto 3px 0; height:3px; }
+[aria-orientation="horizontal"] [data-drop="before"]::after { inset:2px auto 2px 0; width:3px; }
+[aria-orientation="horizontal"] [data-drop="after"]::after { inset:2px 0 2px auto; width:3px; }

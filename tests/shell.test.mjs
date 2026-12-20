@@ -206,3 +206,11 @@ test("space and group editors put destructive actions before Done",()=>{
   assert.match(edit,/Add a tab.*Ungroup tabs.*<footer>.*Close group.*Done/);
   for(const html of [space,edit])assert.match(html,/aria-label="Slate" aria-pressed="true"/);
 });
+
+test("drop position follows the midpoint on either axis",async()=>{
+  const {dropSide}=await vite.ssrLoadModule("/src/shell/components/useTabDrag.ts");
+  for(const [start,size] of [[79,36],[8,240],[-54,112]]){
+    assert.equal(dropSide(start+size/2-1,start,size),"before");
+    assert.equal(dropSide(start+size/2,start,size),"after");
+  }
+});

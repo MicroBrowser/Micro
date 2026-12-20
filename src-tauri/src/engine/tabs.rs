@@ -347,11 +347,6 @@ pub fn activate(app: &AppHandle, id: u32) -> Result<BrowserState, String> {
     finish(app)
 }
 
-pub fn reorder(app: &AppHandle, source_id: u32, target_id: u32) -> Result<BrowserState, String> {
-    state::reorder_tab(app, source_id, target_id)?;
-    finish(app)
-}
-
 pub fn restore(app: &AppHandle) -> Result<(), String> {
     let tabs = state::tabs(app)?;
     let active_id = state::active_id(app).ok_or_else(|| "no active tab".to_string())?;

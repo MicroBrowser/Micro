@@ -4,6 +4,7 @@ import { type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
 import SidebarGrip from "./components/SidebarGrip";
+import SpaceBar from "./components/SpaceBar";
 import SiteControls from "./components/SiteControls";
 import Organizer from "./components/Organizer";
 import Tabs from "./components/Tabs";
@@ -50,15 +51,7 @@ export default function App() {
     event.preventDefault();
     browser.openSplitMenu(event.clientX, event.clientY, [active.id]);
   }
-  const spaces = <button title="Manage spaces" aria-label={"Spaces, "+browser.space?.name}
-    onClick={()=>browser.setPanel({kind:"spaces",ids:[]})}
-    className={"flex h-8 shrink-0 items-center gap-2 rounded-lg px-2 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10 "+(vertical?"mx-2":"max-w-32")}>
-    <svg className="size-4 shrink-0" viewBox="0 0 18 18" fill="none" stroke={browser.space?.color} strokeWidth="1.7">
-      <rect x="2" y="2" width="6" height="6" rx="2"/><rect x="11" y="2" width="5" height="6" rx="2"/>
-      <rect x="2" y="11" width="6" height="5" rx="2"/><path d="M11 13.5h5m-2.5-2.5v5"/>
-    </svg>
-    <span className="truncate">{browser.space?.name}</span><span className="ml-auto opacity-60">⌄</span>
-  </button>;
+  const spaces = <SpaceBar browser={browser}/>;
   const navigation = (
     <>
       <button title="Back" aria-label="Back" className={button} disabled={!page} onClick={() => browser.goHistory(-1)}><ArrowLeftIcon className="size-4" /></button>
@@ -181,7 +174,7 @@ export default function App() {
           onPointerDown={caption.onPointerDown} onFocus={caption.onPointerEnter}
           onBlur={(event) => { if (!event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
           style={{ height: vertical && !settingsOpen ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen ? -6 : 0, transition: browser.slidePage ? "height 180ms ease-out" : undefined }}
-          className="group relative z-20 flex shrink-0 items-center bg-transparent pl-2">
+          className={"group relative flex shrink-0 items-center bg-transparent pl-2 "+(browser.panel?.kind==="spaces"&&!vertical?"z-50":"z-20")}>
           {settingsOpen ? null : !vertical ? <>{spaces}{tabList}</> : browser.findOpen ? findBar : null}
           <div className="h-full min-w-8 flex-1" data-tauri-drag-region />
         <div inert={vertical && !settingsOpen && !caption.shown}
@@ -237,7 +230,7 @@ export default function App() {
             </div>;
           })}
         </main>
-        {browser.panel && browser.panel.kind!=="site" && <Organizer browser={browser} panel={browser.panel} />}
+        {browser.panel && !browser.inlinePanel && <Organizer browser={browser} panel={browser.panel} />}
         {browser.searchOpen && (
           <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-5 backdrop-blur-sm"
             onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}

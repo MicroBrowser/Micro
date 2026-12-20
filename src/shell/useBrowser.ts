@@ -73,7 +73,7 @@ export function useBrowser() {
   const sidebar = useEdgeReveal();
   const caption = useEdgeReveal();
   const [panel,setPanel] = useState<{kind:"spaces"|"move"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
-  const inlinePanel=panel?.kind==="site";
+  const inlinePanel=panel?.kind==="site" || panel?.kind==="spaces";
   const sidebarHidden = autoHide && !sidebar.shown && !inlinePanel;
   const cardRef = useRef<HTMLDivElement>(null);
   const nativeOverlay = navigator.userAgent.includes("Windows");
@@ -435,10 +435,10 @@ export function useBrowser() {
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
     autoHide,
-    inlinePanel,panel,setPanel,space,spaces:browserState.spaces,groups,
+    allTabs:browserState.tabs,inlinePanel,panel,setPanel,space,spaces:browserState.spaces,groups,
     organize: async (action:import("../browser/types").Organization) => {
       applyState(await organizeTabs(action));
-      setPanel(null);
+      if(action.kind!=="order") setPanel(null);
     },
     sidebar,
     caption,

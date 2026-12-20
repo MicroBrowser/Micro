@@ -9,6 +9,8 @@ pub struct TabState {
     #[serde(default)]
     pub space: u32,
     #[serde(default)]
+    pub pinned: bool,
+    #[serde(default)]
     pub group: Option<u32>,
     pub title: String,
     pub url: String,
@@ -19,6 +21,7 @@ impl TabState {
         Self {
             id,
             space: 0,
+            pinned: false,
             group: None,
             title: "New Tab".to_string(),
             url: String::new(),
@@ -136,6 +139,7 @@ impl BrowserInner {
             title,
             url,
             space: self.space(),
+            pinned: false,
             group: None,
         });
         self.active_id = id;
@@ -203,8 +207,21 @@ impl BrowserInner {
         {
             return false;
         }
-        let first = self.tabs.iter().find(|t| t.id == first_id).unwrap().group;
-        if self.tabs.iter().find(|t| t.id == second_id).unwrap().group != first {
+        let first = self
+            .tabs
+            .iter()
+            .find(|t| t.id == first_id)
+            .map(|t| (t.group, t.pinned, t.url.starts_with("micro://")))
+            .unwrap();
+        if self
+            .tabs
+            .iter()
+            .find(|t| t.id == second_id)
+            .map(|t| (t.group, t.pinned, t.url.starts_with("micro://")))
+            .unwrap()
+            != first
+            || first.2
+        {
             return false;
         }
         self.activate_tab(second_id);

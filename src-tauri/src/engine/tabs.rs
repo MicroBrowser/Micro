@@ -163,6 +163,33 @@ pub fn show_split_menu(
         .build(app)
         .map_err(|e| e.to_string())?;
     handles.push(group.kind());
+    let ids = selected_ids.clone();
+    let pinned = current
+        .tabs
+        .iter()
+        .filter(|t| ids.contains(&t.id))
+        .any(|t| !t.pinned);
+    let label = match (pinned, ids.len() == 1) {
+        (true, true) => "Pin tab",
+        (false, true) => "Unpin tab",
+        (true, false) => "Pin tabs",
+        _ => "Unpin tabs",
+    };
+    let owner = app.clone();
+    let pin = MenuItemBuilder::with_id("pin-tabs", label)
+        .enabled(!ids.is_empty())
+        .handler(move |_, _| {
+            let _ = state::organize(
+                &owner,
+                state::Organization::Pin {
+                    ids: ids.clone(),
+                    pinned,
+                },
+            );
+        })
+        .build(app)
+        .map_err(|e| e.to_string())?;
+    handles.push(pin.kind());
     let mut submenu = SubmenuBuilder::new(app, "Arrange split view");
 
     if current.split.is_none() {
@@ -171,7 +198,7 @@ pub fn show_split_menu(
                 .tabs
                 .iter()
                 .filter(|t| selected_ids.contains(&t.id))
-                .map(|t| t.group)
+                .map(|t| (t.group, t.pinned))
                 .collect::<std::collections::HashSet<_>>()
                 .len()
                 == 1
@@ -273,6 +300,7 @@ pub fn show_split_menu(
         .map_err(|e| e.to_string())?;
     let mut builder = MenuBuilder::new(app)
         .item(&submenu)
+        .item(&pin)
         .item(&group)
         .separator();
     if let Some(tab) = current.tabs.iter().find(|t| {

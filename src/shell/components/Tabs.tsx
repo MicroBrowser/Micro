@@ -12,6 +12,7 @@ type SplitView = {
 };
 
 type Props = {
+  splitDrag:import("./useTabDrag").SplitDrag;
   groups:Collection[];
   onGroup:(id:number,edit:boolean)=>void;
   onAssign:(ids:number[],group:number|null)=>void;
@@ -51,7 +52,7 @@ export function Favicon({ host }: { host: string }) {
 }
 
 function Tabs({
-  groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
+  splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs,
   activeId,
   onSelect,
@@ -63,7 +64,7 @@ function Tabs({
 }: Props) {
   const [selectedIds, setSelectedIds] = useState<number[]>([activeId]);
   const anchorId = useRef(activeId);
-  const drag=useTabDrag(vertical,selectedIds,onReorder,onAssign);
+  const drag=useTabDrag(vertical,selectedIds,onReorder,onAssign,splitDrag);
 
   const tabElements = useRef(new Map<number, HTMLDivElement>());
 
@@ -134,10 +135,11 @@ function Tabs({
             <div
               key={tab.id}
               role="tab" data-tab-id={tab.id}
-              data-pane={position}
+              data-pane={position} data-pin={tab.pinned && !inSplit || undefined}
+              data-asleep={asleep||undefined}
               aria-selected={active}
-              aria-label={`${tab.title}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
-              title={(asleep ? "Sleeping - " : "") + tab.title + (position ? " - " + position : "")}
+              aria-label={`${tab.title}${tab.pinned?", pinned":""}${asleep?", sleeping":""}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
+              title={(asleep ?  "Sleeping · Select to reload · " : "") + tab.title + (position ? " - " + position : "")}
               tabIndex={0}
               {...drag.handlers(tab.id)}
               onClick={event=>{if(!drag.suppressClick.current || event.detail===0)selectTab(tab.id,event);}}
@@ -174,9 +176,9 @@ function Tabs({
               ) : (
                 <img src="/micro-icon.png" alt="" className="size-4 shrink-0 object-contain" />
               )}
-              <span className={asleep ? "truncate italic opacity-60" : "truncate"}>{tab.title}</span>
+              <span className="tab-name truncate">{tab.title}</span>
 
-              {asleep && <span aria-label="Sleeping" className="text-xs opacity-60">Zz</span>}
+              {asleep && <svg aria-label="Sleeping" className="moon size-3.5 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M9 2a8 8 0 1 0 9 9A7 7 0 0 1 9 2Z"/></svg>}
 
               <button
                 type="button"
@@ -225,7 +227,9 @@ function Tabs({
         className={vertical
           ? "flex shrink-0 flex-col gap-1 px-2 py-1 [scrollbar-width:none]"
           : "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"}>
+        {vertical && tabs.some(t=>t.pinned&&!inPair(t)) && <div className="pin-grid" role="group" aria-label="Pinned tabs">{tabs.filter(t=>t.pinned&&!inPair(t)).map(renderUnit)}</div>}
         {tabs.map(tab=>{
+          if(vertical&&tab.pinned&&!inPair(tab))return null;
           const group=tab.group===null?undefined:collections.get(tab.group);
           if(!group)return renderUnit(tab);
           const items=members.get(group.id)!;

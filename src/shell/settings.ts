@@ -50,6 +50,7 @@ export function loadSettings(): BrowserSettings {
         parsed.searchEngine in SEARCH_URLS
           ? (parsed.searchEngine as SearchEngine)
           : DEFAULT_SETTINGS.searchEngine,
+      tintSpaces:parsed.tintSpaces!==false,
       theme: themes.includes(parsed.theme) ? (parsed.theme as Theme) : DEFAULT_SETTINGS.theme,
       focusAddressOnNewTab:
         typeof parsed.focusAddressOnNewTab === "boolean"

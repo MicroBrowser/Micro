@@ -95,7 +95,7 @@ Use `Ctrl+Shift+N` or `micro.exe --private-window`. Every tab opened in that win
 | Capture the visible page | `Ctrl+Shift+E` |
 | Float or return a video | `Ctrl+Shift+P` |
 | Toggle a sleep exception for the current site | `Ctrl+Alt+K` |
-| Open WebView2 developer tools | `Ctrl+Shift+I` |
+| Open Web Inspector for the focused page | `Ctrl+Shift+I` |
 | Open settings | `Ctrl+,` |
 
 Reassign these under **Settings → Shortcuts**.

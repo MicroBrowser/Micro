@@ -119,7 +119,7 @@ mod suite {
         let (tx, rx) = mpsc::channel();
         page(app,id).ok()?.with_webview(move|v|unsafe{
  if let Ok(core)=v.controller().CoreWebView2(){
- let _=core.ExecuteScript(w!("document.readyState==='complete' && [location.pathname,performance.timeOrigin,history.length,window.scrollChecks,document.cookie]"),
+ let _=core.ExecuteScript(w!("document.readyState==='complete' && [location.pathname,performance.timeOrigin,history.length,window.scrollChecks,document.cookie,Object.getOwnPropertyNames(window).some(k=>k.startsWith('__micro_')||k==='__microBindings'||k==='__microPageSignal'),window.commandErrors]"),
  &ExecuteScriptCompletedHandler::create(Box::new(move|result,value|{result?;let _=tx.send(value);Ok(())})));
  }
  }).ok()?;
@@ -128,8 +128,58 @@ mod suite {
     fn loaded(app: &AppHandle, id: u32, path: &str) -> Result<(), String> {
         wait(path, || probe(app, id).is_some_and(|v| v[0] == path))
     }
+    // Send a trusted Shift-click to the fixture only, without moving the system pointer.
+    fn verify_bridge(app: &AppHandle, id: u32) -> Result<(), String> {
+        use tauri::Listener;
+        use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+        use windows::core::HSTRING;
+        let (tx, rx) = mpsc::channel();
+        let listener = app.listen("peek-request", move |event| {
+            let _ = tx.send(event.payload().to_string());
+        });
+        page(app, id)?
+            .with_webview(move |v| unsafe {
+                let Ok(core) = v.controller().CoreWebView2() else {
+                    return;
+                };
+                for kind in ["mousePressed", "mouseReleased"] {
+                    let params = json!({
+                        "type": kind, "button": "left", "modifiers": 8,
+                        "x": 15, "y": 15, "clickCount": 1
+                    });
+                    let _ = core.CallDevToolsProtocolMethod(
+                        w!("Input.dispatchMouseEvent"),
+                        &HSTRING::from(params.to_string()),
+                        &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(
+                            |status, _| status,
+                        )),
+                    );
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        let result = rx.recv_timeout(Duration::from_secs(3));
+        app.unlisten(listener);
+        if !result.is_ok_and(|s| s.contains("/test-peek")) {
+            return Err(format!("Missing Peek event on {id}"));
+        }
+        sleep(Duration::from_millis(80));
+        let page = probe(app, id).ok_or("Missing bridge document")?;
+        if page[5] != false || page[6] != 0 {
+            return Err(format!("Visible page binding or command errors: {page}"));
+        }
+        Ok(())
+    }
+
     fn exercise(app: &AppHandle, base: &str) -> Result<(), String> {
         let start = Instant::now();
+        engine::configure_pages(
+            app,
+            [("Ctrl+T".to_string(), "newTab".to_string())]
+                .into_iter()
+                .collect(),
+            100,
+            Default::default(),
+        )?;
         engine::restore(app)?;
         let phase = env::var("MICRO_PHASE").unwrap();
         if phase == "restart" {
@@ -226,10 +276,31 @@ mod suite {
             }
             engine::close(app, reopened)?;
             sample(app, "privateIsolation", start);
+            page(app, 1)?
+                .eval(
+                    r#"(() => {
+                    const ctx = new AudioContext(), tone = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    gain.gain.value = 0.002;
+                    tone.connect(gain).connect(ctx.destination);
+                    tone.start();
+                    tone.stop(ctx.currentTime + 3);
+                    tone.onended = () => ctx.close();
+                })()"#,
+                )
+                .map_err(|e| e.to_string())?;
+            let reading = |expected| {
+                engine::snapshot(app).is_ok_and(|s| {
+                    s.tabs
+                        .iter()
+                        .any(|t| t.id == 1 && t.audible && t.muted == expected)
+                })
+            };
+            wait("playing page", || reading(false))?;
             engine::media::mute(app, vec![1], true)?;
-            wait("native mute", || muted(app, 1))?;
+            wait("native mute", || muted(app, 1) && reading(true))?;
             engine::media::mute(app, vec![1], false)?;
-            wait("native unmute", || !muted(app, 1))?;
+            wait("native unmute", || !muted(app, 1) && reading(false))?;
             sample(app, "nativeAudio", start);
             let before = probe(app, 1).ok_or("Missing source")?;
             page(app, 1)?
@@ -284,6 +355,7 @@ mod suite {
         }
         engine::navigate(app, 1, format!("{base}/second"), false)?;
         loaded(app, 1, "/second")?;
+        verify_bridge(app, 1)?;
         let before = probe(app, 1).ok_or("No second document")?;
         engine::activate(app, 2)?;
         loaded(app, 2, "/2")?;
@@ -308,6 +380,7 @@ mod suite {
             return Err("Wake reloaded or changed the document".into());
         }
         sample(app, "wake", start);
+        verify_bridge(app, 1)?;
         for (delta, path, flag) in [(-1, "/1", 0), (1, "/second", 1)] {
             let start = Instant::now();
             if !engine::snapshot(app)?
@@ -329,6 +402,14 @@ mod suite {
         let start = Instant::now();
         engine::split(app, 1, 2)?;
         sample(app, "split", start);
+        verify_bridge(app, 1)?;
+        if engine::snapshot(app)?.active_id != 1 {
+            return Err("Click did not focus first pane".into());
+        }
+        verify_bridge(app, 2)?;
+        if engine::snapshot(app)?.active_id != 2 {
+            return Err("Click did not focus second pane".into());
+        }
         engine::search::set_open(app, true)?;
         engine::reverse_split(app)?;
         if visible(app, 1)? || visible(app, 2)? {

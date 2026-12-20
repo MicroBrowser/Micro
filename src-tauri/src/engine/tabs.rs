@@ -377,23 +377,7 @@ pub fn show_split_menu(
         })
         .build(app)
         .map_err(|e| e.to_string())?;
-    let owner = app.clone();
     let in_private = current.tabs.iter().any(|t| t.private);
-    let label = if current.can_return {
-        "Back to Micro"
-    } else if in_private {
-        "New private tab"
-    } else if current.private_count > 0 {
-        "Back to private window"
-    } else {
-        "New private window"
-    };
-    let private = MenuItemBuilder::new(label)
-        .handler(move |_, _| {
-            let _ = owner.emit("browser-shortcut", "privateWindow");
-        })
-        .build(app)
-        .map_err(|e| e.to_string())?;
     let owner = app.clone();
     let ids = targets.iter().map(|t| t.id).collect::<Vec<_>>();
     let mute = !targets.iter().all(|t| t.muted);
@@ -409,9 +393,8 @@ pub fn show_split_menu(
         })
         .build(app)
         .map_err(|e| e.to_string())?;
+    handles.push(audio.kind());
     let mut builder = MenuBuilder::new(app)
-        .item(&private)
-        .separator()
         .item(&submenu)
         .item(&audio)
         .item(&pin)

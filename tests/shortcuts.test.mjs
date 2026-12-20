@@ -29,6 +29,15 @@ test("new tabs and private sessions respect the configured shortcuts",()=>{
   assert.deepEqual(dispatch({key:"n"},{...defaults,newTab:"Ctrl+N"}).sent,["newTab"]);
 });
 
+test("Web Inspector follows the configured shortcut and ignores synthetic input", () => {
+  const original = { key: "i", shiftKey: true };
+  const custom = loadShortcuts({ inspect: "Ctrl+Shift+Y" });
+  assert.deepEqual(dispatch(original).sent, ["inspect"]);
+  assert.deepEqual(dispatch(original, custom).sent, []);
+  assert.deepEqual(dispatch({ key: "y", shiftKey: true }, custom).sent, ["inspect"]);
+  assert.deepEqual(dispatch({ ...original, isTrusted: false }).sent, []);
+});
+
 test("page and shell agree on normal reload, hard reload and address focus", () => {
   for (const [event,action] of [[{}, "reload"], [{shiftKey:true}, "hardReload"], [{key:"l"}, "address"]]) {
     const {sent,key}=dispatch(event);

@@ -249,7 +249,11 @@ export default function App() {
                 <p className="max-w-md break-all text-sm opacity-70">{URL.canParse(tab.url) && ["localhost","127.0.0.1","[::1]"].includes(new URL(tab.url).hostname)
                   ? "Check that your local server is running at "+new URL(tab.url).host+"."
                   : "Check your connection and the address for "+(URL.canParse(tab.url)?new URL(tab.url).hostname:"this site")+"."}</p>
-                <button className="rounded-lg bg-indigo-600 px-4 py-2 text-white" onClick={()=>browser.navigate(tab.url,id)}>Try again</button>
+                <button type="button" disabled={!!browser.loadingTabs[id]}
+                  className="mt-1 inline-flex h-8 items-center gap-2 rounded-lg bg-zinc-900 px-3 text-[13px] font-medium text-white transition-colors hover:bg-zinc-700 active:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+                  onClick={()=>browser.navigate(tab.url,id)}>
+                  <ReloadIcon className="size-3.5"/>{browser.loadingTabs[id]?"Retrying…":"Try again"}
+                </button>
               </div>}
               {tab && !tab.url && <Screen isPrivate={tab.private} blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={!tab.private&&settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
                 wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}

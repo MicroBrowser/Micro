@@ -60,6 +60,10 @@ export async function setWebviewBackground(dark: boolean): Promise<void> {
   await invoke("set_webview_background", { dark });
 }
 
+export function searchBackdrop() {
+  return invoke<Record<number,string>>("search_backdrop");
+}
+
 export async function setSearchOpen(open: boolean): Promise<void> {
   await invoke("set_search_open", { open });
 }

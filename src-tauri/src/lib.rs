@@ -228,12 +228,15 @@ fn split_guide(app: AppHandle, id: u32, edge: Option<String>) -> Result<(), Stri
 }
 
 #[tauri::command]
+async fn search_backdrop(
+    webview: tauri::Webview,
+) -> Result<std::collections::HashMap<u32, String>, String> {
+    engine::search::backdrop(webview).await
+}
+
+#[tauri::command]
 fn set_search_open(app: AppHandle, open: bool) -> Result<(), String> {
-    if open {
-        engine::hide_all(&app)
-    } else {
-        engine::sync_visible(&app)
-    }
+    engine::search::set_open(&app, open)
 }
 
 #[tauri::command]
@@ -285,6 +288,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(engine::sleep::Activity::default())
         .manage(engine::profile::Sites::default())
+        .manage(engine::search::Search::default())
         .manage(engine::PagePreferences::default())
         .manage(engine::peek::LinkMenu::default())
         .manage(engine::TabMenu::default())
@@ -382,6 +386,7 @@ pub fn run() {
             navigate,
             open_url,
             set_webview_background,
+            search_backdrop,
             set_search_open,
             split_guide,
             reload_page,

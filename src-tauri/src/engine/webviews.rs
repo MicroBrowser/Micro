@@ -501,7 +501,7 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
         }
     }
     let failed = failed_pages(app)?;
-    let preview = app.get_webview("peek").is_some();
+    let preview = super::search::open(app) || app.get_webview("peek").is_some();
     for (label, view) in app.webviews() {
         if let Some(id) = label
             .strip_prefix("tab-")

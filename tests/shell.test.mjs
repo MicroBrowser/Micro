@@ -16,6 +16,7 @@ const {default:Settings}=await vite.ssrLoadModule("/src/shell/components/Setting
 
 const {default:Organizer,availableGroupName}=await vite.ssrLoadModule("/src/shell/components/Organizer.tsx");
 const {displayUrl}=await vite.ssrLoadModule("/src/shell/components/AddressInput.tsx");
+const {loadSettings}=await vite.ssrLoadModule("/src/shell/settings.ts");
 function home(overrides) {
   return renderToStaticMarkup(createElement(Screen,{
     blocked:42,preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
@@ -144,4 +145,27 @@ test("wallpaper edges use the same static effect for color and images",()=>{
     }));
     assert.match(html,/wallpaper-shade pointer-events-none/);
   }
+});
+
+test("new tabs start without branding and keep the clock and search",()=>{
+  const html=home({});
+  assert.doesNotMatch(html,/micro-icon.png|<h1|Good (morning|afternoon|evening)|Bookmark a page/);
+  assert.match(html,/<time/);
+  assert.match(html,/Search from new tab/);
+  assert.match(html,/data-texture="bold" style="opacity:0.65"/);
+  assert.doesNotMatch(home({edgeTexture:"off"}),/edge-dither/);
+  assert.match(home({edgeTexture:"fine",edgeStrength:40}),/data-texture="fine" style="opacity:0.4"/);
+});
+
+test("legacy branding defaults change once and later opt-ins are remembered",t=>{
+  let stored={wordmark:true,greeting:true};
+  const previous=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
+  Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:()=>JSON.stringify(stored)}});
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,"localStorage",previous);else delete globalThis.localStorage;});
+  assert.equal(loadSettings().wordmark,false);
+  stored={...loadSettings(),wordmark:true,greeting:true,edgeTexture:"fine",edgeStrength:45};
+  assert.equal(loadSettings().wordmark,true);
+  assert.equal(loadSettings().greeting,true);
+  assert.equal(loadSettings().edgeStrength,45);
+  assert.equal(loadSettings().edgeTexture,"fine");
 });

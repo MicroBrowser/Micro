@@ -1,3 +1,4 @@
+import { TexturePicker } from "./Wallpaper";
 import SearchSites from "./SearchSites";
 import { SearchIcon } from "./Icons";
 import { zoomLevels, actions, actionNames, defaults, chord, loadShortcuts, type Action } from "../../browser/shortcuts";
@@ -21,7 +22,7 @@ const descriptions = {
   General: "Startup and address bar behavior.",
   Appearance: "Browser font, theme and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
-  "New tab": "Time, date, wallpaper and favorites.",
+  "New tab": "Clock, greeting, logo, wallpaper, edge dithering and favorites.",
   Search: "Default search engine and search shortcuts.",
   Privacy: "Clear browsing data, manage site data, cookies, history, cache and pop-ups.",
   "Ads & trackers": "Block advertising and tracking requests, or allow specific websites.",
@@ -184,7 +185,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
               </>}
               {category === "New tab" && <>
                 <h3 className="text-sm font-semibold">Content</h3>
-                {([["wordmark","Wordmark","Display the Micro name."],["greeting","Show greeting","Welcome you by time of day."],["showTime","Show the time","Display the clock and optional date."]] as const).map(([key,title,help])=>
+                {([["wordmark","Show logo and name","Display the Micro wordmark above search."],["greeting","Show greeting","Welcome you by time of day."],["showTime","Show the time","Display the clock and optional date."]] as const).map(([key,title,help])=>
                   <label key={key} className={row}><span>{title}<small className="block opacity-65">{help}</small></span>
                     <input type="checkbox" checked={settings[key]} onChange={e=>update({[key]:e.target.checked})}/></label>)}
                 {settings.showTime && <>
@@ -215,8 +216,8 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                     <input className="max-w-full" type="file" accept="image/*" onChange={(e) => void selectWallpaper(e.target.files?.[0])} />
                   </label>}
                   {wallpaperError && <p role="alert">{wallpaperError}</p>}
-                  <img alt="Wallpaper preview" src={settings.wallpaperMode === "image" && settings.wallpaperImage || "/lake.jpg"} className="my-4 h-36 w-full rounded-xl object-cover" />
                 </>}
+                <TexturePicker settings={settings} update={update}/>
               </>}
               {category === "Tabs" && <>
                 <label className={row}>Tab layout

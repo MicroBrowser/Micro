@@ -1,3 +1,4 @@
+import { wallpaperStyle, WallpaperShade } from "./Wallpaper";
 import AddressInput,{type Sources} from "./AddressInput";
 import { useEffect, useState } from "react";
 import type { Bookmark, WallpaperMode, BrowserSettings } from "../../browser/types";
@@ -42,15 +43,11 @@ type Props = {
 };
 
 export default function Screen({ blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
-  const background = wallpaperMode === "image" && wallpaperImage
-    ? { backgroundImage: `url(${wallpaperImage})` }
-    : wallpaperMode !== "color"
-      ? { backgroundImage: "url('/lake.jpg')" }
-      : { backgroundColor: wallpaperColor };
+  const background = wallpaperStyle({wallpaperMode,wallpaperColor,wallpaperImage});
 
   return (
     <div className="relative grid size-full place-items-center overflow-auto bg-cover bg-center p-6" style={background}>
-      <div aria-hidden="true" className="wallpaper-shade pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 via-black/25 to-black/40" />
+      <WallpaperShade edgeTexture={preferences.edgeTexture} edgeStrength={preferences.edgeStrength}/>
       <section className="relative z-10 grid has-[form_input[aria-expanded=true]]:[&_footer]:invisible min-h-full w-full max-w-2xl grid-rows-[1fr_auto_1fr_auto] text-center">
         <div className="self-end pb-7">
           <Clock {...preferences} />
@@ -66,7 +63,7 @@ export default function Screen({ blocked=0,sources,preferences, showFavorites, s
           <kbd className="rounded border border-zinc-200 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:border-white/10">↵</kbd>
         </form>
 
-        {showFavorites && (bookmarks.length > 0 ? (
+        {showFavorites && bookmarks.length > 0 && (
           <div className="mx-auto mt-8 grid w-full max-w-xl self-start grid-cols-2 gap-3 sm:grid-cols-4">
             {bookmarks.slice(0, 8).map((bookmark) => {
               let host = "";
@@ -77,9 +74,7 @@ export default function Screen({ blocked=0,sources,preferences, showFavorites, s
               </button>;
             })}
           </div>
-        ) : (
-          <p className="mt-8 text-xs text-white/70 drop-shadow">Bookmark a page to find it here.</p>
-        ))}
+        )}
         <footer title="Requests blocked since Micro started" className="row-start-4 mx-auto mt-6 flex items-center gap-2 text-xs font-medium text-white/85 drop-shadow-md ">
           <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6"/></svg>
           Ads &amp; trackers blocked <strong className="text-white tabular-nums">{blocked.toLocaleString()}</strong>

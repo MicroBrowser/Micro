@@ -221,6 +221,7 @@ pub fn mute(app: &AppHandle, ids: Vec<u32>, muted: bool) -> Result<(), String> {
     for tab in tabs.into_iter().filter(|t| ids.contains(&t.id)) {
         #[cfg(windows)]
         if let Some(view) = app.get_webview(&tab_label(tab.id)) {
+            let owner = app.clone();
             view.with_webview(move |v| unsafe {
                 use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_8;
                 use windows::core::Interface;
@@ -229,10 +230,15 @@ pub fn mute(app: &AppHandle, ids: Vec<u32>, muted: bool) -> Result<(), String> {
                     .CoreWebView2()
                     .and_then(|c| c.cast::<ICoreWebView2_8>())
                 {
+                    let mut actual = windows::core::BOOL::default();
                     let _ = audio.SetIsMuted(muted);
+                    if audio.IsMuted(&mut actual).is_ok() {
+                        state::audio(&owner, tab.id, None, Some(actual.as_bool()));
+                    }
                 }
             })
             .map_err(|e| e.to_string())?;
+            continue;
         }
         state::audio(app, tab.id, None, Some(muted));
     }

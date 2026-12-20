@@ -160,7 +160,7 @@ mod suite {
         let result = rx.recv_timeout(Duration::from_secs(3));
         app.unlisten(listener);
         if !result.is_ok_and(|s| s.contains("/test-peek")) {
-            return Err(format!("Missing isolated Peek event on {id}"));
+            return Err(format!("Missing Peek event on {id}"));
         }
         sleep(Duration::from_millis(80));
         let page = probe(app, id).ok_or("Missing bridge document")?;
@@ -276,10 +276,31 @@ mod suite {
             }
             engine::close(app, reopened)?;
             sample(app, "privateIsolation", start);
+            page(app, 1)?
+                .eval(
+                    r#"(() => {
+                    const ctx = new AudioContext(), tone = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    gain.gain.value = 0.002;
+                    tone.connect(gain).connect(ctx.destination);
+                    tone.start();
+                    tone.stop(ctx.currentTime + 3);
+                    tone.onended = () => ctx.close();
+                })()"#,
+                )
+                .map_err(|e| e.to_string())?;
+            let reading = |expected| {
+                engine::snapshot(app).is_ok_and(|s| {
+                    s.tabs
+                        .iter()
+                        .any(|t| t.id == 1 && t.audible && t.muted == expected)
+                })
+            };
+            wait("playing page", || reading(false))?;
             engine::media::mute(app, vec![1], true)?;
-            wait("native mute", || muted(app, 1))?;
+            wait("native mute", || muted(app, 1) && reading(true))?;
             engine::media::mute(app, vec![1], false)?;
-            wait("native unmute", || !muted(app, 1))?;
+            wait("native unmute", || !muted(app, 1) && reading(false))?;
             sample(app, "nativeAudio", start);
             let before = probe(app, 1).ok_or("Missing source")?;
             page(app, 1)?

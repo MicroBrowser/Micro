@@ -243,10 +243,11 @@ fn load_page_with_activation(
     let token = uuid::Uuid::new_v4().to_string();
     #[cfg(windows)]
     let transport = r#"
-        const emit = window["__micro_"+token];
+        const channel = window.chrome.webview.hostObjects["micro_"+token];
+        const emit = action => channel(action).catch(()=>{});
         let since=performance.now(), count=0;
         const send = action => {
-          if (typeof emit!=="function" || action.length>16384) return;
+          if (action.length>16384) return;
           const now=performance.now();
           if (now-since>=1000) { since=now; count=0; }
           if (++count<=64) emit(action);
@@ -367,7 +368,6 @@ fn load_page_with_activation(
             NewWindowResponse::Deny
         });
 
-    #[cfg(not(windows))]
     let builder = builder.initialization_script(&script);
     #[cfg(windows)]
     let builder = builder.additional_browser_args(super::WEBVIEW_ARGS);
@@ -491,7 +491,7 @@ fn load_page_with_activation(
                 if let Err(e) = page_events::shortcuts(&view.controller(), app_keys.clone(), id) {
                     eprintln!("native shortcuts: {e}");
                 }
-                if let Err(e) = page_events::attach(&core, app_keys, id, token, script) {
+                if let Err(e) = page_events::attach(&core, app_keys, id, token) {
                     eprintln!("page signals: {e}");
                 }
             })

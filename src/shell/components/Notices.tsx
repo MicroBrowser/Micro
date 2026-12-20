@@ -46,11 +46,13 @@ export function Notices({notices:n,inline}:{notices:ReturnType<typeof useNotices
   return <div role="status" aria-live="polite" aria-atomic="true" className={inline?"sticky bottom-0":"pointer-events-none fixed inset-x-4 bottom-6 z-[120] flex justify-center"}>
     {n.message&&<div ref={card} onPointerEnter={()=>n.pause(true)} onPointerLeave={()=>n.pause(false)}
       onFocus={()=>n.pause(true)} onBlur={()=>n.pause(false)}
-      className="pointer-events-auto flex min-w-0 max-w-md items-center gap-3 rounded-xl border border-zinc-500/20 bg-zinc-900 px-4 py-3 text-sm text-white shadow-xl dark:bg-zinc-100 dark:text-zinc-900">
+      className="pointer-events-auto flex min-w-0 max-w-md items-center gap-2.5 rounded-lg bg-zinc-900 pl-3.5 pr-2 py-2 text-[13px] text-white shadow-md dark:bg-zinc-100 dark:text-zinc-900">
       <span className="truncate" title={n.message}>{n.message}</span>
       {n.pending>0&&<small>+{n.pending}</small>}
       {n.action&&<button className="shrink-0 font-medium text-indigo-300 hover:underline dark:text-indigo-700" onClick={()=>{n.action?.run();n.dismiss()}}>{n.action.label}</button>}
-      <button aria-label="Dismiss notification" onClick={n.dismiss} className="size-6 shrink-0 rounded hover:bg-zinc-500/20">×</button>
+      <button aria-label="Dismiss notification" onClick={n.dismiss} className="grid size-6 shrink-0 place-items-center rounded-md opacity-70 hover:bg-zinc-500/20 hover:opacity-100">
+        <svg aria-hidden width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="m4 4 8 8m0-8-8 8"/></svg>
+      </button>
     </div>}
   </div>;
 }

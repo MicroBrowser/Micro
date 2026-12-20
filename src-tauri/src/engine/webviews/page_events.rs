@@ -1,16 +1,20 @@
-//! Browser shortcuts are native. Only document-specific events cross the isolated bridge.
+//! Browser shortcuts are native. Accept only bounded, per-view document events.
 use super::{AppHandle, Manager, PagePreferences, page_signal};
 use std::{
     cell::Cell,
     time::{Duration, Instant},
 };
-use webview2_com::{
-    AcceleratorKeyPressedEventHandler, CallDevToolsProtocolMethodCompletedHandler,
-    DevToolsProtocolEventReceivedEventHandler, Microsoft::Web::WebView2::Win32::*, take_pwstr,
-};
+use webview2_com::{AcceleratorKeyPressedEventHandler, Microsoft::Web::WebView2::Win32::*};
 use windows::{
     Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_RMENU, VK_SHIFT},
-    core::{HSTRING, PWSTR, w},
+    Win32::{
+        Foundation::{E_INVALIDARG, E_NOTIMPL},
+        System::{
+            Com::*,
+            Variant::{VARIANT, VT_BSTR},
+        },
+    },
+    core::{GUID, HSTRING, PCWSTR, implement},
 };
 
 fn chord(key: u32, ctrl: bool, alt: bool, shift: bool, alt_gr: bool) -> Option<String> {
@@ -89,19 +93,8 @@ pub(super) fn shortcuts(
 const MAX_MESSAGE: usize = 16 * 1024;
 const MAX_PER_SECOND: u32 = 64;
 
-#[derive(serde::Deserialize)]
-struct BindingCall {
-    name: String,
-    payload: String,
-}
-
-fn action(json: &str, binding: &str) -> Option<String> {
-    if json.len() > MAX_MESSAGE * 2 {
-        return None;
-    }
-    let call: BindingCall = serde_json::from_str(json).ok()?;
-    let msg = call.payload;
-    if call.name != binding || msg.len() > MAX_MESSAGE {
+fn action(msg: String) -> Option<String> {
+    if msg.len() > MAX_MESSAGE {
         return None;
     }
     match msg.as_str() {
@@ -129,59 +122,89 @@ impl Budget {
     }
 }
 
+// Wry reserves WebMessageReceived for Tauri commands. Expose just one
+// asynchronous method under an unpredictable name for each view.
+#[implement(IDispatch)]
+struct PageEvents {
+    app: AppHandle,
+    id: u32,
+    budget: Budget,
+}
+impl IDispatch_Impl for PageEvents_Impl {
+    fn GetTypeInfoCount(&self) -> windows::core::Result<u32> {
+        Ok(0)
+    }
+    fn GetTypeInfo(&self, _: u32, _: u32) -> windows::core::Result<ITypeInfo> {
+        Err(E_NOTIMPL.into())
+    }
+    // No properties or named methods. Only the default callable member exists.
+    fn GetIDsOfNames(
+        &self,
+        _: *const GUID,
+        _: *const PCWSTR,
+        _: u32,
+        _: u32,
+        _: *mut i32,
+    ) -> windows::core::Result<()> {
+        Err(windows::Win32::Foundation::DISP_E_UNKNOWNNAME.into())
+    }
+    fn Invoke(
+        &self,
+        member: i32,
+        _: *const GUID,
+        _: u32,
+        flags: DISPATCH_FLAGS,
+        params: *const DISPPARAMS,
+        result: *mut VARIANT,
+        _: *mut EXCEPINFO,
+        _: *mut u32,
+    ) -> windows::core::Result<()> {
+        unsafe {
+            let p = params.as_ref().ok_or(E_INVALIDARG)?;
+            if member != 0
+                || flags != DISPATCH_METHOD
+                || p.cArgs != 1
+                || p.cNamedArgs != 0
+                || p.rgvarg.is_null()
+            {
+                return Err(E_INVALIDARG.into());
+            }
+            // COM supplies one VARIANT for the duration of Invoke. Check the tag before borrowing its string.
+            let arg = &(*p.rgvarg).Anonymous.Anonymous;
+            if arg.vt != VT_BSTR {
+                return Err(E_INVALIDARG.into());
+            }
+            let text = &arg.Anonymous.bstrVal;
+            if text.len() <= MAX_MESSAGE && self.budget.admit(Instant::now()) {
+                if let Some(msg) = action(text.to_string()) {
+                    page_signal(&self.app, self.id, &msg);
+                }
+            }
+            if !result.is_null() {
+                result.write(VARIANT::default());
+            }
+        }
+        Ok(())
+    }
+}
 pub(super) fn attach(
     core: &ICoreWebView2,
     app: AppHandle,
     id: u32,
     token: String,
-    script: String,
 ) -> windows::core::Result<()> {
-    let world = format!("micro-{token}");
-    let name = format!("__micro_{token}");
-    let binding = name.clone();
-    let budget = Budget::default();
-    unsafe {
-        let receiver = core.GetDevToolsProtocolEventReceiver(w!("Runtime.bindingCalled"))?;
-        let handler =
-            DevToolsProtocolEventReceivedEventHandler::create(Box::new(move |_, args| {
-                let Some(args) = args else { return Ok(()) };
-                if !budget.admit(Instant::now()) {
-                    return Ok(());
-                }
-                let mut json = PWSTR::null();
-                args.ParameterObjectAsJson(&mut json)?;
-                if let Some(msg) = action(&take_pwstr(json), &binding) {
-                    page_signal(&app, id, &msg)
-                }
-                Ok(())
-            }));
-        let mut cookie = 0;
-        receiver.add_DevToolsProtocolEventReceived(&handler, &mut cookie)?;
-        for (method, params) in [
-            ("Runtime.enable", serde_json::json!({})),
-            ("Page.enable", serde_json::json!({})),
-            (
-                "Runtime.addBinding",
-                serde_json::json!({"name":name,"executionContextName":world}),
-            ),
-            (
-                "Page.addScriptToEvaluateOnNewDocument",
-                serde_json::json!({"source":script,"worldName":world}),
-            ),
-        ] {
-            core.CallDevToolsProtocolMethod(
-                &HSTRING::from(method),
-                &HSTRING::from(params.to_string()),
-                &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |status, _| {
-                    if let Err(e) = status {
-                        eprintln!("Page setup {method}: {e}");
-                    }
-                    Ok(())
-                })),
-            )?;
-        }
+    let handler: IDispatch = PageEvents {
+        app,
+        id,
+        budget: Budget::default(),
     }
-    Ok(())
+    .into();
+    unsafe {
+        core.AddHostObjectToScript(
+            &HSTRING::from(format!("micro_{token}")),
+            &mut VARIANT::from(handler),
+        )
+    }
 }
 
 #[cfg(test)]
@@ -206,7 +229,6 @@ mod tests {
     }
     #[test]
     fn only_bounded_document_messages_are_accepted() {
-        let event = |s: &str| serde_json::json!({"name":"view","payload":s}).to_string();
         for msg in [
             "activate",
             "storage",
@@ -214,14 +236,13 @@ mod tests {
             "peek:https://example.org/",
             "playback:[true,false,1,2,true]",
         ] {
-            assert_eq!(action(&event(msg), "view").as_deref(), Some(msg));
-            assert!(action(&event(msg), "other").is_none());
+            assert_eq!(action(msg.into()).as_deref(), Some(msg));
         }
         for msg in ["close", "newTab", "privateWindow", "inspect", ""] {
-            assert!(action(&event(msg), "view").is_none())
+            assert!(action(msg.into()).is_none())
         }
-        assert!(action(&event(&format!("peek:{}", "x".repeat(MAX_MESSAGE))), "view").is_none());
-        assert!(action("bad", "view").is_none());
+        assert!(action(format!("peek:{}", "x".repeat(MAX_MESSAGE))).is_none());
+        assert!(action("bad".into()).is_none());
     }
     #[test]
     fn budget_is_per_view_and_recovers() {

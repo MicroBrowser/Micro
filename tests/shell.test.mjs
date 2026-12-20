@@ -14,7 +14,7 @@ const {DEFAULT_SETTINGS}=await vite.ssrLoadModule("/src/browser/types.ts");
 const {default:Screen}=await vite.ssrLoadModule("/src/shell/components/Screen.tsx");
 const {default:Settings}=await vite.ssrLoadModule("/src/shell/components/Settings.tsx");
 
-const {availableGroupName}=await vite.ssrLoadModule("/src/shell/components/Organizer.tsx");
+const {default:Organizer,availableGroupName}=await vite.ssrLoadModule("/src/shell/components/Organizer.tsx");
 const {displayUrl}=await vite.ssrLoadModule("/src/shell/components/AddressInput.tsx");
 function home(overrides) {
   return renderToStaticMarkup(createElement(Screen,{
@@ -88,9 +88,9 @@ test("a saved page offers removal and appears in the vertical bookmark list",()=
   const browser={active,vertical:true,bookmarks:[active],isBookmarked:true,settings:{...DEFAULT_SETTINGS,sidebarWidth:224},
     suggestions:{},panel:{kind:"bookmarks"}};
   const html=renderToStaticMarkup(createElement(BookmarkButton,{browser}));
-  assert.match(html,/aria-label="Show bookmarks" aria-pressed="true"/);
+  assert.match(html,/aria-label="Remove bookmark" aria-pressed="true"/);
   assert.doesNotMatch(html,/>Saved</);
-  assert.match(html,/>Remove bookmark</);
+  assert.match(html,/Actions for Example/);
   assert.match(html,/aria-current="page"/);
   assert.match(html,/Example/);
 });
@@ -114,4 +114,34 @@ test("space color is a background for a chosen icon only",()=>{
   }}));
   assert.doesNotMatch(render(null),/#ea580c/);
   assert.match(render("★"),/background-color:#ea580c/);
+});
+
+test("group creation uses a sidebar panel and the first unused name",()=>{
+  const browser={vertical:true,groups:[{id:8,name:"Group 2",color:"#64748b"}],tabs:[{id:3,group:null}],suggestions:{}};
+  const html=renderToStaticMarkup(createElement(Organizer,{browser,panel:{kind:"group",ids:[3]}}));
+  assert.match(html,/placeholder="Group 1"/);
+  assert.match(html,/Add to existing group/);
+  assert.doesNotMatch(html,/<dialog|Move tabs/);
+});
+
+test("bookmark toggle stays separate from the saved list in both layouts",()=>{
+  const active={url:"https://example.org",title:"Example"};
+  for(const vertical of [true,false]){
+    for(const isBookmarked of [true,false]){
+      const browser={active,vertical,isBookmarked,bookmarks:[active],panel:null};
+      const html=renderToStaticMarkup(createElement(BookmarkButton,{browser}));
+      assert.match(html,isBookmarked?/Remove bookmark/:/Bookmark page/);
+      assert.doesNotMatch(html,/role="dialog"|Actions for Example/);
+    }
+  }
+});
+
+test("wallpaper edges use the same static effect for color and images",()=>{
+  for(const wallpaperMode of ["image","color","landscape"]){
+    const html=renderToStaticMarkup(createElement(Screen,{
+      preferences:DEFAULT_SETTINGS,sources:{tabs:[],bookmarks:[]},bookmarks:[],
+      wallpaperMode,wallpaperColor:"#abc",wallpaperImage:"test.png",
+    }));
+    assert.match(html,/wallpaper-shade pointer-events-none/);
+  }
 });

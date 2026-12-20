@@ -127,7 +127,6 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   font-size: 12px;
   font-weight: 600;
 }
-.collection-label[aria-expanded=true] svg { transform: rotate(90deg); }
 .collection-label svg { color: color-mix(in srgb,var(--group-color) 75%,currentColor); }
 .collection-action {
   display: grid;

@@ -233,7 +233,7 @@ test("collapsed groups retain the active tab or split pair in either layout",()=
       vertical,tabs,groups:[{id:10,name:"Projects",color:"#6366f1",collapsed}],activeId,sleeping:[],split,
     }));
     const single=render(2);
-    assert.match(single,/aria-expanded="false"/);
+    assert.match(single,/aria-expanded="false".*data-folder="closed"/s);
     assert.match(single,/data-tab-id="2"/);
     assert.doesNotMatch(single,/data-tab-id="[13]"/);
     assert.doesNotMatch(render(4),/data-tab-id="[123]"/);
@@ -241,6 +241,7 @@ test("collapsed groups retain the active tab or split pair in either layout",()=
     assert.match(pair,/data-tab-id="3".*data-tab-id="2"/s);
     assert.doesNotMatch(pair,/data-tab-id="1"/);
     const expanded=render(2,null,false);
+    assert.match(expanded,/aria-expanded="true".*data-folder="open"/s);
     assert.equal(expanded.match(/class="collection-tabs"/g).length,1);
     assert.equal(expanded.match(/data-tab-id=/g).length,4);
   }

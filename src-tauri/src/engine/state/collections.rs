@@ -7,6 +7,8 @@ pub struct Collection {
     color: String,
     #[serde(default)]
     icon: Option<String>,
+    #[serde(default)]
+    theme: Option<String>,
     pub(super) collapsed: bool,
     last: Option<u32>,
 }
@@ -17,6 +19,7 @@ pub(super) fn default_spaces() -> Vec<Collection> {
         name: "Personal".into(),
         color: "#64748b".into(),
         icon: None,
+        theme: None,
         collapsed: false,
         last: None,
     }]
@@ -32,6 +35,8 @@ pub enum Organization {
     },
     Space {
         icon: Option<String>,
+        #[serde(default)]
+        theme: Option<String>,
         name: String,
         color: String,
     },
@@ -41,6 +46,8 @@ pub enum Organization {
     },
     Rename {
         icon: Option<String>,
+        #[serde(default)]
+        theme: Option<String>,
         id: u32,
         name: String,
         color: String,
@@ -137,6 +144,7 @@ impl BrowserInner {
                 name: name.into(),
                 color,
                 icon: None,
+                theme: None,
                 collapsed: false,
                 last: None,
             })
@@ -145,6 +153,9 @@ impl BrowserInner {
             icon.filter(|s| {
                 !s.trim().is_empty() && s.chars().count() <= 8 && !s.chars().any(char::is_control)
             })
+        };
+        let appearance = |theme: Option<String>| {
+            theme.filter(|v| matches!(v.as_str(), "dark" | "light" | "system"))
         };
         match action {
             MoveNew { ids, name, color } => {
@@ -163,10 +174,16 @@ impl BrowserInner {
                 let item = self.spaces.remove(old);
                 self.spaces.insert(index, item);
             }
-            Space { name, color, icon } => {
+            Space {
+                name,
+                color,
+                icon,
+                theme,
+            } => {
                 let id = self.next_id;
                 let mut space = label(id, name, color)?;
                 space.icon = glyph(icon);
+                space.theme = appearance(theme);
                 self.spaces.push(space);
                 self.next_id += 1;
                 self.switch(id);
@@ -229,6 +246,7 @@ impl BrowserInner {
                 name,
                 color,
                 icon,
+                theme,
             } => {
                 let new = label(id, name, color)?;
                 let current = self
@@ -238,6 +256,7 @@ impl BrowserInner {
                     .find(|g| g.id == id)
                     .ok_or("Unknown collection")?;
                 current.icon = glyph(icon);
+                current.theme = appearance(theme);
                 current.name = new.name;
                 current.color = new.color;
             }
@@ -249,13 +268,12 @@ impl BrowserInner {
                 }
             }
             Remove { id } if self.spaces.len() > 1 && self.spaces.iter().any(|s| s.id == id) => {
-                self.spaces.retain(|s| s.id != id);
-                let dest = if here == id { self.spaces[0].id } else { here };
-                for t in &mut self.tabs {
-                    if t.space == id {
-                        t.space = dest;
-                    }
+                let index = self.spaces.iter().position(|s| s.id == id).unwrap();
+                self.spaces.remove(index);
+                if here == id {
+                    self.switch(self.spaces[index.saturating_sub(1)].id);
                 }
+                self.tabs.retain(|tab| tab.space != id);
             }
             _ => return Err("Invalid group or space".into()),
         }
@@ -266,7 +284,16 @@ impl BrowserInner {
 }
 
 pub fn organize(app: &AppHandle, action: Organization) -> Result<BrowserState, String> {
-    with_browser_store(app, |store| store.organize(action))??;
+    let closed = with_browser_store(app, |store| {
+        let mut closed = Vec::new();
+        if let Organization::Remove { id } = &action {
+            closed.extend(store.tabs.iter().filter(|t| t.space == *id).map(|t| t.id));
+        }
+        store.organize(action).map(|_| closed)
+    })??;
+    for id in closed {
+        super::super::webviews::close_webview(app, id)?;
+    }
     super::super::webviews::sync_visible(app)?;
     let next = snapshot(app)?;
     emit(app, &next);
@@ -283,6 +310,7 @@ mod tests {
             name: "Work".into(),
             color: "#112233".into(),
             icon: Some("W".into()),
+            theme: Some("dark".into()),
         })
         .unwrap();
         let id = b.space();
@@ -295,6 +323,13 @@ mod tests {
         assert_eq!(restored.spaces[0].icon.as_deref(), Some("W"));
         assert_eq!(restored.active_id, selected);
         assert_eq!(restored.space(), id);
+        assert_eq!(restored.spaces[0].theme.as_deref(), Some("dark"));
+        b.blank(id);
+        assert!(b.split_tabs(selected, b.active_id));
+        b.organize(Remove { id }).unwrap();
+        assert!(b.is_valid() && b.split.is_none());
+        assert_eq!(b.tabs.len(), 1);
+        assert_eq!(b.active_id, 1);
     }
 
     #[test]
@@ -343,7 +378,7 @@ mod tests {
         assert_eq!(home, b.active_id);
         b.organize(Remove { id }).unwrap();
         assert!(b.is_valid());
-        assert_eq!(b.tabs.len(), 2);
+        assert_eq!(b.tabs.len(), 1);
         assert!(b.organize(Remove { id: 0 }).is_err());
     }
     #[test]

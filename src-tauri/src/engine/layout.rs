@@ -57,11 +57,11 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
         .0
         .lock()
         .map_err(|e| e.to_string())?;
-    let edge = if left > 0 { 6.0 } else { 0.0 };
+    let edge = if left > 0 { 8.0 } else { 0.0 };
     let left = left as f64;
     let top = if top == 0 { CHROME_HEIGHT } else { top as f64 };
     // Translate the entire split together without changing either viewport.
-    let reserved = if caption && top >= 6.0 { 6.0 } else { top };
+    let reserved = if caption && top >= 8.0 { 8.0 } else { top };
     let height = (size.height as f64 / scale - reserved - edge).max(1.0);
     Ok((left, top, (width - left - edge).max(1.0), height))
 }
@@ -203,12 +203,12 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
                     let px = |v: u32| (v as f64 * scale).round() as i32;
                     // Keep the bottom frame exposed when the caption translates a pane.
                     let bottom = if caption {
-                        bounds.bottom.min(frame.bottom + y - px(6))
+                        bounds.bottom.min(frame.bottom + y - px(8))
                     } else {
                         bounds.bottom
                     };
                     let page =
-                        CreateRoundRectRgn(0, 0, bounds.right + 1, bottom + 1, px(18), px(18));
+                        CreateRoundRectRgn(0, 0, bounds.right + 1, bottom + 1, px(16), px(16));
                     if page.is_invalid() {
                         return;
                     }
@@ -223,8 +223,8 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
                     if let Some([l, t, r, b]) = dropdown {
                         exclude(px(l), px(t), px(r), px(b), px(20));
                     }
-                    if overlay > 6 {
-                        exclude(0, px(6), px(overlay), frame.bottom - px(6), px(22));
+                    if overlay > 8 {
+                        exclude(px(8), px(8), px(overlay), frame.bottom - px(8), px(16));
                     }
                     if SetWindowRgn(host, Some(page), true) == 0 {
                         let _ = DeleteObject(page.into());

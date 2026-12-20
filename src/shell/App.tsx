@@ -140,8 +140,8 @@ export default function App() {
           className="relative z-30 flex shrink-0 flex-col transition-[width] duration-200 ease-out motion-reduce:transition-none">
           {autoHide && <button aria-label="Show sidebar" tabIndex={sidebarHidden ? 0 : -1} className="absolute inset-0 cursor-e-resize" onClick={sidebar.onPointerEnter} />}
           <div ref={browser.cardRef} inert={sidebarHidden}
-            style={{ width: settings.sidebarWidth, transform: sidebarHidden ? "translateX(calc(-100% - 6px))" : "translateX(0)" }}
-            className="absolute inset-y-[6px] left-[6px] flex flex-col rounded-xl bg-zinc-100 transition-transform duration-200 ease-out data-[overlay]:shadow-xl motion-reduce:transition-none dark:bg-[#202124]"
+            style={{ width: settings.sidebarWidth, transform: sidebarHidden ? "translateX(calc(-100% - 8px))" : "translateX(0)" }}
+            className="absolute inset-y-2 left-2 flex flex-col rounded-xl bg-zinc-100 transition-transform duration-200 ease-out data-[overlay]:shadow-xl motion-reduce:transition-none dark:bg-[#202124]"
             data-overlay={(autoHide && !sidebarHidden) || undefined}>
           <div data-tauri-drag-region className="flex h-10 shrink-0 items-center px-2">
             <button disabled={browser.narrow} aria-label={autoHide ? "Pin sidebar" : "Hide sidebar"}
@@ -169,12 +169,12 @@ export default function App() {
           </div>
         </aside>
       )}
-      <div className={vertical && !settingsOpen ? "relative flex min-w-0 flex-1 flex-col pb-[6px] pr-[6px]" : "flex min-w-0 flex-1 flex-col"}>
+      <div className={vertical && !settingsOpen ? "relative flex min-w-0 flex-1 flex-col pb-2 pr-2" : "flex min-w-0 flex-1 flex-col"}>
         <header ref={browser.headerRef} onContextMenu={settingsOpen?undefined:contextMenu} data-tauri-drag-region
           onPointerEnter={caption.onPointerEnter} onPointerLeave={caption.onPointerLeave}
           onPointerDown={caption.onPointerDown} onFocus={caption.onPointerEnter}
           onBlur={(event) => { if (!event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
-          style={{ height: settingsOpen ? 6 : vertical ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen ? -6 : 0, transition: browser.slidePage ? "height 180ms ease-out" : undefined }}
+          style={{ height: settingsOpen ? 6 : vertical ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen ? -8 : 0, transition: browser.slidePage ? "height 180ms ease-out" : undefined }}
           className={"group flex shrink-0 items-center bg-transparent pl-2 "+(settingsOpen?"absolute inset-x-0 top-0 ":"relative ")+(browser.panel&&!vertical?"z-50":"z-20")}>
           {settingsOpen ? null : !vertical ? <>{spaces}{tabList}</> : browser.findOpen ? findBar : null}
           <div className="h-full min-w-8 flex-1" data-tauri-drag-region />
@@ -211,9 +211,9 @@ export default function App() {
           </div>
           {settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
         </>}
-        <main className="grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-[9px] bg-white dark:bg-[#151517]"
+        <main className="grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg bg-white dark:bg-[#151517]"
           style={{
-            marginBottom: browser.slidePage ? 6 - browser.headerHeight : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
+            marginBottom: browser.slidePage ? 8 - browser.headerHeight : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
             ...(browser.split && {
               [browser.split.orientation === "stacked" ? "gridTemplateRows" : "gridTemplateColumns"]:
                 browser.split.ratio + "fr " + (1 - browser.split.ratio) + "fr",
@@ -222,7 +222,7 @@ export default function App() {
           {settingsOpen && <Settings onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
           {!settingsOpen && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
             const tab = browser.tabs.find(item => item.id === id);
-            return <div key={id} className="min-h-0 min-w-0 overflow-hidden rounded-[9px]"
+            return <div key={id} className="min-h-0 min-w-0 overflow-hidden rounded-lg"
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
               {tab && !tab.url && <Screen blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
                 wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}

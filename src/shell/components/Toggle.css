@@ -1,0 +1,38 @@
+.setting-toggle {
+  appearance: none;
+  flex: none;
+  width: 45px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb,currentColor 18%,transparent);
+  box-shadow: inset 0 0 0 1px #0001;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.setting-toggle::before {
+  content: "";
+  display: block;
+  width: 26px;
+  height: 16px;
+  border-radius: inherit;
+  background: white;
+  box-shadow: 0 1px 3px #0003;
+  transition: transform 160ms ease-out;
+}
+.setting-toggle:checked { background: #596071; }
+.dark .setting-toggle:checked { background: #9099ac; }
+.setting-toggle:checked::before { transform: translateX(15px); }
+.setting-toggle:active:enabled::before { scale: 1.08 .95; }
+.setting-toggle:hover:enabled { filter: brightness(.94); }
+.setting-toggle:focus-visible { outline: 2px solid #818cf8; outline-offset: 3px; }
+.setting-toggle:disabled { opacity: .5; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .setting-toggle, .setting-toggle::before { transition: none; }
+}
+@media (forced-colors: active) {
+  .setting-toggle { forced-color-adjust: none; background: Canvas; outline: 1px solid ButtonText; }
+  .setting-toggle:checked { background: Highlight; }
+  .setting-toggle::before { background: ButtonText; }
+  .setting-toggle:checked::before { background: HighlightText; }
+}

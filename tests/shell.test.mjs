@@ -230,3 +230,12 @@ test("search settings show the chosen engine icon and menu label",()=>{
     assert.ok(html.includes('id="engine-name">'+label));
   }
 });
+
+test("settings expose native keyboard-operable switches",t=>{
+  t.mock.getter(globalThis,"navigator",()=>({userAgent:"Windows"}));
+  for(const page of ["General","New tab","Tabs","Performance","Search"]){
+    const html=renderToStaticMarkup(createElement(Settings,{request:{page},profile:{},settings:DEFAULT_SETTINGS}));
+    assert.match(html,/role="switch"/,page);
+    assert.doesNotMatch(html,/type="checkbox"(?! role="switch")/);
+  }
+});

@@ -20,6 +20,8 @@ struct Session {
     phase: Phase,
     round: u32,
     deadline: Instant,
+    accounted: Instant,
+    recordable: bool,
 }
 
 impl Session {
@@ -43,7 +45,31 @@ impl Session {
             }
         };
         self.deadline = now + Duration::from_secs(u64::from(minutes) * 60);
+        self.accounted = now;
         true
+    }
+}
+
+fn record(app: &AppHandle, session: &mut Session, now: Instant) {
+    if session.phase != Phase::Focus || !session.recordable {
+        return;
+    }
+    let end = now.min(session.deadline);
+    super::browsing_time::record_focus(
+        app,
+        end.saturating_duration_since(session.accounted).as_millis() as u64,
+        now.saturating_duration_since(end).as_millis() as u64,
+    );
+    session.accounted = end;
+}
+
+pub fn checkpoint(app: &AppHandle) {
+    if let Some(focus) = app.try_state::<Focus>() {
+        if let Ok(mut value) = focus.0.lock() {
+            if let Some(session) = value.as_mut() {
+                record(app, session, Instant::now());
+            }
+        }
     }
 }
 
@@ -173,6 +199,7 @@ fn publish(app: &AppHandle) -> Result<(), String> {
         }
     }
     super::webviews::sync_visible(app)?;
+    super::state::emit_snapshot(app);
     app.emit("focus-changed", status(app)?)
         .map_err(|e| e.to_string())
 }
@@ -192,7 +219,14 @@ fn schedule(app: AppHandle, mut deadline: Instant) {
                 else {
                     return;
                 };
-                if session.advance(Instant::now()) {
+                let now = Instant::now();
+                while session.deadline <= now {
+                    record(&app, session, now);
+                    if !session.advance(session.deadline) {
+                        break;
+                    }
+                }
+                if session.deadline > now {
                     Some(session.deadline)
                 } else {
                     *value = None;
@@ -223,16 +257,24 @@ pub async fn change(app: AppHandle, action: Action) -> Result<(), String> {
                         "Choose a length and end any current session before starting.".into(),
                     );
                 }
+                let now = Instant::now();
                 *value = Some(Session {
                     minutes,
                     repeat,
                     sites: sites_from(sites)?,
                     phase: Phase::Focus,
                     round: 1,
-                    deadline: Instant::now() + Duration::from_secs(u64::from(minutes) * 60),
+                    deadline: now + Duration::from_secs(u64::from(minutes) * 60),
+                    accounted: now,
+                    recordable: super::state::active_id(&app)
+                        .is_some_and(|id| !super::state::private(&app, id)),
                 });
             }
-            Action::Stop => *value = None,
+            Action::Stop => {
+                if let Some(mut session) = value.take() {
+                    record(&app, &mut session, Instant::now());
+                }
+            }
             Action::SkipBreak => {
                 let session = value
                     .as_mut()
@@ -276,6 +318,8 @@ mod tests {
             phase: Phase::Focus,
             round: 4,
             deadline: now,
+            accounted: now,
+            recordable: true,
         };
         assert!(session.advance(now));
         assert!(session.phase == Phase::LongBreak);

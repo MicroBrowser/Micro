@@ -49,6 +49,59 @@ export function FocusActions({ focus, settings }: { focus: FocusControls; settin
   </div>;
 }
 
+export function BlockedSites({ value, onChange, suggestions = [] }: {
+  value: string;
+  onChange: (value: string) => void;
+  suggestions?: string[];
+}) {
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
+  const sites = value.split(/[,\n]/).map(site => site.trim()).filter(Boolean);
+  function add(input: string) {
+    const text = input.trim();
+    try {
+      const url = new URL(text.includes("://") ? text : `https://${text}`);
+      const host = url.hostname.replace(/\.$/, "");
+      if (!["https:", "http:"].includes(url.protocol) || !host || url.username || url.password) {
+        throw new Error("Invalid website");
+      }
+      if (!sites.includes(host)) {
+        if (sites.length >= 100) {
+          setError("You can block up to 100 sites.");
+          return;
+        }
+        onChange([...sites, host].join("\n"));
+      }
+      setDraft("");
+      setError("");
+    } catch {
+      setError("Enter a valid website.");
+    }
+  }
+  const offered = suggestions.filter(site => !sites.some(blocked => site === blocked || site.endsWith("." + blocked))).slice(0, 4);
+  return <div className="space-y-3 py-3 text-sm">
+    <form className="flex gap-2" onSubmit={event => { event.preventDefault(); add(draft); }}>
+      <input className="min-w-0 flex-1 rounded-lg bg-zinc-500/10 px-3 py-1.5"
+        aria-label="Website to block" aria-invalid={!!error} placeholder="Website or URL"
+        type="text" inputMode="url" autoComplete="off" spellCheck={false} maxLength={1024}
+        value={draft} onChange={event => { setDraft(event.target.value); setError(""); }} />
+      <button className={button} type="submit" disabled={!draft.trim()}>Add</button>
+    </form>
+    {error && <p className="text-xs text-red-600 dark:text-red-300" role="alert">{error}</p>}
+    {offered.length > 0 && <div className="flex flex-wrap gap-1" aria-label="Suggested sites">
+      {offered.map(site => <button key={site} type="button" className="rounded-full bg-zinc-500/10 px-2 py-1 text-xs hover:bg-zinc-500/20"
+        onClick={() => add(site)} title={`Block ${site}`}>+ {site}</button>)}
+    </div>}
+    {sites.length ? <ul className="divide-y divide-zinc-500/15">
+      {sites.map((site, index) => <li key={`${site}-${index}`} className="flex items-center justify-between gap-2 py-1">
+        <span className="truncate">{site}</span>
+        <button type="button" className={button} aria-label={`Remove ${site}`}
+          onClick={() => onChange(sites.filter((_, position) => position !== index).join("\n"))}>×</button>
+      </li>)}
+    </ul> : <p className="text-xs opacity-65">No sites configured.</p>}
+  </div>;
+}
+
 export function FocusPreferences({ focus, settings, onChange }: {
   focus: FocusControls;
   settings: FocusSettings;
@@ -57,13 +110,10 @@ export function FocusPreferences({ focus, settings, onChange }: {
   const update = (patch: Partial<FocusSettings>) => onChange({ ...settings, ...patch });
   const row = "flex items-center justify-between gap-4 border-b border-black/10 py-4 text-sm dark:border-white/10";
   return <div>
+    <h2 className="mb-3 text-base font-medium">Focus</h2>
     <div className="flex justify-start pb-3">
       <FocusActions focus={focus} settings={settings} />
     </div>
-    <label className={row}>
-      <span>Show on new tab</span>
-      <Toggle checked={settings.showOnNewTab} onChange={event => update({ showOnNewTab: event.target.checked })} />
-    </label>
     <label className={row}>
       <span>Focus length</span>
       <select className="rounded-md bg-zinc-500/10 px-2 py-1.5" value={settings.minutes}
@@ -75,13 +125,32 @@ export function FocusPreferences({ focus, settings, onChange }: {
       <span>Repeat with breaks <span className="mt-1 block text-xs opacity-70">Take a longer break after every fourth round.</span></span>
       <Toggle checked={settings.repeat} onChange={event => update({ repeat: event.target.checked })} />
     </label>
-    <label className="block py-4 text-sm">
-      <span>Sites to block</span>
-      <span className="mt-1 block text-xs opacity-70">Enter one website per line. Includes subdomains during focus rounds.</span>
-      <textarea className="mt-3 block min-h-24 w-full rounded-lg bg-zinc-500/10 p-3"
-        maxLength={8192} placeholder="example.com" value={settings.sites}
-        onChange={event => update({ sites: event.target.value })} />
+    <label className={row}>
+      <span>Daily focus goal <span className="mt-1 block text-xs opacity-70">See your progress at the bottom of a new tab.</span></span>
+      <select className="rounded-md bg-zinc-500/10 px-2 py-1.5" value={settings.goalMinutes}
+        onChange={event => update({ goalMinutes: Number(event.target.value) })}>
+        {[30, 60, 120, 180, 240, 360].map(minutes => <option key={minutes} value={minutes}>
+          {minutes === 30 ? "30 minutes" : minutes === 60 ? "1 hour" : `${minutes / 60} hours`}
+        </option>)}
+      </select>
     </label>
+    <h2 className="mt-6 text-base font-medium">Sites blocked during Focus</h2>
+    <p className="mt-1 text-xs opacity-70">Sites and their subdomains are blocked during focus rounds.</p>
+    <BlockedSites value={settings.sites} onChange={sites => update({ sites })} />
     {focus.session && <p className="text-xs opacity-70">Changes to the length, breaks and sites apply to your next session.</p>}
+    <h2 className="mt-6 text-base font-medium">Time</h2>
+    <label className={row}>
+      <span>Count time on websites <span className="mt-1 block text-xs opacity-70">Stored on this device while Micro is in front. Private windows keep nothing.</span></span>
+      <Toggle checked={settings.trackTime} onChange={event => update({ trackTime: event.target.checked })} />
+    </label>
+    <label className={row}>
+      <span>Keep time for <span className="mt-1 block text-xs opacity-70">Older records are removed.</span></span>
+      <select className="rounded-md bg-zinc-500/10 px-2 py-1.5" value={settings.retentionDays}
+        onChange={event => update({ retentionDays: Number(event.target.value) })}>
+        <option value={30}>30 days</option>
+        <option value={90}>90 days</option>
+        <option value={365}>A year</option>
+      </select>
+    </label>
   </div>;
 }

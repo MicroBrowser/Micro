@@ -6,7 +6,24 @@ export type FocusSettings = {
   minutes: number;
   repeat: boolean;
   sites: string;
+  goalMinutes: number;
+  trackTime: boolean;
+  retentionDays: number;
 };
+
+export type TimeDay = {
+  day: number;
+  hoursMs: number[];
+  focusMs: number;
+  sites: Record<string, number>;
+};
+
+export type TimeOverview = { today: number; todayFocusMs: number; days: TimeDay[] };
+
+export const readBrowsingTime = (end: number | null, days: number) =>
+  invoke<TimeOverview>("browsing_time", { end, days });
+export const configureBrowsingTime = (track: boolean, retention: number) =>
+  invoke<void>("configure_browsing_time", { track, retention });
 
 export type FocusSession = {
   phase: "focus" | "break" | "longBreak";

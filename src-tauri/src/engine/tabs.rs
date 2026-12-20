@@ -8,6 +8,7 @@ use super::{BrowserState, SplitOrientation, state, url::title_for, webviews};
 fn internal(url: &str) -> Option<&'static str> {
     match url.trim_end_matches('/') {
         "micro://settings" => Some("Settings"),
+        "micro://time" => Some("Time and Focus"),
         "micro://downloads" => Some("Downloads"),
         "micro://history" => Some("History"),
         "micro://bookmarks" => Some("Bookmarks"),

@@ -4,6 +4,7 @@
 pub(crate) const WEBVIEW_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,ElasticOverscroll --autoplay-policy=no-user-gesture-required";
 
 pub mod blocker;
+pub mod browsing_time;
 mod constants;
 pub mod downloads;
 #[cfg(windows)]

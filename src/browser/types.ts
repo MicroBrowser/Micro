@@ -94,7 +94,10 @@ export type BrowserSettings = {
 export type Bookmark = { title: string; url: string };
 
 export const DEFAULT_SETTINGS: BrowserSettings = {
-  focus: { showOnNewTab: true, minutes: 25, repeat: false, sites: "" },
+  focus: {
+    showOnNewTab: true, minutes: 25, repeat: false, sites: "",
+    goalMinutes: 120, trackTime: true, retentionDays: 90,
+  },
   showBlockedCount: true,
   tabLayout: "expanded",
   sidebarWidth: 224,

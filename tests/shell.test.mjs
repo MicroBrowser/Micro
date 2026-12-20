@@ -29,7 +29,7 @@ test("new tab can hide all optional text while keeping search",()=>{
   const html=home({showTime:false,wordmark:false,greeting:false,showBlockedCount:false,
     focus:{...DEFAULT_SETTINGS.focus,showOnNewTab:false}});
   assert.doesNotMatch(html,/<time|<h1|Good (morning|afternoon|evening)/);
-  assert.doesNotMatch(html,/Start focus|Ads &amp; trackers blocked/);
+  assert.doesNotMatch(html,/Focused|Ads &amp; trackers blocked/);
   assert.match(html,/Search from new tab/);
 });
 
@@ -103,15 +103,15 @@ test("bookmark menu shows commands instead of listing saved pages",()=>{
 test("new tab shows the measured daily total and app mark",()=>{
   const html=home({wordmark:true});
   assert.match(html,/micro-icon.png/);
-  assert.match(html,/Ads &amp; trackers blocked.*>42<.*today/);
+  assert.match(html,/Ads &amp; trackers blocked.*>42<.*Focused.*role="meter"/);
 });
 
 test("Focus and the blocker count can be hidden independently",()=>{
   const focusOnly = home({showBlockedCount:false});
-  assert.match(focusOnly,/Start focus/);
+  assert.match(focusOnly,/Focused/);
   assert.doesNotMatch(focusOnly,/Ads &amp; trackers blocked/);
   const countOnly = home({focus:{...DEFAULT_SETTINGS.focus,showOnNewTab:false}});
-  assert.doesNotMatch(countOnly,/Start focus/);
+  assert.doesNotMatch(countOnly,/Focused/);
   assert.match(countOnly,/Ads &amp; trackers blocked/);
 });
 

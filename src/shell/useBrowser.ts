@@ -20,6 +20,7 @@ import {
 import { listenBrowserEvents } from "../browser/events";
 import { stepZoom, actionNames, chord, type Action } from "../browser/shortcuts";
 import { useFocus } from "./useFocus";
+import { configureBrowsingTime } from "../browser/focus";
 import { ENGINE } from "../browser/types";
 import { resolveInput } from "../browser/url";
 import type { BrowserSettings, BrowserState, Tab } from "../browser/types";
@@ -95,6 +96,10 @@ export function useBrowser() {
     return ()=>{current=false};
   },[isPrivate]);
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
+  const { trackTime, retentionDays } = settings.focus;
+  useEffect(() => {
+    void configureBrowsingTime(trackTime, retentionDays).catch(console.error);
+  }, [trackTime, retentionDays]);
   const preferences=useRef(settings);
   useLayoutEffect(()=>{preferences.current=settings},[settings]);
   const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 720px)").matches);
@@ -394,18 +399,19 @@ export function useBrowser() {
   }, [settings.bookmarks, settings.bookmarkBar, vertical]);
 
   const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
-  const [settingsRequest, setSettingsRequest] = useState<{page:"Downloads"|"General"|"Privacy"}>({page:"General"});
+  const [settingsRequest, setSettingsRequest] = useState<{page:"Downloads"|"General"|"Privacy"|"Time and Focus"}>({page:"General"});
   const openSettings = useCallback(() => {
     setSettingsRequest({page:"General"});
     openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
   }, [dark, applyState]);
 
-  const openLibrary=(page:"downloads"|"history"|"bookmarks")=>{
+  const openLibrary=(page:"downloads"|"history"|"bookmarks"|"time")=>{
     setPanel(null);
     openUrl("micro://"+page,dark,true).then(applyState).catch(console.error);
   };
   const openDownloads=()=>openLibrary("downloads");
   const openPrivacy=()=>{openSettings();setSettingsRequest({page:"Privacy"});};
+  const openTimeSettings=()=>{openSettings();setSettingsRequest({page:"Time and Focus"});};
   const savePages=(selection: Tab[])=>{
     if(latest.current.tabs[0]?.private)return;
     setPanel(null);
@@ -698,7 +704,7 @@ export function useBrowser() {
         }catch(error){console.error(error);}
       }
     },
-    isDefaultBrowser,defaultBrowser,appVersion,openLibrary,openPrivacy,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
+    isDefaultBrowser,defaultBrowser,appVersion,openLibrary,openPrivacy,openTimeSettings,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
     suggestions: { recentVisits:isPrivate?async()=>[]:recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:isPrivate?[]:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,

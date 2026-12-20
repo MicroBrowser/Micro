@@ -16,7 +16,7 @@ type Props = {
   focus: FocusControls;
   onClose:()=>void;
   profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads">;
-  request: {page:"Downloads"|"General"|"Privacy"};
+  request: {page:"Downloads"|"General"|"Privacy"|"Time and Focus"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
   onNavigate: (url: string) => void;
@@ -27,7 +27,7 @@ const descriptions = {
   Appearance: "Browser font, theme and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
   "New tab": "Clock, greeting, logo, wallpaper, edge dithering and favorites.",
-  Focus: "Set up timed sessions, breaks and sites to block.",
+  "Time and Focus": "Set session length, breaks, daily goals, blocked sites and website time retention.",
   Search: "Default search engine and search shortcuts.",
   Privacy: "Clear browsing data, manage site data, cookies, history, cache and pop-ups.",
   "Ads & trackers": "Block advertising and tracking requests, or allow specific websites.",
@@ -45,7 +45,7 @@ const icons: Record<keyof typeof descriptions,string> = {
   Appearance:"M12 3a9 9 0 1 0 9 9A9 9 0 0 1 12 3Z",
   Tabs:"M3 5h18v14H3zM3 10h18M10 5v5",
   "New tab":"M4 4h16v16H4zM8 12h8m-4-4v8",
-  Focus:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2",
+  "Time and Focus":"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2",
   Search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6",
   Privacy:"M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3",
   "Ads & trackers":"M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6",
@@ -322,10 +322,14 @@ export default function Settings({ focus, onClose,request, profile, settings, on
 
               </>}
               {category === "Ads & trackers" && <div className="py-4"><BlockingSettings notify={profile.notify} configure={profile.blockerSettings}/></div>}
-              {category === "Focus" && <FocusPreferences focus={focus} settings={settings.focus} onChange={focus => update({ focus })} />}
+              {category === "Time and Focus" && <FocusPreferences focus={focus} settings={settings.focus} onChange={focus => update({ focus })} />}
               {category === "New tab" && <label className={row}>
                 <span>Show ads and trackers blocked <span className="mt-1 block text-xs opacity-70">Display today’s count at the bottom of the new tab.</span></span>
                 <Toggle checked={settings.showBlockedCount} onChange={event => update({ showBlockedCount: event.target.checked })} />
+              </label>}
+              {category === "New tab" && <label className={row}>
+                <span>Show focused time <span className="mt-1 block text-xs opacity-70">Display today’s focus time and daily goal progress.</span></span>
+                <Toggle checked={settings.focus.showOnNewTab} onChange={event => update({ focus: { ...settings.focus, showOnNewTab: event.target.checked } })} />
               </label>}
               {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
               {category === "Privacy" && <>

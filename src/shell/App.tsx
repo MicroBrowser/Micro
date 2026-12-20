@@ -18,6 +18,7 @@ import Screen from "./components/Screen";
 import Settings from "./components/Settings";
 import { matchesFocusSite } from "../browser/focus";
 import { FocusActions } from "./components/Focus";
+import TimePage from "./components/TimePage";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -57,7 +58,8 @@ export default function App() {
 
   const { vertical, autoHide, sidebarHidden, sidebar, caption, settingsOpen } = browser;
   const library=/^micro:\/\/(history|bookmarks|downloads)$/.test(active.url);
-  const page = Boolean(active.url) && !settingsOpen && !library;
+  const timePage = active.url === "micro://time";
+  const page = Boolean(active.url) && !settingsOpen && !library && !timePage;
   const button = "grid size-8 shrink-0 place-items-center rounded-lg text-zinc-600 hover:bg-black/5 disabled:opacity-35 dark:text-zinc-300 dark:hover:bg-white/10";
   function contextMenu(event: MouseEvent) {
     if ((event.target as HTMLElement).closest("input")) return;
@@ -237,7 +239,11 @@ export default function App() {
           }}>
           {settingsOpen && <Settings focus={browser.focus} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
           {library && <Library browser={browser} key={active.id}/>}
-          {!settingsOpen && !library && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
+          {timePage && <TimePage focus={browser.focus} settings={settings.focus} isPrivate={!!active.private}
+            openSettings={browser.openTimeSettings} setSites={sites => browser.setSettings(current => ({
+              ...current, focus: { ...current.focus, sites },
+            }))} />}
+          {!settingsOpen && !library && !timePage && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
             const tab = browser.tabs.find(item => item.id === id);
             return <div key={id} data-leaving-home={!tab?.url && browser.loadingTabs[id] || undefined} className="min-h-0 min-w-0 overflow-hidden rounded-lg"
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
@@ -263,7 +269,7 @@ export default function App() {
                   <ReloadIcon className="size-3.5"/>{browser.loadingTabs[id]?"Retrying…":"Try again"}
                 </button>
               </div>}
-              {tab && !tab.url && <Screen focus={browser.focus} isPrivate={tab.private} blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={!tab.private&&settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
+              {tab && !tab.url && <Screen focus={browser.focus} openTime={() => browser.openLibrary("time")} isPrivate={tab.private} blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={!tab.private&&settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
                 wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
                 wallpaperImage={settings.wallpaperImage} showFavorites={!tab.private&&settings.showFavorites} bookmarks={browser.bookmarks}
                 onNavigate={raw => browser.navigate(raw, id)} />}

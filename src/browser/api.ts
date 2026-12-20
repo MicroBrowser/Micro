@@ -72,8 +72,8 @@ export async function setInsets(left: number, top: number, overlay: number, cont
   await invoke("set_insets", { left, top, overlay, controls });
 }
 
-export async function reloadPage(id: number): Promise<void> {
-  await invoke("reload_page", { id });
+export async function reloadPage(id: number, hard = false): Promise<void> {
+  await invoke("reload_page", { id, hard });
 }
 
 export async function stopPage(id: number): Promise<void> {

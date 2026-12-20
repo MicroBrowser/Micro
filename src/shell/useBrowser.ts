@@ -100,25 +100,30 @@ export function useBrowser() {
   const hasPage = split
     ? tabs.some(tab => tab.url && (tab.id === split.firstId || tab.id === split.secondId))
     : Boolean(active.url);
-  const slidePage = vertical && caption.shown && !findOpen && hasPage;
-  const headerHeight = !vertical ? (settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || slidePage ? 40 : 6;
+  const headerRef=useRef<HTMLElement>(null);
+  const slidePage = vertical && !settingsOpen && !findOpen && hasPage;
+  const headerHeight = !vertical ? (settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 6;
   useLayoutEffect(() => {
     const card = cardRef.current;
     let frame = 0;
     let previous = -1;
     let lastWidth = -1;
+    let lastTop = -1;
+    const header=headerRef.current;
     const sync = () => {
       const right = autoHide && nativeOverlay && card
         ? Math.max(0, Math.round(card.getBoundingClientRect().right)) : 0;
       const rail = card?.parentElement;
       const width = rail ? Math.round(rail.getBoundingClientRect().width) : sidebarWidth;
-      if (right !== previous || width !== lastWidth) {
+      const top = slidePage && header ? Math.round(header.getBoundingClientRect().height) : headerHeight;
+      if (right !== previous || width !== lastWidth || top !== lastTop) {
+        lastTop=top;
         lastWidth = width;
         previous = right;
-        setInsets(width, headerHeight, right, slidePage).catch(console.error);
+        setInsets(width,top,right,slidePage && top>6).catch(console.error);
       }
       // Only track the card while its CSS transition is actually running.
-      if (rail?.getAnimations().length || (autoHide && nativeOverlay && card?.getAnimations().length)) {
+      if ((slidePage && header?.getAnimations().length) || rail?.getAnimations().length || (autoHide && nativeOverlay && card?.getAnimations().length)) {
         frame = requestAnimationFrame(sync);
       }
     };
@@ -240,8 +245,8 @@ export function useBrowser() {
   const openSplitMenu = useCallback((x: number, y: number, selectedIds: number[], targetId = latest.current.activeId) => {
     const url = latest.current.tabs.find((tab) => tab.id === targetId)?.url;
     const saved = settings.bookmarks.some((item) => item.url === url);
-    showSplitMenu(x, y, selectedIds, targetId, vertical, saved, vertical ? settings.sidebarBookmarks : settings.bookmarkBar, settings.bookmarks).catch(console.error);
-  }, [settings.bookmarks, settings.sidebarBookmarks, settings.bookmarkBar, vertical]);
+    showSplitMenu(x, y, selectedIds, targetId, vertical, saved, settings.bookmarkBar, settings.bookmarks).catch(console.error);
+  }, [settings.bookmarks, settings.bookmarkBar, vertical]);
 
   const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
   const [settingsRequest, setSettingsRequest] = useState<{page:"Downloads"|"General"}>({page:"General"});
@@ -348,6 +353,9 @@ export function useBrowser() {
         case "address": return focusSearch();
         case "find": return openFind();
         case "reload": return reload();
+        case "hardReload":
+          if(active.url && !settingsOpen) reloadPage(activeId,true).catch(console.error);
+          return;
         case "back": return goHistory(-1);
         case "forward": return goHistory(1);
         case "bookmark": return toggleBookmark();
@@ -398,7 +406,7 @@ export function useBrowser() {
       onDownloads: setDownloadList,
       onOrganizer: ([kind,ids])=>setPanel({kind,ids}),
       onBookmark: bookmarkTab,
-      onBar: ([side,visible]) => setSettings(current => ({...current,[side ? "sidebarBookmarks":"bookmarkBar"]:visible})),
+      onBar: ([,visible]) => setSettings(current => ({...current,bookmarkBar:visible})),
       onSavedPage: url => navigateEngine(latest.current.activeId,url,dark).then(applyState).catch(console.error),
       onVerticalTabs: (enabled) => setSettings((current) => ({
         ...current, tabLayout: enabled ? "expanded" : "horizontal",
@@ -433,7 +441,7 @@ export function useBrowser() {
     caption,
     sidebarHidden,
     cardRef,
-    headerHeight,
+    headerRef,headerHeight,
     slidePage,
     searchOpen,
     dismissSearch,

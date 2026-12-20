@@ -39,7 +39,10 @@ export type BrowserSettings = {
   shortcuts: Shortcuts;
   zoom: number;
   font: "system-ui" | "Georgia" | "Verdana" | "Consolas";
-  clock: "system" | "12" | "24" | "off";
+  wordmark:boolean;
+  greeting:boolean;
+  showTime:boolean;
+  clock: "system" | "12" | "24";
   showDate: boolean;
   clockStyle: "classic" | "modern";
   startup: "restore" | "new";
@@ -51,7 +54,6 @@ export type BrowserSettings = {
   };
   searchAliases: Record<SearchEngine, string>;
   bookmarkBar: boolean;
-  sidebarBookmarks: boolean;
   siteIcons: boolean;
   showFavorites: boolean;
   searchEngine: SearchEngine;
@@ -72,6 +74,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   shortcuts: defaults,
   zoom: 100,
   font: "system-ui",
+  wordmark:true,greeting:true,showTime:true,
   clock: "system",
   clockStyle: "modern",
   showDate: true,
@@ -79,7 +82,6 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   sleep: { enabled:true, minutes:30, preference:"balanced", exceptions:[] },
   searchAliases: { google: "g", bing: "b", duckduckgo: "d", brave: "br", startpage: "sp" },
   bookmarkBar: false,
-  sidebarBookmarks: false,
   siteIcons: true,
   showFavorites: true,
   searchEngine: "duckduckgo",

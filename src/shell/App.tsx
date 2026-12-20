@@ -102,10 +102,10 @@ export default function App() {
   </button>;
   const tools = (
     <>
-      <button title={browser.isBookmarked ? "Remove bookmark" : "Bookmark page"} aria-label="Bookmark page"
+      {!vertical && <button title={browser.isBookmarked ? "Remove bookmark" : "Bookmark page"} aria-label="Bookmark page"
         className={button} disabled={!page} aria-pressed={browser.isBookmarked} onClick={browser.toggleBookmark}>
         <BookmarkIcon className={browser.isBookmarked ? "size-4 text-amber-500" : "size-4"} />
-      </button>
+      </button>}
       <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label="Find in page" className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
       <button title={"Downloads (" + settings.shortcuts.downloads + ")"} aria-label="Downloads" className={button} onClick={browser.openDownloads}>
         <svg viewBox="0 0 20 20" className="size-4" stroke="currentColor" fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -141,10 +141,10 @@ export default function App() {
   );
 
   return (
-    <div style={{fontFamily: settings.font}} onContextMenu={event => {
+    <div data-compact={autoHide && !settingsOpen || undefined} style={{fontFamily: settings.font}} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
     }} className="flex h-screen overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-[#202124] dark:text-zinc-100">
-      {vertical && (
+      {vertical && !settingsOpen && (
         <aside aria-label="Tabs" onContextMenu={contextMenu} style={{ width: browser.sidebarWidth }}
           onPointerEnter={autoHide ? sidebar.onPointerEnter : undefined}
           onPointerDown={autoHide ? sidebar.onPointerDown : undefined}
@@ -175,7 +175,6 @@ export default function App() {
             <span className="truncate">{display(active.url) || "Search or enter URL"}</span>
           </button>
           {siteControls}</div>
-          {settings.sidebarBookmarks && bookmarks.length > 0 && <div className="mx-2 flex max-h-24 flex-wrap overflow-y-auto border-b border-black/10 pb-2 dark:border-white/10">{bookmarks}</div>}
           {spaces}{tabList}
           <div className="mx-2 flex shrink-0 items-center gap-1 border-t border-black/10 py-2 dark:border-white/10">
             <span className="mr-auto pl-1 text-xs text-zinc-500">{browser.tabs.length} {browser.tabs.length === 1 ? "tab" : "tabs"}</span>
@@ -185,17 +184,20 @@ export default function App() {
           </div>
         </aside>
       )}
-      <div className={vertical ? "relative flex min-w-0 flex-1 flex-col pb-[6px] pr-[6px]" : "flex min-w-0 flex-1 flex-col"}>
-        <header onContextMenu={contextMenu} data-tauri-drag-region
+      <div className={vertical && !settingsOpen ? "relative flex min-w-0 flex-1 flex-col pb-[6px] pr-[6px]" : "flex min-w-0 flex-1 flex-col"}>
+        <header ref={browser.headerRef} onContextMenu={settingsOpen?undefined:contextMenu} data-tauri-drag-region
           onPointerEnter={caption.onPointerEnter} onPointerLeave={caption.onPointerLeave}
           onPointerDown={caption.onPointerDown} onFocus={caption.onPointerEnter}
           onBlur={(event) => { if (!event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
-          style={{ height: vertical ? browser.headerHeight : 40, marginRight: vertical ? -6 : 0 }}
+          style={{ height: vertical && !settingsOpen ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen ? -6 : 0, transition: browser.slidePage ? "height 180ms ease-out" : undefined }}
           className="group relative z-20 flex shrink-0 items-center bg-transparent pl-2">
-          {!vertical ? <>{spaces}{tabList}</> : browser.findOpen ? findBar : null}
+          {settingsOpen ? <button aria-label="Close settings" title="Close settings" className={button} onClick={()=>browser.closeTab(active.id)}>
+            <CloseWindowIcon className="size-3.5"/>
+          </button> : !vertical ? <>{spaces}{tabList}</> : browser.findOpen ? findBar : null}
           <div className="h-full min-w-8 flex-1" data-tauri-drag-region />
-        <div style={{ visibility: vertical && !caption.shown ? "hidden" : "visible", opacity: caption.shown ? 1 : 0, position: vertical ? "absolute" : "relative", top: 0, right: 0 }}
-          className="flex h-10 shrink-0 overflow-hidden rounded-bl-lg bg-transparent transition-opacity motion-reduce:transition-none" data-tauri-drag-region>
+        <div inert={vertical && !settingsOpen && !caption.shown}
+          className={"window-actions flex h-10 shrink-0 overflow-hidden rounded-bl-lg bg-transparent " +
+            (vertical && !settingsOpen ? "absolute right-0 top-0 "+(caption.shown?"":"concealed"):"relative")}>
           <button
             aria-label="Minimize" title="Minimize"
             onClick={() => getCurrentWindow().minimize()}
@@ -220,7 +222,7 @@ export default function App() {
           </button>
         </div>
         </header>
-        {!vertical && <>
+        {!vertical && !settingsOpen && <>
           <div className="flex h-10 shrink-0 items-center gap-1 px-2" onContextMenu={contextMenu}>
             {browser.findOpen ? findBar : <>{navigation}{address}{siteControls}{tools}</>}
           </div>
@@ -228,7 +230,7 @@ export default function App() {
         </>}
         <main className="grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-[9px] bg-white dark:bg-[#151517]"
           style={{
-            marginBottom: browser.slidePage ? 6 - browser.headerHeight : 0,
+            marginBottom: browser.slidePage ? 6 - browser.headerHeight : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
             ...(browser.split && {
               [browser.split.orientation === "stacked" ? "gridTemplateRows" : "gridTemplateColumns"]:
                 browser.split.ratio + "fr " + (1 - browser.split.ratio) + "fr",

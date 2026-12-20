@@ -68,6 +68,26 @@ pub fn set_page_zoom(app: &AppHandle, id: u32, zoom: u32) -> Result<(), String> 
     Ok(())
 }
 
+// Restrict the page bridge to a fixed script and known placement values.
+pub fn split_guide(app: &AppHandle, id: u32, edge: Option<&str>) -> Result<(), String> {
+    if let Some(zone) = edge {
+        if !matches!(zone, "left" | "right" | "top" | "bottom" | "center")
+            || state::active_id(app) != Some(id)
+        {
+            return Ok(());
+        }
+    }
+    if let Some(view) = app.get_webview(&tab_label(id)) {
+        let script = include_str!("../../../src/browser/splitGuide.js");
+        view.eval(format!(
+            "({script})({})",
+            serde_json::to_string(&edge).unwrap()
+        ))
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 fn apply_preferences(page: &tauri::Webview) -> Result<(), String> {
     let (bindings, zoom) = {
         let state = page.state::<PagePreferences>();

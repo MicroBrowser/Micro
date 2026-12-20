@@ -153,3 +153,7 @@ export function peek(action:"open"|"resize"|"close",url?:string,bounds?:number[]
   previewQueue=next.catch(()=>null);
   return next;
 }
+
+export function splitGuide(id:number,edge:string|null){
+  return invoke<void>("split_guide",{id,edge});
+}

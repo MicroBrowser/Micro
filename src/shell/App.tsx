@@ -169,7 +169,7 @@ export default function App() {
           </button>
           <SiteControls browser={browser}/></div>
           {spaces}{tabList}
-          <div className="relative mx-2 flex shrink-0 flex-wrap items-center justify-between gap-0.5 border-t border-black/10 py-2 dark:border-white/10">
+          <div className="relative mx-2 flex shrink-0 flex-wrap items-center justify-between gap-0.5 border-t border-black/10 py-1.5 dark:border-white/10">
             {tools}
           </div>
           {!autoHide && <SidebarGrip width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
@@ -243,8 +243,8 @@ export default function App() {
                 onNavigate={raw => browser.navigate(raw, id)} />}
             </div>;
           })}
-          {browser.dropEdge && <div className="split-guide" data-edge={browser.dropEdge}>
-            <div>{browser.dropEdge==="center"?"Move to an edge to split":"Split "+browser.dropEdge}</div>
+          {browser.dropEdge && (!active.url||browser.failed.includes(active.id)) && <div className="split-guide" data-edge={browser.dropEdge}>
+            <div><span>{browser.dropEdge==="center"?"Move to an edge to split":"Split "+browser.dropEdge}</span></div>
           </div>}
         </main>
         {browser.searchOpen && (

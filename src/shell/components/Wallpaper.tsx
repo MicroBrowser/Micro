@@ -5,7 +5,7 @@ type Texture = Pick<BrowserSettings,"edgeTexture"|"edgeStrength">;
 
 export function wallpaperStyle({wallpaperMode, wallpaperImage, wallpaperColor}: Background) {
   if (wallpaperMode === "color") return {backgroundColor:wallpaperColor};
-  const source = wallpaperMode === "image" && wallpaperImage || "/lake.jpg";
+  const source = wallpaperMode === "image" && wallpaperImage || "/horizon.svg";
   return {backgroundImage:"url("+JSON.stringify(source)+")"};
 }
 

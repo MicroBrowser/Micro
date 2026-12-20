@@ -137,6 +137,15 @@ test("bookmark toggle stays separate from the saved list in both layouts",()=>{
   }
 });
 
+test("default wallpaper is local, texture-only and preserves custom backgrounds",async()=>{
+ const {wallpaperStyle}=await vite.ssrLoadModule("/src/shell/components/Wallpaper.tsx");
+ const screen=home({});
+ assert.match(screen,/horizon.svg/);
+ assert.doesNotMatch(screen,/backdrop-blur/);
+ assert.equal(wallpaperStyle({wallpaperMode:"color",wallpaperColor:"#fedcba"}).backgroundColor,"#fedcba");
+ assert.match(wallpaperStyle({wallpaperMode:"image",wallpaperImage:"custom.png"}).backgroundImage,/custom.png/);
+});
+
 test("privacy notices deduplicate and bound bursts",async()=>{
  const {enqueue}=await vite.ssrLoadModule("/src/shell/components/Notices.tsx");
  assert.deepEqual(["a","a","b","c","d","e"].reduce(enqueue,[]),["b","c","d","e"]);

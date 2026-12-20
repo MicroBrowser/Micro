@@ -226,7 +226,7 @@ function Tabs({
     <div className={vertical ? "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]" : "flex h-10 min-w-0 items-center gap-1"}>
       <div role="tablist" ref={drag.list} aria-orientation={vertical ? "vertical" : "horizontal"}
         className={vertical
-          ? "flex shrink-0 flex-col gap-1 px-2 py-1 [scrollbar-width:none]"
+          ? "flex shrink-0 flex-col gap-1 px-2 pt-1 pb-2 [scrollbar-width:none]"
           : "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"}>
         {vertical && tabs.some(t=>t.pinned&&!inPair(t)) && <div className="pin-grid" role="group" aria-label="Pinned tabs">{tabs.filter(t=>t.pinned&&!inPair(t)).map(renderUnit)}</div>}
         {tabs.map(tab=>{

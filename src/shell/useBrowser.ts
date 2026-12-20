@@ -12,7 +12,7 @@ import {
   showSplitMenu,showBookmarkMenu,
   setWebviewBackground,
   setInsets,
-  peek,setSearchOpen,setSplitOrientation,
+  peek,splitGuide,setSearchOpen,setSplitOrientation,
   webviewHistory,
   stopPage,
   findInPage,
@@ -102,7 +102,15 @@ export function useBrowser() {
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
   const settingsOpen = active.url === "micro://settings";
   const [dropEdge,setDropEdge]=useState<import("./components/useTabDrag").Edge>(null);
-  const dropping=!!dropEdge;
+  // Child webviews sit above the React surface. Update only on zone changes.
+  const dragPage=useRef<number|null>(null);
+  useLayoutEffect(()=>{
+    const id=dropEdge&&active.url&&!browserState.failed.includes(activeId)?activeId:null;
+    if(dragPage.current!==null&&dragPage.current!==id)void splitGuide(dragPage.current,null).catch(console.error);
+    dragPage.current=id;
+    if(id!==null)void splitGuide(id,dropEdge).catch(console.error);
+  },[activeId,active.url,dropEdge]);
+  useEffect(()=>()=>{if(dragPage.current!==null)void splitGuide(dragPage.current,null).catch(console.error)},[]);
   const searchOpen = !panel && editing && vertical && Boolean(active.url);
   const split = browserState.split;
   useEffect(()=>{setPanel(null);},[activeId, active.url]);
@@ -170,13 +178,13 @@ export function useBrowser() {
   }, [sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
 
   useLayoutEffect(() => {
-    if (!searchOpen && !dropping) return;
+    if (!searchOpen) return;
     let cancelled = false;
     setSearchOpen(true).then(() => {
       if (!cancelled && searchOpen && !panel) addressRef.current?.focus();
     }).catch(console.error);
     return () => { cancelled = true; setSearchOpen(false).catch(console.error); };
-  }, [searchOpen,panel,dropping]);
+  }, [searchOpen,panel]);
 
   const dark = resolvedTheme === "dark";
   const openLinksInNewTab = settings.openLinksInNewTab;

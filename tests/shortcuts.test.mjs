@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { defaults, chord, loadShortcuts } from "../src/browser/shortcuts.ts";
+import { stepZoom, defaults, chord, loadShortcuts } from "../src/browser/shortcuts.ts";
 
 const source = readFileSync(new URL("../src-tauri/src/engine/shortcuts.js", import.meta.url), "utf8");
 
@@ -47,4 +47,17 @@ test("slash focuses the address only outside editable content", () => {
   assert.deepEqual(dispatch(slash).sent,["address"]);
   assert.deepEqual(dispatch({...slash,target:{isContentEditable:true}}).sent,[]);
   assert.deepEqual(dispatch({...slash,target:{closest:()=>true}}).sent,[]);
+});
+
+test("both keyboard paths support zoom keys and every discrete step",()=>{
+  for(const [key,shiftKey,action] of [["+",false,"zoomIn"],["+",true,"zoomIn"],["=",false,"zoomIn"],["-",false,"zoomOut"],["0",false,"zoomReset"]]){
+    const result=dispatch({key,shiftKey});
+    assert.deepEqual(result.sent,[action]);
+    assert.equal(result.key,defaults[action]);
+  }
+  const levels=[50,67,75,80,90,100,110,125,150,175,200];
+  for(const [i,z] of levels.entries()){
+    assert.equal(stepZoom(z,1),levels[i+1]??200);
+    assert.equal(stepZoom(z,-1),levels[i-1]??50);
+  }
 });

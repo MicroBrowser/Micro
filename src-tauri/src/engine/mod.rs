@@ -17,6 +17,6 @@ pub use tabs::{
     reverse_split, set_split_orientation, show_split_menu, split, unsplit,
 };
 pub use webviews::{
-    PagePreferences, configure_pages, find, hide_all, history, reload, set_background, stop,
-    sync_visible,
+    PagePreferences, configure_pages, find, hide_all, history, reload, set_background,
+    set_page_zoom, stop, sync_visible,
 };

@@ -63,6 +63,11 @@ fn set_startup(store: tauri::State<'_, engine::BrowserStore>, fresh: bool) -> Re
 }
 
 #[tauri::command]
+fn set_page_zoom(app: AppHandle, id: u32, zoom: u32) -> Result<(), String> {
+    engine::set_page_zoom(&app, id, zoom)
+}
+
+#[tauri::command]
 fn configure_pages(
     app: AppHandle,
     bindings: std::collections::HashMap<String, String>,
@@ -309,6 +314,7 @@ pub fn run() {
             recent_visits,
             suggestion_bounds,
             set_insets,
+            set_page_zoom,
             configure_pages,
             set_startup,
             blocker_settings,

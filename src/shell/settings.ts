@@ -1,5 +1,5 @@
 import { readSites } from "../browser/search";
-import { loadShortcuts } from "../browser/shortcuts";
+import { loadShortcuts, zoomLevels } from "../browser/shortcuts";
 import type { BrowserSettings, SearchEngine, Theme } from "../browser/types";
 import { DEFAULT_SETTINGS, SEARCH_URLS } from "../browser/types";
 
@@ -35,7 +35,7 @@ export function loadSettings(): BrowserSettings {
       searchSites: readSites(parsed.searchSites),
       searchAliases: { ...DEFAULT_SETTINGS.searchAliases, ...parsed.searchAliases },
       shortcuts: loadShortcuts(parsed.shortcuts),
-      zoom: [75, 90, 100, 110, 125, 150, 175, 200].includes(parsed.zoom) ? parsed.zoom : 100,
+      zoom: zoomLevels.includes(parsed.zoom) ? parsed.zoom : 100,
       bookmarkBar: parsed.bookmarkBar === true,
       siteIcons: parsed.siteIcons !== false,
       showFavorites: parsed.showFavorites !== false,

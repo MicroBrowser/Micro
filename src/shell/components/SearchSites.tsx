@@ -1,3 +1,4 @@
+import Toggle from "./Toggle";
 import { useState } from "react";
 import { defaultSites, validSite, type SearchSite } from "../../browser/search";
 
@@ -30,8 +31,7 @@ export default function SearchSites({sites,save}:{sites:SearchSite[];save:(sites
             e.target.value=site.keys;report("Use up to eight unique keywords with letters, numbers, hyphens or underscores.");
           }
         }}/>
-      <input role="switch" type="checkbox" aria-label={"Enable "+site.name} checked={site.enabled}
-        className="h-5 w-9 cursor-pointer appearance-none rounded-full bg-zinc-400 p-0.5 transition-colors before:block before:size-4 before:rounded-full before:bg-white before:transition-transform checked:bg-indigo-600 checked:before:translate-x-4"
+      <Toggle aria-label={"Enable "+site.name} checked={site.enabled}
         onChange={e=>update(i,{...site,enabled:e.target.checked})}/>
       {site.custom&&<button aria-label={"Remove "+site.name} onClick={()=>save(sites.filter((_,j)=>i!==j))}>×</button>}
     </div>)}

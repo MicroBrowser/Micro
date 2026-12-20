@@ -1,3 +1,4 @@
+import Toggle from "./Toggle";
 import { useState } from "react";
 import type { DataChoice, SiteData } from "../../browser/api";
 
@@ -57,9 +58,9 @@ export default function Privacy({profile}: {profile: Profile}) {
       </button>)}
     {panel==="clear" && <div className="space-y-3 p-3">
       {(Object.keys(labels) as (keyof DataChoice)[]).filter(key=>windows || key==="cookies").map(key=>
-        <label key={key} className="flex items-center gap-3">
-          <input type="checkbox" disabled={busy || target!==null} checked={choices[key]}
-            onChange={event=>setChoices({...choices,[key]:event.target.checked})}/>{labels[key]}
+        <label key={key} className="flex items-center justify-between gap-3">
+          {labels[key]}<Toggle disabled={busy || target!==null} checked={choices[key]}
+            onChange={event=>setChoices({...choices,[key]:event.target.checked})}/>
         </label>)}
       <p className="text-xs opacity-70">All time. Bookmarks, preferences and open tabs stay in place.</p>
       <button className={button} disabled={busy || !Object.values(choices).some(Boolean)} onClick={()=>setTarget("")}>Review removal</button>

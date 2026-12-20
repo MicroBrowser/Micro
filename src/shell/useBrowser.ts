@@ -76,7 +76,7 @@ export function useBrowser() {
   const sidebarHidden = autoHide && !sidebar.shown && !panel;
   const cardRef = useRef<HTMLDivElement>(null);
   const nativeOverlay = navigator.userAgent.includes("Windows");
-  const sidebarWidth = !vertical ? 0 : autoHide && (nativeOverlay || sidebarHidden) ? 6 : settings.sidebarWidth + 6;
+  const sidebarWidth = !vertical ? 0 : autoHide && (nativeOverlay || sidebarHidden) ? 8 : settings.sidebarWidth + 8;
   const [editing, setEditing] = useState(false);
   const homeRef = useRef<HTMLInputElement>(null);
 
@@ -112,7 +112,7 @@ export function useBrowser() {
   },[newTabVisible,activeId,loadingTabs]);
   const headerRef=useRef<HTMLElement>(null);
   const slidePage = vertical && !settingsOpen && !findOpen && hasPage;
-  const headerHeight = !vertical ? (settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 6;
+  const headerHeight = !vertical ? (settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 8;
   useLayoutEffect(() => {
     const card = cardRef.current;
     let frame = 0;
@@ -130,7 +130,7 @@ export function useBrowser() {
         lastTop=top;
         lastWidth = width;
         previous = right;
-        setInsets(width,top,right,slidePage && top>6).catch(console.error);
+        setInsets(width,top,right,slidePage && top>8).catch(console.error);
       }
       // Only track the card while its CSS transition is actually running.
       if ((slidePage && header?.getAnimations().length) || rail?.getAnimations().length || (autoHide && nativeOverlay && card?.getAnimations().length)) {

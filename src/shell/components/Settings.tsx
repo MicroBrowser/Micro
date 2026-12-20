@@ -1,3 +1,4 @@
+import Toggle from "./Toggle";
 import { TexturePicker } from "./Wallpaper";
 import SearchSites from "./SearchSites";
 import { ChevronDownIcon, SearchIcon } from "./Icons";
@@ -143,7 +144,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                   </select>
                 </label>
                 <label className={row}>Focus the address bar on new tabs
-                  <input type="checkbox" checked={settings.focusAddressOnNewTab} onChange={(e) => update({focusAddressOnNewTab: e.target.checked})} />
+                  <Toggle checked={settings.focusAddressOnNewTab} onChange={(e) => update({focusAddressOnNewTab: e.target.checked})} />
                 </label>
                 <button className="my-5 text-left text-sm text-indigo-600 dark:text-indigo-300"
                   onClick={() => onChange({ ...DEFAULT_SETTINGS, bookmarks: settings.bookmarks, wallpaperImage: settings.wallpaperImage })}>
@@ -192,7 +193,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                 <h3 className="text-sm font-semibold">Content</h3>
                 {([["wordmark","Show logo and name","Display the Micro wordmark above search."],["greeting","Show greeting","Welcome you by time of day."],["showTime","Show the time","Display the clock and optional date."]] as const).map(([key,title,help])=>
                   <label key={key} className={row}><span>{title}<small className="block opacity-65">{help}</small></span>
-                    <input type="checkbox" checked={settings[key]} onChange={e=>update({[key]:e.target.checked})}/></label>)}
+                    <Toggle checked={settings[key]} onChange={e=>update({[key]:e.target.checked})}/></label>)}
                 {settings.showTime && <>
                 <label className={row}>Clock format
                   <select className={field} value={settings.clock} onChange={e => update({clock:e.target.value as BrowserSettings["clock"]})}>
@@ -204,10 +205,10 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                     <option value="modern">Modern</option><option value="classic">Classic</option>
                   </select>
                 </label>
-                <label className={row}>Show date<input type="checkbox" checked={settings.showDate} onChange={e=>update({showDate:e.target.checked})}/></label>
+                <label className={row}>Show date<Toggle checked={settings.showDate} onChange={e=>update({showDate:e.target.checked})}/></label>
                 </>}
                 <label className={row}>Show favorites on new tabs
-                  <input type="checkbox" checked={settings.showFavorites} onChange={e => update({showFavorites: e.target.checked})} />
+                  <Toggle checked={settings.showFavorites} onChange={e => update({showFavorites: e.target.checked})} />
                 </label>
                 <label className={row}>New tab background
                   <select className={field} value={settings.wallpaperMode} onChange={(e) => update({wallpaperMode: e.target.value as BrowserSettings["wallpaperMode"]})}>
@@ -235,7 +236,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                     onChange={e => update({sidebarWidth: Number(e.target.value)})} />{settings.sidebarWidth} px</span>
                 </label>}
                 <label className={row}>Show bookmarks bar
-                  <input type="checkbox" checked={settings.bookmarkBar} onChange={e => update({bookmarkBar: e.target.checked})} />
+                  <Toggle checked={settings.bookmarkBar} onChange={e => update({bookmarkBar: e.target.checked})} />
                 </label>
 
               </>}
@@ -244,10 +245,10 @@ export default function Settings({ onClose,request, profile, settings, onChange,
               {category === "Privacy" && <>
                 <Privacy profile={profile} />
                 <label className={row}>Fetch site icons from Google
-                  <input type="checkbox" checked={settings.siteIcons} onChange={e => update({siteIcons: e.target.checked})} />
+                  <Toggle checked={settings.siteIcons} onChange={e => update({siteIcons: e.target.checked})} />
                 </label>
                 <label className={row}>Open pop-up links in a new tab
-                  <input type="checkbox" checked={settings.openLinksInNewTab} onChange={(e) => update({openLinksInNewTab: e.target.checked})} />
+                  <Toggle checked={settings.openLinksInNewTab} onChange={(e) => update({openLinksInNewTab: e.target.checked})} />
                 </label>
               </>}
               {category === "Downloads" && <>

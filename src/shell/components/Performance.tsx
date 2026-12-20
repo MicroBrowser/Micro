@@ -1,3 +1,4 @@
+import Toggle from "./Toggle";
 import {useState} from "react";
 import type {BrowserSettings} from "../../browser/types";
 
@@ -27,7 +28,7 @@ export default function PerformanceSettings({policy,onChange}:{policy:Policy;onC
       <span>Put inactive tabs to sleep
         <small className="mt-1 block opacity-70">Sleeping tabs release memory and reload when selected. When off, only critical memory pressure can trigger sleep.</small>
       </span>
-      <input type="checkbox" checked={policy.enabled} onChange={e=>update({enabled:e.target.checked})}/>
+      <Toggle checked={policy.enabled} onChange={e=>update({enabled:e.target.checked})}/>
     </label>
     <label className={row}>
       <span>Sleep inactive tabs after

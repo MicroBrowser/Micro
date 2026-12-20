@@ -1,3 +1,4 @@
+import Toggle from "./Toggle";
 import { useEffect, useState } from "react";
 import type { BlockingPolicy, blockerSettings } from "../../browser/api";
 
@@ -31,7 +32,7 @@ export default function BlockingSettings({configure}:{configure:typeof blockerSe
       ["trackers","Block trackers","Limit third-party analytics and tracking requests."]] as const).map(([key,label,help])=>
         <label key={key} className="flex items-center justify-between gap-4 rounded-xl bg-zinc-500/5 p-4">
           <span>{label}<small className="mt-1 block opacity-70">{help}</small></span>
-          <input type="checkbox" checked={policy[key]} onChange={e=>void save({...policy,[key]:e.target.checked})}/>
+          <Toggle checked={policy[key]} onChange={e=>void save({...policy,[key]:e.target.checked})}/>
         </label>)}
     <h3 className="pt-4 font-semibold">Site exceptions</h3>
     <p>Allow ads and trackers on these websites and their subdomains.</p>

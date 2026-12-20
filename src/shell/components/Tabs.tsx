@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
-import type { PointerEvent, MouseEvent } from "react";
+import { useTabDrag } from "./useTabDrag";
+import type { MouseEvent } from "react";
 import { CloseIcon, PlusIcon, SettingsIcon } from "./Icons";
 import type { Collection, Tab } from "../../browser/types";
 
@@ -25,7 +26,7 @@ type Props = {
   onSelect: (id: number) => void;
   onClose: (id: number) => void;
   onAdd: () => void;
-  onReorder: (sourceId: number, targetId: number) => void;
+  onReorder: (ids:number[], target:number, after:boolean, outside:boolean) => void;
   split: SplitView | null;
   onOpenSplitMenu: (x: number, y: number, selectedIds: number[], targetId: number) => void;
 };
@@ -62,49 +63,7 @@ function Tabs({
 }: Props) {
   const [selectedIds, setSelectedIds] = useState<number[]>([activeId]);
   const anchorId = useRef(activeId);
-  const dragging = useRef<{id:number;x:number;y:number;moving:boolean}|null>(null);
-  const [dropGroup,setDropGroup] = useState<number|null>(null);
-  const [dropTab,setDropTab] = useState<number|null>(null);
-  const suppressClick=useRef(false);
-
-  function finishDrag() {
-    dragging.current=null;
-    setDropGroup(null);
-    setDropTab(null);
-  }
-
-  function targetAt(event:PointerEvent) {
-    const hit=document.elementFromPoint(event.clientX,event.clientY);
-    const tab=hit?.closest<HTMLElement>("[data-tab-id]");
-    const group=hit?.closest<HTMLElement>("[data-collection]");
-    return {
-      id:tab ? Number(tab.dataset.tabId) : null,
-      group:group ? Number(group.dataset.collection) : null,
-    };
-  }
-
-  function move(event:PointerEvent<HTMLDivElement>) {
-    const drag=dragging.current;
-    if(!drag || !event.currentTarget.hasPointerCapture(event.pointerId))return;
-    if(!drag.moving && Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<5)return;
-    drag.moving=true;
-    const target=targetAt(event);
-    setDropGroup(target.group);
-    setDropTab(target.id===drag.id?null:target.id);
-  }
-
-  function drop(event:PointerEvent<HTMLDivElement>) {
-    const drag=dragging.current;
-    finishDrag();
-    if(!drag?.moving)return;
-    suppressClick.current=true;
-    const target=targetAt(event);
-    if(target.id===drag.id || (target.id===null && target.group===null))return;
-    const from=tabs.find(tab=>tab.id===drag.id);
-    if(!from)return;
-    if(from.group!==target.group)onAssign(selectedIds.includes(drag.id)?selectedIds:[drag.id],target.group);
-    else if(target.id!==null)onReorder(drag.id,target.id);
-  }
+  const drag=useTabDrag(vertical,selectedIds,onReorder,onAssign);
 
   const tabElements = useRef(new Map<number, HTMLDivElement>());
 
@@ -180,19 +139,8 @@ function Tabs({
               aria-label={`${tab.title}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
               title={(asleep ? "Sleeping - " : "") + tab.title + (position ? " - " + position : "")}
               tabIndex={0}
-              data-drop-tab={dropTab===tab.id||undefined}
-              onDragStart={event=>event.preventDefault()}
-              onPointerDown={event=>{
-                if(event.button!==0 || !event.isPrimary || (event.target as HTMLElement).closest("button"))return;
-                suppressClick.current=false;
-                dragging.current={id:tab.id,x:event.clientX,y:event.clientY,moving:false};
-                event.currentTarget.setPointerCapture(event.pointerId);
-              }}
-              onPointerMove={move}
-              onPointerUp={drop}
-              onLostPointerCapture={finishDrag}
-              onPointerCancel={finishDrag}
-              onClick={event=>{if(!suppressClick.current)selectTab(tab.id,event);}}
+              {...drag.handlers(tab.id)}
+              onClick={event=>{if(!drag.suppressClick.current || event.detail===0)selectTab(tab.id,event);}}
               onAuxClick={(event) => {
                 if (event.button === 1) {
                   event.preventDefault();
@@ -254,7 +202,7 @@ function Tabs({
     if(!split || !first || !second || !inPair(tab))return renderTab(tab);
     if(tab!==pairHead)return null;
     const stacked=split.orientation==="stacked";
-    return <div key="split" role="group" aria-label={stacked?"Stacked split":"Side by side split"}
+    return <div key="split" data-anchor={pairHead?.id} role="group" aria-label={stacked?"Stacked split":"Side by side split"}
       className={"split-pair flex shrink-0 gap-0.5 rounded-xl bg-black/[.07] p-0.5 ring-1 ring-inset ring-black/10 dark:bg-white/10 dark:ring-white/15 "+
         (vertical && stacked ? "flex-col" : vertical ? "w-full" : "w-96 max-w-[48vw]")}>
       {renderTab(first,stacked?"Top":"Left")}
@@ -273,7 +221,7 @@ function Tabs({
 
   return (
     <div className={vertical ? "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]" : "flex h-10 min-w-0 items-center gap-1"}>
-      <div role="tablist" aria-orientation={vertical ? "vertical" : "horizontal"}
+      <div role="tablist" ref={drag.list} aria-orientation={vertical ? "vertical" : "horizontal"}
         className={vertical
           ? "flex shrink-0 flex-col gap-1 px-2 py-1 [scrollbar-width:none]"
           : "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"}>
@@ -286,7 +234,7 @@ function Tabs({
           return <div key={"group"+group.id} role="group" aria-label={group.name}
             className={"tab-collection "+(vertical?"rail":"strip")}
             style={{"--group-color":group.color} as React.CSSProperties}
-            data-drop={dropGroup===group.id||undefined}
+            data-anchor={items[0].id}
             data-collection={group.id}>
             <div className="collection-heading"
               onContextMenu={event=>{event.preventDefault();event.stopPropagation();onGroup(group.id,true);}}>

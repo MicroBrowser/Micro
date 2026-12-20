@@ -130,11 +130,6 @@ fn activate_tab(app: AppHandle, id: u32) -> Result<BrowserState, String> {
 }
 
 #[tauri::command]
-fn reorder_tab(app: AppHandle, source_id: u32, target_id: u32) -> Result<BrowserState, String> {
-    engine::reorder(&app, source_id, target_id)
-}
-
-#[tauri::command]
 fn split_tabs(app: AppHandle, first_id: u32, second_id: u32) -> Result<BrowserState, String> {
     engine::split(&app, first_id, second_id)
 }
@@ -335,7 +330,6 @@ pub fn run() {
             create_tab,
             close_tab,
             activate_tab,
-            reorder_tab,
             split_tabs,
             unsplit_tabs,
             reverse_split,

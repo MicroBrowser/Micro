@@ -238,23 +238,6 @@ impl BrowserInner {
         true
     }
 
-    fn reorder_tab(&mut self, source_id: u32, target_id: u32) {
-        let Some(source_index) = self.tabs.iter().position(|tab| tab.id == source_id) else {
-            return;
-        };
-        let Some(target_index) = self.tabs.iter().position(|tab| tab.id == target_id) else {
-            return;
-        };
-        if self.tabs[source_index].space != self.tabs[target_index].space
-            || self.tabs[source_index].group != self.tabs[target_index].group
-        {
-            return;
-        }
-        let tab = self.tabs.remove(source_index);
-        self.tabs.insert(target_index, tab);
-        self.pack_groups();
-    }
-
     fn set_url(&mut self, id: u32, url: String, title: String) {
         if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
             tab.url = url;
@@ -387,10 +370,6 @@ pub fn close_tab(app: &AppHandle, id: u32) -> Result<(), String> {
 
 pub fn activate_tab(app: &AppHandle, id: u32) -> Result<(), String> {
     with_browser_store(app, |store| store.activate_tab(id))
-}
-
-pub fn reorder_tab(app: &AppHandle, source_id: u32, target_id: u32) -> Result<(), String> {
-    with_browser_store(app, |store| store.reorder_tab(source_id, target_id))
 }
 
 pub fn set_url(app: &AppHandle, id: u32, url: String, title: String) -> Result<(), String> {

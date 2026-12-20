@@ -13,8 +13,8 @@ mod webviews;
 
 pub use state::{BrowserState, BrowserStore, Organization, SplitOrientation, organize, snapshot};
 pub use tabs::{
-    Bookmark, TabMenu, activate, close, create, navigate, open_url, reorder, restore,
-    reverse_split, set_split_orientation, show_split_menu, split, unsplit,
+    Bookmark, TabMenu, activate, close, create, navigate, open_url, restore, reverse_split,
+    set_split_orientation, show_split_menu, split, unsplit,
 };
 pub use webviews::{
     PagePreferences, configure_pages, find, hide_all, history, reload, set_background,

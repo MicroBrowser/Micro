@@ -168,6 +168,7 @@ fn load_page_with_activation(
     #[cfg(not(windows))]
     let transport =
         "window.location.href='https://micro.internal/'+token+'/'+encodeURIComponent(action)";
+    let scroll_defaults = include_str!("page_scroll.js");
     let script = format!(
         r#"
       (() => {{
@@ -175,6 +176,7 @@ fn load_page_with_activation(
         const token = "{token}";
         const send = action => {{ {transport}; }};
         {KEY_SCRIPT}
+        {scroll_defaults}
         window.addEventListener('pointerdown', event => {{ if (event.isTrusted) send('activate'); }}, true);
         window.addEventListener('load', async () => {{
           try {{

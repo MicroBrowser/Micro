@@ -24,7 +24,7 @@ export default function App() {
   const { active, settings } = browser;
 
   const tabList = (
-    <Tabs siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
+    <Tabs sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
           tabs={browser.tabs}
           activeId={browser.activeId}
           onSelect={browser.selectTab}
@@ -71,7 +71,7 @@ export default function App() {
     <form onSubmit={(event) => { event.preventDefault(); browser.navigate(browser.address); }}
       className="engine-picker flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-transparent bg-black/5 px-2.5 focus-within:border-indigo-400 focus-within:bg-white dark:bg-white/10 dark:focus-within:bg-zinc-900">
       {picker}
-      {active.url.startsWith("https://") ? <LockIcon className="size-3.5 shrink-0 opacity-60" /> : <GlobeIcon className="size-4 shrink-0 opacity-60" />}
+      {active.url && (active.url.startsWith("https://") ? <LockIcon className="size-3.5 shrink-0 opacity-60" /> : <GlobeIcon className="size-4 shrink-0 opacity-60" />)}
       <input ref={browser.addressRef} value={browser.address} title={active.url}
         onChange={(event) => browser.setAddress(event.target.value)}
         onFocus={(event) => event.target.select()}

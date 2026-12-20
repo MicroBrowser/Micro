@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,
   getBrowserState,
@@ -26,6 +26,7 @@ import { loadSettings, saveSettings } from "./settings";
 const INITIAL_STATE: BrowserState = {
   tabs: [{ id: 1, title: "New Tab", url: "" }],
   activeId: 1,
+  sleeping: [],
   split: null,
 };
 
@@ -155,6 +156,14 @@ export function useBrowser() {
   useEffect(() => {
     setStartup(settings.startup === "new").catch(console.error);
   }, [settings.startup]);
+
+  useEffect(() => {
+    if (!navigator.userAgent.includes("Windows") || tabs.length < 2) return;
+    const timer = window.setInterval(() => {
+      checkInactiveTabs(settings.sleep).catch(console.error);
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [settings.sleep, tabs.length]);
 
   useEffect(() => saveSettings(settings), [settings]);
 
@@ -431,6 +440,7 @@ export function useBrowser() {
     selectTab,
     closeTab: closeTabAt,
     reorderTabs,
+    sleeping: browserState.sleeping,
     split: browserState.split,
     openSplitMenu,
     navigate,

@@ -25,6 +25,7 @@ impl TabState {
 pub struct BrowserState {
     pub tabs: Vec<TabState>,
     pub active_id: u32,
+    pub sleeping: Vec<u32>,
     pub split: Option<SplitView>,
 }
 
@@ -85,6 +86,7 @@ impl BrowserInner {
         BrowserState {
             tabs: self.tabs.clone(),
             active_id: self.active_id,
+            sleeping: Vec::new(),
             split: self.split.clone(),
         }
     }
@@ -265,7 +267,9 @@ fn read_browser_store<R>(
 }
 
 pub fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
-    read_browser_store(app, |store| store.snapshot())
+    let mut snapshot = read_browser_store(app, |store| store.snapshot())?;
+    snapshot.sleeping = super::sleep::sleeping(app)?;
+    Ok(snapshot)
 }
 
 pub fn emit(app: &AppHandle, state: &BrowserState) {

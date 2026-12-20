@@ -40,6 +40,8 @@ export type BrowserSettings = {
   shortcuts: Shortcuts;
   zoom: number;
   font: "system-ui" | "Georgia" | "Verdana" | "Consolas";
+  edgeTexture:"off"|"fine"|"bold";
+  edgeStrength:number;
   wordmark:boolean;
   greeting:boolean;
   showTime:boolean;
@@ -76,7 +78,8 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   shortcuts: defaults,
   zoom: 100,
   font: "system-ui",
-  wordmark:true,greeting:true,showTime:true,
+  edgeTexture:"bold", edgeStrength:65,
+  wordmark:false,greeting:false,showTime:true,
   clock: "system",
   clockStyle: "modern",
   showDate: true,

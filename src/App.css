@@ -57,23 +57,17 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   @keyframes bookmark-in { 0% { transform:scale(.7); } 60% { transform:scale(1.18); } }
 }
 
-/* Static 4x4 ordered dither fades toward the center on every wallpaper. */
-.wallpaper-shade::before, .wallpaper-shade::after {
-  content: "";
+/* Two offset dot grids keep the texture visible on both dark and light backgrounds. */
+.edge-dither {
+  --pitch: 8px;
+  --radius: 1.6px;
   position: absolute;
   inset: 0;
-  background-size: 4px 4px;
-  mask-image: radial-gradient(ellipse closest-side, transparent 64%, #0004 90%, black 146%);
+  background:
+    radial-gradient(circle, #fff9 var(--radius), transparent calc(var(--radius) + .4px)) 0 0,
+    radial-gradient(circle, #000b var(--radius), transparent calc(var(--radius) + .4px)) calc(var(--pitch) / 2) calc(var(--pitch) / 2);
+  background-size: var(--pitch) var(--pitch);
+  mask-image: linear-gradient(to right, black, transparent 23%, transparent 77%, black),
+              linear-gradient(to bottom, black, transparent 25%, transparent 75%, black);
 }
-.wallpaper-shade::before {
-  background-image:
-    radial-gradient(circle at .5px .5px, #0005 .5px, transparent .8px),
-    radial-gradient(circle at 2.5px 2.5px, #0004 .5px, transparent .8px),
-    radial-gradient(circle at 2.5px .5px, #0002 .5px, transparent .8px),
-    radial-gradient(circle at .5px 2.5px, #0002 .5px, transparent .8px);
-}
-.wallpaper-shade::after {
-  background-image:
-    radial-gradient(circle at 1.5px 1.5px, #fff3 .5px, transparent .8px),
-    radial-gradient(circle at 3.5px 3.5px, #fff2 .5px, transparent .8px);
-}
+.edge-dither[data-texture="fine"] { --pitch: 4px; --radius: .7px; }

@@ -10,7 +10,9 @@ From the repository root:
 python3 benchmark/run.py
 ```
 
-The default is three cold runs for every supported browser found on `PATH`, plus the Micro debug or release binary when it has been built. You can list the browser catalog and what is installed, choose a single browser, or change the repeat count:
+By default the runner discards one warmup launch and measures five fresh-profile launches per browser. This warms operating system caches without reusing a browser profile. Use `--warmups 0` to include the first launch. For comparisons, keep the machine, build type, power mode, workload hash, run counts and other running apps consistent.
+
+Read the median alongside the full range and median absolute deviation (MAD). Inspect the raw JSON measurements before treating a small difference as an improvement. Page readiness starts at navigation. The benchmark uses a dedicated test page and does not measure session restore, tab suspension or wake latency.
 
 ```bash
 python3 benchmark/run.py --list

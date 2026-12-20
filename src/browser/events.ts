@@ -13,6 +13,7 @@ export type BrowserEventHandlers = {
   onOrganizer: (value:["group",number[]])=>void;
   onBar: (state:[boolean,boolean])=>void;
   onSavedPage: (url:string)=>void;
+  onBookmarkSelection: (tabs: Tab[]) => void;
   onBookmark: (tab: Tab) => void;
   onBrowserState?: (state: BrowserState) => void;
   onOpenRequest?: (payload: OpenTabPayload) => void;
@@ -33,6 +34,7 @@ export async function listenBrowserEvents(handlers: BrowserEventHandlers): Promi
     listen<["group",number[]]>("organizer",({payload})=>handlers.onOrganizer(payload)),
     listen<[boolean,boolean]>("bookmark-bar",({payload})=>handlers.onBar(payload)),
     listen<string>("saved-page",({payload})=>handlers.onSavedPage(payload)),
+    listen<Tab[]>("bookmark-selection",({payload})=>handlers.onBookmarkSelection(payload)),
     listen<Tab>("bookmark-tab", ({ payload }) => handlers.onBookmark(payload)),
     listen<BrowserState>("browser-state", (event) => handlers.onBrowserState?.(event.payload)),
     listen<OpenTabPayload>("tab-open-request", (event) => handlers.onOpenRequest?.(event.payload)),

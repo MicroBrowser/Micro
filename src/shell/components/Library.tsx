@@ -39,7 +39,9 @@ export function HistoryButton({browser,className}:{browser:Browser;className:str
       <div className="library-actions" onPointerEnter={cancel} onPointerLeave={dismiss}>
         <button onClick={go}>Open history <kbd>{browser.settings.shortcuts.history}</kbd></button>
         <hr className="my-1 opacity-15"/>
-        {items.slice(0,8).map(i=><button key={i.url} title={i.url} onClick={()=>browser.openBookmark(i.url)}><span className="truncate">{i.title||i.url}</span></button>)}
+        {items.slice(0,8).map(i=><button key={i.url} title={i.url} onClick={()=>browser.openBookmark(i.url)} style={{justifyContent:"flex-start",gap:10}}>
+          {browser.settings.siteIcons&&URL.canParse(i.url)&&<Favicon host={new URL(i.url).hostname}/>}
+          <span className="truncate">{i.title||i.url}</span></button>)}
         {!items.length&&<p className="p-2 opacity-70">{error||"No recent pages"}</p>}
       </div>
     </ChromePanel>}

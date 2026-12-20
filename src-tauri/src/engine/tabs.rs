@@ -157,11 +157,23 @@ pub fn show_split_menu(
     let mut handles = menu_state.0.lock().map_err(|e| e.to_string())?;
     handles.clear();
     let current = state::snapshot(app)?;
+    let space = current
+        .tabs
+        .iter()
+        .find(|t| t.id == current.active_id)
+        .ok_or("Missing tab")?
+        .space;
     let selected_ids: Vec<u32> = current
         .tabs
         .iter()
-        .filter(|tab| selected_ids.contains(&tab.id))
+        .filter(|tab| tab.space == space && selected_ids.contains(&tab.id))
         .map(|tab| tab.id)
+        .collect();
+    let targets: Vec<_> = current
+        .tabs
+        .iter()
+        .filter(|t| selected_ids.contains(&t.id))
+        .cloned()
         .collect();
     let selected = selected_ids.clone();
     let menu_app = app.clone();
@@ -316,6 +328,33 @@ pub fn show_split_menu(
         .item(&pin)
         .item(&group)
         .separator();
+    if targets.len() > 1 {
+        let count = targets.len();
+        let ids: Vec<_> = targets.iter().map(|t| t.id).collect();
+        let pages: Vec<_> = targets
+            .into_iter()
+            .filter(|t| t.url.starts_with("https://") || t.url.starts_with("http://"))
+            .collect();
+        let owner = app.clone();
+        let save =
+            MenuItemBuilder::with_id("save-selection", format!("Bookmark {} tabs", pages.len()))
+                .enabled(!pages.is_empty())
+                .handler(move |_, _| {
+                    let _ = owner.emit("bookmark-selection", &pages);
+                })
+                .build(app)
+                .map_err(|e| e.to_string())?;
+        let owner = app.clone();
+        let close = MenuItemBuilder::with_id("close-selection", format!("Close {count} tabs"))
+            .handler(move |_, _| {
+                let _ =
+                    state::organize(&owner, state::Organization::CloseTabs { ids: ids.clone() });
+            })
+            .build(app)
+            .map_err(|e| e.to_string())?;
+        handles.extend([save.kind(), close.kind()]);
+        builder = builder.item(&save).item(&close).separator();
+    }
     let mut saved = SubmenuBuilder::new(app, "Bookmarks and lists");
     if let Some(tab) = current.tabs.iter().find(|t| t.id == target_id) {
         let target = tab.clone();

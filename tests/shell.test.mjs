@@ -17,7 +17,7 @@ const {default:Settings}=await vite.ssrLoadModule("/src/shell/components/Setting
 const {default:Organizer,availableGroupName}=await vite.ssrLoadModule("/src/shell/components/Organizer.tsx");
 const {displayUrl}=await vite.ssrLoadModule("/src/shell/components/AddressInput.tsx");
 const {loadSettings}=await vite.ssrLoadModule("/src/shell/settings.ts");
-const {default:Tabs}=await vite.ssrLoadModule("/src/shell/components/Tabs.tsx");
+const {default:Tabs,selectIds}=await vite.ssrLoadModule("/src/shell/components/Tabs.tsx");
 function home(overrides) {
   return renderToStaticMarkup(createElement(Screen,{
     blocked:42,preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
@@ -283,4 +283,13 @@ test("settings expose native keyboard-operable switches",t=>{
     assert.match(html,/role="switch"/,page);
     assert.doesNotMatch(html,/type="checkbox"(?! role="switch")/);
   }
+});
+
+test("tab selection keeps strip order and supports additive and reversed ranges",()=>{
+  const order=[1,2,3,4,5];
+  assert.deepEqual(selectIds(order,[5],5,3,true,false),[3,5]);
+  assert.deepEqual(selectIds(order,[5],5,2,false,true),[2,3,4,5]);
+  assert.deepEqual(selectIds(order,[1,5],5,4,true,true),[1,4,5]);
+  assert.deepEqual(selectIds(order,[2,3],2,2,true,false),[3]);
+  assert.deepEqual(selectIds(order,[3],3,3,true,false),[3]);
 });

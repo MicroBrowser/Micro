@@ -335,15 +335,16 @@ export function useBrowser() {
   };
   const openDownloads=()=>openLibrary("downloads");
   const openPrivacy=()=>{openSettings();setSettingsRequest({page:"Privacy"});};
-  const bookmarkAll=()=>{
+  const savePages=(selection: Tab[])=>{
     setPanel(null);
     setSettings(s=>{
       const pages=new Map(s.bookmarks.map(b=>[b.url,b]));
-      for(const {url,title} of tabs)if(/^https?:/.test(url)&&!pages.has(url))pages.set(url,{title,url});
+      for(const {url,title} of selection)if(/^https?:/.test(url)&&!pages.has(url))pages.set(url,{title,url});
       return {...s,bookmarks:[...pages.values()]};
     });
     openLibrary("bookmarks");
   };
+  const bookmarkAll=()=>savePages(tabs);
   const manageDownloads = useCallback(async (...args:Parameters<typeof downloads>)=>{
     setDownloadList(await downloads(...args));
   },[]);
@@ -361,7 +362,14 @@ export function useBrowser() {
       if (!input) return;
       setEditing(false);
       const url = resolveInput(input, settings.searchEngine, settings.searchAliases, settings.searchSites);
-      navigateEngine(targetId, url, dark).then(applyState).catch(error=>notify(String(error).startsWith("All 64")?String(error):"Could not open this address. Check the URL and try again."));
+      setLoadingTabs(current=>({...current,[targetId]:true}));
+      navigateEngine(targetId, url, dark).then(next=>{
+        applyState(next);
+        if(url.startsWith("micro:"))setLoadingTabs(current=>({...current,[targetId]:false}));
+      }).catch(error=>{
+        setLoadingTabs(current=>({...current,[targetId]:false}));
+        notify(String(error).startsWith("All 64")?String(error):"Could not open this address. Check the URL and try again.");
+      });
     },
     [activeId, applyState, dark,notify, settings.searchEngine, settings.searchAliases, settings.searchSites],
   );
@@ -531,6 +539,7 @@ export function useBrowser() {
 
       onDownloads: setDownloadList,
       onOrganizer: ([kind,ids])=>setPanel({kind,ids}),
+      onBookmarkSelection:savePages,
       onBookmark: bookmarkTab,
       onBar: ([,visible]) => setSettings(current => ({...current,bookmarkBar:visible})),
       onSavedPage: openBookmark,
@@ -615,7 +624,7 @@ export function useBrowser() {
     navigate,
     navigation:browserState.navigation[activeId]??[!nativeOverlay,!nativeOverlay],goHistory,
     reload,
-    loading,
+    loading, loadingTabs,
     stopLoading,
     findOpen,
     findQuery,

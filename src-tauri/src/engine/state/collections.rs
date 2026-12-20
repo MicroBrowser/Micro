@@ -28,6 +28,9 @@ pub(super) fn default_spaces() -> Vec<Collection> {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Organization {
+    CloseTabs {
+        ids: Vec<u32>,
+    },
     Pin {
         ids: Vec<u32>,
         pinned: bool,
@@ -177,6 +180,21 @@ impl BrowserInner {
             theme.filter(|v| matches!(v.as_str(), "dark" | "light" | "system"))
         };
         match action {
+            CloseTabs { mut ids } => {
+                ids.sort_unstable();
+                ids.dedup();
+                // Validate before mutating and only close explicitly selected panes.
+                if ids.is_empty()
+                    || ids
+                        .iter()
+                        .any(|id| !self.tabs.iter().any(|t| t.id == *id && t.space == here))
+                {
+                    return Err("Selection changed".into());
+                }
+                for id in ids {
+                    self.close_tab(id);
+                }
+            }
             Pin { ids, pinned } => {
                 let ids = selection(ids)?;
                 for t in &mut self.tabs {
@@ -373,6 +391,7 @@ pub fn organize(app: &AppHandle, action: Organization) -> Result<BrowserState, S
             Organization::Remove { id } => {
                 closed.extend(store.tabs.iter().filter(|t| t.space == *id).map(|t| t.id))
             }
+            Organization::CloseTabs { ids } => closed.extend(ids.iter().copied()),
             Organization::CloseGroup { id } => closed.extend(
                 store
                     .tabs
@@ -396,6 +415,26 @@ pub fn organize(app: &AppHandle, action: Organization) -> Result<BrowserState, S
 #[cfg(test)]
 mod tests {
     use super::{Organization::*, *};
+    #[test]
+    fn bulk_close_is_atomic_and_keeps_unselected_panes() {
+        let mut b = BrowserInner::initial();
+        let first = b.active_id;
+        let a = b.add_tab("A".into(), String::new());
+        let c = b.add_tab("C".into(), String::new());
+        assert!(b.split_tabs(a, c));
+        assert!(b.organize(CloseTabs { ids: vec![a, 9999] }).is_err());
+        assert_eq!(b.tabs.len(), 3);
+        b.organize(CloseTabs {
+            ids: vec![a, first],
+        })
+        .unwrap();
+        assert_eq!(b.tabs.len(), 1);
+        assert_eq!(b.active_id, c);
+        assert!(b.split.is_none());
+        b.organize(CloseTabs { ids: vec![c] }).unwrap();
+        assert_eq!(b.tabs.len(), 1);
+        assert_ne!(b.active_id, c);
+    }
     #[test]
     fn pins_pack_and_follow_split() {
         let mut b = BrowserInner::initial();

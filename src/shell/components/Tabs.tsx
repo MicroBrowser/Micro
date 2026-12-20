@@ -4,6 +4,17 @@ import type { MouseEvent } from "react";
 import { CloseIcon, PlusIcon, SettingsIcon } from "./Icons";
 import type { Collection, Tab } from "../../browser/types";
 
+export function selectIds(order:number[], current:number[], anchor:number, target:number, toggle:boolean, range:boolean) {
+  const a=order.indexOf(anchor), b=order.indexOf(target);
+  if(range && a>=0 && b>=0) {
+    const span=order.slice(Math.min(a,b),Math.max(a,b)+1);
+    return toggle ? order.filter(id=>current.includes(id)||span.includes(id)) : span;
+  }
+  if(!toggle)return [target];
+  if(current.includes(target))return current.length===1?current:current.filter(id=>id!==target);
+  return order.filter(id=>current.includes(id)||id===target);
+}
+
 type SplitView = {
   firstId: number;
   secondId: number;
@@ -73,7 +84,8 @@ function Tabs({
     const openIds = new Set(tabs.map((tab) => tab.id));
     setSelectedIds((current) => {
       const valid = current.filter((id) => openIds.has(id));
-      return valid.includes(activeId) ? valid : [activeId];
+      if(!valid.includes(activeId))return [activeId];
+      return valid.length===current.length?current:valid;
     });
   }, [activeId, tabs]);
 
@@ -81,38 +93,13 @@ function Tabs({
     if (!hidden) tabElements.current.get(activeId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [activeId, vertical, hidden]);
 
-  function selectTab(tabId: number, event: MouseEvent<HTMLDivElement>) {
-    const multiSelect = event.ctrlKey || event.metaKey;
-    if (event.shiftKey) {
-      const anchorIndex = tabs.findIndex((tab) => tab.id === anchorId.current);
-      const targetIndex = tabs.findIndex((tab) => tab.id === tabId);
-      if (anchorIndex >= 0 && targetIndex >= 0) {
-        const start = Math.min(anchorIndex, targetIndex);
-        const end = Math.max(anchorIndex, targetIndex);
-        setSelectedIds(tabs.slice(start, end + 1).map((tab) => tab.id));
-      } else {
-        setSelectedIds([tabId]);
-        anchorId.current = tabId;
-      }
-    } else if (multiSelect) {
-      const removing = selectedIds.includes(tabId) && selectedIds.length > 1;
-      setSelectedIds((current) =>
-        current.includes(tabId)
-          ? current.length === 1
-            ? current
-            : current.filter((id) => id !== tabId)
-          : [...current, tabId],
-      );
-      if (removing) {
-        if (activeId === tabId) onSelect(selectedIds.find((id) => id !== tabId)!);
-        return;
-      }
-      anchorId.current = tabId;
-    } else {
-      setSelectedIds([tabId]);
-      anchorId.current = tabId;
-    }
-    onSelect(tabId);
+  function selectTab(tabId: number, event: Pick<MouseEvent,"ctrlKey"|"metaKey"|"shiftKey">) {
+    const toggle=event.ctrlKey||event.metaKey;
+    const visible=tabs.filter(t=>tabElements.current.has(t.id)).map(t=>t.id);
+    const next=selectIds(visible,selectedIds,anchorId.current,tabId,toggle,event.shiftKey);
+    setSelectedIds(next);
+    if(!event.shiftKey)anchorId.current=next.includes(tabId)?tabId:next[0];
+    if(!toggle||!next.includes(activeId))onSelect(next.includes(tabId)?tabId:next[0]);
   }
 
   function openTabMenu(tabId: number, event: MouseEvent<HTMLDivElement>) {
@@ -139,7 +126,8 @@ function Tabs({
               role="tab" data-tab-id={tab.id}
               data-pane={position} data-pin={tab.pinned && !inSplit || undefined}
               data-asleep={asleep||undefined}
-              aria-selected={active}
+              aria-selected={selected} data-active={active} data-multi={selected && selectedIds.length>1}
+              aria-current={active?"page":undefined}
               aria-label={`${tab.title}${tab.pinned?", pinned":""}${asleep?", sleeping":""}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
               title={(error?"Page failed to load · Reload to retry · ":"")+(asleep ?  "Sleeping · Select to wake · " : "") + tab.title + (position ? " - " + position : "")}
               tabIndex={0}
@@ -158,15 +146,15 @@ function Tabs({
               }}
               onKeyDown={(event) => {
                 if (event.target===event.currentTarget && (event.key === "Enter" || event.key === " ")) {
-                  setSelectedIds([tab.id]);
-                  onSelect(tab.id);
+                  event.preventDefault();
+                  selectTab(tab.id,event);
                 }
               }}
               className={`group relative flex select-none ${vertical ? "h-9 w-full gap-2.5 px-2" : "h-8 w-60 min-w-[7rem] gap-2 px-3"} shrink-0 cursor-pointer items-center rounded-[9px] border text-[13px] transition-colors duration-150 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-500 ${
                 active
                   ? "border-zinc-300 bg-white shadow-sm text-zinc-900 dark:border-[#414145] dark:bg-[#3b3b3f] dark:text-white"
                   : "border-transparent bg-transparent text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-[#303034] dark:hover:text-zinc-100"
-              } ${selected && selectedIds.length > 1 ? "ring-1 ring-indigo-500 ring-offset-1 ring-offset-zinc-100 dark:ring-offset-[#1f1f22]" : ""}`}
+              }`}
             >
               {position && <svg aria-label={position} viewBox="0 0 16 16" className="size-3.5 shrink-0 opacity-70"
                 style={{transform: split?.orientation === "stacked" ? "rotate(90deg)" : undefined}}>
@@ -179,6 +167,7 @@ function Tabs({
                 <img src="/micro-icon.png" alt="" className="size-4 shrink-0 object-contain" />
               )}
               <span className="tab-name truncate">{tab.title}</span>
+              {active&&selectedIds.length>1&&<span className="tab-name shrink-0 rounded-full bg-black/10 px-1.5 text-[11px] font-medium tabular-nums dark:bg-white/15" title={selectedIds.length+" tabs selected"}>{selectedIds.length}</span>}
 
 
               <button
@@ -224,7 +213,8 @@ function Tabs({
 
   return (
     <div className={vertical ? "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]" : "flex h-10 min-w-0 items-center gap-1"}>
-      <div role="tablist" ref={drag.list} aria-orientation={vertical ? "vertical" : "horizontal"}
+      <div role="tablist" aria-multiselectable="true" aria-label={selectedIds.length>1?selectedIds.length+" tabs selected":"Tabs"}
+        onKeyDown={event=>{if(event.key==="Escape"){anchorId.current=activeId;setSelectedIds([activeId]);}}} ref={drag.list} aria-orientation={vertical ? "vertical" : "horizontal"}
         className={vertical
           ? "flex shrink-0 flex-col gap-1 px-2 pt-1 pb-2 [scrollbar-width:none]"
           : "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"}>

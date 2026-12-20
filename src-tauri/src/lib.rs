@@ -201,11 +201,15 @@ fn get_browser_state(app: AppHandle) -> Result<BrowserState, String> {
 }
 
 #[tauri::command]
-fn private_window(webview: tauri::Webview) -> Result<(), String> {
+fn private_window(
+    app: AppHandle,
+    webview: tauri::Webview,
+    close: Option<bool>,
+) -> Result<BrowserState, String> {
     if webview.label() != "main" {
         return Err("Use Micro's tab menu".into());
     }
-    engine::launch::private_window()
+    engine::switch_session(&app, close.unwrap_or(false))
 }
 
 #[tauri::command]
@@ -392,7 +396,6 @@ pub fn run() {
         builder
     };
     builder
-        .manage(engine::media::Icons::default())
         .manage(engine::notifications::Policy::default())
         .manage(engine::layout::NoticeBounds::default())
         .manage(engine::video::Player::default())
@@ -414,6 +417,7 @@ pub fn run() {
                 _ => engine::launch::directory(app.handle()).map_err(io_error)?,
             };
             fs::create_dir_all(&app_data_dir).map_err(io_error)?;
+            app.manage(engine::media::Icons::open(app_data_dir.join("icons.json")));
             app.manage(engine::blocker::Blocker::open(
                 app_data_dir.join("blocker.json"),
             ));

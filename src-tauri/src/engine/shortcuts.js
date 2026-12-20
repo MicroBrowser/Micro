@@ -5,7 +5,6 @@ window.addEventListener("keydown", function(event) {
     event.shiftKey && key!=="+" ? "Shift" : "", key].filter(Boolean).join("+");
   const bindings = window.__microBindings || {};
   let action = bindings[chord];
-  if (!action && chord === "Ctrl+N") action = "newTab";
   if (chord === "/" && !event.target.isContentEditable && !event.target.closest?.("input,textarea,select")) action = "address";
   if (!action) return;
   event.preventDefault();

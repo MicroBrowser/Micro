@@ -9,7 +9,7 @@ const kinds = ["Camera", "Microphone", "Location", "Notifications"];
 
 export default function SiteControls({browser,editor=false}: {browser:Browser;editor?:boolean}) {
   const {active,panel,setPanel}=browser;
-  if(!/^https?:/.test(active.url)) return null;
+  if(active.private || !/^https?:/.test(active.url)) return null;
   const open = panel?.kind==="site";
   const insecure = active.url.startsWith("http:");
   return <>

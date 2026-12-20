@@ -26,7 +26,7 @@ import { loadSettings, saveSettings } from "./settings";
 
 const INITIAL_STATE: BrowserState = {
   spaces:[],groups:[], tabs: [{ id: 1,space:0,group:null,pinned:false, title: "New Tab", url: "" }],
-  activeId: 1,
+  activeId: 1, privateCount:0, canReturn:false,
   navigation:{},failed:[],sleeping: [],
   split: null,
 };
@@ -66,16 +66,26 @@ export function useBrowser() {
   const latest = useRef(browserState);
   useLayoutEffect(() => { latest.current = browserState; }, [browserState]);
   const [address, setAddress] = useState("");
+  const isPrivate=!!browserState.tabs[0]?.private;
   const [icons,setIcons]=useState<Record<string,string>>({});
-  const onIcon=useCallback(([origin,png]:[string,string])=>{
+  const onIcon=useCallback(([origin,png,privateIcon]:[string,string,boolean])=>{
+    if(privateIcon!==!!latest.current.tabs[0]?.private)return;
     setIcons(old=>{
+      if(!origin)return {};
       if(old[origin]===png)return old;
-      const next={...old,[origin]:png};
-      if(Object.keys(next).length>128)delete next[Object.keys(next)[0]];
+      const next={...old};
+      delete next[origin];
+      next[origin]=png;
+      if(Object.keys(next).length>512)delete next[Object.keys(next)[0]];
       return next;
     });
   },[]);
-  useEffect(()=>{pageIcons().then(value=>setIcons(old=>({...value,...old}))).catch(console.error)},[]);
+  useLayoutEffect(()=>{
+    let current=true;
+    setIcons({});
+    pageIcons().then(value=>{if(current)setIcons(old=>({...value,...old}))}).catch(console.error);
+    return ()=>{current=false};
+  },[isPrivate]);
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
   const preferences=useRef(settings);
   useLayoutEffect(()=>{preferences.current=settings},[settings]);
@@ -181,7 +191,7 @@ export function useBrowser() {
   },[newTabVisible,activeId,loadingTabs]);
   const headerRef=useRef<HTMLElement>(null);
   const slidePage = vertical && !active.url.startsWith("micro://") && !findOpen && hasPage;
-  const headerHeight = !vertical ? (settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 8;
+  const headerHeight = !vertical ? (!isPrivate && settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 8;
   useLayoutEffect(() => {
     const card = cardRef.current;
     let frame = 0;
@@ -388,6 +398,7 @@ export function useBrowser() {
   const openDownloads=()=>openLibrary("downloads");
   const openPrivacy=()=>{openSettings();setSettingsRequest({page:"Privacy"});};
   const savePages=(selection: Tab[])=>{
+    if(latest.current.tabs[0]?.private)return;
     setPanel(null);
     setSettings(s=>{
       const pages=new Map(s.bookmarks.map(b=>[b.url,b]));
@@ -461,6 +472,7 @@ export function useBrowser() {
   }, [activeId]);
   const bookmarkTab = useCallback(({url, title}: Tab) => {
     if (!/^https?:\/\//.test(url)) return;
+    if(latest.current.tabs[0]?.private)return;
     const previous=preferences.current.bookmarks.find(item=>item.url===url);
     const saved={url,title:title||new URL(url).hostname};
     setSettings(current=>({...current,bookmarks:previous?current.bookmarks.filter(item=>item.url!==url):[...current.bookmarks,saved]}));
@@ -514,11 +526,19 @@ export function useBrowser() {
   useEffect(()=>{
     for(const id of zooms.current.keys())if(!browserState.tabs.some(tab=>tab.id===id))zooms.current.delete(id);
   },[browserState.tabs]);
+  const switchSession=(close=false)=>{
+    setPanel(null);
+    if(preview)void endPreview();
+    if(searchOpen)dismissSearch();
+    if(findOpen)closeFind();
+    privateWindow(close).then(applyState).catch(()=>notify("Could not switch browsing sessions."));
+  };
   const run = useRef<(action: Action) => void>(() => {});
   useLayoutEffect(() => {
     run.current = (action) => {
       if (searchOpen && action !== "address") dismissSearch();
       const index = tabs.findIndex(tab => tab.id === activeId);
+      if(isPrivate&&["settings","bookmark","bookmarkAll","bookmarks","downloads","downloadPanel","history","keepAwake"].includes(action))return;
       switch (action) {
         case "zoomIn": case "zoomOut": case "zoomReset": {
           if(settingsOpen||!active.url)return;
@@ -542,7 +562,7 @@ export function useBrowser() {
           notify(exists?"Removed sleep exception for "+host:"Keeping "+host+" awake");
           return;
         }
-        case "privateWindow":return void privateWindow().catch(()=>notify('Could not open a private window.'));
+        case "privateWindow":return isPrivate&&!browserState.canReturn?addTab():switchSession();
         case "newTab": return addTab();
         case "close": return closeTabAt(activeId);
         case "address": return focusSearch();
@@ -593,7 +613,6 @@ export function useBrowser() {
       }
       const key = chord(event);
       let action = actionNames.find(id => settings.shortcuts[id] === key);
-      if (!action && key === "Ctrl+N") action = "newTab";
       if (key === "/" && !(event.target as HTMLElement)?.closest("input,textarea,select,[contenteditable]")) action = "address";
       if (action) {
         event.preventDefault();
@@ -653,6 +672,7 @@ export function useBrowser() {
   }, [returnVideo,openBookmark,bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
 
   return {
+    switchSession,privateCount:browserState.privateCount,canReturn:browserState.canReturn,
     icons,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       preview:setDropEdge,
@@ -668,7 +688,7 @@ export function useBrowser() {
       }
     },
     defaultBrowser,appVersion,openLibrary,openPrivacy,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
-    suggestions: { recentVisits, suggestionBounds, tabs:tabs.filter(t=>!t.private&&t.id!==activeId), bookmarks:settings.bookmarks,
+    suggestions: { recentVisits:isPrivate?async()=>[]:recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:isPrivate?[]:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,

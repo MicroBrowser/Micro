@@ -21,6 +21,8 @@ export type Tab = {
 };
 
 export type BrowserState = {
+  privateCount:number;
+  canReturn:boolean;
   groups:Collection[];
   spaces:Collection[];
   tabs: Tab[];

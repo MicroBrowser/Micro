@@ -3,7 +3,7 @@ export const actions = {
   inspect:["Developer tools","Ctrl+Shift+I"],
   keepAwake:["Keep this site awake","Ctrl+Alt+K"],
   floatVideo:["Float video","Ctrl+Shift+P"],
-  privateWindow:["New private window","Ctrl+Shift+N"],
+  privateWindow:["Toggle private window","Ctrl+Shift+N"],
   newTab: ["New tab", "Ctrl+T"],
   close: ["Close tab", "Ctrl+W"],
   next: ["Next tab", "Ctrl+Tab"],

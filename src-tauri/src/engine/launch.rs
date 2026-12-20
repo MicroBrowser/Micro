@@ -139,21 +139,6 @@ mod tests {
     }
 }
 
-pub fn private_window() -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let mut command = std::process::Command::new(exe);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x08000000);
-    }
-    command
-        .arg("--private-window")
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
-}
-
 pub struct PrivateDirectory(pub std::path::PathBuf);
 
 pub fn directory(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {

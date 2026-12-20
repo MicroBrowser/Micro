@@ -3,6 +3,11 @@ import {useState} from "react";
 import type {BrowserSettings} from "../../browser/types";
 
 type Policy = BrowserSettings["sleep"];
+const modes = [
+  ["memory", "Memory saver", 0],
+  ["balanced", "Balanced", 2],
+  ["speed", "Performance", 3],
+] as const;
 const row = "flex items-center justify-between gap-4 border-b border-zinc-500/15 py-5 text-sm";
 const control = "rounded-lg border border-zinc-500/20 bg-white px-3 py-2 text-sm dark:bg-zinc-800";
 
@@ -38,15 +43,24 @@ export default function PerformanceSettings({policy,onChange}:{policy:Policy;onC
         {[1,5,15,30,60,120].map(n=><option key={n} value={n}>{n===1?"1 minute":n===60?"1 hour":n===120?"2 hours":n+" minutes"}</option>)}
       </select>
     </label>
-    <label className={row}>
-      <span>Resource preference
-        <small className="mt-1 block opacity-70">{policy.preference==="speed" ? "Keep the three most recent inactive pages ready." :
-          policy.preference==="balanced" ? "Keep the two most recent inactive pages ready." : "Large JavaScript heaps qualify at half the timeout. Active and protected pages stay awake."}</small>
+    <fieldset className="min-w-0 border-b border-zinc-500/15 py-5 text-sm" disabled={!policy.enabled}>
+      <legend className="float-left w-full">Resource preference</legend>
+      <p className="clear-both pt-1 text-xs opacity-70">Recent background tabs kept awake after the sleep timer expires. Critical memory pressure can override this preference.</p>
+      <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2">
+        {modes.map(([value,label,count])=>
+          <label key={value} className="flex cursor-pointer items-start gap-2 rounded-xl border border-zinc-500/25 p-3 transition-colors hover:bg-zinc-500/5 has-checked:border-indigo-500 has-checked:bg-indigo-500/10 has-disabled:cursor-default has-disabled:opacity-70">
+            <input type="radio" className="mt-1 accent-indigo-500" name="resource-mode" value={value} checked={policy.preference===value} onChange={()=>update({preference:value})}/>
+            <span>{label}<small className="mt-1 block opacity-75">{count} tabs kept awake</small></span>
+          </label>)}
+      </div>
+      {policy.enabled && policy.preference==="memory" && <p className="mt-2 text-xs opacity-70">Memory-heavy tabs can sleep halfway through the timer.</p>}
+    </fieldset>
+    <div className={row}>
+      <span>Live webview limit
+        <small className="mt-1 block opacity-70">Micro can keep up to 64 pages in memory at once. With sleep on, it starts unloading eligible tabs above 24 live pages. Unloaded tabs reload when selected.</small>
       </span>
-      <select className={control} disabled={!policy.enabled} value={policy.preference} onChange={e=>update({preference:e.target.value as Policy["preference"]})}>
-        <option value="speed">Speed</option><option value="balanced">Balanced</option><option value="memory">Save memory</option>
-      </select>
-    </label>
+      <span className="shrink-0 rounded-lg bg-zinc-500/10 px-3 py-1.5 font-medium tabular-nums">64 pages</span>
+    </div>
     <div className="py-5 text-sm">
       <label htmlFor="site-exception">Always keep these sites awake</label>
       <p className="mt-1 text-xs opacity-70">Includes all subdomains, even under memory pressure.</p>

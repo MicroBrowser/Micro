@@ -4,6 +4,7 @@ import { type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
 import SidebarGrip from "./components/SidebarGrip";
+import BookmarkButton from "./components/BookmarkButton";
 import SpaceBar from "./components/SpaceBar";
 import SiteControls from "./components/SiteControls";
 import Organizer from "./components/Organizer";
@@ -17,7 +18,6 @@ import {
   LockIcon,
   ReloadIcon,
   StopIcon,
-  BookmarkIcon,
   SearchIcon,
   SettingsIcon,
 } from "./components/Icons";
@@ -28,7 +28,7 @@ export default function App() {
   const { active, settings } = browser;
 
   const tabList = (
-    <Tabs groups={browser.groups} onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
+    <Tabs bookmarks={browser.bookmarks} groups={browser.groups} onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
           tabs={browser.tabs}
           activeId={browser.activeId}
           onSelect={browser.selectTab}
@@ -86,10 +86,7 @@ export default function App() {
   );
   const tools = (
     <>
-      {!vertical && <button title={browser.isBookmarked ? "Remove bookmark" : "Bookmark page"} aria-label="Bookmark page"
-        className={button} disabled={!page} aria-pressed={browser.isBookmarked} onClick={browser.toggleBookmark}>
-        <BookmarkIcon className={browser.isBookmarked ? "size-4 text-amber-500" : "size-4"} />
-      </button>}
+      <BookmarkButton browser={browser}/>
       <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label="Find in page" className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
       <button title={"Downloads (" + settings.shortcuts.downloads + ")"} aria-label="Downloads" className={button} onClick={browser.openDownloads}>
         <svg viewBox="0 0 20 20" className="size-4" stroke="currentColor" fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -160,8 +157,7 @@ export default function App() {
           </button>
           <SiteControls browser={browser}/></div>
           {spaces}{tabList}
-          <div className="mx-2 flex shrink-0 items-center gap-1 border-t border-black/10 py-2 dark:border-white/10">
-            <span className="mr-auto pl-1 text-xs text-zinc-500">{browser.tabs.length} {browser.tabs.length === 1 ? "tab" : "tabs"}</span>
+          <div className="relative mx-2 flex shrink-0 items-center justify-between gap-0.5 border-t border-black/10 py-2 dark:border-white/10">
             {tools}
           </div>
           {!autoHide && <SidebarGrip width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}

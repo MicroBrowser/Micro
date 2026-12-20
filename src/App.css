@@ -51,3 +51,8 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   .chrome-panel { animation: panel-in 135ms ease-out; }
   @keyframes panel-in { from { opacity:0; translate:0 -3px; } }
 }
+
+@media (prefers-reduced-motion:no-preference) {
+  .bookmark-saved { animation: bookmark-in 240ms ease-out; }
+  @keyframes bookmark-in { 0% { transform:scale(.7); } 60% { transform:scale(1.18); } }
+}

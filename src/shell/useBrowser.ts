@@ -1,7 +1,7 @@
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  setPageZoom,blockerSettings,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  blockedCount,setPageZoom,blockerSettings,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,
   getBrowserState,
@@ -103,6 +103,15 @@ export function useBrowser() {
   const hasPage = split
     ? tabs.some(tab => tab.url && (tab.id === split.firstId || tab.id === split.secondId))
     : Boolean(active.url);
+  const [blocked,setBlocked]=useState(0);
+  const newTabVisible=!active.url || !!split && tabs.some(t=>!t.url&&(t.id===split.firstId||t.id===split.secondId));
+  useEffect(()=>{
+    if(!newTabVisible)return;
+    const refresh=()=>blockedCount().then(n=>setBlocked(old=>Math.max(old,n))).catch(console.error);
+    void refresh();
+    window.addEventListener("focus",refresh);
+    return ()=>window.removeEventListener("focus",refresh);
+  },[newTabVisible,activeId,loadingTabs]);
   const headerRef=useRef<HTMLElement>(null);
   const slidePage = vertical && !settingsOpen && !findOpen && hasPage;
   const headerHeight = !vertical ? (settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 6;
@@ -447,7 +456,7 @@ export function useBrowser() {
   }, [openBookmark,bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
 
   return {
-    manageDownloads, downloadList, openDownloads, settingsRequest,
+    blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
     suggestions: { recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,

@@ -139,5 +139,6 @@ export const recentVisits = () => invoke<import("./suggestions").Visit[]>("recen
 export const suggestionBounds = (rect:number[]|null) => invoke<void>("suggestion_bounds",{rect});
 
 export type BlockingPolicy = {ads:boolean; trackers:boolean; exceptions:string[]};
+export const blockedCount=()=>invoke<number>("blocked_count");
 export const blockerSettings = (update:BlockingPolicy|null=null) =>
   invoke<BlockingPolicy>("blocker_settings",{update});

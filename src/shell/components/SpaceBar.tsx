@@ -16,7 +16,7 @@ function Mark({space}:{space?:Collection}) {
 function Preview({tabs,icons}:{tabs:Tab[];icons:boolean}) {
   return <span aria-hidden className="ml-auto flex -space-x-1">
     {tabs.slice(0,3).map(tab=><span key={tab.id} className="grid size-5 place-items-center rounded-full bg-white ring-1 ring-black/10 dark:bg-zinc-700 [&_img]:size-3.5">
-      {!tab.url ? <img src="/micro-logo.png" alt=""/> : icons && /^https?:/.test(tab.url)
+      {!tab.url ? <img src="/micro-icon.png" alt=""/> : icons && /^https?:/.test(tab.url)
         ? <Favicon host={new URL(tab.url).hostname}/> : <GlobeIcon className="size-3.5"/>}
     </span>)}
     {tabs.length>3 && <span className="pl-2 text-xs opacity-60">+{tabs.length-3}</span>}
@@ -66,7 +66,7 @@ function Switcher({browser}:{browser:Browser}) {
         }}>
         <button draggable onDragStart={e=>e.dataTransfer.setData("application/x-micro-space",String(item.id))}
           className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5"
-          role="menuitemradio" aria-checked={item.id===space?.id} aria-label={item.name+", "+tabs.length+" tabs"}
+          role="menuitemradio" aria-checked={item.id===space?.id} aria-label={item.name+", "+tabs.length+(tabs.length===1?" tab":" tabs")}
           title={item.name+" · Alt+↑/↓ to reorder"} onClick={()=>void submit({kind:"switch",id:item.id})}
           onKeyDown={e=>{
             if(e.key!=="ArrowUp"&&e.key!=="ArrowDown")return;
@@ -123,9 +123,9 @@ export function SpaceEditor({item,count,error,back,canDelete,submit}:{
     <div className="grid grid-cols-6 gap-1">{["","⌂","☆","♡","☼","✈","♧","♬","☕","◈","⚑","⚙"].map(g=>
       <button key={g} type="button" aria-label={g||"No icon"} aria-pressed={g===icon} onClick={()=>setIcon(g)}
         className={hover+" h-8 text-lg aria-pressed:bg-zinc-500/20"}>{g||"⊘"}</button>)}</div>
-    <fieldset><legend>Color</legend><div className="mt-2 flex flex-wrap justify-between gap-1">{colors.map(c=>
+    <fieldset><legend>Color</legend><div className="mt-2 grid grid-cols-8 gap-1">{colors.map(c=>
       <button key={c} type="button" onClick={()=>setColor(c)} aria-pressed={color===c} aria-label={c}
-        className="size-5 rounded-full text-xs text-white" style={{background:c}}>{color===c?"✓":""}</button>)}</div></fieldset>
+        className="aspect-square w-full max-w-5 rounded-full text-xs text-white" style={{background:c}}>{color===c?"✓":""}</button>)}</div></fieldset>
     <fieldset><legend>Theme</legend><div className="mt-2 grid grid-cols-4 gap-1">
       {([null,"system","light","dark"] as const).map((t,i)=><button key={i} type="button" aria-pressed={theme===t} onClick={()=>setTheme(t)}
         className="rounded-md p-1 text-[11px] capitalize aria-pressed:ring-2 aria-pressed:ring-indigo-500">

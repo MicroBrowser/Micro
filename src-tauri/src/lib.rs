@@ -9,6 +9,11 @@ use tauri::{
 use engine::BrowserState;
 
 #[tauri::command]
+fn blocked_count(blocker: tauri::State<'_, engine::blocker::Blocker>) -> u64 {
+    blocker.count()
+}
+
+#[tauri::command]
 fn blocker_settings(
     blocker: tauri::State<'_, engine::blocker::Blocker>,
     update: Option<engine::blocker::Policy>,
@@ -317,6 +322,7 @@ pub fn run() {
             set_page_zoom,
             configure_pages,
             set_startup,
+            blocked_count,
             blocker_settings,
             check_inactive_tabs,
             downloads,

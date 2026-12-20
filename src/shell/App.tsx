@@ -240,8 +240,8 @@ export default function App() {
           {settingsOpen && <Settings focus={browser.focus} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
           {library && <Library browser={browser} key={active.id}/>}
           {timePage && <TimePage focus={browser.focus} settings={settings.focus} isPrivate={!!active.private}
-            openSettings={browser.openTimeSettings} setSites={sites => browser.setSettings(current => ({
-              ...current, focus: { ...current.focus, sites },
+            openSettings={browser.openTimeSettings} updateFocus={patch => browser.setSettings(current => ({
+              ...current, focus: { ...current.focus, ...patch },
             }))} />}
           {!settingsOpen && !library && !timePage && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
             const tab = browser.tabs.find(item => item.id === id);

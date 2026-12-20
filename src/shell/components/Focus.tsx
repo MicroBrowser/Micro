@@ -7,7 +7,7 @@ export type FocusControls = ReturnType<typeof useFocus>;
 
 const button = "rounded-md px-2.5 py-1.5 font-medium hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-2";
 
-function Countdown({ deadline }: { deadline: number }) {
+function useCountdown(deadline: number) {
   const remaining = () => Math.ceil(Math.max(0, deadline - performance.now()) / 1000);
   const [seconds, setSeconds] = useState(remaining);
   useEffect(() => {
@@ -20,17 +20,66 @@ function Countdown({ deadline }: { deadline: number }) {
     tick();
     return () => window.clearTimeout(timer);
   }, [deadline]);
-  return <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>;
+  return seconds;
 }
 
-export function FocusActions({ focus, settings }: { focus: FocusControls; settings: FocusSettings }) {
-  const { session, pending, deadline, act } = focus;
-  const start = () => act({
+function clockText(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function startFocus(focus: FocusControls, settings: FocusSettings) {
+  return focus.act({
     kind: "start",
     minutes: settings.minutes,
     repeat: settings.repeat,
     sites: settings.sites.split(/[,\n]/).map(site => site.trim()).filter(Boolean),
   });
+}
+
+export function FocusTimer({ focus, settings, setMinutes }: {
+  focus: FocusControls;
+  settings: FocusSettings;
+  setMinutes: (minutes: number) => void;
+}) {
+  const { session, pending, deadline, act } = focus;
+  const seconds = useCountdown(deadline);
+  const degrees = session ? 360 * Math.max(0, Math.min(1, seconds * 1000 / session.durationMs)) : 0;
+  const phase = session?.phase === "focus" ? "Focusing" : session?.phase === "break" ? "Break" : session?.phase === "longBreak" ? "Long break" : "Focus";
+  const sites = settings.sites.split(/[,\n]/).filter(site => site.trim()).length;
+  const primary = "min-h-8 self-start rounded-full bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white";
+  return <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-3 sm:justify-start">
+    <div className="relative grid size-32 shrink-0 place-items-center rounded-full sm:size-36">
+      <div aria-hidden="true" className="absolute inset-0 rounded-full text-zinc-800 dark:text-zinc-200"
+        style={{ background: `conic-gradient(currentColor ${degrees}deg, transparent 0), color-mix(in srgb, currentColor 16%, transparent)`, mask: "radial-gradient(farthest-side, transparent calc(100% - 8px), black calc(100% - 7px))" }} />
+      {session ? <span role="timer" aria-label="Time remaining" className="text-3xl font-semibold tracking-tight tabular-nums">{clockText(seconds)}</span>
+        : <label className="relative grid justify-items-center rounded-xl px-3 py-1 focus-within:outline-2 focus-within:outline-offset-2">
+          <span className="text-4xl font-semibold leading-none tracking-tight tabular-nums">{settings.minutes}</span>
+          <span className="mt-1 text-xs opacity-65">min ▾</span>
+          <select aria-label="Focus length" value={settings.minutes} onChange={event => setMinutes(Number(event.target.value))}
+            className="absolute inset-0 size-full cursor-pointer opacity-0">
+            {[25, 50, 90].map(minutes => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
+          </select>
+        </label>}
+    </div>
+    <div className="flex min-w-[7.5rem] flex-1 flex-col gap-2.5">
+      <h2 className="text-sm font-semibold">{phase}</h2>
+      <p className="text-xs leading-5 text-zinc-600 dark:text-zinc-400">
+        {session ? (settings.repeat || session.round > 1 || session.phase !== "focus" ? `Round ${session.round}` : "Focus session in progress")
+          : sites ? `${sites} ${sites === 1 ? "site" : "sites"} blocked during focus` : "No sites blocked during focus."}
+      </p>
+      {session ? <div className="flex flex-wrap gap-1.5">
+        <button type="button" className={primary} disabled={pending} onClick={() => void act({ kind: "stop" })}>End focus</button>
+        {session.phase !== "focus" && <button type="button" className={button + " text-xs"} disabled={pending}
+          onClick={() => void act({ kind: "skipBreak" })}>Skip break</button>}
+      </div> : <button type="button" className={primary} disabled={pending}
+        onClick={() => void startFocus(focus, settings)}>Start focus</button>}
+    </div>
+  </div>;
+}
+
+export function FocusActions({ focus, settings }: { focus: FocusControls; settings: FocusSettings }) {
+  const { session, pending, deadline, act } = focus;
+  const seconds = useCountdown(deadline);
 
   return <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs">
     <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -38,12 +87,12 @@ export function FocusActions({ focus, settings }: { focus: FocusControls; settin
     </svg>
     {session ? <>
       <span>{session.phase === "focus" ? "Focusing" : session.phase === "break" ? "Break" : "Long break"}</span>
-      <Countdown deadline={deadline} />
+      <span className="tabular-nums">{clockText(seconds)}</span>
       {session.phase !== "focus" && <button className={button} type="button" disabled={pending}
         onClick={() => void act({ kind: "skipBreak" })}>Skip break</button>}
       <button className={button} type="button" disabled={pending}
         onClick={() => void act({ kind: "stop" })}>End focus</button>
-    </> : <button className={button} type="button" disabled={pending} onClick={() => void start()}>
+    </> : <button className={button} type="button" disabled={pending} onClick={() => void startFocus(focus, settings)}>
       Start focus <span className="ml-1 opacity-70">{settings.minutes} min</span>
     </button>}
   </div>;

@@ -25,26 +25,31 @@ struct Session {
 }
 
 impl Session {
+    fn phase_minutes(&self) -> u16 {
+        match self.phase {
+            Phase::Focus => self.minutes,
+            Phase::Break => self.minutes / 5,
+            Phase::LongBreak => (self.minutes * 3 / 5).min(30),
+        }
+    }
+
     fn advance(&mut self, now: Instant) -> bool {
         if !self.repeat {
             return false;
         }
-        let minutes = match self.phase {
+        match self.phase {
             Phase::Focus if self.round % 4 == 0 => {
                 self.phase = Phase::LongBreak;
-                (self.minutes * 3 / 5).min(30)
             }
             Phase::Focus => {
                 self.phase = Phase::Break;
-                self.minutes / 5
             }
             _ => {
                 self.phase = Phase::Focus;
                 self.round += 1;
-                self.minutes
             }
-        };
-        self.deadline = now + Duration::from_secs(u64::from(minutes) * 60);
+        }
+        self.deadline = now + Duration::from_secs(u64::from(self.phase_minutes()) * 60);
         self.accounted = now;
         true
     }
@@ -94,6 +99,7 @@ pub struct Snapshot {
     phase: Phase,
     round: u32,
     remaining_ms: u64,
+    duration_ms: u64,
     blocked_sites: Vec<String>,
 }
 
@@ -161,6 +167,7 @@ fn snapshot(session: &Session) -> Snapshot {
     Snapshot {
         phase: session.phase,
         round: session.round,
+        duration_ms: u64::from(session.phase_minutes()) * 60_000,
         remaining_ms: session
             .deadline
             .saturating_duration_since(Instant::now())

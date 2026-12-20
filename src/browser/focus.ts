@@ -29,6 +29,7 @@ export type FocusSession = {
   phase: "focus" | "break" | "longBreak";
   round: number;
   remainingMs: number;
+  durationMs: number;
   blockedSites: string[];
 };
 

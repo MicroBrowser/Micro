@@ -14,7 +14,7 @@ export default function Organizer({browser,panel}:{browser:Browser;panel:Panel})
   const [edit,setEdit]=useState<Collection|undefined>(groups.find(g=>g.id===panel.id));
   const [error,setError]=useState("");
   const dialog=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{dialog.current?.showModal();},[]);
+  useEffect(()=>{dialog.current?.showModal();dialog.current?.querySelector("input")?.focus();},[]);
   const close=()=>browser.setPanel(null);
   const submit=(action:Organization)=>browser.organize(action).catch(e=>setError(String(e)));
   const items=groupMode?groups:spaces;

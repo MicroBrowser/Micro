@@ -341,6 +341,13 @@ fn load_page_with_activation(
                 let Ok(core) = view.controller().CoreWebView2() else {
                     return;
                 };
+                // Network failures belong to the shell, including during a retry.
+                if let Err(e) = core
+                    .Settings()
+                    .and_then(|s| s.SetIsBuiltInErrorPageEnabled(false))
+                {
+                    eprintln!("Could not disable built-in error pages: {e}");
+                }
                 if let Err(e) = app_keys
                     .state::<super::blocker::Blocker>()
                     .attach(&core, view.environment())
@@ -402,13 +409,28 @@ fn load_page_with_activation(
                                 }
                             } else if matches!(
                                 status,
-                                COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT
+                                COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN
+                                    | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED
+                                    | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET
+                                    | COREWEBVIEW2_WEB_ERROR_STATUS_REDIRECT_FAILED
+                                    | COREWEBVIEW2_WEB_ERROR_STATUS_UNEXPECTED_ERROR
+                                    | COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT
                                     | COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED
                                     | COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED
                                     | COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE
                                     | COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT
                             ) {
-                                // Preserve the native certificate, HTTP, and authentication pages.
+                                // A server response such as a custom 404 can still contain a usable page.
+                                use windows::core::Interface;
+                                let mut code = 0;
+                                if args
+                                    .cast::<ICoreWebView2NavigationCompletedEventArgs2>()
+                                    .and_then(|a| a.HttpStatusCode(&mut code))
+                                    .is_ok()
+                                    && code >= 400
+                                {
+                                    return Ok(());
+                                }
                                 mark_failed(&reporter, id);
                             }
                         }
@@ -530,6 +552,11 @@ pub fn hide_all(app: &AppHandle) -> Result<(), String> {
 }
 
 pub fn reload(app: &AppHandle, id: u32, hard: bool) -> Result<(), String> {
+    if failed_pages(app)?.contains(&id) {
+        if let Some(tab) = state::snapshot(app)?.tabs.into_iter().find(|t| t.id == id) {
+            return load_page(app, id, tab.url, false);
+        }
+    }
     if let Some(webview) = app.get_webview(&tab_label(id)) {
         #[cfg(windows)]
         if hard {

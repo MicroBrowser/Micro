@@ -3,6 +3,13 @@ import type { Bookmark, Tab } from "./types";
 export type Visit = Bookmark & { time?:number; visits: number };
 export type Suggestion = Bookmark & { source: "Tab" | "Bookmark" | "History"; id?: number };
 
+// Tab completes an address without invoking the suggestion's navigation action.
+export function completion(options:Suggestion[],cursor:number,value:string,current?:string) {
+  const typed=value.trim() && value!==current;
+  const option=cursor<0 ? (typed ? options[0] : undefined) : options[cursor];
+  return option?.url!==value ? option : undefined;
+}
+
 export function suggest(query:string, tabs:Tab[], bookmarks:Bookmark[], history:Visit[]):Suggestion[] {
   const terms = query.trim().toLowerCase().split(/\s+/);
   const matches = new Map<string,Suggestion & {score:number}>();

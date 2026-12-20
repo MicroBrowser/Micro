@@ -11,6 +11,7 @@ pub mod external;
 pub mod launch;
 pub mod layout;
 pub mod media;
+pub mod notifications;
 mod payloads;
 pub mod peek;
 pub mod profile;

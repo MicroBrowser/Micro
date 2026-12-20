@@ -81,6 +81,24 @@ mod suite {
         rx.recv_timeout(Duration::from_secs(3))
             .map_err(|e| e.to_string())?
     }
+    fn muted(app: &AppHandle, id: u32) -> bool {
+        use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_8;
+        let (tx, rx) = mpsc::channel();
+        let _ = page(app, id).unwrap().with_webview(move |v| unsafe {
+            let mut value = BOOL::default();
+            if v.controller()
+                .CoreWebView2()
+                .and_then(|core| core.cast::<ICoreWebView2_8>())
+                .and_then(|audio| audio.IsMuted(&mut value))
+                .is_ok()
+            {
+                let _ = tx.send(value.as_bool());
+            }
+        });
+        rx.recv_timeout(Duration::from_secs(2))
+            .expect("WebView2 mute state")
+    }
+
     fn suspended(app: &AppHandle, id: u32) -> Result<bool, String> {
         let (tx, rx) = mpsc::channel();
         page(app, id)?
@@ -208,6 +226,11 @@ mod suite {
             }
             engine::close(app, reopened)?;
             sample(app, "privateIsolation", start);
+            engine::media::mute(app, vec![1], true)?;
+            wait("native mute", || muted(app, 1))?;
+            engine::media::mute(app, vec![1], false)?;
+            wait("native unmute", || !muted(app, 1))?;
+            sample(app, "nativeAudio", start);
             let before = probe(app, 1).ok_or("Missing source")?;
             page(app, 1)?
                 .eval(

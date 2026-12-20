@@ -11,6 +11,7 @@ export type BrowserEventHandlers = {
   onPrivateLink:(url:string)=>void;
   onLink:(url:string)=>void;
 
+  onDownloadResult:(result:[string,boolean])=>void;
   onDownloads: (value: import("./api").Downloads) => void;
   onShortcut: (action: Action) => void;
   onVerticalTabs: (enabled: boolean) => void;
@@ -36,6 +37,7 @@ export async function listenBrowserEvents(handlers: BrowserEventHandlers): Promi
     listen<string>("link-tab",({payload})=>handlers.onLink(payload)),
     listen<string>("link-copy",({payload})=>navigator.clipboard.writeText(payload).catch(console.error)),
 
+    listen<[string,boolean]>("download-result",({payload})=>handlers.onDownloadResult(payload)),
     listen<import("./api").Downloads>("downloads-changed", ({payload})=>handlers.onDownloads(payload)),
     listen<Action>("browser-shortcut", ({ payload }) => handlers.onShortcut(payload)),
     listen<boolean>("vertical-tabs", ({ payload }) => handlers.onVerticalTabs(payload)),

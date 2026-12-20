@@ -21,6 +21,7 @@ function useHistory(browser:Browser,enabled:boolean){
 export function HistoryButton({browser,className,kind="history"}:{browser:Browser;className:string;kind?:"history"|"downloads"}){
   const open=browser.panel?.kind===kind;
   const history=kind==="history";
+  const progress=!history&&browser.downloadList.entries.some(entry=>entry.status==="Downloading");
   const label=history?"History":"Downloads";
   const {items,error}=useHistory(browser,open&&history);
   const manage=browser.manageDownloads;
@@ -32,7 +33,7 @@ export function HistoryButton({browser,className,kind="history"}:{browser:Browse
   useEffect(()=>cancel,[]);
   const go=()=>{cancel();browser.openLibrary(kind)};
   return <>
-    <button className={className} aria-label={label} title={label+" ("+browser.settings.shortcuts[kind]+")"} aria-expanded={open}
+    <button className={className+" relative"} aria-label={progress?"Downloads in progress":label} title={label+" ("+browser.settings.shortcuts[kind]+")"} aria-expanded={open}
       onPointerEnter={()=>{if(!browser.panel)timer.current=window.setTimeout(()=>browser.setPanel({kind,ids:[]}),350)}}
       onPointerLeave={()=>open?dismiss():cancel()} onClick={go}
       onKeyDown={e=>{if(e.key==="ArrowDown")browser.setPanel({kind,ids:[]})}}>
@@ -41,6 +42,7 @@ export function HistoryButton({browser,className,kind="history"}:{browser:Browse
       </svg>:<svg viewBox="0 0 20 20" className="size-4" stroke="currentColor" fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
           <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4" />
         </svg>}
+      {progress&&<span aria-hidden className="absolute bottom-0.5 left-1/2 h-0.5 w-4 -translate-x-1/2 rounded-full bg-indigo-500 motion-safe:animate-pulse"/>}
     </button>
     {open&&<ChromePanel passive browser={browser} label={"Recent "+kind} align={browser.vertical?"above":"right"}>
       <div className="library-actions" onPointerEnter={cancel} onPointerLeave={dismiss}>

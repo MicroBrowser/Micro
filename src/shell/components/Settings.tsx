@@ -32,9 +32,11 @@ const descriptions = {
   Downloads: "Choose a download folder and find saved files.",
   Bookmarks: "Search and manage saved pages.",
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
+  Notifications:"Website notifications, download alerts, bookmarks, protection confirmations and unread badges.",
   About:"Micro version, browser engine and open source license.",
 };
 const icons: Record<keyof typeof descriptions,string> = {
+  Notifications:"M6 9a6 6 0 1 1 12 0v4l2 4H4l2-4V9M10 20a2 2 0 0 0 4 0",
   About:"M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v6m0-10v1",
   General:"M3 6h4m4 0h10M3 18h10m4 0h4M7 3h4v6H7zM13 15h4v6h-4z",
   Appearance:"M12 3a9 9 0 1 0 9 9A9 9 0 0 1 12 3Z",
@@ -152,6 +154,15 @@ export default function Settings({ onClose,request, profile, settings, onChange,
               <h2 className="text-[27px] font-semibold tracking-tight">{category}</h2>
               <p className="mb-6 mt-2 text-sm text-zinc-600 dark:text-zinc-400">{descriptions[category]}</p>
               <div className="rounded-2xl border border-black/5 bg-white px-5 py-1 shadow-sm dark:border-white/5 dark:bg-white/[.04]">
+              {category==="Notifications"&&<>
+                <label className={row}><span>Block website notifications
+                  <small className="mt-1 block max-w-sm opacity-70">Silence websites and new requests. Your individual site permissions stay saved.</small></span>
+                  <Toggle checked={settings.blockNotifications} onChange={e=>update({blockNotifications:e.target.checked})}/>
+                </label>
+                <p className="py-3 text-xs opacity-75">For a single website, open site controls in the address bar and choose Ask, Allow or Block under Notifications.</p>
+                {([["pinBadges","Unread counts on pinned tabs"],["downloadAlerts","Download completion and failure alerts"],["bookmarkAlerts","Bookmark confirmations with Undo"],["privacyFeedback","Protection and permission confirmations"]] as const).map(([key,label])=>
+                  <label key={key} className={row}>{label}<Toggle checked={settings[key]} onChange={e=>update({[key]:e.target.checked})}/></label>)}
+              </>}
               {category==="About"&&<section className="py-6">
                 <div className="flex items-center gap-4"><img src="/micro-icon.png" alt="" className="size-12 rounded-xl"/>
                   <div><h3 className="text-xl font-semibold">Micro</h3><p className="text-sm opacity-70">Version {version||"…"}</p></div>
@@ -290,9 +301,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                   <Toggle checked={settings.strictTracking} onChange={e=>update({strictTracking:e.target.checked})}/>
                 </label>
                 <Privacy profile={profile} />
-                <label className={row}>Show confirmations for protection and permission changes
-                  <Toggle checked={settings.privacyFeedback} onChange={e=>update({privacyFeedback:e.target.checked})}/>
-                </label>
+                <button className={row+" w-full"} onClick={()=>setCategory("Notifications")}>Notification settings <span aria-hidden>›</span></button>
                 <label className={row}>Open pop-up links in a new tab
                   <Toggle checked={settings.openLinksInNewTab} onChange={(e) => update({openLinksInNewTab: e.target.checked})} />
                 </label>

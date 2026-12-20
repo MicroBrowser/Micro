@@ -2,7 +2,7 @@ import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  muteTabs,pageIcons,defaultBrowser,appVersion,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  noticeBounds,muteTabs,pageIcons,defaultBrowser,appVersion,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,privateTab,privateWindow,
   getBrowserState,
@@ -56,7 +56,7 @@ function useEdgeReveal() {
 }
 
 export function useBrowser() {
-  const notices=useNotices();
+  const notices=useNotices(noticeBounds);
   const {notify}=notices;
   const [preview,setPreview]=useState<string|null>(null);
   const [previewLocation,setPreviewLocation]=useState("");
@@ -77,6 +77,8 @@ export function useBrowser() {
   },[]);
   useEffect(()=>{pageIcons().then(value=>setIcons(old=>({...value,...old}))).catch(console.error)},[]);
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
+  const preferences=useRef(settings);
+  useLayoutEffect(()=>{preferences.current=settings},[settings]);
   const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 720px)").matches);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 720px)");
@@ -282,8 +284,8 @@ export function useBrowser() {
   }, [applyState]);
 
   useEffect(() => {
-    configurePages(settings.shortcuts, settings.zoom, dark&&settings.darkenPages,settings.strictTracking).catch(console.error);
-  }, [settings.shortcuts, settings.zoom,dark,settings.darkenPages,settings.strictTracking]);
+    configurePages(settings.shortcuts, settings.zoom, dark&&settings.darkenPages,settings.strictTracking,settings.blockNotifications).catch(console.error);
+  }, [settings.shortcuts, settings.zoom,dark,settings.darkenPages,settings.strictTracking,settings.blockNotifications]);
 
   function openEngineMenu(button: HTMLButtonElement) {
     const rect = button.getBoundingClientRect();
@@ -459,13 +461,19 @@ export function useBrowser() {
   }, [activeId]);
   const bookmarkTab = useCallback(({url, title}: Tab) => {
     if (!/^https?:\/\//.test(url)) return;
-    setSettings((current) => ({
-      ...current,
-      bookmarks: current.bookmarks.some((item) => item.url === url)
-        ? current.bookmarks.filter((item) => item.url !== url)
-        : [...current.bookmarks, { url, title: title || new URL(url).hostname }],
-    }));
-  }, []);
+    const previous=preferences.current.bookmarks.find(item=>item.url===url);
+    const saved={url,title:title||new URL(url).hostname};
+    setSettings(current=>({...current,bookmarks:previous?current.bookmarks.filter(item=>item.url!==url):[...current.bookmarks,saved]}));
+    if(preferences.current.bookmarkAlerts){
+      notify(previous?"Bookmark removed":"Bookmark saved",{
+        label:"Undo",
+        run:()=>setSettings(current=>{
+          const rest=current.bookmarks.filter(item=>item.url!==url);
+          return {...current,bookmarks:previous?[...rest,previous]:rest};
+        })
+      },"bookmark:"+url);
+    }
+  }, [notify]);
   const toggleBookmark = () => {
     setPanel(null);
     bookmarkTab(active);
@@ -612,6 +620,10 @@ export function useBrowser() {
       onPrivateLink:url=>{privateTab(dark,url).then(applyState).catch(console.error)},
       onLink:url=>{openUrl(url,dark,true).then(applyState).catch(console.error)},
 
+      onDownloadResult:([name,success])=>{
+        if(preferences.current.downloadAlerts)notify((success?"Downloaded ":"Download failed · ")+name,
+          {label:"Downloads",run:openDownloads},"download:"+name);
+      },
       onDownloads: setDownloadList,
       onOrganizer: ([kind,ids])=>setPanel({kind,ids}),
       onBookmarkSelection:savePages,

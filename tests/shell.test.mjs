@@ -312,3 +312,16 @@ test("pin badges only accept leading unread counts",()=>{
   assert.equal(unreadCount("Article (2026)"),"");
   assert.equal(unreadCount("(0) Chat"),"");
 });
+
+test("audio is scoped to tabs and icons come from the local origin cache",async()=>{
+ const {SiteIcons}=await vite.ssrLoadModule("/src/shell/components/Tabs.tsx");
+ const tabs=[1,2,3].map(id=>({id,title:"Page "+id,url:"https://example.org/"+id,group:null,pinned:id===1,muted:id===1,audible:id===2}));
+ for(const vertical of [true,false]){
+   const row=createElement(Tabs,{vertical,tabs,groups:[],activeId:2,sleeping:[],failed:[],split:null,siteIcons:true});
+   const html=renderToStaticMarkup(createElement(SiteIcons.Provider,{value:{"https://example.org":"data:image/png;base64,AAAA"}},row));
+   assert.equal(html.match(/aria-label="Mute tab"/g)?.length,1);
+   assert.equal(html.match(/aria-label="Unmute tab"/g)?.length,1);
+   assert.match(html,/src="data:image\/png/);
+   assert.doesNotMatch(html,/google\.com\/s2/);
+ }
+});

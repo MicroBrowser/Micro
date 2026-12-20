@@ -17,7 +17,7 @@ function Mark({space}:{space?:Pick<Collection,"icon"|"color">}) {
 function Preview({tabs,icons}:{tabs:Tab[];icons:boolean}) {
   return <span aria-hidden className="ml-auto flex -space-x-1">
     {tabs.slice(0,3).map(tab=><span key={tab.id} className="grid size-5 place-items-center rounded-full bg-white ring-1 ring-black/10 dark:bg-zinc-700 [&_img]:size-3.5">
-      {!tab.url ? <img src="/micro-icon.png" alt=""/> : icons && /^https?:/.test(tab.url)
+      {!tab.url ? <img src="/micro-icon.png" alt=""/> : !tab.private && icons && /^https?:/.test(tab.url)
         ? <Favicon host={new URL(tab.url).hostname}/> : <GlobeIcon className="size-3.5"/>}
     </span>)}
     {tabs.length>3 && <span className="pl-2 text-xs opacity-60">+{tabs.length-3}</span>}

@@ -20,20 +20,10 @@ test("custom search rejects collisions and unsafe templates",()=>{
   for(const url of ["http://a/{query}","https://{query}.org/","https://u:p@a/{query}","https://tauri.localhost/{query}","https://a/{query}/{query}"])assert.ok(!validSite({...site,url},defaultSites));
 });
 
-import {readProvider,suggestible,remoteSearch} from "../src/browser/search.ts";
-test("suggestions skip commands, addresses and site shortcuts",()=>{
-  for(const value of ["a","localhost","foo.test","https://example.org","yt games","!gh micro",">home","name@example.org"])
-    assert.equal(suggestible(value,defaultSites),false,value);
-  assert.ok(suggestible("space flight",defaultSites));
-});
-test("custom providers require safe templates and bounded plain text completions",async t=>{
-  const provider={name:"Test",url:"https://example.org/?q={query}",suggestions:"https://example.org/s?q={query}",enabled:true};
+import {readProvider} from "../src/browser/search.ts";
+test("custom providers retain only their name, template and status",()=>{
+  const provider={name:"Test",url:"https://example.org/?q={query}",enabled:true};
+  assert.deepEqual(readProvider({...provider,suggestions:"https://example.org/s?q={query}"}),provider);
   assert.equal(readProvider({...provider,url:"javascript:{query}"}),undefined);
-  assert.equal(readProvider({...provider,suggestions:"https://{query}.test/"}),undefined);
-  t.mock.method(globalThis,"fetch",(url,options)=>{
-    assert.equal(options.credentials,"omit");
-    assert.equal(url,"https://example.org/s?q=space%20flight");
-    return Response.json(["space flight",["space flights","space flights","https://bad.example",">quit","yt pets"]]);
-  });
-  assert.deepEqual(await remoteSearch(readProvider(provider),"space flight",defaultSites,new AbortController().signal),["space flights"]);
+  assert.equal(readProvider({...provider,url:"https://{query}.test/"}),undefined);
 });

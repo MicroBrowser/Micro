@@ -634,7 +634,7 @@ export function useBrowser() {
       }
     },
     linkHandler,openLibrary,openPrivacy,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
-    suggestions: { provider:active.private||split&&tabs.some(t=>t.private&&(t.id===split.firstId||t.id===split.secondId))?undefined:settings.provider,sites:settings.searchSites,command:(action:Action)=>{dismissSearch();run.current(action)}, recentVisits, suggestionBounds, tabs:tabs.filter(t=>!t.private&&t.id!==activeId), bookmarks:settings.bookmarks,
+    suggestions: { recentVisits, suggestionBounds, tabs:tabs.filter(t=>!t.private&&t.id!==activeId), bookmarks:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,

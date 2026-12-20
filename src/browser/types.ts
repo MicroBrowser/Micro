@@ -101,7 +101,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   searchAliases: { google: "g", bing: "b", duckduckgo: "d", brave: "br", startpage: "sp" },
   autoFloat:true,strictTracking:false,darkenPages:false,sidebarBookmarks:false,
   bookmarkBar: false,
-  siteIcons: true,
+  siteIcons: false,
   showFavorites: true,
   searchEngine: "duckduckgo",
   privacyFeedback:true,

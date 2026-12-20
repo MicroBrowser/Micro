@@ -47,7 +47,7 @@ export function loadSettings(): BrowserSettings {
       darkenPages:parsed.darkenPages===true,
       sidebarBookmarks:parsed.sidebarBookmarks===true,
       bookmarkBar: parsed.bookmarkBar === true,
-      siteIcons: parsed.siteIcons !== false,
+      siteIcons: parsed.iconConsent === true && parsed.siteIcons === true,
       showFavorites: parsed.showFavorites !== false,
       sidebarWidth: Number.isInteger(parsed.sidebarWidth)
         ? Math.min(360, Math.max(176, parsed.sidebarWidth)) : DEFAULT_SETTINGS.sidebarWidth,
@@ -89,5 +89,5 @@ export function loadSettings(): BrowserSettings {
 }
 
 export function saveSettings(settings: BrowserSettings): void {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify({...settings,textureVersion:2}));
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify({...settings,textureVersion:2,iconConsent:settings.siteIcons}));
 }

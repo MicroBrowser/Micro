@@ -183,7 +183,6 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                     <ChevronDownIcon className="ml-1 size-3 opacity-65"/>
                   </button>
                 </div>
-                <p className="py-4 text-sm">Type <kbd>&gt;</kbd> in the address bar to run a command, such as <kbd>&gt;capture</kbd> or <kbd>&gt;history</kbd>.</p>
                 <ProviderForm provider={settings.provider} save={provider=>update({provider})}/>
                 <SearchSites sites={settings.searchSites} save={searchSites=>update({searchSites})}/>
               </>}
@@ -279,7 +278,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                 <label className={row}>Show confirmations for protection and permission changes
                   <Toggle checked={settings.privacyFeedback} onChange={e=>update({privacyFeedback:e.target.checked})}/>
                 </label>
-                <label className={row}>Fetch site icons from Google
+                <label className={row}><span>Fetch site icons from Google<small className="block opacity-70">Sends site hostnames to Google to look up icons.</small></span>
                   <Toggle checked={settings.siteIcons} onChange={e => update({siteIcons: e.target.checked})} />
                 </label>
                 <label className={row}>Open pop-up links in a new tab

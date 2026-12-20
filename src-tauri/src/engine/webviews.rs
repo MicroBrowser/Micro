@@ -325,6 +325,8 @@ fn load_page_with_activation(
             NewWindowResponse::Deny
         });
 
+    #[cfg(windows)]
+    let builder = builder.additional_browser_args(super::WEBVIEW_ARGS);
     window
         .add_child(
             builder,

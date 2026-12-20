@@ -101,7 +101,7 @@ mod suite {
         let (tx, rx) = mpsc::channel();
         page(app,id).ok()?.with_webview(move|v|unsafe{
  if let Ok(core)=v.controller().CoreWebView2(){
- let _=core.ExecuteScript(w!("document.readyState==='complete' && [location.pathname,performance.timeOrigin,history.length]"),
+ let _=core.ExecuteScript(w!("document.readyState==='complete' && [location.pathname,performance.timeOrigin,history.length,window.scrollChecks]"),
  &ExecuteScriptCompletedHandler::create(Box::new(move|result,value|{result?;let _=tx.send(value);Ok(())})));
  }
  }).ok()?;
@@ -151,6 +151,9 @@ mod suite {
             loaded(app, 1, "/recovered")?;
             if !visible(app, 1)? || engine::snapshot(app)?.failed.contains(&1) {
                 return Err("Retry still hidden".into());
+            }
+            if probe(app, 1).is_none_or(|v| v[3] != true) {
+                return Err("Viewport or nested scroll boundaries failed".into());
             }
             sample(app, "connectionRefused", start);
             return Ok(());
@@ -287,6 +290,7 @@ mod suite {
         let mut context = tauri::generate_context!();
         let window = &mut context.config_mut().app.windows[0];
         window.url = tauri::WebviewUrl::External(format!("{base}/shell").parse().unwrap());
+        window.additional_browser_args = Some(engine::WEBVIEW_ARGS.into());
         window.visible = false;
         tauri::Builder::default()
             .manage(engine::sleep::Activity::default())

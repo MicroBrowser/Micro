@@ -137,6 +137,26 @@ test("bookmark toggle stays separate from the saved list in both layouts",()=>{
   }
 });
 
+test("privacy notices deduplicate and bound bursts",async()=>{
+ const {enqueue}=await vite.ssrLoadModule("/src/shell/components/Notices.tsx");
+ assert.deepEqual(["a","a","b","c","d","e"].reduce(enqueue,[]),["b","c","d","e"]);
+});
+
+test("pinned, failed and sleeping tabs expose their state in both layouts",()=>{
+ const tabs=[1,2,3].map(id=>({id,title:"Page "+id,url:"https://example.org",group:null,pinned:id===1}));
+ for(const vertical of [true,false]){
+  const html=renderToStaticMarkup(createElement(Tabs,{vertical,tabs,groups:[],activeId:2,sleeping:[1],failed:[3],split:null}));
+  assert.match(html,/data-pin="true".*Page 1, pinned, sleeping/s);
+  assert.match(html,/Page failed to load/);
+  assert.doesNotMatch(html,/italic/);
+ }
+});
+test("Peek includes tab, split, and dismissal actions",async()=>{
+ const {default:Peek}=await vite.ssrLoadModule("/src/shell/components/Peek.tsx");
+ const html=renderToStaticMarkup(createElement(Peek,{browser:{preview:"https://example.org"}}));
+ assert.match(html,/Peek view.*Open as tab.*Open in split view.*Close Peek/s);
+});
+
 test("library uses local dates and missing timestamps stay separate",async()=>{
  const {sectionDate,default:Library}=await vite.ssrLoadModule("/src/shell/components/Library.tsx");
  const yesterday=new Date();

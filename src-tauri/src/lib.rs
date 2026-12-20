@@ -9,6 +9,16 @@ use tauri::{
 use engine::BrowserState;
 
 #[tauri::command]
+async fn peek(
+    app: AppHandle,
+    action: String,
+    url: Option<String>,
+    bounds: Option<[u32; 4]>,
+) -> Result<Option<String>, String> {
+    engine::peek::manage(&app, &action, url, bounds)
+}
+
+#[tauri::command]
 fn blocked_count(blocker: tauri::State<'_, engine::blocker::Blocker>) -> u64 {
     blocker.count()
 }
@@ -114,7 +124,10 @@ fn set_insets(
 }
 
 #[tauri::command]
-fn organize_tabs(app: AppHandle, action: engine::Organization) -> Result<BrowserState, String> {
+async fn organize_tabs(
+    app: AppHandle,
+    action: engine::Organization,
+) -> Result<BrowserState, String> {
     engine::organize(&app, action)
 }
 
@@ -129,17 +142,17 @@ fn create_tab(app: AppHandle) -> Result<BrowserState, String> {
 }
 
 #[tauri::command]
-fn close_tab(app: AppHandle, id: u32) -> Result<BrowserState, String> {
+async fn close_tab(app: AppHandle, id: u32) -> Result<BrowserState, String> {
     engine::close(&app, id)
 }
 
 #[tauri::command]
-fn activate_tab(app: AppHandle, id: u32) -> Result<BrowserState, String> {
+async fn activate_tab(app: AppHandle, id: u32) -> Result<BrowserState, String> {
     engine::activate(&app, id)
 }
 
 #[tauri::command]
-fn split_tabs(app: AppHandle, first_id: u32, second_id: u32) -> Result<BrowserState, String> {
+async fn split_tabs(app: AppHandle, first_id: u32, second_id: u32) -> Result<BrowserState, String> {
     engine::split(&app, first_id, second_id)
 }
 
@@ -260,6 +273,7 @@ pub fn run() {
         .manage(engine::sleep::Activity::default())
         .manage(engine::profile::Sites::default())
         .manage(engine::PagePreferences::default())
+        .manage(engine::peek::LinkMenu::default())
         .manage(engine::TabMenu::default())
         .manage(engine::layout::SuggestionBounds::default())
         .manage(engine::layout::Insets::default())
@@ -337,6 +351,7 @@ pub fn run() {
             configure_pages,
             set_startup,
             blocked_count,
+            peek,
             blocker_settings,
             check_inactive_tabs,
             downloads,

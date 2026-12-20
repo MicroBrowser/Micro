@@ -12,7 +12,7 @@ import Privacy, { type Profile } from "./Privacy";
 
 type Props = {
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu">;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads">;
   request: {page:"Downloads"|"General"|"Privacy"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
@@ -241,10 +241,13 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                 </label>
 
               </>}
-              {category === "Ads & trackers" && <div className="py-4"><BlockingSettings configure={profile.blockerSettings}/></div>}
+              {category === "Ads & trackers" && <div className="py-4"><BlockingSettings notify={profile.notify} configure={profile.blockerSettings}/></div>}
               {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
               {category === "Privacy" && <>
                 <Privacy profile={profile} />
+                <label className={row}>Show confirmations for protection and permission changes
+                  <Toggle checked={settings.privacyFeedback} onChange={e=>update({privacyFeedback:e.target.checked})}/>
+                </label>
                 <label className={row}>Fetch site icons from Google
                   <Toggle checked={settings.siteIcons} onChange={e => update({siteIcons: e.target.checked})} />
                 </label>
@@ -259,7 +262,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                     <option value="default">Downloads</option><option value="separate">Downloads / Micro</option>
                   </select>
                 </label>
-                <div className={row}><button className={field} onClick={()=>downloadAction("folder")}>Open folder</button>
+                <div className={row}><button className={field} onClick={profile.openDownloads}>View downloads</button>
                   <button disabled={!downloadList.entries.length} className="text-xs disabled:opacity-50" onClick={()=>downloadAction("clear")}>Clear list and keep files</button>
                 </div>
                 {downloadError && <p role="alert" className={row}>{downloadError}</p>}

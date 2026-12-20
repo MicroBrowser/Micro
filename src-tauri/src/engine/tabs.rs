@@ -49,6 +49,10 @@ pub fn navigate(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<Bro
     if let Some(title) = internal(&url) {
         return open_internal(app, url.trim_end_matches('/'), title);
     }
+    let parsed = tauri::Url::parse(&url).map_err(|_| "Invalid address")?;
+    if parsed.scheme() == "micro" {
+        return Err("Unknown browser page".into());
+    }
     let title = title_for(&url);
     state::set_url(app, id, url.clone(), title)?;
     webviews::load_page(app, id, url, dark)?;
@@ -69,6 +73,10 @@ pub fn open_url(
         return navigate(app, id, url, dark);
     }
 
+    let parsed = tauri::Url::parse(&url).map_err(|_| "Invalid address")?;
+    if parsed.scheme() == "micro" {
+        return Err("Unknown browser page".into());
+    }
     let title = title_for(&url);
     let id = state::add_tab(app, title, url.clone())?;
     webviews::load_page(app, id, url, dark)?;
@@ -212,7 +220,11 @@ pub fn show_split_menu(
             .enabled(can_split)
             .handler(move |_, _| {
                 if can_split {
-                    let _ = split(&app_split, selected_ids[0], selected_ids[1]);
+                    let app = app_split.clone();
+                    let (first, second) = (selected_ids[0], selected_ids[1]);
+                    tauri::async_runtime::spawn(async move {
+                        let _ = split(&app, first, second);
+                    });
                 }
             })
             .build(app)
@@ -305,14 +317,13 @@ pub fn show_split_menu(
         .item(&group)
         .separator();
     let mut saved = SubmenuBuilder::new(app, "Bookmarks and lists");
-    if let Some(tab) = current.tabs.iter().find(|t| {
-        !bookmarked
-            && t.id == target_id
-            && (t.url.starts_with("https://") || t.url.starts_with("http://"))
-    }) {
+    if let Some(tab) = current.tabs.iter().find(|t| t.id == target_id) {
         let target = tab.clone();
         let bookmark_app = app.clone();
         let bookmark = MenuItemBuilder::with_id("bookmark-tab", "Bookmark this tab")
+            .enabled(
+                !bookmarked && (tab.url.starts_with("https://") || tab.url.starts_with("http://")),
+            )
             .handler(move |_, _| {
                 let _ = bookmark_app.emit("bookmark-tab", &target);
             })

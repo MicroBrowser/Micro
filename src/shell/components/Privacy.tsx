@@ -52,7 +52,11 @@ export default function Privacy({profile}: {profile: Profile}) {
     {(["clear","sites"] as const).map(id =>
       <button key={id} disabled={busy} aria-expanded={panel===id} onClick={()=>void open(id)}
         className="flex w-full items-center justify-between gap-4 rounded-lg px-2 py-4 text-left hover:bg-zinc-500/10 aria-expanded:bg-zinc-500/10">
-        <span><strong className="font-medium">{id==="clear" ? "Clear browsing data" : "Manage site data"}</strong>
+        <svg aria-hidden="true" className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          {id==="clear"?<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>:
+            <><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></>}
+        </svg>
+        <span className="flex-1"><strong className="font-medium">{id==="clear" ? "Clear browsing data" : "Manage site data"}</strong>
           <small className="mt-1 block opacity-70">{id==="clear" ? "Remove browsing history, cookies and cached files from this profile." : "Review cookies and detected storage, then remove data by site."}</small>
         </span><span aria-hidden>{panel===id ? "−" : "+"}</span>
       </button>)}

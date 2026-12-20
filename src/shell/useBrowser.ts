@@ -1,3 +1,4 @@
+import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -11,7 +12,7 @@ import {
   showSplitMenu,showBookmarkMenu,
   setWebviewBackground,
   setInsets,
-  setSearchOpen,setSplitOrientation,
+  peek,setSearchOpen,setSplitOrientation,
   webviewHistory,
   stopPage,
   findInPage,
@@ -26,7 +27,7 @@ import { loadSettings, saveSettings } from "./settings";
 const INITIAL_STATE: BrowserState = {
   spaces:[],groups:[], tabs: [{ id: 1,space:0,group:null,pinned:false, title: "New Tab", url: "" }],
   activeId: 1,
-  sleeping: [],
+  failed:[],sleeping: [],
   split: null,
 };
 
@@ -55,6 +56,11 @@ function useEdgeReveal() {
 }
 
 export function useBrowser() {
+  const notices=useNotices();
+  const {notify}=notices;
+  const [preview,setPreview]=useState<string|null>(null);
+  const [previewLocation,setPreviewLocation]=useState("");
+
   const addressRef = useRef<HTMLInputElement>(null);
   const [browserState, setBrowserState] = useState<BrowserState>(INITIAL_STATE);
   const latest = useRef(browserState);
@@ -176,7 +182,41 @@ export function useBrowser() {
   const openLinksInNewTab = settings.openLinksInNewTab;
   const focusOnNewTab = settings.focusAddressOnNewTab;
 
-  const applyState = useCallback((state: BrowserState) => setBrowserState(state), []);
+  const applyState = useCallback((state: BrowserState) => {
+    setBrowserState(state);
+
+  }, []);
+  const showPreview=useCallback((action:"open"|"resize",url:string,bounds:number[])=>{
+    peek(action,url,bounds).catch(()=>{
+      setPreview(null);
+      notify("Could not preview this link.");
+      void peek("close").catch(console.error);
+    });
+  },[notify]);
+  const endPreview=useCallback(async(mode?:"tab"|"split")=>{
+    setPreview(null);
+    try{
+      const url=await peek("close");
+      if(!mode||!preview)return;
+      const state=await openUrl(url||preview,dark,true);
+      const id=state.activeId;
+      if(mode==="split"){
+        if(active.pinned)await organizeTabs({kind:"pin",ids:[id],pinned:true});
+        if(active.group!==null)await organizeTabs({kind:"assign",ids:[id],group:active.group});
+        applyState(await splitTabs(active.id,id));
+      }else applyState(state);
+    }catch(e){notify("Could not finish Peek. Try opening the link again.");console.error(e)}
+  },[active,dark,preview,notify,applyState]);
+  useEffect(()=>{
+    if(!preview)return;
+    const key=(e:KeyboardEvent)=>{
+      if(e.key==="Escape"||e.ctrlKey&&e.key.toLowerCase()==="w"){
+        e.preventDefault();void endPreview();
+      }
+    };
+    window.addEventListener("keydown",key,true);
+    return ()=>window.removeEventListener("keydown",key,true);
+  },[preview,endPreview]);
 
   useEffect(() => {
     getBrowserState()
@@ -293,6 +333,7 @@ export function useBrowser() {
       for(const {url,title} of tabs)if(/^https?:/.test(url)&&!pages.has(url))pages.set(url,{title,url});
       return {...s,bookmarks:[...pages.values()]};
     });
+    openLibrary("bookmarks");
   };
   const manageDownloads = useCallback(async (...args:Parameters<typeof downloads>)=>{
     setDownloadList(await downloads(...args));
@@ -311,9 +352,9 @@ export function useBrowser() {
       if (!input) return;
       setEditing(false);
       const url = resolveInput(input, settings.searchEngine, settings.searchAliases, settings.searchSites);
-      navigateEngine(targetId, url, dark).then(applyState).catch(console.error);
+      navigateEngine(targetId, url, dark).then(applyState).catch(()=>notify("Could not open this address. Check the URL and try again."));
     },
-    [activeId, applyState, dark, settings.searchEngine, settings.searchAliases, settings.searchSites],
+    [activeId, applyState, dark,notify, settings.searchEngine, settings.searchAliases, settings.searchSites],
   );
 
   const goHistory = useCallback(
@@ -471,6 +512,14 @@ export function useBrowser() {
     let disposed = false;
     let unlisten: (() => void) | undefined;
     void listenBrowserEvents({
+      onPreview:url=>{
+        setPreviewLocation("");
+        setPreview(url);
+        if(!url)void peek("close").catch(console.error);
+      },
+      onLocation:url=>{if(/^https?:/.test(url))setPreviewLocation(url)},
+      onLink:url=>{openUrl(url,dark,true).then(applyState).catch(console.error)},
+
       onDownloads: setDownloadList,
       onOrganizer: ([kind,ids])=>setPanel({kind,ids}),
       onBookmark: bookmarkTab,
@@ -484,7 +533,10 @@ export function useBrowser() {
         openUrl(url, dark, openLinksInNewTab).then(applyState).catch(console.error);
       },
       onShortcut: action => run.current(action),
-      onTabLoading: (id, isLoading) => setLoadingTabs((current) => ({ ...current, [id]: isLoading })),
+      onTabLoading: (id, isLoading) => {
+
+        setLoadingTabs((current) => ({ ...current, [id]: isLoading }));
+      },
     }).then((stop) => {
       if (disposed) stop();
       else unlisten = stop;
@@ -496,7 +548,7 @@ export function useBrowser() {
   }, [openBookmark,bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
 
   return {
-    dropEdge,
+    failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       preview:setDropEdge,
       eligible:(id:number)=>!split && id!==activeId && !active.url.startsWith("micro://") &&

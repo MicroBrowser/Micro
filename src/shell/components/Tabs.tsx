@@ -12,6 +12,7 @@ type SplitView = {
 };
 
 type Props = {
+  failed?:number[];
   splitDrag:import("./useTabDrag").SplitDrag;
   groups:Collection[];
   onGroup:(id:number,edit:boolean)=>void;
@@ -52,7 +53,7 @@ export function Favicon({ host }: { host: string }) {
 }
 
 function Tabs({
-  splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
+  failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs,
   activeId,
   onSelect,
@@ -128,9 +129,10 @@ function Tabs({
   function renderTab(tab: Tab, position?: string) {
           const active = tab.id === activeId;
           const selected = selectedIds.includes(tab.id);
+          const error=failed.includes(tab.id);
           const asleep = sleeping.includes(tab.id);
           const inSplit = position !== undefined;
-          const host = tab.url && !tab.url.startsWith("micro://") ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
+          const host = tab.url && !tab.url.startsWith("micro://") && URL.canParse(tab.url) ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
           return (
             <div
               key={tab.id}
@@ -139,7 +141,7 @@ function Tabs({
               data-asleep={asleep||undefined}
               aria-selected={active}
               aria-label={`${tab.title}${tab.pinned?", pinned":""}${asleep?", sleeping":""}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
-              title={(asleep ?  "Sleeping · Select to reload · " : "") + tab.title + (position ? " - " + position : "")}
+              title={(error?"Page failed to load · Reload to retry · ":"")+(asleep ?  "Sleeping · Select to reload · " : "") + tab.title + (position ? " - " + position : "")}
               tabIndex={0}
               {...drag.handlers(tab.id)}
               onClick={event=>{if(!drag.suppressClick.current || event.detail===0)selectTab(tab.id,event);}}
@@ -155,7 +157,7 @@ function Tabs({
                 else tabElements.current.delete(tab.id);
               }}
               onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
+                if (event.target===event.currentTarget && (event.key === "Enter" || event.key === " ")) {
                   setSelectedIds([tab.id]);
                   onSelect(tab.id);
                 }
@@ -171,7 +173,7 @@ function Tabs({
                 <rect x="1" y="2" width="14" height="12" rx="2" stroke="currentColor" fill="none"/>
                 <rect x={tab.id === split?.firstId ? 3 : 9} y="4" width="4" height="8" rx="1" fill="currentColor"/>
               </svg>}
-              {tab.url === "micro://settings" ? <SettingsIcon className="size-4 shrink-0" /> : host ? (
+              {error?<span aria-label="Page failed to load" className="grid size-4 shrink-0 place-items-center rounded-full bg-orange-500/20 text-xs font-bold text-orange-700 dark:text-orange-300">!</span>:tab.url === "micro://settings" ? <SettingsIcon className="size-4 shrink-0" /> : host ? (
                 siteIcons ? <Favicon host={host} /> : <span className="size-4 text-xs uppercase">{host[0]}</span>
               ) : (
                 <img src="/micro-icon.png" alt="" className="size-4 shrink-0 object-contain" />

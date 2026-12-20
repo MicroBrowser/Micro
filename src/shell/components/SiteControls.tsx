@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { SiteData } from "../../browser/api";
 import type { BlockingPolicy } from "../../browser/api";
+import {Notices} from "./Notices";
 import ChromePanel, {type Browser} from "./ChromePanel";
 
 const button = "rounded-lg bg-zinc-500/10 px-3 py-2 text-xs hover:bg-zinc-500/20 disabled:opacity-40";
@@ -61,7 +62,7 @@ function SiteDetails({browser}:{browser:Browser}) {
     try {
       await sitePermissions(origin,{kind,value});
       setValues(await sitePermissions(origin));
-      setMessage("Reload the page to apply permission changes.");
+      browser.notify(kind+" · "+value+". Reload to apply.");
     } catch(e) { setMessage(String(e)); }
     finally { setBusy(false); }
   }
@@ -70,7 +71,7 @@ function SiteDetails({browser}:{browser:Browser}) {
     try {
       await clearProfile({site,cookies:true,storage:false,history:false,cache:false});
       setData(await siteData());
-      setMessage("Cookies cleared. The page can set new cookies.");
+      browser.notify("Cookies cleared for "+site);
     } catch(e) { setMessage(String(e)); }
     finally { setBusy(false); setTarget(undefined); }
   }
@@ -84,7 +85,7 @@ function SiteDetails({browser}:{browser:Browser}) {
     try {
       const exceptions=exception ? policy.exceptions.filter(site=>site!==hostname) : [...policy.exceptions,hostname];
       setPolicy(await blockerSettings({...policy,exceptions}));
-      setMessage("Reload to apply changes.");
+      browser.notify(exception?"Protection restored. Reload to apply.":"Site allowed. Reload to apply.");
     } catch(e) {setMessage(String(e));}
     finally {setBusy(false);}
   }
@@ -125,6 +126,7 @@ function SiteDetails({browser}:{browser:Browser}) {
           <button type="button" className={button} disabled={busy} onClick={()=>void clear(target)}>Clear cookies</button>
         </div>
       </div>}
+      {browser.notices&&<Notices inline notices={browser.notices}/>}
       {message && <p role="status" className="mt-3 text-xs">{message}</p>}
     </div>;
 }

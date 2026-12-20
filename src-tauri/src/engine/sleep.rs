@@ -290,6 +290,7 @@ mod tests {
                     url: format!("https://{id}.example.org/"),
                 })
                 .collect(),
+            failed: Vec::new(),
             sleeping: Vec::new(),
             active_id: 1,
             split: None,

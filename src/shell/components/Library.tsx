@@ -23,19 +23,20 @@ export function HistoryButton({browser,className}:{browser:Browser;className:str
   const {items,error}=useHistory(browser,open);
   const timer=useRef<number>(0);
   const cancel=()=>clearTimeout(timer.current);
+  const dismiss=()=>{cancel();timer.current=window.setTimeout(()=>browser.setPanel(p=>p?.kind==="history"?null:p),220)};
   useEffect(()=>cancel,[]);
   const go=()=>{cancel();browser.openLibrary("history")};
   return <>
     <button className={className} aria-label="History" title={"History ("+browser.settings.shortcuts.history+")"} aria-expanded={open}
       onPointerEnter={()=>{if(!browser.panel)timer.current=window.setTimeout(()=>browser.setPanel({kind:"history",ids:[]}),350)}}
-      onPointerLeave={cancel} onClick={go}
+      onPointerLeave={()=>open?dismiss():cancel()} onClick={go}
       onKeyDown={e=>{if(e.key==="ArrowDown")browser.setPanel({kind:"history",ids:[]})}}>
       <svg viewBox="0 0 24 24" className="size-[18px]" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7M12 7v5l3 2"/>
       </svg>
     </button>
-    {open&&<ChromePanel browser={browser} label="Recent history" align={browser.vertical?"above":"right"}>
-      <div className="library-actions" onMouseLeave={()=>browser.setPanel(null)}>
+    {open&&<ChromePanel passive browser={browser} label="Recent history" align={browser.vertical?"above":"right"}>
+      <div className="library-actions" onPointerEnter={cancel} onPointerLeave={dismiss}>
         <button onClick={go}>Open history <kbd>{browser.settings.shortcuts.history}</kbd></button>
         <hr className="my-1 opacity-15"/>
         {items.slice(0,8).map(i=><button key={i.url} title={i.url} onClick={()=>browser.openBookmark(i.url)}><span className="truncate">{i.title||i.url}</span></button>)}
@@ -100,9 +101,9 @@ export default function Library({browser:b}:{browser:Browser}){
             <input type="checkbox" aria-label={"Select "+row.title} checked={selected.includes(row.url)} onChange={e=>select(e.target.checked?[...selected,row.url]:selected.filter(u=>u!==row.url))}/>
             <time>{row.time?new Date(row.time).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}):""}</time>
           </>}
-          {downloads?<span className="file-mark">↓</span>:b.settings.siteIcons&&<Favicon host={new URL(row.url).hostname}/>}
+          {downloads?<span className="file-mark">↓</span>:b.settings.siteIcons&&URL.canParse(row.url)&&<Favicon host={new URL(row.url).hostname}/>}
           <button className="library-title" title={row.url} onClick={()=>downloads?handle(manage("show",row.index,row.url)):b.openBookmark(row.url)}>
-            <span>{row.title||row.url}</span><small>{row.status||new URL(row.url).host}</small>
+            <span>{row.title||row.url}</span><small>{row.status||(URL.canParse(row.url)?new URL(row.url).host:row.url)}</small>
           </button>
           {downloads&&<button onClick={()=>handle(manage("show",row.index,row.url))} title="Show in folder" aria-label="Show in folder">
             <svg className="size-4" viewBox="0 0 20 20" stroke="currentColor" fill="none" strokeWidth="1.5"><path d="M2 4h6l2 2h8v11H2Z"/></svg>

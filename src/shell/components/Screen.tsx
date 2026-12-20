@@ -62,7 +62,7 @@ export default function Screen({ blocked=0,sources,preferences, showFavorites, s
           const form = event.currentTarget;
           const input = new FormData(form).get("home-search");
           if (typeof input === "string" && input.trim()) onNavigate(input);
-        }} className="engine-picker relative z-10 mx-auto flex h-12 w-full max-w-xl focus-within:ring-2 focus-within:ring-indigo-400 items-center gap-3 rounded-2xl border border-white/20 bg-white/90 px-4 shadow-2xl backdrop-blur-[2px] dark:bg-[#202124]/90">
+        }} className="engine-picker relative z-10 mx-auto flex h-12 w-full max-w-xl focus-within:ring-2 focus-within:ring-indigo-400 items-center gap-3 rounded-2xl border border-white/20 bg-white/90 px-4 shadow-2xl dark:bg-[#202124]/90">
           {picker}
           <AddressInput sources={sources} inputRef={inputRef} placeholder="Search or enter a website" onNavigate={onNavigate}/>
           <kbd className="rounded border border-zinc-200 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:border-white/10">↵</kbd>
@@ -73,7 +73,7 @@ export default function Screen({ blocked=0,sources,preferences, showFavorites, s
             {bookmarks.slice(0, 8).map((bookmark) => {
               let host = "";
               try { host = new URL(bookmark.url).hostname.replace(/^www\./, ""); } catch { /* validated at save */ }
-              return <button key={bookmark.url} type="button" onClick={() => onNavigate(bookmark.url)} className="flex min-w-0 items-center gap-2 rounded-xl border border-white/15 bg-white/75 px-3 py-3 text-left text-zinc-900 dark:bg-black/40 dark:text-white shadow-sm backdrop-blur-[2px] transition hover:-translate-y-0.5 hover:bg-white/90 dark:hover:bg-black/55 focus-visible:outline-2 focus-visible:outline-white">
+              return <button key={bookmark.url} type="button" onClick={() => onNavigate(bookmark.url)} className="flex min-w-0 items-center gap-2 rounded-xl border border-white/15 bg-white/75 px-3 py-3 text-left text-zinc-900 dark:bg-black/40 dark:text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-white/90 dark:hover:bg-black/55 focus-visible:outline-2 focus-visible:outline-white">
                 {siteIcons && <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`} alt="" className="size-5 shrink-0 rounded-sm" />}
                 <span className="truncate text-xs font-medium">{bookmark.title || host}</span>
               </button>;

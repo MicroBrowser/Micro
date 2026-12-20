@@ -19,5 +19,5 @@ pub use tabs::{
 };
 pub use webviews::{
     PagePreferences, configure_pages, find, hide_all, history, reload, set_background,
-    set_page_zoom, stop, sync_visible,
+    set_page_zoom, split_guide, stop, sync_visible,
 };

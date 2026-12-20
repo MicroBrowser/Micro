@@ -30,6 +30,27 @@ test("page and shell agree on normal reload, hard reload and address focus", () 
   }
 });
 
+test("split preview reuses a transparent overlay and removes it on cancellation",()=>{
+ const script=readFileSync(new URL("../src/browser/splitGuide.js",import.meta.url),"utf8");
+ const attached=[];
+ const document={
+  createElement:()=>({style:{setProperty(key,value){this[key]=value}},setAttribute(){},
+    attachShadow(){return this.shadowRoot={append(child){this.firstChild=child}}},
+    remove(){this.isConnected=false;attached.pop()}}),
+  documentElement:{append(node){node.isConnected=true;attached.push(node)}}
+ };
+ const preview=vm.runInNewContext("("+script+")",{window:{},document,matchMedia:()=>({matches:false})});
+ preview("left");
+ assert.equal(attached[0].style.inset,"10px 50% 10px 10px");
+ preview("bottom");
+ assert.equal(attached.length,1);
+ assert.equal(attached[0].style.inset,"50% 10px 10px 10px");
+ preview("center");
+ assert.equal(attached[0].style.backgroundColor,"transparent");
+ preview(null);
+ assert.equal(attached.length,0);
+});
+
 test("page shortcuts can open library views and toggle the sidebar",()=>{
  for(const [key,options,action] of [["h",{},"history"],["j",{},"downloads"],["o",{shiftKey:true},"bookmarks"],["d",{shiftKey:true},"bookmarkAll"],["s",{altKey:true},"sidebar"]]){
    assert.deepEqual(dispatch({key,...options}).sent,[action]);

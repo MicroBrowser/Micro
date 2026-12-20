@@ -223,6 +223,11 @@ fn set_webview_background(app: AppHandle, dark: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn split_guide(app: AppHandle, id: u32, edge: Option<String>) -> Result<(), String> {
+    engine::split_guide(&app, id, edge.as_deref())
+}
+
+#[tauri::command]
 fn set_search_open(app: AppHandle, open: bool) -> Result<(), String> {
     if open {
         engine::hide_all(&app)
@@ -370,6 +375,7 @@ pub fn run() {
             open_url,
             set_webview_background,
             set_search_open,
+            split_guide,
             reload_page,
             stop_page,
             find_in_page,

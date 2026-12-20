@@ -83,16 +83,12 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 }
 .wallpaper-ink { color:#101d32; text-shadow:0 1px 5px #ffffffc9,0 0 18px #ffffffb3; }
 .dark .wallpaper-ink { color:#fafbff; text-shadow:0 1px 5px #081528cc,0 0 18px #081528bb; }
-.wallpaper-shade:has(.edge-dither)::before, .edge-dither {
+.edge-dither {
   content:"";
   position:absolute;
   inset:0;
   mask-image:linear-gradient(to right,#000, #0005 9%, transparent 21% 79%, #0005 91%, #000),
              linear-gradient(to bottom,#000,#0005 10%,transparent 23% 77%, #0005 90%,#000);
-}
-.wallpaper-shade:has(.edge-dither)::before {
-  backdrop-filter:blur(.2px);
-  background:rgb(var(--paper) / .06);
 }
 .edge-dither span {
   display:block;
@@ -200,7 +196,7 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 @keyframes reveal-group {from{opacity:.35;transform:translateY(-3px)}}
 }
 
-.split-guide {position:absolute;inset:0;pointer-events:none;z-index:30;background:color-mix(in srgb,Canvas 92%,transparent)}
+.split-guide {position:absolute;inset:0;pointer-events:none;z-index:30}
 .split-guide div {position:absolute;inset:10px;border-radius:18px;display:grid;place-items:center;background:#818cf81f;border:2px dashed #818cf8;font-size:14px;font-weight:500}
 .split-guide[data-edge=left] div {right:50%}
 .split-guide[data-edge=right] div {left:50%}
@@ -209,7 +205,8 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 @media(prefers-reduced-motion:no-preference){.split-guide div{transition:inset .14s ease-out}}
 
 .dark [role=tab][data-pin][aria-selected=true]{background:color-mix(in srgb,var(--space-tone,#888) 22%,#36363a)}
-.dark .split-guide{background:#232329}
+.split-guide span{padding:7px 14px;border-radius:20px;background:#22283bea;color:white;font:500 13px system-ui}
+.split-guide[data-edge=center] div{background:transparent;border-color:transparent}
 [role=tab][data-pin]:hover{background-color:#8884}
 @media (prefers-reduced-motion:no-preference){
   .collection-tabs {interpolate-size:allow-keywords}

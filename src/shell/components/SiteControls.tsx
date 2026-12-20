@@ -89,7 +89,7 @@ function SiteDetails({browser}:{browser:Browser}) {
     } catch(e) {setMessage(String(e));}
     finally {setBusy(false);}
   }
-  return <div className="px-1">
+  return <div className="px-1 pb-2">
       <header className="flex items-center justify-between gap-1 py-2">
         <div className="min-w-0">
           <h2 className="truncate font-semibold" title={origin}>{hostname}</h2>

@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { readBrowsingTime, type FocusSettings, type TimeOverview } from "../../browser/focus";
 import { BlockedSites, FocusTimer, type FocusControls } from "./Focus";
 import { ArrowLeftIcon } from "./Icons";
-import Toggle from "./Toggle";
 
 const date = (day: number) => new Date(day * 86_400_000);
 const formatDate = (day: number, options: Intl.DateTimeFormatOptions) =>
@@ -156,9 +155,6 @@ export default function TimePage({ focus, settings, isPrivate, openSettings, upd
                 disabled={!last || isCurrent} onClick={() => shift(1)}><ArrowLeftIcon className="size-3.5 rotate-180" /></button>
             </div>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300">Track time
-            <Toggle checked={settings.trackTime} onChange={event => updateFocus({ trackTime: event.target.checked })} />
-          </label>
         </div>
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(17rem,1fr)] xl:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)]">
           <div className="grid min-w-0 gap-4 self-start">

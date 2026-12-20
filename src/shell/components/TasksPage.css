@@ -21,7 +21,9 @@
   flex: 0 0 230px;
   overflow: auto;
   gap: 14px;
-  padding: 10px 6px;
+  background: var(--task-paper);
+  border-radius: 16px;
+  padding: 14px 10px;
 }
 .task-view {
   display: flex;
@@ -49,16 +51,7 @@
 .task-detail { flex: 0 0 clamp(340px, 30%, 440px); padding: 20px; }
 .task-column { margin: auto; max-width: 780px; padding: 36px 24px; }
 .task-column[data-board] { max-width: none; }
-.task-column [role="group"] button { padding-block: 4px; font-size: 13px; }
-.task-composer {
-  display: flex;
-  padding: 4px;
-  gap: 6px;
-  border-radius: 12px;
-  background: var(--task-fill);
-}
-.task-composer input { background: transparent; color: inherit; }
-.task-composer button:disabled { background: transparent; color: inherit; }
+.task-column [aria-label="Task layout"] button { padding-block: 4px; font-size: 13px; }
 .task-column input[type="checkbox"] {
   appearance: none;
   border-radius: 50%;
@@ -69,7 +62,7 @@
   background: light-dark(#303034, #e3e3e7);
   box-shadow: inset 0 0 0 3px var(--task-paper);
 }
-.task-board { display: grid; grid-template-columns: repeat(3, minmax(190px, 1fr)); gap: 12px; overflow: auto; }
+.task-board { display: grid; grid-template-columns: repeat(4, minmax(190px, 1fr)); gap: 12px; overflow: auto; }
 .task-board section { min-height: 160px; }
 .task-board section[data-target] { background: color-mix(in srgb, currentColor 12%, transparent); }
 .task-board li { margin-block: 6px; background: var(--task-paper); cursor: grab; }
@@ -86,7 +79,62 @@
   .task-stage { min-height: 0; }
   .task-column { padding: 18px 12px; }
 }
-.task-options { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; }
-.task-options > :is(button, select) { padding: 5px 8px; border-radius: 8px; background: var(--task-fill); }
-.task-options > :is(button, select):hover { background: color-mix(in srgb, currentColor 11%, transparent); }
-.task-options option { background: var(--task-paper); }
+.task-composer { border-radius: 12px; padding: 9px 10px; }
+.task-prompt { display: flex; align-items: center; gap: 12px; cursor: text; }
+.task-prompt > span { font-size: 20px; font-weight: 300; opacity: .6; }
+.task-prompt input { min-width: 0; flex: 1; font-size: 15px; line-height: 26px; outline: none; }
+.task-composer:is(:focus-within, [data-expanded], :has(:popover-open)) { background: var(--task-fill); }
+.task-composer:is(:focus-within, [data-expanded], :has(:popover-open)) .task-prompt span { display: none; }
+.task-options { display: none; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.task-composer:is(:focus-within, [data-expanded], :has(:popover-open)) .task-options { display: flex; }
+.task-choice, .task-options > .task-date, .task-menu button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 7px 9px;
+  font-size: 13px;
+  border-radius: 8px;
+  background: var(--task-fill);
+}
+.task-choice svg { flex-shrink: 0; }
+.task-options > :is(.task-choice, .task-date) {
+  max-width: 100%;
+  background: transparent;
+  padding: 5px 8px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent);
+}
+.task-choice[data-muted], .task-date[data-empty] { color: color-mix(in srgb, currentColor 67%, transparent); }
+.task-options button:is(.task-date, .task-choice):hover, .task-menu button:hover { background: var(--task-fill); }
+.task-submit {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border-radius: 50%;
+  color: var(--task-paper);
+  background: light-dark(#242426, #ededee);
+}
+.task-submit:disabled { opacity: .22; }
+.task-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(200px, 100vw - 16px);
+  max-height: min(300px, 100vh - 16px);
+  padding: 6px;
+  background: var(--task-paper);
+  color: inherit;
+  border: 1px solid var(--task-fill);
+  border-radius: 18px;
+  box-shadow: 0 6px 24px #0002;
+  overflow: auto;
+}
+.task-menu button { width: 100%; background: transparent; gap: 12px; padding: 9px 10px; }
+.task-menu button:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
+.task-blocked { color: light-dark(#99541d, #efb47d); }
+.task-empty { text-align: center; margin: 52px auto; max-width: 260px; }
+.task-empty svg { margin: auto; padding: 9px; border-radius: 16px; background: var(--task-fill); opacity: .6; }
+.task-empty h3 { margin: 16px 0 10px; font-size: 15px; font-weight: 600; }
+.task-empty p { line-height: 1.65; font-size: 13px; opacity: .65; }

@@ -38,14 +38,15 @@ type Props = {
   time?: string;
   label: string;
   row?: boolean;
+  composer?: boolean;
   onChange: (day: string, time: string) => void;
 };
 
-export default function TaskDate({ due, time = "", label, row, onChange }: Props) {
+export default function TaskDate({ due, time = "", label, row, composer, onChange }: Props) {
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const today = localDay();
-  const text = labelFor(due, today) + (time ? " · " + showTime(time) : "");
+  const text = composer && !due ? "Date" : labelFor(due, today) + (time ? " · " + showTime(time) : "");
   return <>
     <button ref={anchor} type="button" className="task-date" data-row={row || undefined}
       data-empty={!due || undefined} data-late={!!due && due < today || undefined}
@@ -165,6 +166,6 @@ function Calendar({ anchor, due, time, today, close, onChange }: Panel) {
       {input && <button type="button" aria-label="Remove the time" onClick={() => setInput("")}><Icon name="clear" /></button>}
     </div>
     {parsed === null && <small role="alert">Use 14:30 or 2:30 pm</small>}
-    <button type="button" onClick={() => choose("")}><Icon name="clear" />No date</button>
+    {due && <button type="button" onClick={() => choose("")}><Icon name="clear" />No date</button>}
   </div>;
 }

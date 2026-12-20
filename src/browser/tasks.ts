@@ -1,4 +1,4 @@
-export type Status = "todo" | "doing" | "done";
+export type Status = "todo" | "doing" | "blocked" | "done";
 export type Priority = "none" | "low" | "medium" | "high";
 export type Scope = "inbox" | "today" | "upcoming" | "all" | "completed" | "trash";
 
@@ -62,6 +62,8 @@ export function dueSummary(tasks: Task[], today: string) {
   return summary;
 }
 
+const rank: Record<Status, number> = { blocked: 0, doing: 1, todo: 2, done: 3 };
+
 export function selectTasks(tasks: Task[], scope: Scope, today: string, list: string | null, query: string) {
   const search = query.trim().toLocaleLowerCase();
   return tasks.filter(task => {
@@ -77,7 +79,7 @@ export function selectTasks(tasks: Task[], scope: Scope, today: string, list: st
       case "completed": return task.status === "done";
       default: return true;
     }
-  }).sort((a, b) => Number(a.status === "done") - Number(b.status === "done") ||
+  }).sort((a, b) => rank[a.status] - rank[b.status] ||
     (a.due || "9999").localeCompare(b.due || "9999") ||
     (a.time || "24:00").localeCompare(b.time || "24:00"));
 }

@@ -255,7 +255,7 @@ export default function App() {
         {browser.searchOpen && (
           <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-5 backdrop-blur-sm"
             onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}
-            onKeyDown={(event) => { if (event.key === "Tab" && !event.ctrlKey) browser.dismissSearch(); }}>
+            onKeyDown={(event) => { if (!event.defaultPrevented && event.key === "Tab" && !event.ctrlKey) browser.dismissSearch(); }}>
             <div role="dialog" aria-modal="true" aria-label="Search or enter URL"
               className="w-full max-w-xl rounded-2xl border border-black/10 bg-white p-3 shadow-2xl dark:border-white/10 dark:bg-zinc-800 [&_form]:h-12 [&_input]:text-base">
               {address}

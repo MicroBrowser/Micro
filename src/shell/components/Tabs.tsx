@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { useTabDrag } from "./useTabDrag";
 import type { MouseEvent } from "react";
-import { CloseIcon, PlusIcon, SettingsIcon } from "./Icons";
+import { CloseIcon, FolderIcon, PlusIcon, SettingsIcon } from "./Icons";
 import type { Collection, Tab } from "../../browser/types";
 
 export function selectIds(order:number[], current:number[], anchor:number, target:number, toggle:boolean, range:boolean) {
@@ -244,9 +244,7 @@ function Tabs({
                   }
                 }}
                 className="collection-label">
-                <svg aria-hidden width="12" height="12" viewBox="0 0 12 12" fill="none" className="shrink-0 transition-transform motion-reduce:transition-none">
-                  <path d="m4 2.5 3.5 3.5L4 9.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
+                <FolderIcon open={!group.collapsed} className="size-4 shrink-0" />
                 <span className="truncate">{group.name}</span>
                 <span className="text-[11px] font-medium tabular-nums opacity-70">{items.length}</span>
               </button>

@@ -1,5 +1,17 @@
 type Props = { className?: string };
 
+export function FolderIcon({open,className}: Props & {open:boolean}) {
+    return (
+        <svg aria-hidden="true" data-folder={open?"open":"closed"} viewBox="0 0 24 24"
+            stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className={className}>
+            <path fill="currentColor" fillOpacity=".14" d={open
+                ? "M3 19V6a2 2 0 0 1 2-2h4l3 3h6a2 2 0 0 1 2 2v2"
+                : "M3 18V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"}/>
+            {open && <path fill="currentColor" fillOpacity=".22" d="M3 19l3-7a1.6 1.6 0 0 1 1.5-1h13.6a1 1 0 0 1 .95 1.32l-2.25 6.3A2 2 0 0 1 18 20H5a2 2 0 0 1-2-1Z"/>}
+        </svg>
+    );
+}
+
 export function ArrowLeftIcon({ className }: Props) {
     return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">

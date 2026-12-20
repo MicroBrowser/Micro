@@ -13,7 +13,7 @@ pub struct PagePreferences(std::sync::Mutex<PageConfig>);
 #[derive(Default)]
 struct PageConfig {
     options: super::tools::Options,
-    bindings: String,
+    bindings: std::collections::HashMap<String, String>,
     zoom: u32,
     navigation: std::collections::HashMap<u32, [bool; 2]>,
     failed: std::collections::HashSet<u32>,
@@ -94,7 +94,7 @@ fn apply_preferences(page: &tauri::Webview) -> Result<(), String> {
         let state = page.state::<PagePreferences>();
         let config = state.0.lock().map_err(|e| e.to_string())?;
         (
-            config.bindings.clone(),
+            !config.bindings.is_empty(),
             config
                 .overrides
                 .get(page.label())
@@ -104,9 +104,15 @@ fn apply_preferences(page: &tauri::Webview) -> Result<(), String> {
         )
     };
     super::tools::apply(page, options);
-    if !bindings.is_empty() {
-        page.eval(format!("window.__microBindings = {bindings};"))
-            .map_err(|e| e.to_string())?;
+    if bindings {
+        #[cfg(not(windows))]
+        {
+            let state = page.state::<PagePreferences>();
+            let json = serde_json::to_string(&state.0.lock().map_err(|e| e.to_string())?.bindings)
+                .map_err(|e| e.to_string())?;
+            page.eval(format!("window.__microBindings = {json};"))
+                .map_err(|e| e.to_string())?;
+        }
         page.set_zoom(zoom as f64 / 100.0)
             .map_err(|e| e.to_string())?;
     }
@@ -119,7 +125,6 @@ pub fn configure_pages(
     zoom: u32,
     options: super::tools::Options,
 ) -> Result<(), String> {
-    let json = serde_json::to_string(&bindings).map_err(|e| e.to_string())?;
     {
         let state = app.state::<PagePreferences>();
         let mut config = state.0.lock().map_err(|e| e.to_string())?;
@@ -127,7 +132,7 @@ pub fn configure_pages(
             config.overrides.clear();
         }
         config.zoom = zoom.clamp(50, 200);
-        config.bindings = json;
+        config.bindings = bindings;
         config.options = options;
     }
     for (label, page) in app.webviews() {
@@ -138,14 +143,20 @@ pub fn configure_pages(
     Ok(())
 }
 
+#[cfg(not(windows))]
 const KEY_SCRIPT: &str = include_str!("shortcuts.js");
-
 #[cfg(windows)]
-#[derive(serde::Deserialize)]
-struct Signal {
-    micro: String,
-    action: String,
-}
+const KEY_SCRIPT: &str = r#"
+    window.addEventListener("keydown",event=>{
+        if(event.key!=="/" || !event.isTrusted || event.isComposing || event.ctrlKey || event.altKey || event.metaKey ||
+           event.target.isContentEditable || event.target.closest?.("input,textarea,select"))return;
+        event.preventDefault();
+        event.stopPropagation();
+        send("address");
+    },true);
+"#;
+#[cfg(windows)]
+mod page_events;
 
 fn page_signal(app: &AppHandle, id: u32, action: &str) {
     if action.starts_with("peek:") || action.starts_with("link-menu:") {
@@ -231,11 +242,18 @@ fn load_page_with_activation(
     let app_new_tab = app.clone();
     let token = uuid::Uuid::new_v4().to_string();
     #[cfg(windows)]
-    // The runtime's earlier WebMessageReceived listener reads strings. An object
-    // fails that conversion and can prevent delivery to subsequent listeners.
-    let transport = "window.chrome.webview.postMessage(JSON.stringify({micro:token,action}))";
+    let transport = r#"
+        const emit = window["__micro_"+token];
+        let since=performance.now(), count=0;
+        const send = action => {
+          if (typeof emit!=="function" || action.length>16384) return;
+          const now=performance.now();
+          if (now-since>=1000) { since=now; count=0; }
+          if (++count<=64) emit(action);
+        };
+    "#;
     #[cfg(not(windows))]
-    let transport = "window.location.href='https://micro.internal/'+token+'/?action='+encodeURIComponent(action)";
+    let transport = "const send = action => window.location.href='https://micro.internal/'+token+'/?action='+encodeURIComponent(action)";
     let links = include_str!("links.js");
     let scroll_defaults = include_str!("page_scroll.js");
     let playback = include_str!("playback.js");
@@ -244,7 +262,7 @@ fn load_page_with_activation(
       (() => {{
         if (window !== window.top) return;
         const token = "{token}";
-        const send = action => {{ {transport}; }};
+        {transport};
         {KEY_SCRIPT}
         {links}
         {scroll_defaults}
@@ -269,7 +287,6 @@ fn load_page_with_activation(
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(initial))
         .incognito(private)
         .initialization_script(super::sleep::TRACK_INPUT)
-        .initialization_script(&script)
         .background_color(background)
         .on_navigation(move |url| {
             if !allowed.load(std::sync::atomic::Ordering::Acquire) && url.as_str() != "about:blank"
@@ -350,6 +367,8 @@ fn load_page_with_activation(
             NewWindowResponse::Deny
         });
 
+    #[cfg(not(windows))]
+    let builder = builder.initialization_script(&script);
     #[cfg(windows)]
     let builder = builder.additional_browser_args(super::WEBVIEW_ARGS);
     window
@@ -366,7 +385,6 @@ fn load_page_with_activation(
         #[cfg(windows)]
         webview
             .with_webview(move |view| unsafe {
-                use webview2_com::{WebMessageReceivedEventHandler, take_pwstr};
                 let Ok(core) = view.controller().CoreWebView2() else {
                     return;
                 };
@@ -427,7 +445,9 @@ fn load_page_with_activation(
                                 if let Some(sender) = sender {
                                     let mut source = windows::core::PWSTR::null();
                                     sender.Source(&mut source)?;
-                                    if let Ok(url) = tauri::Url::parse(&take_pwstr(source)) {
+                                    if let Ok(url) =
+                                        tauri::Url::parse(&webview2_com::take_pwstr(source))
+                                    {
                                         if matches!(url.scheme(), "http" | "https")
                                             && !restored
                                                 .swap(false, std::sync::atomic::Ordering::Relaxed)
@@ -468,21 +488,10 @@ fn load_page_with_activation(
                 ));
                 let mut completed = 0;
                 let _ = core.add_NavigationCompleted(&completion, &mut completed);
-                let handler = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
-                    let Some(args) = args else { return Ok(()) };
-                    let mut json = windows::core::PWSTR::null();
-                    if args.TryGetWebMessageAsString(&mut json).is_err() {
-                        return Ok(());
-                    }
-                    if let Ok(message) = serde_json::from_str::<Signal>(&take_pwstr(json)) {
-                        if message.micro == token {
-                            page_signal(&app_keys, id, &message.action);
-                        }
-                    }
-                    Ok(())
-                }));
-                let mut registration = 0;
-                if let Err(e) = core.add_WebMessageReceived(&handler, &mut registration) {
+                if let Err(e) = page_events::shortcuts(&view.controller(), app_keys.clone(), id) {
+                    eprintln!("native shortcuts: {e}");
+                }
+                if let Err(e) = page_events::attach(&core, app_keys, id, token, script) {
                     eprintln!("page signals: {e}");
                 }
             })

@@ -47,7 +47,16 @@ class Fixture(http.server.BaseHTTPRequestHandler):
                     getComputedStyle(root).overscrollBehaviorY === 'none';
                 </script>""")
             return
-        self.wfile.write(b"""<!doctype html><title>Lifecycle</title><p>Local test page</p>
+        self.wfile.write(b"""<!doctype html><title>Lifecycle</title>
+        <a style="position:fixed;inset:0 auto auto 0;width:40px;height:40px" href="/test-peek">Peek</a>
+        <script>
+        window.commandErrors=0;
+        const originalError=console.error;
+        console.error=(...args)=>{
+          if(String(args[0]).includes("missing field `cmd`"))window.commandErrors++;
+          originalError.apply(console,args);
+        };
+        </script><p>Local test page</p>
         <input><script>if(location.pathname==='/3')document.querySelector('input').value='draft';
         setInterval(()=>{document.body.dataset.tick=performance.now()},100)</script>""")
 

@@ -1,5 +1,13 @@
 # Browser benchmarks
 
+## Windows tab lifecycle
+
+Run `cargo build --locked --manifest-path src-tauri/Cargo.toml --example lifecycle`, then `python -B benchmark/lifecycle.py`. Append `--scale` for the 10, 50 and 100 tab memory checkpoints. The runner uses an isolated profile, a hidden native host and loopback fixtures. It waits a real minute before invoking the idle policy. CI runs the smaller version.
+
+The [Firefox lazy-restore test](https://github.com/mozilla-firefox/firefox/blob/main/browser/components/sessionstore/test/browser_906076_lazy_tabs.js) and [discard history regression](https://github.com/mozilla-firefox/firefox/blob/main/browser/components/sessionstore/test/browser_discard_restore_no_about_blank_entry.js) inform the assertions. Verify the native suspended flag, same document identity on wake, Back and Forward destinations, split, repeated switching and teardown. Startup measures process launch through the first restored document, excluding React shell readiness. Command times include document checks where applicable. The 20-switch time covers all 20 commands.
+
+The JSON in `results/windows/lifecycle.json` records job-wide working sets at checkpoints, including shared pages counted per process. Compare the CPU window preceding suspension with the one preceding wake. The polling interval is 50 ms. Use repeated runs on the same machine and build before drawing performance conclusions.
+
 This folder contains an offline benchmark runner for comparing browsers installed on Windows or Linux. It runs the same local navigation, JavaScript, and DOM workload in isolated headless browser profiles, then samples CPU time and RAM from each browser process family.
 
 ## Run

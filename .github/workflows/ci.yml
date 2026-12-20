@@ -44,3 +44,5 @@ jobs:
       - run: cargo +stable fmt -- --check
       - run: cargo +stable check --locked
       - run: cargo +stable test --locked --lib
+      - run: cargo +stable build --locked --example lifecycle
+      - run: python -B ../benchmark/lifecycle.py

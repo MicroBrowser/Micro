@@ -1,0 +1,218 @@
+//! Native regression runner. Only built with --example lifecycle.
+#[cfg(windows)]
+#[allow(dead_code, unused_imports)]
+#[path = "../src/engine/mod.rs"]
+mod engine;
+#[cfg(not(windows))]
+fn main() {
+    println!("Windows WebView2 required");
+}
+#[cfg(windows)]
+fn main() {
+    suite::run()
+}
+
+#[cfg(windows)]
+mod suite {
+    use super::engine;
+    use serde_json::json;
+    use std::{
+        env, fs,
+        io::Write,
+        path::PathBuf,
+        sync::mpsc,
+        thread::sleep,
+        time::{Duration, Instant},
+    };
+    use tauri::{AppHandle, Manager};
+    use webview2_com::{
+        ExecuteScriptCompletedHandler, Microsoft::Web::WebView2::Win32::ICoreWebView2_3,
+    };
+    use windows::core::{BOOL, Interface, w};
+
+    fn dir() -> PathBuf {
+        PathBuf::from(env::var_os("MICRO_LIFECYCLE_DIR").expect("Run benchmark/lifecycle.py"))
+    }
+    fn log(value: serde_json::Value) {
+        let mut out = fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(dir().join("events"))
+            .unwrap();
+        writeln!(out, "{value}").unwrap();
+    }
+    fn sample(app: &AppHandle, stage: &str, start: Instant) {
+        let ms = start.elapsed().as_millis();
+        sleep(Duration::from_millis(400));
+        let live = app
+            .webviews()
+            .keys()
+            .filter(|s| s.starts_with("tab-"))
+            .count();
+        log(json!({"stage":stage,"ms":ms,"live":live}));
+    }
+    fn wait(label: &str, mut ready: impl FnMut() -> bool) -> Result<(), String> {
+        let start = Instant::now();
+        while !ready() {
+            if start.elapsed() > Duration::from_secs(15) {
+                return Err(format!("Timed out: {label}"));
+            }
+            sleep(Duration::from_millis(25));
+        }
+        Ok(())
+    }
+    fn page(app: &AppHandle, id: u32) -> Result<tauri::Webview, String> {
+        app.get_webview(&format!("tab-{id}"))
+            .ok_or_else(|| format!("Missing tab {id}"))
+    }
+    fn suspended(app: &AppHandle, id: u32) -> Result<bool, String> {
+        let (tx, rx) = mpsc::channel();
+        page(app, id)?
+            .with_webview(move |v| unsafe {
+                let mut flag = BOOL::default();
+                let result = v
+                    .controller()
+                    .CoreWebView2()
+                    .and_then(|core| core.cast::<ICoreWebView2_3>())
+                    .and_then(|p| p.IsSuspended(&mut flag));
+                let _ = tx.send(result.map(|_| flag.as_bool()).map_err(|e| e.to_string()));
+            })
+            .map_err(|e| e.to_string())?;
+        rx.recv_timeout(Duration::from_secs(3))
+            .map_err(|e| e.to_string())?
+    }
+    fn probe(app: &AppHandle, id: u32) -> Option<serde_json::Value> {
+        let (tx, rx) = mpsc::channel();
+        page(app,id).ok()?.with_webview(move|v|unsafe{
+ if let Ok(core)=v.controller().CoreWebView2(){
+ let _=core.ExecuteScript(w!("document.readyState==='complete' && [location.pathname,performance.timeOrigin,history.length]"),
+ &ExecuteScriptCompletedHandler::create(Box::new(move|result,value|{result?;let _=tx.send(value);Ok(())})));
+ }
+ }).ok()?;
+        serde_json::from_str(&rx.recv_timeout(Duration::from_secs(2)).ok()?).ok()
+    }
+    fn loaded(app: &AppHandle, id: u32, path: &str) -> Result<(), String> {
+        wait(path, || probe(app, id).is_some_and(|v| v[0] == path))
+    }
+    fn exercise(app: &AppHandle, base: &str) -> Result<(), String> {
+        let start = Instant::now();
+        engine::restore(app)?;
+        loaded(app, 1, "/1")?;
+        log(json!({"stage":"engineReady"}));
+        sample(app, "restore50", start);
+        if app
+            .webviews()
+            .keys()
+            .filter(|k| k.starts_with("tab-"))
+            .count()
+            != 1
+        {
+            return Err("Eager restore".into());
+        }
+        engine::navigate(app, 1, format!("{base}/second"), false)?;
+        loaded(app, 1, "/second")?;
+        let before = probe(app, 1).ok_or("No second document")?;
+        engine::activate(app, 2)?;
+        loaded(app, 2, "/2")?;
+        sample(app, "idle", Instant::now());
+        sleep(Duration::from_secs(61));
+        let start = Instant::now();
+        let policy = serde_json::from_value(
+            json!({"enabled":true,"minutes":1,"preference":"memory","exceptions":[]}),
+        )
+        .unwrap();
+        engine::sleep::check(app, policy)?;
+        wait("native suspend", || {
+            engine::snapshot(app).is_ok_and(|s| s.sleeping.contains(&1))
+                && suspended(app, 1) == Ok(true)
+        })?;
+        sample(app, "suspended", start);
+        sleep(Duration::from_secs(3));
+        let start = Instant::now();
+        engine::activate(app, 1)?;
+        wait("native resume", || suspended(app, 1) == Ok(false))?;
+        if probe(app, 1) != Some(before) {
+            return Err("Wake reloaded or changed the document".into());
+        }
+        sample(app, "wake", start);
+        for (delta, path, flag) in [(-1, "/1", 0), (1, "/second", 1)] {
+            let start = Instant::now();
+            if !engine::snapshot(app)?
+                .navigation
+                .get(&1)
+                .is_some_and(|flags| flags[flag])
+            {
+                return Err(format!("Control disabled for {path}"));
+            }
+            engine::history(app, 1, delta)?;
+            loaded(app, 1, path)?;
+            sample(app, if delta < 0 { "back" } else { "forward" }, start);
+        }
+        let start = Instant::now();
+        for i in 0..20 {
+            engine::activate(app, 2 - i % 2)?;
+        }
+        sample(app, "switch20", start);
+        let start = Instant::now();
+        engine::split(app, 1, 2)?;
+        sample(app, "split", start);
+        engine::unsplit(app)?;
+        if env::var_os("MICRO_SCALE").is_some() {
+            for id in 3..=100 {
+                let start = Instant::now();
+                let path = format!("/{id}");
+                if id <= 50 {
+                    engine::activate(app, id)?;
+                } else {
+                    engine::open_url(app, format!("{base}{path}"), false, true)?;
+                }
+                loaded(app, id, &path)?;
+                if matches!(id, 10 | 50 | 100) {
+                    sample(app, &format!("open{id}"), start);
+                }
+            }
+        }
+        let start = Instant::now();
+        for tab in engine::snapshot(app)?.tabs.into_iter().rev() {
+            engine::close(app, tab.id)?;
+        }
+        sleep(Duration::from_secs(2));
+        sample(app, "closed", start);
+        if app.webviews().keys().any(|k| k.starts_with("tab-")) {
+            return Err("Leaked webviews".into());
+        }
+        Ok(())
+    }
+    pub fn run() {
+        let base = format!(
+            "http://127.0.0.1:{}",
+            env::var("MICRO_TEST_PORT").unwrap().parse::<u16>().unwrap()
+        );
+        let root = dir();
+        let mut context = tauri::generate_context!();
+        let window = &mut context.config_mut().app.windows[0];
+        window.url = tauri::WebviewUrl::External(format!("{base}/shell").parse().unwrap());
+        window.visible = false;
+        tauri::Builder::default()
+            .manage(engine::sleep::Activity::default())
+            .manage(engine::profile::Sites::default())
+            .manage(engine::PagePreferences::default())
+            .manage(engine::layout::SuggestionBounds::default())
+            .manage(engine::layout::Insets::default())
+            .manage(engine::blocker::Blocker::open(root.join("blocker.json")))
+            .manage(engine::recent::Recent::open(root.join("recent.json")))
+            .manage(engine::downloads::init(&root).unwrap())
+            .manage(engine::BrowserStore::open(root.join("session.json")).unwrap())
+            .setup(move |app| {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    let result = exercise(&handle, &base);
+                    log(json!({"done":true,"error":result.err()}));
+                    handle.exit(0);
+                });
+                Ok(())
+            })
+            .run(context)
+            .unwrap();
+    }
+}

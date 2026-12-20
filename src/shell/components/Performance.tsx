@@ -41,7 +41,7 @@ export default function PerformanceSettings({policy,onChange}:{policy:Policy;onC
     <label className={row}>
       <span>Resource preference
         <small className="mt-1 block opacity-70">{policy.preference==="speed" ? "Keep the three most recent inactive pages ready." :
-          policy.preference==="balanced" ? "Keep the most recent inactive page ready." : "Large JavaScript heaps qualify at half the timeout. Active and protected pages stay awake."}</small>
+          policy.preference==="balanced" ? "Keep the two most recent inactive pages ready." : "Large JavaScript heaps qualify at half the timeout. Active and protected pages stay awake."}</small>
       </span>
       <select className={control} disabled={!policy.enabled} value={policy.preference} onChange={e=>update({preference:e.target.value as Policy["preference"]})}>
         <option value="speed">Speed</option><option value="balanced">Balanced</option><option value="memory">Save memory</option>

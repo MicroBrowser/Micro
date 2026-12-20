@@ -194,13 +194,40 @@ mod suite {
                     engine::open_url(app, format!("{base}{path}"), false, true)?;
                 }
                 loaded(app, id, &path)?;
+                if id == 4 {
+                    // Exercise the real pressure path without exhausting the host.
+                    engine::sleep::residency::trim(app, true)?;
+                    wait("pressure discard", || page(app, 2).is_err())?;
+                    if page(app, 1).is_err() || page(app, 3).is_err() {
+                        return Err("Lost history or unsaved form".into());
+                    }
+                }
                 if matches!(id, 10 | 50 | 100) {
                     sample(app, &format!("open{id}"), start);
                 }
             }
+            let count = app
+                .webviews()
+                .keys()
+                .filter(|n| n.starts_with("tab-"))
+                .count();
+            if count > 64 || page(app, 3).is_err() || suspended(app, 1).is_err() {
+                return Err("Residency or history protection failed".into());
+            }
+            let id = engine::snapshot(app)?
+                .sleeping
+                .into_iter()
+                .find(|id| *id > 2 && app.get_webview(&format!("tab-{id}")).is_none())
+                .ok_or("No discard")?;
+            let start = Instant::now();
+            engine::activate(app, id)?;
+            loaded(app, id, &format!("/{id}"))?;
+            sample(app, "reactivate", start);
         }
         let start = Instant::now();
-        for tab in engine::snapshot(app)?.tabs.into_iter().rev() {
+        let mut state = engine::snapshot(app)?;
+        state.tabs.sort_by_key(|t| t.id == state.active_id);
+        for tab in state.tabs {
             engine::close(app, tab.id)?;
         }
         sleep(Duration::from_secs(2));

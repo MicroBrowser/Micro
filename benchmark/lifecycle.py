@@ -29,7 +29,8 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html")
         self.end_headers()
         self.wfile.write(b"""<!doctype html><title>Lifecycle</title><p>Local test page</p>
-        <script>setInterval(()=>{document.body.dataset.tick=performance.now()},100)</script>""")
+        <input><script>if(location.pathname==='/3')document.querySelector('input').value='draft';
+        setInterval(()=>{document.body.dataset.tick=performance.now()},100)</script>""")
 
 
 def trial(root, port, scale, phase):

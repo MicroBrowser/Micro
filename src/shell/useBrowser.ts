@@ -251,12 +251,13 @@ export function useBrowser() {
   }, [settings.startup]);
 
   useEffect(() => {
-    if (!navigator.userAgent.includes("Windows") || browserState.tabs.length < 2) return;
+    if (!navigator.userAgent.includes("Windows")) return;
+    checkInactiveTabs(settings.sleep).catch(console.error);
     const timer = window.setInterval(() => {
       checkInactiveTabs(settings.sleep).catch(console.error);
     }, 30000);
     return () => window.clearInterval(timer);
-  }, [settings.sleep, browserState.tabs.length]);
+  }, [settings.sleep]);
 
   useEffect(() => saveSettings(settings), [settings]);
 
@@ -360,7 +361,7 @@ export function useBrowser() {
       if (!input) return;
       setEditing(false);
       const url = resolveInput(input, settings.searchEngine, settings.searchAliases, settings.searchSites);
-      navigateEngine(targetId, url, dark).then(applyState).catch(()=>notify("Could not open this address. Check the URL and try again."));
+      navigateEngine(targetId, url, dark).then(applyState).catch(error=>notify(String(error).startsWith("All 64")?String(error):"Could not open this address. Check the URL and try again."));
     },
     [activeId, applyState, dark,notify, settings.searchEngine, settings.searchAliases, settings.searchSites],
   );

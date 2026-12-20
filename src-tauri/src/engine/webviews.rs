@@ -41,7 +41,7 @@ pub fn failed_pages(app: &AppHandle) -> Result<Vec<u32>, String> {
         .collect())
 }
 
-fn mark_failed(app: &AppHandle, id: u32) {
+pub(crate) fn mark_failed(app: &AppHandle, id: u32) {
     if let Ok(mut config) = app.state::<PagePreferences>().0.lock() {
         config.failed.insert(id);
     }
@@ -214,6 +214,8 @@ fn load_page_with_activation(
         return Ok(());
     }
 
+    #[cfg(windows)]
+    let _slot = super::sleep::residency::admit(app, id)?;
     #[cfg(not(windows))]
     let restored = std::sync::atomic::AtomicBool::new(!activate);
     let app_nav = app.clone();
@@ -345,6 +347,9 @@ fn load_page_with_activation(
                 {
                     eprintln!("Request filter unavailable: {e}");
                 }
+                if let Err(e) = super::sleep::residency::watch(&app_keys, id, &core) {
+                    eprintln!("renderer watchdog: {e}");
+                }
                 if let Err(e) = state::journey::attach(&app_keys, id, &core) {
                     eprintln!("Session tracking unavailable: {e}");
                 }
@@ -434,6 +439,8 @@ fn load_page_with_activation(
         #[cfg(windows)]
         webview.navigate(parsed).map_err(|e| e.to_string())?;
         sync_visible(app)?;
+        #[cfg(windows)]
+        super::sleep::residency::trim(app, false)?;
         if activate {
             webview.set_focus().map_err(|e| e.to_string())?;
         }

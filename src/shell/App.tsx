@@ -4,6 +4,8 @@ import { type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
 import SidebarGrip from "./components/SidebarGrip";
+import Peek from "./components/Peek";
+import {Notices} from "./components/Notices";
 import Library, {HistoryButton} from "./components/Library";
 import BookmarkButton from "./components/BookmarkButton";
 import SpaceBar from "./components/SpaceBar";
@@ -29,7 +31,7 @@ export default function App() {
   const { active, settings } = browser;
 
   const tabList = (
-    <><Tabs splitDrag={browser.splitDrag} groups={browser.groups}
+    <><Tabs failed={browser.failed} splitDrag={browser.splitDrag} groups={browser.groups}
           onAssign={(ids,group)=>void browser.organize({kind:"assign",ids,group}).catch(console.error)}
           onNewInGroup={id=>void browser.organize({kind:"newInGroup",id}).catch(console.error)}
           onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
@@ -63,7 +65,7 @@ export default function App() {
     <>
       <button title="Back" aria-label="Back" className={button} disabled={!page} onClick={() => browser.goHistory(-1)}><ArrowLeftIcon className="size-4" /></button>
       <button title="Forward" aria-label="Forward" className={button} disabled={!page} onClick={() => browser.goHistory(1)}><ArrowRightIcon className="size-4" /></button>
-      <button title={browser.loading ? "Stop loading" : "Reload"} aria-label={browser.loading ? "Stop loading" : "Reload"}
+      <button title={browser.failed.includes(active.id)?"Page failed to load. Retry":browser.loading ? "Stop loading" : "Reload"} aria-label={browser.loading ? "Stop loading" : "Reload"}
         className={button} disabled={!page} onClick={browser.loading ? browser.stopLoading : browser.reload}>
         {browser.loading ? <StopIcon className="size-4" /> : <ReloadIcon className="size-4" />}
       </button>
@@ -130,9 +132,11 @@ export default function App() {
   );
 
   return (
-    <div data-compact={autoHide && !settingsOpen || undefined} data-tinted={settings.tintSpaces && !settingsOpen || undefined} style={{fontFamily: settings.font,"--space-tone":browser.space?.color} as React.CSSProperties} onContextMenu={event => {
+    <div data-compact={autoHide && !settingsOpen || undefined} data-tinted={settings.tintSpaces && !settingsOpen || undefined} style={{fontFamily: settings.font,"--space-tone":settings.tintSpaces?browser.space?.color:undefined} as React.CSSProperties} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
     }} className="flex h-screen overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-[#202124] dark:text-zinc-100">
+      {browser.preview&&<Peek browser={browser}/>}
+      {browser.panel?.kind!=="site"&&<Notices notices={browser.notices}/>}
       {vertical && !settingsOpen && (
         <aside aria-label="Tabs" onContextMenu={contextMenu} style={{ width: browser.sidebarWidth }}
           onPointerEnter={autoHide ? sidebar.onPointerEnter : undefined}
@@ -228,6 +232,11 @@ export default function App() {
             const tab = browser.tabs.find(item => item.id === id);
             return <div key={id} className="min-h-0 min-w-0 overflow-hidden rounded-lg"
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
+              {tab&&browser.failed.includes(id)&&<div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
+                <h2 className="text-lg font-semibold">This page couldn’t load</h2>
+                <p className="max-w-md break-all text-sm opacity-70">Check your connection and the address for {URL.canParse(tab.url)?new URL(tab.url).hostname:"this site"}.</p>
+                <button className="rounded-lg bg-indigo-600 px-4 py-2 text-white" onClick={()=>browser.navigate(tab.url,id)}>Try again</button>
+              </div>}
               {tab && !tab.url && <Screen blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
                 wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
                 wallpaperImage={settings.wallpaperImage} showFavorites={settings.showFavorites} bookmarks={browser.bookmarks}

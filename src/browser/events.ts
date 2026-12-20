@@ -3,6 +3,10 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { BrowserState, OpenTabPayload, Tab } from "./types";
 
 export type BrowserEventHandlers = {
+  onPreview:(url:string|null)=>void;
+  onLocation:(url:string)=>void;
+  onLink:(url:string)=>void;
+
   onDownloads: (value: import("./api").Downloads) => void;
   onShortcut: (action: Action) => void;
   onVerticalTabs: (enabled: boolean) => void;
@@ -17,6 +21,12 @@ export type BrowserEventHandlers = {
 
 export async function listenBrowserEvents(handlers: BrowserEventHandlers): Promise<UnlistenFn> {
   const unlistenFns = await Promise.all([
+    listen<string>("peek-request",({payload})=>handlers.onPreview(payload)),
+    listen("peek-dismiss",()=>handlers.onPreview(null)),
+    listen<string>("peek-location",({payload})=>handlers.onLocation(payload)),
+    listen<string>("link-tab",({payload})=>handlers.onLink(payload)),
+    listen<string>("link-copy",({payload})=>navigator.clipboard.writeText(payload).catch(console.error)),
+
     listen<import("./api").Downloads>("downloads-changed", ({payload})=>handlers.onDownloads(payload)),
     listen<Action>("browser-shortcut", ({ payload }) => handlers.onShortcut(payload)),
     listen<boolean>("vertical-tabs", ({ payload }) => handlers.onVerticalTabs(payload)),

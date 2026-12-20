@@ -65,6 +65,8 @@ const TRACKERS: &[&str] = &[
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Policy {
+    #[serde(default)]
+    banners: bool,
     ads: bool,
     trackers: bool,
     exceptions: Vec<String>,
@@ -75,6 +77,7 @@ impl Default for Policy {
         Self {
             ads: true,
             trackers: true,
+            banners: false,
             exceptions: vec![],
         }
     }
@@ -125,6 +128,37 @@ impl Blocker {
             policy: Arc::new(RwLock::new(policy)),
         }
     }
+    pub fn hide_banners(&self, page: &tauri::Webview, url: &Url) {
+        let Some(host) = url.host_str() else {
+            return;
+        };
+        if !self
+            .policy
+            .read()
+            .is_ok_and(|p| p.banners && !p.exceptions.iter().any(|s| matches(host, s)))
+        {
+            return;
+        }
+        // Only literal class and ID selectors from the bundled, attributed list.
+        static CSS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        let css = CSS.get_or_init(|| {
+            let selectors = include_str!("blocker/cookie.txt")
+                .lines()
+                .filter_map(|line| line.strip_prefix("##"))
+                .filter(|s| {
+                    s.starts_with(['.', '#'])
+                        && s[1..]
+                            .bytes()
+                            .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            format!("{selectors}{{display:none!important}}")
+        });
+        let origin = serde_json::to_string(&url.origin().ascii_serialization()).unwrap();
+        let _=page.eval(format!("(()=>{{if(location.origin!=={origin})return;const s=document.createElement('style');s.textContent='{css}';document.head?.append(s)}})()"));
+    }
+
     pub fn count(&self) -> u64 {
         #[cfg(windows)]
         {
@@ -268,6 +302,7 @@ mod tests {
         let mut p = Policy {
             ads: false,
             trackers: true,
+            banners: false,
             exceptions: vec!["example.org".into()],
         };
         assert!(!p.blocks("news.org", "doubleclick.net"));

@@ -2,6 +2,7 @@ import { defaultSites, type SearchSite } from "./search";
 import { defaults, type Shortcuts } from "./shortcuts";
 export type Collection = {id:number;theme?:Theme|null;icon?:string|null;name:string;color:string;collapsed:boolean};
 export type Organization =
+  | {kind:"pin";ids:number[];pinned:boolean}
   | {kind:"order";id:number;index:number}
   | {kind:"space";theme?:Theme|null;icon?:string;name:string;color:string}
   | {kind:"group";ids:number[];name:string;color:string}
@@ -23,6 +24,7 @@ export type BrowserState = {
   spaces:Collection[];
   tabs: Tab[];
   activeId: number;
+  failed:number[];
   sleeping: number[];
   split: {
     firstId: number;
@@ -63,6 +65,7 @@ export type BrowserSettings = {
   siteIcons: boolean;
   showFavorites: boolean;
   searchEngine: SearchEngine;
+  privacyFeedback:boolean;
   tintSpaces:boolean;
   theme: Theme;
   focusAddressOnNewTab: boolean;
@@ -94,6 +97,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   siteIcons: true,
   showFavorites: true,
   searchEngine: "duckduckgo",
+  privacyFeedback:true,
   tintSpaces:true,
   theme: "system",
   focusAddressOnNewTab: true,

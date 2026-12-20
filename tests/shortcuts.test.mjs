@@ -30,6 +30,31 @@ test("page and shell agree on normal reload, hard reload and address focus", () 
   }
 });
 
+test("page shortcuts can open library views and toggle the sidebar",()=>{
+ for(const [key,options,action] of [["h",{},"history"],["j",{},"downloads"],["o",{shiftKey:true},"bookmarks"],["d",{shiftKey:true},"bookmarkAll"],["s",{altKey:true},"sidebar"]]){
+   assert.deepEqual(dispatch({key,...options}).sent,[action]);
+ }
+});
+
+test("Peek intercepts trusted Shift clicks and link menus only",()=>{
+ const listeners={},sent=[];
+ class HTMLAnchorElement{}
+ const anchor=Object.assign(new HTMLAnchorElement(),{href:"https://example.org/a?q=1#two",protocol:"https:",hasAttribute:()=>false});
+ const script=readFileSync(new URL("../src-tauri/src/engine/links.js",import.meta.url),"utf8");
+ vm.runInNewContext(script,{window:{addEventListener:(name,fn)=>listeners[name]=fn},HTMLAnchorElement,send:x=>sent.push(x)});
+ const click={button:0,isTrusted:true,composedPath:()=>[{},anchor],preventDefault(){},stopImmediatePropagation(){}};
+ listeners.click(click);
+ listeners.click({...click,shiftKey:true,isTrusted:false});
+ listeners.contextmenu({...click,shiftKey:true});
+ listeners.click({...click,shiftKey:true,ctrlKey:true});
+ assert.equal(sent.length,0);
+ listeners.click({...click,shiftKey:true});
+ listeners.contextmenu(click);
+ anchor.protocol="file:";
+ listeners.click({...click,shiftKey:true});
+ assert.deepEqual(sent,["peek:"+anchor.href,"link-menu:"+anchor.href]);
+});
+
 test("changing hard refresh leaves regular reload intact", () => {
   const bindings=loadShortcuts({hardReload:"Alt+Shift+R"});
   assert.deepEqual(dispatch({shiftKey:true},bindings).sent,[]);

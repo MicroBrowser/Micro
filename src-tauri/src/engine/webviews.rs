@@ -14,7 +14,31 @@ pub struct PagePreferences(std::sync::Mutex<PageConfig>);
 struct PageConfig {
     bindings: String,
     zoom: u32,
+    failed: std::collections::HashSet<u32>,
     overrides: std::collections::HashMap<String, u32>,
+}
+
+pub fn failed_pages(app: &AppHandle) -> Result<Vec<u32>, String> {
+    Ok(app
+        .state::<PagePreferences>()
+        .0
+        .lock()
+        .map_err(|e| e.to_string())?
+        .failed
+        .iter()
+        .copied()
+        .collect())
+}
+
+fn mark_failed(app: &AppHandle, id: u32) {
+    if let Ok(mut config) = app.state::<PagePreferences>().0.lock() {
+        config.failed.insert(id);
+    }
+    if let Some(view) = app.get_webview(&tab_label(id)) {
+        let _ = view.hide();
+    }
+    let _ = app.emit("tab-load-state", (id, false));
+    state::emit_snapshot(app);
 }
 
 pub fn set_page_zoom(app: &AppHandle, id: u32, zoom: u32) -> Result<(), String> {
@@ -88,6 +112,10 @@ struct Signal {
 }
 
 fn page_signal(app: &AppHandle, id: u32, action: &str) {
+    if action.starts_with("peek:") || action.starts_with("link-menu:") {
+        let _ = super::peek::link(app, id, action);
+        return;
+    }
     match action {
         "storage" => super::profile::record(app, id),
         "activate" => {
@@ -155,6 +183,7 @@ fn load_page_with_activation(
         return Ok(());
     }
 
+    #[cfg(not(windows))]
     let restored = std::sync::atomic::AtomicBool::new(!activate);
     let app_nav = app.clone();
     let app_keys = app.clone();
@@ -166,8 +195,8 @@ fn load_page_with_activation(
     // fails that conversion and can prevent delivery to subsequent listeners.
     let transport = "window.chrome.webview.postMessage(JSON.stringify({micro:token,action}))";
     #[cfg(not(windows))]
-    let transport =
-        "window.location.href='https://micro.internal/'+token+'/'+encodeURIComponent(action)";
+    let transport = "window.location.href='https://micro.internal/'+token+'/?action='+encodeURIComponent(action)";
+    let links = include_str!("links.js");
     let scroll_defaults = include_str!("page_scroll.js");
     let script = format!(
         r#"
@@ -176,6 +205,7 @@ fn load_page_with_activation(
         const token = "{token}";
         const send = action => {{ {transport}; }};
         {KEY_SCRIPT}
+        {links}
         {scroll_defaults}
         window.addEventListener('pointerdown', event => {{ if (event.isTrusted) send('activate'); }}, true);
         window.addEventListener('load', async () => {{
@@ -200,8 +230,10 @@ fn load_page_with_activation(
                 return true;
             }
             #[cfg(not(windows))]
-            if let Some(action) = url.path().strip_prefix(&format!("/{token}/")) {
-                page_signal(&app_keys, id, action);
+            if url.path() == format!("/{token}/") {
+                if let Some((_, action)) = url.query_pairs().find(|(key, _)| key == "action") {
+                    page_signal(&app_keys, id, &action);
+                }
             }
             false
         })
@@ -213,6 +245,14 @@ fn load_page_with_activation(
             }
             match payload.event() {
                 PageLoadEvent::Started => {
+                    let retry = app_nav
+                        .state::<PagePreferences>()
+                        .0
+                        .lock()
+                        .is_ok_and(|mut config| config.failed.remove(&id));
+                    if retry {
+                        let _ = sync_visible(&app_nav);
+                    }
                     let url = payload.url().to_string();
                     let title = title_for(&url);
                     let _ = app_nav.emit("tab-load-state", (id, true));
@@ -221,9 +261,13 @@ fn load_page_with_activation(
                     }
                 }
                 PageLoadEvent::Finished => {
+                    #[cfg(not(windows))]
                     if !restored.swap(false, std::sync::atomic::Ordering::Relaxed) {
                         super::recent::record(&app_nav, id, payload.url());
                     }
+                    app_nav
+                        .state::<super::blocker::Blocker>()
+                        .hide_banners(&webview, payload.url());
                     let _ = apply_preferences(&webview);
                     let _ = app_nav.emit("tab-load-state", (id, false));
                 }
@@ -270,6 +314,46 @@ fn load_page_with_activation(
                 {
                     eprintln!("Request filter unavailable: {e}");
                 }
+                let reporter = app_keys.clone();
+                let restored = std::sync::atomic::AtomicBool::new(!activate);
+                let completion = webview2_com::NavigationCompletedEventHandler::create(Box::new(
+                    move |sender, args| {
+                        use webview2_com::Microsoft::Web::WebView2::Win32::*;
+                        if let Some(args) = args {
+                            let mut success = windows::core::BOOL::default();
+                            let mut status = COREWEBVIEW2_WEB_ERROR_STATUS::default();
+                            args.IsSuccess(&mut success)?;
+                            args.WebErrorStatus(&mut status)?;
+                            if success.as_bool() {
+                                if let Some(sender) = sender {
+                                    let mut source = windows::core::PWSTR::null();
+                                    sender.Source(&mut source)?;
+                                    if let Ok(url) = tauri::Url::parse(&take_pwstr(source)) {
+                                        if matches!(url.scheme(), "http" | "https")
+                                            && !restored
+                                                .swap(false, std::sync::atomic::Ordering::Relaxed)
+                                        {
+                                            super::recent::record(&reporter, id, &url);
+                                        }
+                                    }
+                                }
+                            } else if matches!(
+                                status,
+                                COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT
+                                    | COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED
+                                    | COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED
+                                    | COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE
+                                    | COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT
+                            ) {
+                                // Preserve the native certificate, HTTP, and authentication pages.
+                                mark_failed(&reporter, id);
+                            }
+                        }
+                        Ok(())
+                    },
+                ));
+                let mut completed = 0;
+                let _ = core.add_NavigationCompleted(&completion, &mut completed);
                 let handler = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
                     let Some(args) = args else { return Ok(()) };
                     let mut json = windows::core::PWSTR::null();
@@ -323,15 +407,18 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
     for tab in wake {
         if let Err(error) = restore_page(app, tab.id, tab.url, false) {
             super::sleep::mark(app, tab.id);
-            return Err(error);
+            mark_failed(app, tab.id);
+            eprintln!("Failed to wake tab {}: {error}", tab.id);
         }
     }
+    let failed = failed_pages(app)?;
+    let preview = app.get_webview("peek").is_some();
     for (label, view) in app.webviews() {
         if let Some(id) = label
             .strip_prefix("tab-")
             .and_then(|value| value.parse::<u32>().ok())
         {
-            if visible.contains(&id) {
+            if visible.contains(&id) && !failed.contains(&id) && !preview {
                 view.show().map_err(|e| e.to_string())?;
             } else {
                 view.hide().map_err(|e| e.to_string())?;
@@ -345,12 +432,12 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
 }
 
 pub fn close_webview(app: &AppHandle, id: u32) -> Result<(), String> {
-    app.state::<PagePreferences>()
-        .0
-        .lock()
-        .map_err(|e| e.to_string())?
-        .overrides
-        .remove(&tab_label(id));
+    {
+        let prefs = app.state::<PagePreferences>();
+        let mut config = prefs.0.lock().map_err(|e| e.to_string())?;
+        config.overrides.remove(&tab_label(id));
+        config.failed.remove(&id);
+    }
     if let Some(webview) = app.get_webview(&tab_label(id)) {
         webview.close().map_err(|e| e.to_string())?;
     }

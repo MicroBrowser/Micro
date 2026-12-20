@@ -6,12 +6,13 @@ export type Browser = ReturnType<typeof useBrowser>;
 type Props = {
   browser: Browser;
   label: string;
+  passive?:boolean;
   anchor?:string;
   children: ReactNode;
   align?: "left" | "right" | "above";
 };
 
-export default function ChromePanel({browser, label, children, anchor, align="left"}:Props) {
+export default function ChromePanel({browser, passive=false,label, children, anchor, align="left"}:Props) {
   const ref = useRef<HTMLDivElement>(null);
   const {vertical, setPanel, suggestions:{suggestionBounds}} = browser;
 
@@ -29,7 +30,7 @@ export default function ChromePanel({browser, label, children, anchor, align="le
       dismiss();
       trigger?.focus({preventScroll:true});
     }
-    if(!panel.contains(document.activeElement))panel.focus({preventScroll:true});
+    if(!passive&&!panel.contains(document.activeElement))panel.focus({preventScroll:true});
     window.addEventListener("pointerdown",outside,true);
     window.addEventListener("keydown",escape);
     window.addEventListener("blur",dismiss);
@@ -65,7 +66,7 @@ export default function ChromePanel({browser, label, children, anchor, align="le
       window.removeEventListener("blur",dismiss);
       if(!vertical)void suggestionBounds(null).catch(console.error);
     };
-  },[vertical,setPanel,suggestionBounds,anchor]);
+  },[vertical,setPanel,suggestionBounds,anchor,passive]);
 
   return <div ref={ref} role="dialog" tabIndex={-1} aria-label={label}
     onContextMenu={event=>event.stopPropagation()}

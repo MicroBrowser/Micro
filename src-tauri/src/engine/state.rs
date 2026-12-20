@@ -36,6 +36,7 @@ pub struct BrowserState {
     pub groups: Vec<Collection>,
     pub tabs: Vec<TabState>,
     pub active_id: u32,
+    pub failed: Vec<u32>,
     pub sleeping: Vec<u32>,
     pub split: Option<SplitView>,
 }
@@ -126,6 +127,7 @@ impl BrowserInner {
             groups: self.groups.clone(),
             tabs: self.tabs.clone(),
             active_id: self.active_id,
+            failed: Vec::new(),
             sleeping: Vec::new(),
             split: self.split.clone(),
         }
@@ -277,9 +279,7 @@ pub struct BrowserStore {
 impl BrowserStore {
     pub fn open(session_path: PathBuf) -> Result<Self, String> {
         let fresh = fs::read(session_path.with_file_name("startup")).is_ok_and(|v| v == b"new");
-        let mut inner = if fresh {
-            BrowserInner::initial()
-        } else {
+        let mut inner = {
             match fs::read(&session_path) {
                 Ok(bytes) => serde_json::from_slice::<BrowserInner>(&bytes)
                     .ok()
@@ -291,6 +291,11 @@ impl BrowserStore {
                 Err(error) => return Err(format!("read browser session: {error}")),
             }
         };
+        if fresh {
+            let space = inner.space();
+            inner.tabs.retain(|tab| tab.pinned);
+            inner.blank(space);
+        }
         inner.migrate_collections();
         Ok(Self {
             inner: Mutex::new(inner),
@@ -340,6 +345,7 @@ fn read_browser_store<R>(
 
 pub fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
     let mut snapshot = read_browser_store(app, |store| store.snapshot())?;
+    snapshot.failed = super::webviews::failed_pages(app)?;
     snapshot.sleeping = super::sleep::sleeping(app)?;
     Ok(snapshot)
 }
@@ -399,4 +405,32 @@ pub fn set_title(app: &AppHandle, id: u32, title: String) -> Result<(), String> 
 
 pub fn tabs(app: &AppHandle) -> Result<Vec<TabState>, String> {
     read_browser_store(app, |store| store.tabs.clone())
+}
+
+#[cfg(test)]
+mod session_tests {
+    use super::*;
+    #[test]
+    fn fresh_start_keeps_only_pins_and_a_blank_tab() {
+        let path = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        fs::create_dir_all(&path).unwrap();
+        let session = path.join("session.json");
+        let mut b = BrowserInner::initial();
+        b.tabs[0].pinned = true;
+        b.add_tab("Discard".into(), "https://example.org".into());
+        fs::write(&session, serde_json::to_vec(&b).unwrap()).unwrap();
+        fs::write(path.join("startup"), b"new").unwrap();
+        let restored = BrowserStore::open(session.clone())
+            .unwrap()
+            .inner
+            .into_inner()
+            .unwrap();
+        assert_eq!(restored.tabs.len(), 2);
+        assert!(restored.tabs[0].pinned);
+        assert_eq!(restored.active_id, restored.tabs[1].id);
+        assert!(restored.tabs[1].url.is_empty());
+        fs::remove_file(session).unwrap();
+        fs::remove_file(path.join("startup")).unwrap();
+        fs::remove_dir(path).unwrap();
+    }
 }

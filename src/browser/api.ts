@@ -140,9 +140,16 @@ export function sitePermissions(origin:string,change?:{kind:string;value:string}
 export const recentVisits = () => invoke<import("./suggestions").Visit[]>("recent_visits");
 export const suggestionBounds = (rect:number[]|null) => invoke<void>("suggestion_bounds",{rect});
 
-export type BlockingPolicy = {ads:boolean; trackers:boolean; exceptions:string[]};
+export type BlockingPolicy = {ads:boolean;banners:boolean; trackers:boolean; exceptions:string[]};
 export const blockedCount=()=>invoke<number>("blocked_count");
 export const blockerSettings = (update:BlockingPolicy|null=null) =>
   invoke<BlockingPolicy>("blocker_settings",{update});
 
 export const forgetVisits=(urls:string[])=>invoke<import("./suggestions").Visit[]>("forget_visits",{urls});
+
+let previewQueue=Promise.resolve<string|null>(null);
+export function peek(action:"open"|"resize"|"close",url?:string,bounds?:number[]){
+  const next=previewQueue.then(()=>invoke<string|null>("peek",{action,url,bounds}));
+  previewQueue=next.catch(()=>null);
+  return next;
+}

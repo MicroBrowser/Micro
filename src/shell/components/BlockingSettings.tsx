@@ -4,7 +4,7 @@ import type { BlockingPolicy, blockerSettings } from "../../browser/api";
 
 const button = "rounded-lg bg-zinc-500/10 px-3 py-2 text-sm hover:bg-zinc-500/20 disabled:opacity-50";
 
-export default function BlockingSettings({configure}:{configure:typeof blockerSettings}) {
+export default function BlockingSettings({configure,notify}:{configure:typeof blockerSettings;notify:(message:string)=>void}) {
   const [policy,setPolicy]=useState<BlockingPolicy>();
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
@@ -17,7 +17,11 @@ export default function BlockingSettings({configure}:{configure:typeof blockerSe
   async function save(next:BlockingPolicy) {
     setBusy(true);
     try {
-      setPolicy(await configure(next));
+      const updated=await configure(next);
+      const key=(["ads","trackers","banners"] as const).find(k=>updated[k]!==policy?.[k]);
+      const label=key==="banners"?"Cookie banner hiding":key==="ads"?"Ad blocking":"Tracker blocking";
+      notify(key?label+(updated[key]?" enabled":" disabled"):updated.exceptions.length>(policy?.exceptions.length??0)?"Site allowed":"Site exception removed");
+      setPolicy(updated);
       setMessage("Saved. Reload open pages to apply changes to loaded content.");
       setSite("");
     } catch(error) {
@@ -29,13 +33,18 @@ export default function BlockingSettings({configure}:{configure:typeof blockerSe
   return <fieldset disabled={busy} className="space-y-4 text-sm">
     <p className="opacity-75">Micro checks requests against a built-in list of known domains. Some ads, including those served by the site itself, may still appear.</p>
     {([["ads","Block ads","Prevent requests to known advertising networks."],
+      ["banners","Hide cookie banners","Use a subset of EasyList Cookie to hide common notices. This does not accept or reject cookies. If a page stops scrolling, add a site exception and reload."],
       ["trackers","Block trackers","Limit third-party analytics and tracking requests."]] as const).map(([key,label,help])=>
         <label key={key} className="flex items-center justify-between gap-4 rounded-xl bg-zinc-500/5 p-4">
           <span>{label}<small className="mt-1 block opacity-70">{help}</small></span>
           <Toggle checked={policy[key]} onChange={e=>void save({...policy,[key]:e.target.checked})}/>
         </label>)}
+    <details className="text-xs opacity-80">
+      <summary className="cursor-pointer">About the cookie filters</summary>
+      <p className="mt-2">Micro bundles selected class and ID rules from EasyList Cookie by The EasyList authors (https://easylist.to/). These rules are shared under CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/). They update with the app.</p>
+    </details>
     <h3 className="pt-4 font-semibold">Site exceptions</h3>
-    <p>Allow ads and trackers on these websites and their subdomains.</p>
+    <p>Allow ads, trackers and cookie notices on these websites and their subdomains.</p>
     <form className="flex gap-2" onSubmit={event=>{
       event.preventDefault();
       if(site.trim()) void save({...policy,exceptions:[...policy.exceptions,site.trim()]});

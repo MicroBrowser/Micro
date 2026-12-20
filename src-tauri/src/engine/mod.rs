@@ -3,6 +3,7 @@ mod constants;
 pub mod downloads;
 pub mod layout;
 mod payloads;
+pub mod peek;
 pub mod profile;
 pub mod recent;
 pub mod sleep;

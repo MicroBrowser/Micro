@@ -8,15 +8,44 @@ use super::state;
 use super::url::title_for;
 
 #[derive(Default)]
-pub struct PagePreferences(std::sync::Mutex<(String, u32)>);
+pub struct PagePreferences(std::sync::Mutex<PageConfig>);
+
+#[derive(Default)]
+struct PageConfig {
+    bindings: String,
+    zoom: u32,
+    overrides: std::collections::HashMap<String, u32>,
+}
+
+pub fn set_page_zoom(app: &AppHandle, id: u32, zoom: u32) -> Result<(), String> {
+    let label = tab_label(id);
+    let page = app.get_webview(&label).ok_or("Missing tab")?;
+    let zoom = zoom.clamp(50, 200);
+    page.set_zoom(zoom as f64 / 100.0)
+        .map_err(|e| e.to_string())?;
+    let state = app.state::<PagePreferences>();
+    let mut config = state.0.lock().map_err(|e| e.to_string())?;
+    if zoom == config.zoom {
+        config.overrides.remove(&label);
+    } else {
+        config.overrides.insert(label, zoom);
+    }
+    Ok(())
+}
 
 fn apply_preferences(page: &tauri::Webview) -> Result<(), String> {
-    let (bindings, zoom) = page
-        .state::<PagePreferences>()
-        .0
-        .lock()
-        .map_err(|e| e.to_string())?
-        .clone();
+    let (bindings, zoom) = {
+        let state = page.state::<PagePreferences>();
+        let config = state.0.lock().map_err(|e| e.to_string())?;
+        (
+            config.bindings.clone(),
+            config
+                .overrides
+                .get(page.label())
+                .copied()
+                .unwrap_or(config.zoom),
+        )
+    };
     if !bindings.is_empty() {
         page.eval(format!("window.__microBindings = {bindings};"))
             .map_err(|e| e.to_string())?;
@@ -32,10 +61,15 @@ pub fn configure_pages(
     zoom: u32,
 ) -> Result<(), String> {
     let json = serde_json::to_string(&bindings).map_err(|e| e.to_string())?;
-    *app.state::<PagePreferences>()
-        .0
-        .lock()
-        .map_err(|e| e.to_string())? = (json, zoom.clamp(75, 200));
+    {
+        let state = app.state::<PagePreferences>();
+        let mut config = state.0.lock().map_err(|e| e.to_string())?;
+        if config.zoom != zoom {
+            config.overrides.clear();
+        }
+        config.zoom = zoom.clamp(50, 200);
+        config.bindings = json;
+    }
     for (label, page) in app.webviews() {
         if label.starts_with("tab-") {
             apply_preferences(&page)?;
@@ -309,6 +343,12 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
 }
 
 pub fn close_webview(app: &AppHandle, id: u32) -> Result<(), String> {
+    app.state::<PagePreferences>()
+        .0
+        .lock()
+        .map_err(|e| e.to_string())?
+        .overrides
+        .remove(&tab_label(id));
     if let Some(webview) = app.get_webview(&tab_label(id)) {
         webview.close().map_err(|e| e.to_string())?;
     }

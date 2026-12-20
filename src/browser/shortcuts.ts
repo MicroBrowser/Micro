@@ -5,6 +5,9 @@ export const actions = {
   previous: ["Previous tab", "Ctrl+Shift+Tab"],
   address: ["Address bar", "Ctrl+L"],
   find: ["Find in page", "Ctrl+F"],
+  zoomIn: ["Zoom in", "Ctrl++"],
+  zoomOut: ["Zoom out", "Ctrl+-"],
+  zoomReset: ["Reset zoom", "Ctrl+0"],
   reload: ["Reload", "Ctrl+R"],
   hardReload: ["Reload without cache", "Ctrl+Shift+R"],
   back: ["Back", "Alt+ArrowLeft"],
@@ -25,13 +28,19 @@ export function loadShortcuts(raw?: Partial<Shortcuts>): Shortcuts {
   const result = { ...defaults };
   for (const id of actionNames) {
     const value = raw?.[id];
-    if (typeof value === "string" && /^(Ctrl\+(Alt\+)?|Alt\+)(Shift\+)?([A-Z0-9,]|Tab|ArrowLeft|ArrowRight)$/.test(value)) result[id] = value;
+    if (typeof value === "string" && /^(Ctrl\+(Alt\+)?|Alt\+)(Shift\+)?([A-Z0-9,+-]|Tab|ArrowLeft|ArrowRight)$/.test(value)) result[id] = value;
   }
   return new Set(Object.values(result)).size === actionNames.length ? result : defaults;
 }
 
 export function chord(event: KeyboardEvent) {
-  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
+  const key = event.key === "=" ? "+" : event.key.length === 1 ? event.key.toUpperCase() : event.key;
   return [event.ctrlKey || event.metaKey ? "Ctrl" : "", event.altKey ? "Alt" : "",
-    event.shiftKey ? "Shift" : "", key].filter(Boolean).join("+");
+    event.shiftKey && key!=="+" ? "Shift" : "", key].filter(Boolean).join("+");
+}
+
+export const zoomLevels=[50,67,75,80,90,100,110,125,150,175,200];
+export function stepZoom(current:number,direction:number) {
+  const index=zoomLevels.indexOf(current);
+  return zoomLevels[Math.max(0,Math.min(zoomLevels.length-1,index+direction))];
 }

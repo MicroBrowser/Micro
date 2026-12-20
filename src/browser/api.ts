@@ -88,6 +88,8 @@ export async function webviewHistory(id: number, delta: -1 | 1): Promise<void> {
   await invoke("webview_history", { id, delta });
 }
 
+export const setPageZoom=(id:number,zoom:number)=>invoke("set_page_zoom",{id,zoom});
+
 export function configurePages(shortcuts: Shortcuts, zoom: number) {
   const bindings = Object.fromEntries(Object.entries(shortcuts).map(([id, key]) => [key, id]));
   return invoke("configure_pages", { bindings, zoom });

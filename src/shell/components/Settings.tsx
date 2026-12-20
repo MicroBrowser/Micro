@@ -1,6 +1,6 @@
 import SearchSites from "./SearchSites";
 import { SearchIcon } from "./Icons";
-import { actions, actionNames, defaults, chord, loadShortcuts, type Action } from "../../browser/shortcuts";
+import { zoomLevels, actions, actionNames, defaults, chord, loadShortcuts, type Action } from "../../browser/shortcuts";
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, SEARCH_LABELS, type BrowserSettings, type SearchEngine } from "../../browser/types";
 
@@ -172,7 +172,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                 </fieldset>
                 <label className={row}>Default page zoom
                   <select className={field} value={settings.zoom} onChange={event => update({zoom: Number(event.target.value)})}>
-                    {[75,90,100,110,125,150,175,200].map(zoom => <option key={zoom} value={zoom}>{zoom}%</option>)}
+                    {zoomLevels.map(zoom => <option key={zoom} value={zoom}>{zoom}%</option>)}
                   </select>
                 </label>
                 <label className={row}>Browser font

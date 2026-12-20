@@ -1,7 +1,7 @@
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  blockerSettings,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  setPageZoom,blockerSettings,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,
   getBrowserState,
@@ -18,7 +18,7 @@ import {
   findInPage,
 } from "../browser/api";
 import { listenBrowserEvents } from "../browser/events";
-import { actionNames, chord, type Action } from "../browser/shortcuts";
+import { stepZoom, actionNames, chord, type Action } from "../browser/shortcuts";
 import { ENGINE } from "../browser/types";
 import { resolveInput } from "../browser/url";
 import type { BrowserSettings, BrowserState, Tab } from "../browser/types";
@@ -348,12 +348,25 @@ export function useBrowser() {
     return () => cancelAnimationFrame(frame);
   }, [activeId, active.url, focusSearch, focusOnNewTab, settingsOpen]);
 
+  const zooms=useRef(new Map<number,number>());
+  useEffect(()=>{zooms.current.clear();},[settings.zoom]);
+  useEffect(()=>{
+    for(const id of zooms.current.keys())if(!browserState.tabs.some(tab=>tab.id===id))zooms.current.delete(id);
+  },[browserState.tabs]);
   const run = useRef<(action: Action) => void>(() => {});
   useLayoutEffect(() => {
     run.current = (action) => {
       if (searchOpen && action !== "address") dismissSearch();
       const index = tabs.findIndex(tab => tab.id === activeId);
       switch (action) {
+        case "zoomIn": case "zoomOut": case "zoomReset": {
+          if(settingsOpen||!active.url)return;
+          const before=zooms.current.get(activeId)??settings.zoom;
+          const next=action==="zoomReset"?settings.zoom:stepZoom(before,action==="zoomIn"?1:-1);
+          zooms.current.set(activeId,next);
+          setPageZoom(activeId,next).catch(console.error);
+          return;
+        }
         case "newTab": return addTab();
         case "close": return closeTabAt(activeId);
         case "address": return focusSearch();

@@ -13,7 +13,7 @@ import Privacy, { type Profile } from "./Privacy";
 
 type Props = {
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "defaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads">;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads">;
   request: {page:"Downloads"|"General"|"Privacy"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
@@ -72,14 +72,29 @@ export default function Settings({ onClose,request, profile, settings, onChange,
     const [error, setError] = useState("");
     const [filter, setFilter] = useState("");
     const [registration,setRegistration]=useState("");
+    const [pending,setPending]=useState(false);
+    const [isDefault,setDefault]=useState(false);
+    useEffect(()=>{
+      if(category!=="General" || !navigator.userAgent.includes("Windows"))return;
+      let current=true;
+      const refresh=()=>profile.isDefaultBrowser().then(value=>{
+        if(!current)return;
+        setDefault(value);
+        if(value)setRegistration("");
+      }).catch(()=>{if(current)setDefault(false)});
+      void refresh();
+      window.addEventListener("focus",refresh);
+      return ()=>{current=false;window.removeEventListener("focus",refresh)};
+    },[category,profile.isDefaultBrowser]);
     const [version,setVersion]=useState("");
     useEffect(()=>{if(category==="About")profile.appVersion().then(setVersion).catch(()=>setVersion("Unavailable"))},[category,profile.appVersion]);
     const register=async ()=>{
+      setPending(true);
       setRegistration("Opening Windows Settings…");
       try{
         await profile.defaultBrowser();
         setRegistration("Select Micro in Windows Settings and choose Set default.");
-      }catch(error){setRegistration(String(error))}
+      }catch(error){setRegistration(String(error))}finally{setPending(false)}
     };
     const update = (patch: Partial<BrowserSettings>) => onChange({ ...settings, ...patch });
     const [wallpaperError, setWallpaperError] = useState("");
@@ -153,6 +168,21 @@ export default function Settings({ onClose,request, profile, settings, onChange,
             <section className="mx-auto [&>label]:px-3 [&>label]:rounded-xl [&>label]:border-transparent [&>label]:hover:bg-black/[.035] dark:[&>label]:hover:bg-white/[.045] max-w-[850px] px-[clamp(22px,5cqi,60px)] pb-16 pt-[52px]">
               <h2 className="text-[27px] font-semibold tracking-tight">{category}</h2>
               <p className="mb-6 mt-2 text-sm text-zinc-600 dark:text-zinc-400">{descriptions[category]}</p>
+              {category==="General" && navigator.userAgent.includes("Windows") && (
+                <section aria-label="Default browser" className="mb-[26px] flex flex-wrap items-center gap-[18px] rounded-2xl border border-black/5 bg-white p-[22px] dark:border-white/5 dark:bg-white/[.04]">
+                  <span className="relative size-12 shrink-0">
+                    <img src="/micro-icon.png" alt="" className="size-full"/>
+                    {isDefault&&<span className="absolute -bottom-[3px] -right-[3px] grid size-[18px] place-items-center rounded-full border-2 border-white bg-zinc-900 text-white dark:border-zinc-800 dark:bg-zinc-100 dark:text-zinc-900">
+                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden><path d="m2 6 2.5 2.5L10 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                    </span>}
+                  </span>
+                  <div className="min-w-0 flex-[1_1_180px]" role="status">
+                    <h3 className="text-[15px] font-semibold">{isDefault?"Micro is your default browser":"Make Micro your default browser"}</h3>
+                    <p className="mt-[5px] text-xs leading-relaxed opacity-70">{isDefault?"Links from other apps open here.":registration||"Open links from other apps in Micro."}</p>
+                  </div>
+                  {!isDefault&&<button disabled={pending} onClick={register} className="rounded-lg bg-zinc-900 px-3.5 py-2 text-[13px] font-medium text-white transition-opacity hover:opacity-85 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900">Set as default</button>}
+                </section>
+              )}
               <div className="rounded-2xl border border-black/5 bg-white px-5 py-1 shadow-sm dark:border-white/5 dark:bg-white/[.04]">
               {category==="Notifications"&&<>
                 <label className={row}><span>Block website notifications
@@ -182,13 +212,6 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                 <label className={row}>Float playing videos when switching tabs
                   <Toggle checked={settings.autoFloat} onChange={e=>update({autoFloat:e.target.checked})}/>
                 </label>
-                <section className="border-b border-zinc-500/15 py-4 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span>Default browser</span>
-                    <button className={field+" hover:border-indigo-400"} onClick={register}>Make Micro my default browser</button>
-                  </div>
-                  <p role="status" className="mt-1 text-xs">{registration}</p>
-                </section>
                 <label className={row}>Focus the address bar on new tabs
                   <Toggle checked={settings.focusAddressOnNewTab} onChange={(e) => update({focusAddressOnNewTab: e.target.checked})} />
                 </label>
@@ -339,6 +362,15 @@ export default function Settings({ onClose,request, profile, settings, onChange,
               {category === "Shortcuts" && <>
                 {actionNames.map(id => <div key={id} className={row}>
                   {actions[id][0]}
+                  <div className="ml-auto flex items-center gap-2">
+                    {settings.shortcuts[id]!==defaults[id]&&<button type="button" aria-label={"Reset "+actions[id][0]}
+                      className="rounded-lg px-2 py-1.5 text-xs hover:bg-zinc-500/10"
+                      onClick={()=>{
+                        const conflict=actionNames.find(other=>other!==id&&settings.shortcuts[other]===defaults[id]);
+                        if(conflict){setRecording(id);setError("Default shortcut is used by "+actions[conflict][0]);return;}
+                        setRecording(null);setError("");
+                        update({shortcuts:{...settings.shortcuts,[id]:defaults[id]}});
+                      }}>Reset</button>}
                   <button className={field + " min-w-28 font-mono text-xs focus:ring-2 focus:ring-indigo-400"}
                     aria-label={"Edit " + actions[id][0]} aria-pressed={recording === id}
                     onClick={() => { setRecording(id); setError(""); }}
@@ -360,7 +392,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                       update({shortcuts});
                       setRecording(null);
                       setError("");
-                    }}>{recording === id ? "Press keys..." : settings.shortcuts[id]}</button>
+                    }}>{recording === id ? "Press keys..." : settings.shortcuts[id]}</button></div>
                   {recording === id && error && <span role="alert" className="w-full text-xs text-red-500">{error}</span>}
                 </div>)}
                 <button className={field + " my-4"} onClick={() => update({ shortcuts: defaults })}>Restore default shortcuts</button>

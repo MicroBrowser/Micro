@@ -173,10 +173,10 @@ export default function App() {
           {progress}<SiteControls browser={browser}/></div>
           {!active.private&&settings.sidebarBookmarks&&bookmarks.length>0&&<nav aria-label="Saved bookmarks" className="mx-2 mb-1 flex max-h-28 shrink-0 flex-col overflow-auto border-b border-zinc-500/15 pb-1 [&_button]:text-left">{bookmarks}</nav>}
           {spaces}{tabList}
-          {sessionBar}
+          <footer className="mt-auto flex shrink-0 flex-col">{sessionBar}
           {!active.private&&<div className="relative mx-2 flex shrink-0 flex-wrap items-center justify-between gap-0.5 border-t border-black/10 py-1.5 dark:border-white/10">
             {tools}
-          </div>}
+          </div>}</footer>
           {!autoHide && <SidebarGrip width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
           </div>
         </aside>

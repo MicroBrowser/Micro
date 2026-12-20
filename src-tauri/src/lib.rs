@@ -112,6 +112,18 @@ fn mute_tabs(app: AppHandle, ids: Vec<u32>, muted: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn is_default_browser() -> bool {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(engine::external::is_default)
+            .await
+            .unwrap_or(false)
+    }
+    #[cfg(not(windows))]
+    false
+}
+
+#[tauri::command]
 async fn default_browser(webview: tauri::Webview) -> Result<(), String> {
     if webview.label() != "main" {
         return Err("Use Micro settings".into());
@@ -517,6 +529,7 @@ pub fn run() {
             set_page_zoom,
             page_icons,
             mute_tabs,
+            is_default_browser,
             default_browser,
             page_tool,
             video,

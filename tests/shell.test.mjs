@@ -287,14 +287,17 @@ test("settings expose native keyboard-operable switches",t=>{
   }
 });
 
-test("Windows performance preferences expose all three counts and the live page limit",t=>{
+test("Performance uses a resource dropdown and leaves engine limits internal",t=>{
   t.mock.getter(globalThis,"navigator",()=>({userAgent:"Windows"}));
-  const html=renderToStaticMarkup(createElement(Settings,{request:{page:"Performance"},profile:{},settings:DEFAULT_SETTINGS}));
-  for(const [label,n] of [["Memory saver",0],["Balanced",2],["Performance",3]]){
-    assert.ok(html.includes(label+'<small class="mt-1 block opacity-75">'+n+' tabs kept awake'));
-  }
-  assert.match(html,/checked="" value="balanced"|value="balanced" checked=""/);
-  assert.match(html,/64 pages/);
+  const render=(enabled)=>renderToStaticMarkup(createElement(Settings,{request:{page:"Performance"},profile:{},
+    settings:{...DEFAULT_SETTINGS,sleep:{...DEFAULT_SETTINGS.sleep,enabled}}}));
+  const html=render(true);
+  assert.match(html,/<select aria-label="Resource preference"/);
+  assert.match(html,/value="balanced" selected="">Balanced/);
+  assert.match(html,/value="memory">Memory saver/);
+  assert.match(html,/value="speed">Performance/);
+  assert.doesNotMatch(html,/64 pages|webview limit|tabs kept awake|type="radio"/i);
+  assert.match(render(false),/<select aria-label="Resource preference"[^>]*disabled/);
 });
 
 test("tab selection keeps strip order and supports additive and reversed ranges",()=>{

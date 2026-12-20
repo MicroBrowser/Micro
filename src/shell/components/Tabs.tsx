@@ -1,7 +1,7 @@
 import { createContext,useContext,memo, useEffect, useRef, useState } from "react";
 import { useTabDrag } from "./useTabDrag";
 import type { MouseEvent } from "react";
-import { CloseIcon, FolderIcon, PlusIcon, SettingsIcon } from "./Icons";
+import { CloseIcon, FolderIcon, GlobeIcon, PlusIcon, SettingsIcon } from "./Icons";
 import type { Collection, Tab } from "../../browser/types";
 
 export function selectIds(order:number[], current:number[], anchor:number, target:number, toggle:boolean, range:boolean) {
@@ -53,12 +53,12 @@ type Props = {
 };
 
 export const SiteIcons=createContext<Record<string,string>>({});
-export function Favicon({url}:{url:string}) {
+export function Favicon({url,enabled=true}:{url:string;enabled?:boolean}) {
   const icons=useContext(SiteIcons);
-  const page=URL.canParse(url)?new URL(url):null;
-  const src=page&&icons[page.origin];
-  return src?<img className="size-4 shrink-0 object-contain" alt="" src={src}/>:
-    <span className="grid size-4 shrink-0 place-items-center rounded bg-zinc-500/15 text-[10px] font-semibold">{page?.hostname.replace(/^www\./,"")[0]?.toUpperCase()}</span>;
+  const [failed,setFailed]=useState<string>();
+  const src=enabled&&URL.canParse(url) ? icons[new URL(url).origin] : undefined;
+  if(!src||src===failed)return <GlobeIcon className="site-icon site-globe size-4 shrink-0"/>;
+  return <img className="site-icon size-4 shrink-0 object-contain" alt="" src={src} onError={()=>setFailed(src)}/>;
 }
 
 function Tabs({
@@ -118,7 +118,6 @@ function Tabs({
           const error=failed.includes(tab.id);
           const asleep = sleeping.includes(tab.id);
           const inSplit = position !== undefined;
-          const host = tab.url && !tab.url.startsWith("micro://") && URL.canParse(tab.url) ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
           return (
             <div
               key={tab.id}
@@ -160,8 +159,8 @@ function Tabs({
                 <rect x="1" y="2" width="14" height="12" rx="2" stroke="currentColor" fill="none"/>
                 <rect x={tab.id === split?.firstId ? 3 : 9} y="4" width="4" height="8" rx="1" fill="currentColor"/>
               </svg>}
-              {error?<span aria-label="Page failed to load" className="grid size-4 shrink-0 place-items-center rounded-full bg-orange-500/20 text-xs font-bold text-orange-700 dark:text-orange-300">!</span>:tab.url === "micro://settings" ? <SettingsIcon className="size-4 shrink-0" /> : host ? (
-                siteIcons ? <Favicon url={tab.url} /> : <span className="size-4 text-xs uppercase">{host[0]}</span>
+              {error?<span aria-label="Page failed to load" className="grid size-4 shrink-0 place-items-center rounded-full bg-orange-500/20 text-xs font-bold text-orange-700 dark:text-orange-300">!</span>:tab.url === "micro://settings" ? <SettingsIcon className="size-4 shrink-0" /> : /^https?:/.test(tab.url) ? (
+                <Favicon url={tab.url} enabled={siteIcons}/>
               ) : (
                 <img src="/micro-icon.png" alt="" className="size-4 shrink-0 object-contain" />
               )}

@@ -47,7 +47,7 @@ export function HistoryButton({browser,className,kind="history"}:{browser:Browse
         <button onClick={go}>Open {kind} <kbd>{browser.settings.shortcuts[kind]}</kbd></button>
         <hr className="my-1 opacity-15"/>
         {history?<>{items.slice(0,8).map(i=><button key={i.url} title={i.url} onClick={()=>browser.openBookmark(i.url)} style={{justifyContent:"flex-start",gap:10}}>
-          {browser.settings.siteIcons&&URL.canParse(i.url)&&<Favicon host={new URL(i.url).hostname}/>}
+          {browser.settings.siteIcons&&URL.canParse(i.url)&&<Favicon url={i.url}/>}
           <span className="truncate">{i.title||i.url}</span></button>)}
         {!items.length&&<p className="p-2 opacity-70">{error||"No recent pages"}</p>}</>:<>
         {browser.downloadList.entries.slice(0,6).map(({path,status},i)=><button key={i} title={"Show in folder · "+path} onClick={()=>manage("show",i,path).catch(e=>setFailure(String(e)))}><span className="truncate">{path.split(/[\\/]/).pop()}</span><small className="opacity-70">{status}</small></button>)}
@@ -112,7 +112,7 @@ export default function Library({browser:b}:{browser:Browser}){
             <input type="checkbox" aria-label={"Select "+row.title} checked={selected.includes(row.url)} onChange={e=>select(e.target.checked?[...selected,row.url]:selected.filter(u=>u!==row.url))}/>
             <time>{row.time?new Date(row.time).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}):""}</time>
           </>}
-          {downloads?<span className="file-mark">↓</span>:b.settings.siteIcons&&URL.canParse(row.url)&&<Favicon host={new URL(row.url).hostname}/>}
+          {downloads?<span className="file-mark">↓</span>:b.settings.siteIcons&&URL.canParse(row.url)&&<Favicon url={row.url}/>}
           <button className="library-title" title={row.url} onClick={()=>downloads?handle(manage("show",row.index,row.url)):b.openBookmark(row.url)}>
             <span>{row.title||row.url}</span><small>{row.status||(URL.canParse(row.url)?new URL(row.url).host:row.url)}</small>
           </button>

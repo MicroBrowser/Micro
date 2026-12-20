@@ -12,6 +12,7 @@ export type Organization =
   | {kind:"assign";ids:number[];group:number|null};
 export type Tab = {
   space:number;
+  muted?:boolean; audible?:boolean;
   pinned:boolean;private?:boolean;
   group:number|null;
   id: number;
@@ -101,7 +102,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   searchAliases: { google: "g", bing: "b", duckduckgo: "d", brave: "br", startpage: "sp" },
   autoFloat:true,strictTracking:false,darkenPages:false,sidebarBookmarks:false,
   bookmarkBar: false,
-  siteIcons: false,
+  siteIcons: true,
   showFavorites: true,
   searchEngine: "duckduckgo",
   privacyFeedback:true,

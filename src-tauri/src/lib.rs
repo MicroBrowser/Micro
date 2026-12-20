@@ -102,6 +102,16 @@ async fn video(webview: tauri::Webview, id: u32, action: String) -> Result<(), S
 }
 
 #[tauri::command]
+fn page_icons(app: AppHandle) -> Result<std::collections::BTreeMap<String, String>, String> {
+    engine::media::icons(&app)
+}
+
+#[tauri::command]
+fn mute_tabs(app: AppHandle, ids: Vec<u32>, muted: bool) -> Result<(), String> {
+    engine::media::mute(&app, ids, muted)
+}
+
+#[tauri::command]
 async fn default_browser(webview: tauri::Webview) -> Result<(), String> {
     if webview.label() != "main" {
         return Err("Use Micro settings".into());
@@ -376,6 +386,7 @@ pub fn run() {
         builder
     };
     builder
+        .manage(engine::media::Icons::default())
         .manage(engine::video::Player::default())
         .manage(engine::sleep::Activity::default())
         .manage(engine::profile::Sites::default())
@@ -491,6 +502,8 @@ pub fn run() {
             suggestion_bounds,
             set_insets,
             set_page_zoom,
+            page_icons,
+            mute_tabs,
             default_browser,
             page_tool,
             video,

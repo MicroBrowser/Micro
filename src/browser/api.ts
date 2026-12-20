@@ -173,3 +173,6 @@ export const video=(action:"auto"|"toggle"|"return"|"back"|"pause"|"skip"|"mute"
 export const defaultBrowser=()=>invoke<void>("default_browser");
 export {getVersion as appVersion} from "@tauri-apps/api/app";
 export const seekVideo=(position:number)=>invoke<void>("video",{action:"seek:"+Math.round(position),id:0});
+
+export const pageIcons=()=>invoke<Record<string,string>>("page_icons");
+export const muteTabs=(ids:number[],muted:boolean)=>invoke<void>("mute_tabs",{ids,muted});

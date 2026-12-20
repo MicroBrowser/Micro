@@ -362,6 +362,8 @@ fn load_page_with_activation(
 
     if let Some(webview) = app.get_webview(&label) {
         #[cfg(windows)]
+        super::media::observe(app, id, &webview);
+        #[cfg(windows)]
         webview
             .with_webview(move |view| unsafe {
                 use webview2_com::{WebMessageReceivedEventHandler, take_pwstr};

@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { createContext,useContext,memo, useEffect, useRef, useState } from "react";
 import { useTabDrag } from "./useTabDrag";
 import type { MouseEvent } from "react";
 import { CloseIcon, FolderIcon, PlusIcon, SettingsIcon } from "./Icons";
@@ -37,6 +37,7 @@ type Props = {
   onNewInGroup:(id:number)=>void;
   vertical: boolean;
   sleeping: number[];
+  onMute:(ids:number[],muted:boolean)=>Promise<void>;
   siteIcons: boolean;
   hidden: boolean;
   newTabKey: string;
@@ -50,27 +51,17 @@ type Props = {
   onOpenSplitMenu: (x: number, y: number, selectedIds: number[], targetId: number) => void;
 };
 
-export function Favicon({ host }: { host: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) {
-    return (
-      <span className="grid size-4 shrink-0 place-items-center rounded bg-zinc-300 text-[9px] font-semibold text-zinc-700 dark:bg-zinc-700 dark:text-zinc-300">
-        {host[0]?.toUpperCase()}
-      </span>
-    );
-  }
-  return (
-    <img
-      referrerPolicy="no-referrer" src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
-      alt=""
-      onError={() => setFailed(true)}
-      className="size-4 shrink-0 object-contain"
-    />
-  );
+export const SiteIcons=createContext<Record<string,string>>({});
+export function Favicon({url}:{url:string}) {
+  const icons=useContext(SiteIcons);
+  const page=URL.canParse(url)?new URL(url):null;
+  const src=page&&icons[page.origin];
+  return src?<img className="size-4 shrink-0 object-contain" alt="" src={src}/>:
+    <span className="grid size-4 shrink-0 place-items-center rounded bg-zinc-500/15 text-[10px] font-semibold">{page?.hostname.replace(/^www\./,"")[0]?.toUpperCase()}</span>;
 }
 
 function Tabs({
-  failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
+  onMute,failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs,
   activeId,
   onSelect,
@@ -169,10 +160,17 @@ function Tabs({
                 <rect x={tab.id === split?.firstId ? 3 : 9} y="4" width="4" height="8" rx="1" fill="currentColor"/>
               </svg>}
               {tab.private?<span className="rounded bg-violet-500/15 px-1 text-xs text-violet-700 dark:text-violet-300" title="Private tab" aria-label="Private tab">{tab.pinned?"P":"Private"}</span>:error?<span aria-label="Page failed to load" className="grid size-4 shrink-0 place-items-center rounded-full bg-orange-500/20 text-xs font-bold text-orange-700 dark:text-orange-300">!</span>:tab.url === "micro://settings" ? <SettingsIcon className="size-4 shrink-0" /> : host ? (
-                siteIcons ? <Favicon host={host} /> : <span className="size-4 text-xs uppercase">{host[0]}</span>
+                siteIcons ? <Favicon url={tab.url} /> : <span className="size-4 text-xs uppercase">{host[0]}</span>
               ) : (
                 <img src="/micro-icon.png" alt="" className="size-4 shrink-0 object-contain" />
               )}
+              {(tab.muted||tab.audible)&&<span className="tab-audio"><button type="button"
+                aria-label={tab.muted?"Unmute tab":"Mute tab"} title={tab.muted?"Unmute tab":"Mute tab"}
+                onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}
+                onClick={e=>{e.stopPropagation();void onMute(selected?selectedIds:[tab.id],!tab.muted)}}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 9h4l5-4v14l-5-4H3Z"/><path d={tab.muted?"m16 10 5 5m0-5-5 5":"M16 9q3 3 0 6M19 6q6 6 0 12"}/>
+                </svg></button></span>}
               {count&&<span aria-label={count+" unread"} className="pointer-events-none absolute right-0 top-0 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-4 text-white ring-1 ring-white group-hover:opacity-0 dark:ring-zinc-800">{count}</span>}
               <span className="tab-name truncate">{tab.title}</span>
               {active&&selectedIds.length>1&&<span className="tab-name shrink-0 rounded-full bg-black/10 px-1.5 text-[11px] font-medium tabular-nums dark:bg-white/15" title={selectedIds.length+" tabs selected"}>{selectedIds.length}</span>}

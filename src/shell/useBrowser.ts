@@ -2,7 +2,7 @@ import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  defaultBrowser,appVersion,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  muteTabs,pageIcons,defaultBrowser,appVersion,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,privateTab,privateWindow,
   getBrowserState,
@@ -66,6 +66,16 @@ export function useBrowser() {
   const latest = useRef(browserState);
   useLayoutEffect(() => { latest.current = browserState; }, [browserState]);
   const [address, setAddress] = useState("");
+  const [icons,setIcons]=useState<Record<string,string>>({});
+  const onIcon=useCallback(([origin,png]:[string,string])=>{
+    setIcons(old=>{
+      if(old[origin]===png)return old;
+      const next={...old,[origin]:png};
+      if(Object.keys(next).length>128)delete next[Object.keys(next)[0]];
+      return next;
+    });
+  },[]);
+  useEffect(()=>{pageIcons().then(value=>setIcons(old=>({...value,...old}))).catch(console.error)},[]);
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
   const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 720px)").matches);
   useEffect(() => {
@@ -598,6 +608,7 @@ export function useBrowser() {
       onLocation:url=>{if(/^https?:/.test(url))setPreviewLocation(url)},
       onReturnVideo:returnVideo,
       onFloating:id=>{playerSource.current=id;setFloating(id)},
+      onIcon,
       onPrivateLink:url=>{privateTab(dark,url).then(applyState).catch(console.error)},
       onLink:url=>{openUrl(url,dark,true).then(applyState).catch(console.error)},
 
@@ -630,7 +641,7 @@ export function useBrowser() {
   }, [returnVideo,openBookmark,bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
 
   return {
-    floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
+    icons,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       preview:setDropEdge,
       eligible:(id:number)=>!split && id!==activeId && !active.url.startsWith("micro://") &&

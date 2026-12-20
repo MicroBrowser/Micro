@@ -9,12 +9,78 @@ use tauri::{
 use engine::BrowserState;
 
 #[tauri::command]
+fn blocker_settings(
+    blocker: tauri::State<'_, engine::blocker::Blocker>,
+    update: Option<engine::blocker::Policy>,
+) -> Result<engine::blocker::Policy, String> {
+    blocker.settings(update)
+}
+
+#[tauri::command]
+fn check_inactive_tabs(app: AppHandle, policy: engine::sleep::Policy) -> Result<(), String> {
+    engine::sleep::check(&app, policy)
+}
+
+#[tauri::command]
+fn downloads(
+    app: AppHandle,
+    action: String,
+    index: Option<usize>,
+) -> Result<engine::downloads::Downloads, String> {
+    engine::downloads::manage(&app, action, index)
+}
+
+#[tauri::command]
+async fn site_data(
+    app: AppHandle,
+) -> Result<std::collections::BTreeMap<String, engine::profile::Site>, String> {
+    tauri::async_runtime::spawn_blocking(move || engine::profile::list(&app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn site_permissions(
+    app: AppHandle,
+    origin: String,
+    change: Option<engine::profile::PermissionChange>,
+) -> Result<std::collections::BTreeMap<String, String>, String> {
+    tauri::async_runtime::spawn_blocking(move || engine::profile::permissions(&app, origin, change))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn clear_profile(app: AppHandle, options: engine::profile::Clear) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || engine::profile::clear(&app, options))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn set_startup(store: tauri::State<'_, engine::BrowserStore>, fresh: bool) -> Result<(), String> {
+    store.set_startup(fresh)
+}
+
+#[tauri::command]
 fn configure_pages(
     app: AppHandle,
     bindings: std::collections::HashMap<String, String>,
     zoom: u32,
 ) -> Result<(), String> {
     engine::configure_pages(&app, bindings, zoom)
+}
+
+#[tauri::command]
+fn recent_visits(
+    state: tauri::State<'_, engine::recent::Recent>,
+) -> Result<Vec<engine::recent::Visit>, String> {
+    state.list()
+}
+
+#[tauri::command]
+fn suggestion_bounds(window: tauri::Window, rect: Option<[u32; 4]>) -> Result<(), String> {
+    engine::layout::set_suggestion_bounds(&window, rect)
 }
 
 #[tauri::command]
@@ -26,6 +92,11 @@ fn set_insets(
     controls: bool,
 ) -> Result<(), String> {
     engine::layout::set_insets(&window, left, top, overlay, controls)
+}
+
+#[tauri::command]
+fn organize_tabs(app: AppHandle, action: engine::Organization) -> Result<BrowserState, String> {
+    engine::organize(&app, action)
 }
 
 #[tauri::command]
@@ -85,8 +156,20 @@ fn show_split_menu(
     target_id: u32,
     vertical: bool,
     bookmarked: bool,
+    visible: bool,
+    bookmarks: Vec<engine::Bookmark>,
 ) -> Result<(), String> {
-    engine::show_split_menu(&app, x, y, selected_ids, target_id, vertical, bookmarked)
+    engine::show_split_menu(
+        &app,
+        x,
+        y,
+        selected_ids,
+        target_id,
+        vertical,
+        bookmarked,
+        visible,
+        bookmarks,
+    )
 }
 
 #[tauri::command]
@@ -124,8 +207,8 @@ fn set_search_open(app: AppHandle, open: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn reload_page(app: AppHandle, id: u32) -> Result<(), String> {
-    engine::reload(&app, id)
+fn reload_page(app: AppHandle, id: u32, hard: bool) -> Result<(), String> {
+    engine::reload(&app, id, hard)
 }
 
 #[tauri::command]
@@ -162,13 +245,23 @@ fn io_error(error: impl std::fmt::Display) -> io::Error {
 pub fn run() {
     let benchmark_url = benchmark_url_from_args();
     tauri::Builder::default()
+        .manage(engine::sleep::Activity::default())
+        .manage(engine::profile::Sites::default())
         .manage(engine::PagePreferences::default())
         .manage(engine::TabMenu::default())
+        .manage(engine::layout::SuggestionBounds::default())
         .manage(engine::layout::Insets::default())
         .plugin(tauri_plugin_opener::init())
         .setup(move |app| {
             let app_data_dir = app.path().app_data_dir().map_err(io_error)?;
             fs::create_dir_all(&app_data_dir).map_err(io_error)?;
+            app.manage(engine::blocker::Blocker::open(
+                app_data_dir.join("blocker.json"),
+            ));
+            app.manage(engine::recent::Recent::open(
+                app_data_dir.join("recent.json"),
+            ));
+            app.manage(engine::downloads::init(app.handle()).map_err(io_error)?);
             let browser_store =
                 engine::BrowserStore::open(app_data_dir.join("browser-session.json"))
                     .map_err(io_error)?;
@@ -211,9 +304,19 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            organize_tabs,
             get_browser_state,
+            recent_visits,
+            suggestion_bounds,
             set_insets,
             configure_pages,
+            set_startup,
+            blocker_settings,
+            check_inactive_tabs,
+            downloads,
+            site_data,
+            site_permissions,
+            clear_profile,
             create_tab,
             close_tab,
             activate_tab,

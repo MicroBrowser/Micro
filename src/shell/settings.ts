@@ -17,9 +17,24 @@ export function loadSettings(): BrowserSettings {
     return {
       tabLayout: parsed.tabLayout === "horizontal" || parsed.tabLayout === "compact"
         ? parsed.tabLayout : DEFAULT_SETTINGS.tabLayout,
+      sleep: {
+        enabled: parsed.sleep?.enabled !== false,
+        minutes: [1,5,15,30,60,120].includes(parsed.sleep?.minutes) ? parsed.sleep.minutes : 30,
+        preference: ["speed","memory"].includes(parsed.sleep?.preference) ? parsed.sleep.preference : "balanced",
+        exceptions: Array.isArray(parsed.sleep?.exceptions) ? parsed.sleep.exceptions.filter((s:unknown) => typeof s==="string") : [],
+      },
+      startup: parsed.startup === "new" ? "new" : "restore",
+      font: ["Georgia","Verdana","Consolas"].includes(parsed.font) ? parsed.font : "system-ui",
+      wordmark: parsed.wordmark!==false,
+      greeting: parsed.greeting!==false,
+      showTime: parsed.showTime!==false && parsed.clock!=="off",
+      clock: ["12","24"].includes(parsed.clock) ? parsed.clock : "system",
+      clockStyle: parsed.clockStyle === "classic" ? "classic" : "modern",
+      showDate: parsed.showDate !== false,
+      searchAliases: { ...DEFAULT_SETTINGS.searchAliases, ...parsed.searchAliases },
       shortcuts: loadShortcuts(parsed.shortcuts),
       zoom: [75, 90, 100, 110, 125, 150, 175, 200].includes(parsed.zoom) ? parsed.zoom : 100,
-      showBookmarks: parsed.showBookmarks !== false,
+      bookmarkBar: parsed.bookmarkBar === true,
       siteIcons: parsed.siteIcons !== false,
       showFavorites: parsed.showFavorites !== false,
       sidebarWidth: Number.isInteger(parsed.sidebarWidth)

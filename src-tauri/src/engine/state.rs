@@ -6,6 +6,10 @@ use tauri::{AppHandle, Emitter, Manager};
 #[derive(Clone, Serialize, Deserialize)]
 pub struct TabState {
     pub id: u32,
+    #[serde(default)]
+    pub space: u32,
+    #[serde(default)]
+    pub group: Option<u32>,
     pub title: String,
     pub url: String,
 }
@@ -14,6 +18,8 @@ impl TabState {
     pub fn new(id: u32) -> Self {
         Self {
             id,
+            space: 0,
+            group: None,
             title: "New Tab".to_string(),
             url: String::new(),
         }
@@ -23,8 +29,11 @@ impl TabState {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserState {
+    pub spaces: Vec<Collection>,
+    pub groups: Vec<Collection>,
     pub tabs: Vec<TabState>,
     pub active_id: u32,
+    pub sleeping: Vec<u32>,
     pub split: Option<SplitView>,
 }
 
@@ -48,6 +57,10 @@ pub enum SplitOrientation {
 
 #[derive(Serialize, Deserialize)]
 struct BrowserInner {
+    #[serde(default = "default_spaces")]
+    spaces: Vec<Collection>,
+    #[serde(default)]
+    groups: Vec<Collection>,
     next_id: u32,
     tabs: Vec<TabState>,
     active_id: u32,
@@ -55,9 +68,32 @@ struct BrowserInner {
     split: Option<SplitView>,
 }
 
+mod collections;
+use collections::default_spaces;
+pub use collections::{Collection, Organization, organize};
+
 impl BrowserInner {
+    fn space(&self) -> u32 {
+        self.tabs
+            .iter()
+            .find(|t| t.id == self.active_id)
+            .map_or(0, |t| t.space)
+    }
+    fn blank(&mut self, space: u32) {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.tabs.push(TabState {
+            space,
+            ..TabState::new(id)
+        });
+        self.active_id = id;
+        self.split = None;
+    }
+
     fn initial() -> Self {
         Self {
+            spaces: default_spaces(),
+            groups: vec![],
             next_id: 2,
             tabs: vec![TabState::new(1)],
             active_id: 1,
@@ -83,8 +119,11 @@ impl BrowserInner {
 
     fn snapshot(&self) -> BrowserState {
         BrowserState {
+            spaces: self.spaces.clone(),
+            groups: self.groups.clone(),
             tabs: self.tabs.clone(),
             active_id: self.active_id,
+            sleeping: Vec::new(),
             split: self.split.clone(),
         }
     }
@@ -92,7 +131,13 @@ impl BrowserInner {
     fn add_tab(&mut self, title: String, url: String) -> u32 {
         let id = self.next_id;
         self.next_id += 1;
-        self.tabs.push(TabState { id, title, url });
+        self.tabs.push(TabState {
+            id,
+            title,
+            url,
+            space: self.space(),
+            group: None,
+        });
         self.active_id = id;
         self.split = None;
         id
@@ -110,15 +155,21 @@ impl BrowserInner {
         {
             self.split = None;
         }
-        self.tabs.remove(index);
-        if self.tabs.is_empty() {
-            let id = self.next_id;
-            self.next_id += 1;
-            self.tabs.push(TabState::new(id));
-            self.active_id = id;
-        } else if was_active {
-            self.active_id = self.tabs[index.min(self.tabs.len() - 1)].id;
+        let space = self.tabs.remove(index).space;
+        if was_active {
+            if let Some(next) = self
+                .tabs
+                .iter()
+                .skip(index)
+                .chain(self.tabs.iter().take(index).rev())
+                .find(|t| t.space == space)
+            {
+                self.activate_tab(next.id);
+            } else {
+                self.blank(space);
+            }
         }
+        self.prune_groups();
     }
 
     fn activate_tab(&mut self, id: u32) {
@@ -131,16 +182,32 @@ impl BrowserInner {
                 self.split = None;
             }
             self.active_id = id;
+            if let Some(group) = self.tabs.iter().find(|t| t.id == id).and_then(|t| t.group) {
+                if let Some(g) = self.groups.iter_mut().find(|g| g.id == group) {
+                    g.collapsed = false;
+                }
+            }
         }
     }
 
     fn split_tabs(&mut self, first_id: u32, second_id: u32) -> bool {
         if first_id == second_id
-            || !self.tabs.iter().any(|tab| tab.id == first_id)
-            || !self.tabs.iter().any(|tab| tab.id == second_id)
+            || !self
+                .tabs
+                .iter()
+                .any(|tab| tab.id == first_id && tab.space == self.space())
+            || !self
+                .tabs
+                .iter()
+                .any(|tab| tab.id == second_id && tab.space == self.space())
         {
             return false;
         }
+        let first = self.tabs.iter().find(|t| t.id == first_id).unwrap().group;
+        if self.tabs.iter().find(|t| t.id == second_id).unwrap().group != first {
+            return false;
+        }
+        self.activate_tab(second_id);
         self.split = Some(SplitView {
             first_id,
             second_id,
@@ -178,8 +245,14 @@ impl BrowserInner {
         let Some(target_index) = self.tabs.iter().position(|tab| tab.id == target_id) else {
             return;
         };
+        if self.tabs[source_index].space != self.tabs[target_index].space
+            || self.tabs[source_index].group != self.tabs[target_index].group
+        {
+            return;
+        }
         let tab = self.tabs.remove(source_index);
         self.tabs.insert(target_index, tab);
+        self.pack_groups();
     }
 
     fn set_url(&mut self, id: u32, url: String, title: String) {
@@ -203,18 +276,33 @@ pub struct BrowserStore {
 
 impl BrowserStore {
     pub fn open(session_path: PathBuf) -> Result<Self, String> {
-        let inner = match fs::read(&session_path) {
-            Ok(bytes) => serde_json::from_slice::<BrowserInner>(&bytes)
-                .ok()
-                .filter(BrowserInner::is_valid)
-                .unwrap_or_else(BrowserInner::initial),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => BrowserInner::initial(),
-            Err(error) => return Err(format!("read browser session: {error}")),
+        let fresh = fs::read(session_path.with_file_name("startup")).is_ok_and(|v| v == b"new");
+        let inner = if fresh {
+            BrowserInner::initial()
+        } else {
+            match fs::read(&session_path) {
+                Ok(bytes) => serde_json::from_slice::<BrowserInner>(&bytes)
+                    .ok()
+                    .filter(BrowserInner::is_valid)
+                    .unwrap_or_else(BrowserInner::initial),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    BrowserInner::initial()
+                }
+                Err(error) => return Err(format!("read browser session: {error}")),
+            }
         };
         Ok(Self {
             inner: Mutex::new(inner),
             session_path,
         })
+    }
+
+    pub fn set_startup(&self, fresh: bool) -> Result<(), String> {
+        fs::write(
+            self.session_path.with_file_name("startup"),
+            if fresh { "new" } else { "restore" },
+        )
+        .map_err(|e| e.to_string())
     }
 
     fn persist(&self, inner: &BrowserInner) -> Result<(), String> {
@@ -250,7 +338,9 @@ fn read_browser_store<R>(
 }
 
 pub fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
-    read_browser_store(app, |store| store.snapshot())
+    let mut snapshot = read_browser_store(app, |store| store.snapshot())?;
+    snapshot.sleeping = super::sleep::sleeping(app)?;
+    Ok(snapshot)
 }
 
 pub fn emit(app: &AppHandle, state: &BrowserState) {

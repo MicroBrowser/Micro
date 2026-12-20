@@ -1,4 +1,4 @@
-﻿import { SEARCH_URLS, type BrowserSettings } from "./types";
+import { SEARCH_URLS, type BrowserSettings } from "./types";
 
 export function titleFor(url: string): string {
   try {
@@ -8,8 +8,14 @@ export function titleFor(url: string): string {
   }
 }
 
-export function resolveInput(input: string, searchEngine: BrowserSettings["searchEngine"]): string {
+export function resolveInput(input: string, searchEngine: BrowserSettings["searchEngine"], aliases?: BrowserSettings["searchAliases"]): string {
   const trimmed = input.trim();
+  const match = /^@(\w+)\s+(.+)$/i.exec(trimmed);
+  if (match && aliases) {
+    const engine = (Object.keys(SEARCH_URLS) as (keyof typeof SEARCH_URLS)[])
+      .find(id => aliases[id] === match[1].toLowerCase());
+    if (engine) return SEARCH_URLS[engine] + encodeURIComponent(match[2]);
+  }
   if (/^[a-z][\w+.-]*:\/\//i.test(trimmed)) return trimmed;
   if (
     !/\s/.test(trimmed) &&

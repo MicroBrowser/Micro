@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { defaults, chord, loadShortcuts } from "../src/browser/shortcuts.ts";
+
+const source = readFileSync(new URL("../src-tauri/src/engine/shortcuts.js", import.meta.url), "utf8");
+
+function dispatch(overrides, shortcuts = defaults) {
+  let listener;
+  const sent = [];
+  const window = {
+    __microBindings: Object.fromEntries(Object.entries(shortcuts).map(([name,key]) => [key,name])),
+    addEventListener(name, handle) { assert.equal(name, "keydown"); listener = handle; },
+  };
+  vm.runInNewContext(source, {window, send: action => sent.push(action)});
+  const event = {
+    key:"r", ctrlKey:true, target:{}, isTrusted:true, getModifierState:()=>false,
+    preventDefault(){}, stopPropagation(){}, ...overrides,
+  };
+  listener(event);
+  return {sent, key: chord(event)};
+}
+
+test("page and shell agree on normal reload, hard reload and address focus", () => {
+  for (const [event,action] of [[{}, "reload"], [{shiftKey:true}, "hardReload"], [{key:"l"}, "address"]]) {
+    const {sent,key}=dispatch(event);
+    assert.deepEqual(sent,[action]);
+    assert.equal(defaults[action],key);
+  }
+});
+
+test("changing hard refresh leaves regular reload intact", () => {
+  const bindings=loadShortcuts({hardReload:"Alt+Shift+R"});
+  assert.deepEqual(dispatch({shiftKey:true},bindings).sent,[]);
+  assert.deepEqual(dispatch({ctrlKey:false,altKey:true,shiftKey:true},bindings).sent,["hardReload"]);
+  assert.equal(bindings.reload,"Ctrl+R");
+});
+
+test("ignore untrusted events, IME composition and AltGraph", () => {
+  for (const event of [{isTrusted:false},{isComposing:true},{getModifierState:()=>true}])
+    assert.deepEqual(dispatch(event).sent,[]);
+});
+
+test("slash focuses the address only outside editable content", () => {
+  const slash={key:"/",ctrlKey:false};
+  assert.deepEqual(dispatch(slash).sent,["address"]);
+  assert.deepEqual(dispatch({...slash,target:{isContentEditable:true}}).sent,[]);
+  assert.deepEqual(dispatch({...slash,target:{closest:()=>true}}).sent,[]);
+});

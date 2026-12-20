@@ -1,0 +1,357 @@
+use super::*;
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Collection {
+    pub id: u32,
+    name: String,
+    color: String,
+    #[serde(default)]
+    icon: Option<String>,
+    pub(super) collapsed: bool,
+    last: Option<u32>,
+}
+
+pub(super) fn default_spaces() -> Vec<Collection> {
+    vec![Collection {
+        id: 0,
+        name: "Personal".into(),
+        color: "#64748b".into(),
+        icon: None,
+        collapsed: false,
+        last: None,
+    }]
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Organization {
+    Group {
+        ids: Vec<u32>,
+        name: String,
+        color: String,
+    },
+    Space {
+        icon: Option<String>,
+        name: String,
+        color: String,
+    },
+    Order {
+        id: u32,
+        index: usize,
+    },
+    Rename {
+        icon: Option<String>,
+        id: u32,
+        name: String,
+        color: String,
+    },
+    Toggle {
+        id: u32,
+    },
+    Remove {
+        id: u32,
+    },
+    Assign {
+        ids: Vec<u32>,
+        group: Option<u32>,
+    },
+    Switch {
+        id: u32,
+    },
+    MoveNew {
+        ids: Vec<u32>,
+        name: String,
+        color: String,
+    },
+    Move {
+        ids: Vec<u32>,
+        space: u32,
+    },
+}
+
+impl BrowserInner {
+    pub(super) fn prune_groups(&mut self) {
+        self.groups
+            .retain(|g| self.tabs.iter().any(|t| t.group == Some(g.id)));
+    }
+
+    // Keep range selection and keyboard navigation in visual order.
+    pub(super) fn pack_groups(&mut self) {
+        let mut ranks = std::collections::HashMap::new();
+        for (i, t) in self.tabs.iter().enumerate() {
+            ranks.entry(t.group.unwrap_or(t.id)).or_insert(i);
+        }
+        self.tabs.sort_by_key(|t| ranks[&t.group.unwrap_or(t.id)]);
+    }
+
+    fn switch(&mut self, id: u32) {
+        let old = self.space();
+        if old == id {
+            return;
+        }
+        if let Some(space) = self.spaces.iter_mut().find(|s| s.id == old) {
+            space.last = Some(self.active_id);
+        }
+        let last = self.spaces.iter().find(|s| s.id == id).and_then(|s| s.last);
+        let next = self
+            .tabs
+            .iter()
+            .filter(|t| t.space == id)
+            .max_by_key(|t| Some(t.id) == last);
+        match next {
+            Some(t) => self.activate_tab(t.id),
+            None => self.blank(id),
+        }
+    }
+
+    fn organize(&mut self, action: Organization) -> Result<(), String> {
+        use Organization::*;
+        let here = self.space();
+        let selection = |mut ids: Vec<u32>| -> Result<Vec<u32>, String> {
+            if ids.is_empty()
+                || ids
+                    .iter()
+                    .any(|id| !self.tabs.iter().any(|t| t.id == *id && t.space == here))
+            {
+                return Err("Selection changed".into());
+            }
+            if let Some(p) = &self.split {
+                if ids.contains(&p.first_id) || ids.contains(&p.second_id) {
+                    ids.extend([p.first_id, p.second_id]);
+                }
+            }
+            Ok(ids)
+        };
+        let label = |id, name: String, color: String| -> Result<Collection, String> {
+            let name = name.trim();
+            if name.is_empty()
+                || name.chars().count() > 48
+                || color.len() != 7
+                || !color.starts_with('#')
+                || !color[1..].bytes().all(|b| b.is_ascii_hexdigit())
+            {
+                return Err("Choose a name and color".into());
+            }
+            Ok(Collection {
+                id,
+                name: name.into(),
+                color,
+                icon: None,
+                collapsed: false,
+                last: None,
+            })
+        };
+        let glyph = |icon: Option<String>| {
+            icon.filter(|s| {
+                !s.trim().is_empty() && s.chars().count() <= 8 && !s.chars().any(char::is_control)
+            })
+        };
+        match action {
+            MoveNew { ids, name, color } => {
+                let ids = selection(ids)?;
+                let space = self.next_id;
+                self.spaces.push(label(space, name, color)?);
+                self.next_id += 1;
+                return self.organize(Move { ids, space });
+            }
+            Order { id, index } if index < self.spaces.len() => {
+                let old = self
+                    .spaces
+                    .iter()
+                    .position(|s| s.id == id)
+                    .ok_or("Unknown space")?;
+                let item = self.spaces.remove(old);
+                self.spaces.insert(index, item);
+            }
+            Space { name, color, icon } => {
+                let id = self.next_id;
+                let mut space = label(id, name, color)?;
+                space.icon = glyph(icon);
+                self.spaces.push(space);
+                self.next_id += 1;
+                self.switch(id);
+            }
+            Switch { id } if self.spaces.iter().any(|s| s.id == id) => self.switch(id),
+            Move { ids, space } if space != here && self.spaces.iter().any(|s| s.id == space) => {
+                let ids = selection(ids)?;
+                for t in &mut self.tabs {
+                    if ids.contains(&t.id) {
+                        t.space = space;
+                        t.group = None;
+                    }
+                }
+                if ids.contains(&self.active_id) {
+                    if let Some(t) = self.tabs.iter().find(|t| t.space == here) {
+                        self.activate_tab(t.id);
+                    } else {
+                        self.blank(here);
+                    }
+                }
+            }
+            Group { ids, name, color } => {
+                let ids = selection(ids)?;
+                let id = self.next_id;
+                self.groups.push(label(id, name, color)?);
+                self.next_id += 1;
+                for t in &mut self.tabs {
+                    if ids.contains(&t.id) {
+                        t.group = Some(id);
+                    }
+                }
+            }
+            Assign { ids, group }
+                if group.is_none()
+                    || self
+                        .tabs
+                        .iter()
+                        .any(|t| t.space == here && t.group == group) =>
+            {
+                let ids = selection(ids)?;
+                for t in &mut self.tabs {
+                    if ids.contains(&t.id) {
+                        t.group = group;
+                    }
+                }
+                if let Some(g) = self.groups.iter_mut().find(|g| Some(g.id) == group) {
+                    g.collapsed = false;
+                }
+            }
+            Toggle { id } => {
+                let g = self
+                    .groups
+                    .iter_mut()
+                    .find(|g| g.id == id)
+                    .ok_or("Unknown group")?;
+                g.collapsed = !g.collapsed;
+            }
+            Rename {
+                id,
+                name,
+                color,
+                icon,
+            } => {
+                let new = label(id, name, color)?;
+                let current = self
+                    .groups
+                    .iter_mut()
+                    .chain(&mut self.spaces)
+                    .find(|g| g.id == id)
+                    .ok_or("Unknown collection")?;
+                current.icon = glyph(icon);
+                current.name = new.name;
+                current.color = new.color;
+            }
+            Remove { id } if self.groups.iter().any(|g| g.id == id) => {
+                for t in &mut self.tabs {
+                    if t.group == Some(id) {
+                        t.group = None;
+                    }
+                }
+            }
+            Remove { id } if self.spaces.len() > 1 && self.spaces.iter().any(|s| s.id == id) => {
+                self.spaces.retain(|s| s.id != id);
+                let dest = if here == id { self.spaces[0].id } else { here };
+                for t in &mut self.tabs {
+                    if t.space == id {
+                        t.space = dest;
+                    }
+                }
+            }
+            _ => return Err("Invalid group or space".into()),
+        }
+        self.prune_groups();
+        self.pack_groups();
+        Ok(())
+    }
+}
+
+pub fn organize(app: &AppHandle, action: Organization) -> Result<BrowserState, String> {
+    with_browser_store(app, |store| store.organize(action))??;
+    super::super::webviews::sync_visible(app)?;
+    let next = snapshot(app)?;
+    emit(app, &next);
+    Ok(next)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Organization::*, *};
+    #[test]
+    fn space_order_and_icons_survive_restore() {
+        let mut b = BrowserInner::initial();
+        b.organize(Space {
+            name: "Work".into(),
+            color: "#112233".into(),
+            icon: Some("W".into()),
+        })
+        .unwrap();
+        let id = b.space();
+        let selected = b.active_id;
+        b.organize(Order { id, index: 0 }).unwrap();
+        assert!(b.organize(Order { id, index: 2 }).is_err());
+        let restored: BrowserInner =
+            serde_json::from_slice(&serde_json::to_vec(&b).unwrap()).unwrap();
+        assert_eq!(restored.spaces[0].id, id);
+        assert_eq!(restored.spaces[0].icon.as_deref(), Some("W"));
+        assert_eq!(restored.active_id, selected);
+        assert_eq!(restored.space(), id);
+    }
+
+    #[test]
+    fn groups_pack_persist_and_disband() {
+        let mut b = BrowserInner::initial();
+        b.blank(0);
+        b.blank(0);
+        b.organize(Group {
+            ids: vec![3, 1],
+            name: "Docs".into(),
+            color: "#abcdef".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            b.tabs.iter().map(|t| t.id).collect::<Vec<_>>(),
+            vec![1, 3, 2]
+        );
+        let id = b.groups[0].id;
+        b.organize(Toggle { id }).unwrap();
+        let mut b: BrowserInner = serde_json::from_slice(&serde_json::to_vec(&b).unwrap()).unwrap();
+        assert!(b.groups[0].collapsed);
+        b.organize(Remove { id }).unwrap();
+        assert!(b.groups.is_empty() && b.tabs.iter().all(|t| t.group.is_none()));
+    }
+    #[test]
+    fn move_split_and_close_last_keeps_space() {
+        let mut b = BrowserInner::initial();
+        b.blank(0);
+        assert!(b.split_tabs(1, 2));
+        b.organize(MoveNew {
+            ids: vec![1],
+            name: "Work".into(),
+            color: "#abcdef".into(),
+        })
+        .unwrap();
+        assert!(b.split.is_none());
+        assert_eq!(b.space(), 0);
+        let home = b.active_id;
+        let id = b.spaces[1].id;
+        b.organize(Switch { id }).unwrap();
+        assert_eq!(b.space(), id);
+        b.close_tab(1);
+        b.close_tab(2);
+        assert_eq!(b.space(), id);
+        b.organize(Switch { id: 0 }).unwrap();
+        assert_eq!(home, b.active_id);
+        b.organize(Remove { id }).unwrap();
+        assert!(b.is_valid());
+        assert_eq!(b.tabs.len(), 2);
+        assert!(b.organize(Remove { id: 0 }).is_err());
+    }
+    #[test]
+    fn legacy_session_has_default_space() {
+        let b: BrowserInner = serde_json::from_str(
+            r#"{"tabs":[{"id":1,"title":"New","url":""}],"active_id":1,"next_id":2}"#,
+        )
+        .unwrap();
+        assert_eq!(b.space(), b.spaces[0].id);
+    }
+}

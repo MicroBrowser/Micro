@@ -1,0 +1,175 @@
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
+use tauri::{AppHandle, Emitter, Manager, webview::DownloadEvent};
+use tauri_plugin_opener::OpenerExt;
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Entry {
+    path: PathBuf,
+    status: String,
+    #[serde(skip)]
+    source: String,
+}
+
+#[derive(Default, Serialize, Deserialize, Clone)]
+pub struct Downloads {
+    separate: bool,
+    entries: Vec<Entry>,
+}
+
+pub struct Store(Mutex<Downloads>);
+
+fn file(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("downloads.json"))
+}
+
+pub fn init(app: &AppHandle) -> Result<Store, String> {
+    let mut data: Downloads = match fs::read(file(app)?) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string())?,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Downloads::default(),
+        Err(err) => return Err(err.to_string()),
+    };
+    for entry in &mut data.entries {
+        if entry.status == "Downloading" {
+            entry.status = "Interrupted".into();
+        }
+    }
+    Ok(Store(Mutex::new(data)))
+}
+
+fn directory(app: &AppHandle, separate: bool) -> Result<PathBuf, String> {
+    let mut dir = app.path().download_dir().map_err(|e| e.to_string())?;
+    if separate {
+        dir.push("Micro");
+    }
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+fn destination(dir: &Path, suggested: &Path, entries: &[Entry]) -> Option<PathBuf> {
+    let name = suggested.file_name()?.to_str()?;
+    if name.contains(':') || name.ends_with(['.', ' ']) {
+        return None;
+    }
+    let stem = suggested.file_stem()?.to_string_lossy();
+    let ext = suggested
+        .extension()
+        .map(|x| format!(".{}", x.to_string_lossy()))
+        .unwrap_or_default();
+    for n in 0..1000 {
+        let path = if n == 0 {
+            dir.join(name)
+        } else {
+            dir.join(format!("{stem} ({n}){ext}"))
+        };
+        if matches!(fs::symlink_metadata(&path),Err(e) if e.kind()==std::io::ErrorKind::NotFound)
+            && !entries
+                .iter()
+                .any(|e| e.status == "Downloading" && e.path == path)
+        {
+            return Some(path);
+        }
+    }
+    None
+}
+
+fn save(app: &AppHandle, data: &Downloads) -> Result<(), String> {
+    let path = file(app)?;
+    let tmp = path.with_extension("tmp");
+    fs::write(&tmp, serde_json::to_vec(data).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    fs::rename(tmp, path).map_err(|e| e.to_string())?;
+    let _ = app.emit("downloads-changed", data);
+    Ok(())
+}
+
+pub fn event(page: tauri::Webview, event: DownloadEvent<'_>) -> bool {
+    let app = page.app_handle();
+    let state = app.state::<Store>();
+    let Ok(mut data) = state.0.lock() else {
+        return false;
+    };
+    match event {
+        DownloadEvent::Requested {
+            url,
+            destination: target,
+        } => {
+            let Ok(dir) = directory(app, data.separate) else {
+                return false;
+            };
+            let Some(path) = destination(&dir, target, &data.entries) else {
+                return false;
+            };
+            *target = path.clone();
+            data.entries.insert(
+                0,
+                Entry {
+                    path,
+                    status: "Downloading".into(),
+                    source: url.to_string(),
+                },
+            );
+        }
+        DownloadEvent::Finished { url, path, success } => {
+            if let Some(entry) = data.entries.iter_mut().find(|e| {
+                e.status == "Downloading"
+                    && path
+                        .as_ref()
+                        .map_or_else(|| e.source == url.as_str(), |p| p == &e.path)
+            }) {
+                entry.status = if success { "Completed" } else { "Failed" }.into();
+                entry.source.clear();
+            }
+        }
+        _ => return true,
+    }
+    if let Err(e) = save(app, &data) {
+        eprintln!("Download list: {e}");
+    }
+    true
+}
+
+pub fn manage(app: &AppHandle, action: String, index: Option<usize>) -> Result<Downloads, String> {
+    let state = app.state::<Store>();
+    let mut data = state.0.lock().map_err(|e| e.to_string())?;
+    match action.as_str() {
+        "list" => return Ok(data.clone()),
+        "folder" => {
+            let path = directory(app, data.separate)?;
+            app.opener()
+                .open_path(path.to_string_lossy(), None::<&str>)
+                .map_err(|e| e.to_string())?;
+            return Ok(data.clone());
+        }
+        "show" => {
+            let entry = data
+                .entries
+                .get(index.ok_or("Missing index")?)
+                .ok_or("Unknown download")?;
+            app.opener()
+                .reveal_item_in_dir(&entry.path)
+                .map_err(|e| e.to_string())?;
+            return Ok(data.clone());
+        }
+        "clear" => data.entries.retain(|e| e.status == "Downloading"),
+        "separate" => data.separate = true,
+        "default" => data.separate = false,
+        _ => return Err("Unknown action".into()),
+    }
+    save(app, &data)?;
+    Ok(data.clone())
+}
+
+pub fn busy(app: &AppHandle) -> bool {
+    app.state::<Store>().0.lock().map_or(true, |d| {
+        d.entries.iter().any(|e| e.status == "Downloading")
+    })
+}

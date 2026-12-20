@@ -1,13 +1,27 @@
 import { defaults, type Shortcuts } from "./shortcuts";
+export type Collection = {id:number;icon?:string|null;name:string;color:string;collapsed:boolean};
+export type Organization =
+  | {kind:"order";id:number;index:number}
+  | {kind:"space";icon?:string;name:string;color:string}
+  | {kind:"group"|"moveNew";ids:number[];name:string;color:string}
+  | {kind:"rename";icon?:string;id:number;name:string;color:string}
+  | {kind:"toggle"|"remove"|"switch";id:number}
+  | {kind:"assign";ids:number[];group:number|null}
+  | {kind:"move";ids:number[];space:number};
 export type Tab = {
+  space:number;
+  group:number|null;
   id: number;
   title: string;
   url: string;
 };
 
 export type BrowserState = {
+  groups:Collection[];
+  spaces:Collection[];
   tabs: Tab[];
   activeId: number;
+  sleeping: number[];
   split: {
     firstId: number;
     secondId: number;
@@ -25,7 +39,22 @@ export type BrowserSettings = {
   sidebarWidth: number;
   shortcuts: Shortcuts;
   zoom: number;
-  showBookmarks: boolean;
+  font: "system-ui" | "Georgia" | "Verdana" | "Consolas";
+  wordmark:boolean;
+  greeting:boolean;
+  showTime:boolean;
+  clock: "system" | "12" | "24";
+  showDate: boolean;
+  clockStyle: "classic" | "modern";
+  startup: "restore" | "new";
+  sleep: {
+    enabled: boolean;
+    minutes: number;
+    preference: "speed" | "balanced" | "memory";
+    exceptions: string[];
+  };
+  searchAliases: Record<SearchEngine, string>;
+  bookmarkBar: boolean;
   siteIcons: boolean;
   showFavorites: boolean;
   searchEngine: SearchEngine;
@@ -45,7 +74,15 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   sidebarWidth: 224,
   shortcuts: defaults,
   zoom: 100,
-  showBookmarks: true,
+  font: "system-ui",
+  wordmark:true,greeting:true,showTime:true,
+  clock: "system",
+  clockStyle: "modern",
+  showDate: true,
+  startup: "restore",
+  sleep: { enabled:true, minutes:30, preference:"balanced", exceptions:[] },
+  searchAliases: { google: "g", bing: "b", duckduckgo: "d", brave: "br", startpage: "sp" },
+  bookmarkBar: false,
   siteIcons: true,
   showFavorites: true,
   searchEngine: "duckduckgo",

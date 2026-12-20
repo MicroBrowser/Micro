@@ -53,7 +53,9 @@ Choose a light, dark or system theme, set the default zoom, and customize the gr
 
 Press `Ctrl+Shift+E` to save a JPEG of the visible page to Downloads. Pinned tabs show unread counts when the title starts with a number in parentheses or square brackets.
 
-Under **Settings → Search**, enter a custom HTTPS search URL with `{query}` where the search text belongs. Address completions come from open tabs, history and bookmarks. Google site icon lookups are off by default under **Settings → Privacy**.
+Under **Settings → Search**, enter a custom HTTPS search URL with `{query}` where the search text belongs. Address completions come from open tabs, history and bookmarks.
+
+Micro gets site icons directly from WebView2 and keeps a small in-memory cache. Use **Settings → Tabs** to hide icons. Click a tab’s speaker to mute it, or right-click selected tabs to mute them together.
 
 Use **Settings → General** to turn automatic floating video on or off. Supported videos in the main page can follow you across tabs. The player keeps the original tab awake. Use **Space** to play or pause, **M** to mute, and the arrow keys to skip ten seconds on seekable videos. Select **Back to tab** to return.
 

@@ -352,10 +352,26 @@ pub fn show_split_menu(
         })
         .build(app)
         .map_err(|e| e.to_string())?;
+    let owner = app.clone();
+    let ids = targets.iter().map(|t| t.id).collect::<Vec<_>>();
+    let mute = !targets.iter().all(|t| t.muted);
+    let label = match (mute, ids.len() > 1) {
+        (true, false) => "Mute tab",
+        (true, true) => "Mute tabs",
+        (false, false) => "Unmute tab",
+        (false, true) => "Unmute tabs",
+    };
+    let audio = MenuItemBuilder::new(label)
+        .handler(move |_, _| {
+            let _ = super::media::mute(&owner, ids.clone(), mute);
+        })
+        .build(app)
+        .map_err(|e| e.to_string())?;
     let mut builder = MenuBuilder::new(app)
         .item(&private)
         .separator()
         .item(&submenu)
+        .item(&audio)
         .item(&pin)
         .item(&group)
         .separator();

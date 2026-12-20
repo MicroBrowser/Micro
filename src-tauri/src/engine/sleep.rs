@@ -362,6 +362,8 @@ mod tests {
                 .map(|id| TabState {
                     space: 0,
                     pinned: false,
+                    muted: false,
+                    audible: false,
                     private: false,
                     group: None,
                     id,

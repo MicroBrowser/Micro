@@ -12,7 +12,7 @@ import BookmarkButton from "./components/BookmarkButton";
 import SpaceBar from "./components/SpaceBar";
 import SiteControls from "./components/SiteControls";
 import Organizer from "./components/Organizer";
-import Tabs from "./components/Tabs";
+import Tabs, {SiteIcons} from "./components/Tabs";
 import Screen from "./components/Screen";
 import Settings from "./components/Settings";
 import {
@@ -32,7 +32,7 @@ export default function App() {
   const { active, settings } = browser;
 
   const tabList = (
-    <><Tabs failed={browser.failed} splitDrag={browser.splitDrag} groups={browser.groups}
+    <><Tabs onMute={browser.muteTabs} failed={browser.failed} splitDrag={browser.splitDrag} groups={browser.groups}
           onAssign={(ids,group)=>void browser.organize({kind:"assign",ids,group}).catch(console.error)}
           onNewInGroup={id=>void browser.organize({kind:"newInGroup",id}).catch(console.error)}
           onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
@@ -132,7 +132,7 @@ export default function App() {
   );
 
   return (
-    <div data-compact={autoHide && !settingsOpen || undefined} data-tinted={settings.tintSpaces && !settingsOpen || undefined} style={{fontFamily: settings.font,"--space-tone":settings.tintSpaces?browser.space?.color:undefined} as React.CSSProperties} onContextMenu={event => {
+    <SiteIcons.Provider value={browser.icons}><div data-compact={autoHide && !settingsOpen || undefined} data-tinted={settings.tintSpaces && !settingsOpen || undefined} style={{fontFamily: settings.font,"--space-tone":settings.tintSpaces?browser.space?.color:undefined} as React.CSSProperties} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
     }} className="flex h-screen overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-[#202124] dark:text-zinc-100">
       {browser.preview&&<Peek browser={browser}/>}
@@ -270,6 +270,6 @@ export default function App() {
         )}
 
       </div>
-    </div>
+    </div></SiteIcons.Provider>
   );
 }

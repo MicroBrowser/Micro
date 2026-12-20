@@ -10,6 +10,7 @@ pub mod downloads;
 pub mod external;
 pub mod launch;
 pub mod layout;
+pub mod media;
 mod payloads;
 pub mod peek;
 pub mod profile;

@@ -266,6 +266,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                 <TexturePicker settings={settings} update={update}/>
               </>}
               {category === "Tabs" && <>
+                <label className={row}>Show site icons<Toggle checked={settings.siteIcons} onChange={e=>update({siteIcons:e.target.checked})}/></label>
                 <label className={row}>Tab layout
                   <select className={field} value={settings.tabLayout} onChange={(e) => update({tabLayout: e.target.value as BrowserSettings["tabLayout"]})}>
                     <option value="horizontal">Horizontal</option><option value="expanded">Vertical</option><option value="compact">Vertical · Auto-hide</option>
@@ -291,9 +292,6 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                 <Privacy profile={profile} />
                 <label className={row}>Show confirmations for protection and permission changes
                   <Toggle checked={settings.privacyFeedback} onChange={e=>update({privacyFeedback:e.target.checked})}/>
-                </label>
-                <label className={row}><span>Fetch site icons from Google<small className="block opacity-70">Sends site hostnames to Google to look up icons.</small></span>
-                  <Toggle checked={settings.siteIcons} onChange={e => update({siteIcons: e.target.checked})} />
                 </label>
                 <label className={row}>Open pop-up links in a new tab
                   <Toggle checked={settings.openLinksInNewTab} onChange={(e) => update({openLinksInNewTab: e.target.checked})} />

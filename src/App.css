@@ -249,3 +249,10 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   [data-leaving-home=true] > div { animation:leave-home 160ms ease-out both; }
   @keyframes leave-home {to {opacity:0;transform:scale(.99)}}
 }
+
+.tab-audio { flex:none; }
+.tab-audio button { display:grid; place-items:center; width:21px; height:21px; border-radius:7px; }
+.tab-audio button:hover { background: #8883; }
+[data-pin] .tab-audio { position:absolute; bottom:1px; left:1px; z-index:2; background:Canvas; color:CanvasText; border-radius:50%; }
+[data-pin] .tab-audio button { width:16px; height:16px; }
+[data-pin] .tab-audio svg { width:12px; }

@@ -13,6 +13,10 @@ pub struct TabState {
     #[serde(default)]
     pub private: bool,
     #[serde(default)]
+    pub muted: bool,
+    #[serde(skip_deserializing)]
+    pub audible: bool,
+    #[serde(default)]
     pub group: Option<u32>,
     pub title: String,
     pub url: String,
@@ -24,6 +28,8 @@ impl TabState {
             id,
             space: 0,
             pinned: false,
+            muted: false,
+            audible: false,
             private: false,
             group: None,
             title: "New Tab".to_string(),
@@ -162,6 +168,8 @@ impl BrowserInner {
             space: self.space(),
             private: self.private_window,
             pinned: false,
+            muted: false,
+            audible: false,
             group: None,
         });
         self.active_id = id;
@@ -496,6 +504,26 @@ pub fn set_url(app: &AppHandle, id: u32, url: String, title: String) -> Result<(
 
 pub fn set_title(app: &AppHandle, id: u32, title: String) -> Result<(), String> {
     with_browser_store(app, |store| store.set_title(id, title))
+}
+
+pub fn audio(app: &AppHandle, id: u32, audible: Option<bool>, muted: Option<bool>) {
+    let store = app.state::<BrowserStore>();
+    let Ok(mut inner) = store.inner.lock() else {
+        return;
+    };
+    let Some(tab) = inner.tabs.iter_mut().find(|tab| tab.id == id) else {
+        return;
+    };
+    let next = (audible.unwrap_or(tab.audible), muted.unwrap_or(tab.muted));
+    if (tab.audible, tab.muted) == next {
+        return;
+    }
+    (tab.audible, tab.muted) = next;
+    if muted.is_some() {
+        let _ = store.persist(&inner);
+    }
+    drop(inner);
+    emit_snapshot(app)
 }
 
 pub fn tabs(app: &AppHandle) -> Result<Vec<TabState>, String> {

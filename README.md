@@ -57,7 +57,7 @@ Under **Settings → Search**, enter a custom HTTPS search URL with `{query}` wh
 
 Use **Settings → General** to turn automatic floating video on or off. Supported videos in the main page can follow you across tabs. The player keeps the original tab awake. Use **Space** to play or pause, **M** to mute, and the arrow keys to skip ten seconds on seekable videos. Select **Back to tab** to return.
 
-To open links from other apps in a compact window, choose **Add to Windows** under **General**. In Windows Default apps, select **Micro Link Window** for HTTP and HTTPS. Change the defaults back before removing the registration.
+Choose **Settings → General → Make Micro my default browser** and confirm your choice in Windows Default apps. HTTP and HTTPS links from other apps open in a regular Micro tab.
 
 ### Windows command line
 

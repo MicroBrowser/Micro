@@ -4,7 +4,7 @@ import ProviderForm from "./ProviderForm";
 import SearchSites from "./SearchSites";
 import { ChevronDownIcon, SearchIcon } from "./Icons";
 import { zoomLevels, actions, actionNames, defaults, chord, loadShortcuts, type Action } from "../../browser/shortcuts";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { DEFAULT_SETTINGS, SEARCH_LABELS, type BrowserSettings } from "../../browser/types";
 
 import BlockingSettings from "./BlockingSettings";
@@ -13,7 +13,7 @@ import Privacy, { type Profile } from "./Privacy";
 
 type Props = {
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "linkHandler"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads">;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "defaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads">;
   request: {page:"Downloads"|"General"|"Privacy"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
@@ -32,8 +32,10 @@ const descriptions = {
   Downloads: "Choose a download folder and find saved files.",
   Bookmarks: "Search and manage saved pages.",
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
+  About:"Micro version, browser engine and open source license.",
 };
 const icons: Record<keyof typeof descriptions,string> = {
+  About:"M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v6m0-10v1",
   General:"M3 6h4m4 0h10M3 18h10m4 0h4M7 3h4v6H7zM13 15h4v6h-4z",
   Appearance:"M12 3a9 9 0 1 0 9 9A9 9 0 0 1 12 3Z",
   Tabs:"M3 5h18v14H3zM3 10h18M10 5v5",
@@ -68,11 +70,13 @@ export default function Settings({ onClose,request, profile, settings, onChange,
     const [error, setError] = useState("");
     const [filter, setFilter] = useState("");
     const [registration,setRegistration]=useState("");
-    const register=async (enabled:boolean)=>{
-      setRegistration("Updating…");
+    const [version,setVersion]=useState("");
+    useEffect(()=>{if(category==="About")profile.appVersion().then(setVersion).catch(()=>setVersion("Unavailable"))},[category,profile.appVersion]);
+    const register=async ()=>{
+      setRegistration("Opening Windows Settings…");
       try{
-        await profile.linkHandler(enabled);
-        setRegistration(enabled?"Available in Windows Settings under Apps > Default apps. Choose Micro Link Window for HTTP and HTTPS.":"Removed Micro Link Window from the list.");
+        await profile.defaultBrowser();
+        setRegistration("Select Micro in Windows Settings and choose Set default.");
       }catch(error){setRegistration(String(error))}
     };
     const update = (patch: Partial<BrowserSettings>) => onChange({ ...settings, ...patch });
@@ -128,7 +132,9 @@ export default function Settings({ onClose,request, profile, settings, onChange,
             </label>
             {!matches.length && <p className="px-2 text-sm opacity-70">No matching settings</p>}
             {matches.map(name => (
-                <button key={name} aria-current={category === name ? "page" : undefined}
+                <Fragment key={name}>
+                {name==="About"&&<hr className="my-2 w-full border-black/10 dark:border-white/10"/>}
+                <button aria-current={category === name ? "page" : undefined}
                   onClick={() => {
                     setCategory(name);
                     setQuery("");
@@ -138,7 +144,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                   className="flex h-9 shrink-0 items-center gap-3 rounded-[10px] px-3 text-left text-sm transition-colors hover:bg-black/5 aria-[current=page]:bg-white aria-[current=page]:font-medium aria-[current=page]:shadow-sm dark:hover:bg-white/5 dark:aria-[current=page]:bg-white/10">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={icons[name]}/></svg>
                   {name}
-                </button>
+                </button></Fragment>
             ))}
           </nav>
           <div className="m-2 min-w-0 flex-1 rounded-2xl bg-[#f1f1f3] @3xl:ml-0 ring-1 ring-black/5 dark:ring-white/5 dark:bg-[#17181b] @container">
@@ -146,6 +152,16 @@ export default function Settings({ onClose,request, profile, settings, onChange,
               <h2 className="text-[27px] font-semibold tracking-tight">{category}</h2>
               <p className="mb-6 mt-2 text-sm text-zinc-600 dark:text-zinc-400">{descriptions[category]}</p>
               <div className="rounded-2xl border border-black/5 bg-white px-5 py-1 shadow-sm dark:border-white/5 dark:bg-white/[.04]">
+              {category==="About"&&<section className="py-6">
+                <div className="flex items-center gap-4"><img src="/micro-icon.png" alt="" className="size-12 rounded-xl"/>
+                  <div><h3 className="text-xl font-semibold">Micro</h3><p className="text-sm opacity-70">Version {version||"…"}</p></div>
+                </div>
+                <dl className="mt-6 divide-y divide-zinc-500/15 text-sm">
+                  <div className={row}><dt>Browser engine</dt><dd>Microsoft Edge WebView2</dd></div>
+                  <div className={row}><dt>License</dt><dd>MPL-2.0</dd></div>
+                </dl>
+                <button className="mt-4 text-sm text-indigo-600 hover:underline dark:text-indigo-300" onClick={()=>onNavigate("https://github.com/MicroBrowser/Micro")}>View source on GitHub ↗</button>
+              </section>}
               {category === "General" && <>
                 <label className={row}>On startup
                   <select className={field} value={settings.startup} onChange={e => update({ startup: e.target.value === "new" ? "new" : "restore" })}>
@@ -156,11 +172,9 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                   <Toggle checked={settings.autoFloat} onChange={e=>update({autoFloat:e.target.checked})}/>
                 </label>
                 <section className="border-b border-zinc-500/15 py-4 text-sm">
-                  <h3 className="font-medium">Links from other apps</h3>
-                  <p className="mt-1 opacity-70">Add Micro Link Window to Windows Default apps to open web links in a small window. You choose the default in Windows. Switch back before removing it.</p>
-                  <div className="mt-3 flex gap-4">
-                    <button className={field} onClick={()=>register(true)}>Add to Windows</button>
-                    <button className="opacity-80 hover:underline" onClick={()=>register(false)}>Remove from list</button>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span>Default browser</span>
+                    <button className={field+" hover:border-indigo-400"} onClick={register}>Make Micro my default browser</button>
                   </div>
                   <p role="status" className="mt-1 text-xs">{registration}</p>
                 </section>

@@ -102,14 +102,25 @@ async fn video(webview: tauri::Webview, id: u32, action: String) -> Result<(), S
 }
 
 #[tauri::command]
-async fn link_handler(webview: tauri::Webview, enable: bool) -> Result<(), String> {
+async fn default_browser(webview: tauri::Webview) -> Result<(), String> {
     if webview.label() != "main" {
         return Err("Use Micro settings".into());
     }
     #[cfg(windows)]
-    return tauri::async_runtime::spawn_blocking(move || engine::external::register(enable))
-        .await
-        .map_err(|e| e.to_string())?;
+    {
+        use tauri_plugin_opener::OpenerExt;
+        tauri::async_runtime::spawn_blocking(engine::external::register)
+            .await
+            .map_err(|e| e.to_string())??;
+        webview
+            .app_handle()
+            .opener()
+            .open_url(
+                "ms-settings:defaultapps?registeredAppUser=Micro",
+                None::<&str>,
+            )
+            .map_err(|e| e.to_string())
+    }
     #[cfg(not(windows))]
     Err("Available on Windows".into())
 }
@@ -331,6 +342,10 @@ pub fn run() {
             Some(engine::WEBVIEW_ARGS.into());
         context
     };
+    let initial_link = match &launch {
+        Launch::Open(url) => Some(url.clone()),
+        _ => None,
+    };
     let benchmark_url = match launch {
         Launch::Link(url) => {
             #[cfg(windows)]
@@ -351,7 +366,16 @@ pub fn run() {
     let private_dir = root
         .as_ref()
         .map(|dir| engine::launch::PrivateDirectory(dir.path().to_path_buf()));
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = if !private && benchmark_url.is_none() {
+        builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            engine::launch::activate(app, args)
+        }))
+    } else {
+        builder
+    };
+    builder
         .manage(engine::video::Player::default())
         .manage(engine::sleep::Activity::default())
         .manage(engine::profile::Sites::default())
@@ -389,6 +413,9 @@ pub fn run() {
             }
             if benchmark_url.is_none() {
                 engine::restore(app.handle()).map_err(io_error)?;
+                if let Some(url) = initial_link {
+                    engine::open_url(app.handle(), url, false, true).map_err(io_error)?;
+                }
             }
             if let Some(url) = benchmark_url {
                 let url = url.parse::<tauri::Url>().map_err(io_error)?;
@@ -464,7 +491,7 @@ pub fn run() {
             suggestion_bounds,
             set_insets,
             set_page_zoom,
-            link_handler,
+            default_browser,
             page_tool,
             video,
             configure_pages,

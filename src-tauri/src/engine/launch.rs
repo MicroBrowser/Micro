@@ -6,6 +6,7 @@ pub enum Launch {
     Browser,
     Private,
     Link(String),
+    Open(String),
     Benchmark(String),
     Help,
     Version,
@@ -14,6 +15,7 @@ pub enum Launch {
 const HELP: &str = "Usage: micro [OPTIONS] [--] [URL]
   URL                 Open an HTTP or HTTPS link in a compact window
   --private-window    Open a private Micro window
+  --open-url URL      Open in a normal browser tab
   --external URL      Same as supplying a URL
   --benchmark-url URL Run a local benchmark
   -h, --help          Show this help
@@ -25,7 +27,7 @@ fn parse(args: &[&str]) -> Result<Launch, &'static str> {
         ["--private-window" | "--incognito"] => return Ok(Launch::Private),
         ["--help" | "-h"] => return Ok(Launch::Help),
         ["--version" | "-V"] => return Ok(Launch::Version),
-        ["--external" | "--", url] => (*url, false),
+        ["--external" | "--open-url" | "--", url] => (*url, false),
         ["--benchmark-url", url] => (*url, true),
         [arg] if arg.starts_with("--external=") => (&arg["--external=".len()..], false),
         [arg] if arg.starts_with("--benchmark-url=") => (&arg["--benchmark-url=".len()..], true),
@@ -47,7 +49,11 @@ fn parse(args: &[&str]) -> Result<Launch, &'static str> {
         }
         Ok(Launch::Benchmark(url.into()))
     } else {
-        Ok(Launch::Link(url.into()))
+        Ok(if args.first() == Some(&"--open-url") {
+            Launch::Open(url.into())
+        } else {
+            Launch::Link(url.into())
+        })
     }
 }
 
@@ -59,7 +65,11 @@ pub fn read() -> Launch {
         .collect::<Result<Vec<_>, _>>()
         .and_then(|args| parse(&args));
     if let Ok(
-        launch @ (Launch::Link(_) | Launch::Benchmark(_) | Launch::Browser | Launch::Private),
+        launch @ (Launch::Open(_)
+        | Launch::Link(_)
+        | Launch::Benchmark(_)
+        | Launch::Browser
+        | Launch::Private),
     ) = result
     {
         return launch;
@@ -92,6 +102,10 @@ mod tests {
     fn launch_modes() {
         assert_eq!(parse(&[]), Ok(Launch::Browser));
         assert_eq!(parse(&["--private-window"]), Ok(Launch::Private));
+        assert_eq!(
+            parse(&["--open-url", "https://example.org"]),
+            Ok(Launch::Open("https://example.org/".into()))
+        );
         assert_eq!(parse(&["-V"]), Ok(Launch::Version));
         assert_eq!(parse(&["--help"]), Ok(Launch::Help));
         let link = "https://example.com/a?q=--help";
@@ -148,4 +162,23 @@ pub fn directory(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
         return Ok(root.0.clone());
     }
     app.path().app_data_dir().map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
+pub fn activate(app: &tauri::AppHandle, args: Vec<String>) {
+    use tauri::Manager;
+    if let Some(window) = app.get_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+    let args = args.iter().skip(1).map(String::as_str).collect::<Vec<_>>();
+    if let Ok(Launch::Open(url)) = parse(&args) {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            if let Err(e) = super::open_url(&app, url, false, true) {
+                eprintln!("Open link: {e}")
+            }
+        });
+    }
 }

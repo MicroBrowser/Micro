@@ -11,6 +11,7 @@ export type Organization =
   | {kind:"assign";ids:number[];group:number|null};
 export type Tab = {
   space:number;
+  pinned:boolean;
   group:number|null;
   id: number;
   title: string;
@@ -62,6 +63,7 @@ export type BrowserSettings = {
   siteIcons: boolean;
   showFavorites: boolean;
   searchEngine: SearchEngine;
+  tintSpaces:boolean;
   theme: Theme;
   focusAddressOnNewTab: boolean;
   openLinksInNewTab: boolean;
@@ -92,6 +94,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   siteIcons: true,
   showFavorites: true,
   searchEngine: "duckduckgo",
+  tintSpaces:true,
   theme: "system",
   focusAddressOnNewTab: true,
   openLinksInNewTab: true,

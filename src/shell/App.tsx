@@ -28,7 +28,7 @@ export default function App() {
   const { active, settings } = browser;
 
   const tabList = (
-    <><Tabs groups={browser.groups}
+    <><Tabs splitDrag={browser.splitDrag} groups={browser.groups}
           onAssign={(ids,group)=>void browser.organize({kind:"assign",ids,group}).catch(console.error)}
           onNewInGroup={id=>void browser.organize({kind:"newInGroup",id}).catch(console.error)}
           onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
@@ -127,7 +127,7 @@ export default function App() {
   );
 
   return (
-    <div data-compact={autoHide && !settingsOpen || undefined} style={{fontFamily: settings.font}} onContextMenu={event => {
+    <div data-compact={autoHide && !settingsOpen || undefined} data-tinted={settings.tintSpaces && !settingsOpen || undefined} style={{fontFamily: settings.font,"--space-tone":browser.space?.color} as React.CSSProperties} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
     }} className="flex h-screen overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-[#202124] dark:text-zinc-100">
       {vertical && !settingsOpen && (
@@ -211,7 +211,7 @@ export default function App() {
           </div>
           {settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
         </>}
-        <main className="grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg bg-white dark:bg-[#151517]"
+        <main className="relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg bg-white dark:bg-[#151517]"
           style={{
             marginBottom: browser.slidePage ? 8 - browser.headerHeight : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
             ...(browser.split && {
@@ -230,6 +230,9 @@ export default function App() {
                 onNavigate={raw => browser.navigate(raw, id)} />}
             </div>;
           })}
+          {browser.dropEdge && <div className="split-guide" data-edge={browser.dropEdge}>
+            <div>{browser.dropEdge==="center"?"Move to an edge to split":"Split "+browser.dropEdge}</div>
+          </div>}
         </main>
         {browser.searchOpen && (
           <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-5 backdrop-blur-sm"

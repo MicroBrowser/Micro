@@ -165,6 +165,7 @@ export default function Settings({ onClose,request, profile, settings, onChange,
                 <SearchSites sites={settings.searchSites} save={searchSites=>update({searchSites})}/>
               </>}
               {category === "Appearance" && <>
+                <label className={row}>Tint the browser with the space color<Toggle checked={settings.tintSpaces} onChange={e=>update({tintSpaces:e.target.checked})}/></label>
                 <fieldset className="mb-5"><legend className="mb-3 text-sm font-medium">Theme</legend>
                   <div className="grid grid-cols-3 gap-3">
                     {(["system","light","dark"] as const).map(mode=>

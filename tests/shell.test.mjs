@@ -138,6 +138,11 @@ test("bookmark toggle stays separate from the saved list in both layouts",()=>{
   }
 });
 
+test("split drops choose the nearest edge and cancel in the middle or outside",async()=>{
+ const {splitEdge}=await vite.ssrLoadModule("/src/shell/components/useTabDrag.ts");
+ assert.deepEqual([[0,.5],[1,.5],[.5,.1],[.5,.9],[.5,.5],[2,.4]].map(([x,y])=>splitEdge(x,y)),["left","right","top","bottom","center",null]);
+});
+
 test("wallpaper edges use the same static effect for color and images",()=>{
   for(const wallpaperMode of ["image","color","landscape"]){
     const html=renderToStaticMarkup(createElement(Screen,{

@@ -15,6 +15,7 @@ export const actions = {
   bookmark: ["Bookmark page", "Ctrl+D"],
   downloads: ["Downloads", "Ctrl+J"],
   settings: ["Settings", "Ctrl+,"],
+  sidebar:["Toggle sidebar","Ctrl+Alt+S"],
   split: ["Split with previous tab / unsplit", "Ctrl+Shift+S"],
   swap: ["Swap split panes", "Ctrl+Shift+X"],
 } as const;

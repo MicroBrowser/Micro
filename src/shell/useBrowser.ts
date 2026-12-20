@@ -11,7 +11,7 @@ import {
   showSplitMenu,showBookmarkMenu,
   setWebviewBackground,
   setInsets,
-  setSearchOpen,
+  setSearchOpen,setSplitOrientation,
   webviewHistory,
   stopPage,
   findInPage,
@@ -24,7 +24,7 @@ import type { BrowserSettings, BrowserState, Tab } from "../browser/types";
 import { loadSettings, saveSettings } from "./settings";
 
 const INITIAL_STATE: BrowserState = {
-  spaces:[],groups:[], tabs: [{ id: 1,space:0,group:null, title: "New Tab", url: "" }],
+  spaces:[],groups:[], tabs: [{ id: 1,space:0,group:null,pinned:false, title: "New Tab", url: "" }],
   activeId: 1,
   sleeping: [],
   split: null,
@@ -95,6 +95,8 @@ export function useBrowser() {
   const activeId = browserState.activeId;
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
   const settingsOpen = active.url === "micro://settings";
+  const [dropEdge,setDropEdge]=useState<import("./components/useTabDrag").Edge>(null);
+  const dropping=!!dropEdge;
   const searchOpen = !panel && editing && vertical && Boolean(active.url);
   const split = browserState.split;
   useEffect(()=>{setPanel(null);},[activeId, active.url]);
@@ -162,13 +164,13 @@ export function useBrowser() {
   }, [sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
 
   useLayoutEffect(() => {
-    if (!searchOpen) return;
+    if (!searchOpen && !dropping) return;
     let cancelled = false;
     setSearchOpen(true).then(() => {
-      if (!cancelled && !panel) addressRef.current?.focus();
+      if (!cancelled && searchOpen && !panel) addressRef.current?.focus();
     }).catch(console.error);
     return () => { cancelled = true; setSearchOpen(false).catch(console.error); };
-  }, [searchOpen,panel]);
+  }, [searchOpen,panel,dropping]);
 
   const dark = resolvedTheme === "dark";
   const openLinksInNewTab = settings.openLinksInNewTab;
@@ -411,6 +413,7 @@ export function useBrowser() {
         case "back": return goHistory(-1);
         case "forward": return goHistory(1);
         case "bookmark": return toggleBookmark();
+        case "sidebar":return setSettings(s=>({...s,tabLayout:s.tabLayout==="expanded"?"compact":"expanded"}));
         case "downloads": return openDownloads();
         case "settings": return openSettings();
         case "next": case "previous":
@@ -480,6 +483,20 @@ export function useBrowser() {
   }, [openBookmark,bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
 
   return {
+    dropEdge,
+    splitDrag:{
+      preview:setDropEdge,
+      eligible:(id:number)=>!split && id!==activeId && !active.url.startsWith("micro://") &&
+        tabs.some(t=>t.id===id && t.group===active.group && t.pinned===active.pinned && !t.url.startsWith("micro://")),
+      commit:async (id:number,edge:import("./components/useTabDrag").Edge)=>{
+        try{
+          const before=edge==="left"||edge==="top";
+          let state=await splitTabs(before?id:activeId,before?activeId:id);
+          if(edge==="top"||edge==="bottom")state=await setSplitOrientation("stacked");
+          applyState(state);
+        }catch(error){console.error(error);}
+      }
+    },
     blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
     suggestions: { recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },

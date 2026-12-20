@@ -28,6 +28,10 @@ pub(super) fn default_spaces() -> Vec<Collection> {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Organization {
+    Pin {
+        ids: Vec<u32>,
+        pinned: bool,
+    },
     Group {
         ids: Vec<u32>,
         name: String,
@@ -102,7 +106,8 @@ impl BrowserInner {
         for (i, t) in self.tabs.iter().enumerate() {
             ranks.entry(t.group.unwrap_or(t.id)).or_insert(i);
         }
-        self.tabs.sort_by_key(|t| ranks[&t.group.unwrap_or(t.id)]);
+        self.tabs
+            .sort_by_key(|t| (!t.pinned, ranks[&t.group.unwrap_or(t.id)]));
     }
 
     fn switch(&mut self, id: u32) {
@@ -172,6 +177,17 @@ impl BrowserInner {
             theme.filter(|v| matches!(v.as_str(), "dark" | "light" | "system"))
         };
         match action {
+            Pin { ids, pinned } => {
+                let ids = selection(ids)?;
+                for t in &mut self.tabs {
+                    if ids.contains(&t.id) {
+                        t.pinned = pinned;
+                        if pinned {
+                            t.group = None;
+                        }
+                    }
+                }
+            }
             Order { id, index } if index < self.spaces.len() => {
                 let old = self
                     .spaces
@@ -203,6 +219,7 @@ impl BrowserInner {
                 self.next_id += 1;
                 for t in &mut self.tabs {
                     if ids.contains(&t.id) {
+                        t.pinned = false;
                         t.group = Some(id);
                     }
                 }
@@ -242,6 +259,9 @@ impl BrowserInner {
                 let (mut moved, mut remaining): (Vec<_>, Vec<_>) =
                     self.tabs.drain(..).partition(|t| ids.contains(&t.id));
                 for tab in &mut moved {
+                    if group.is_some() {
+                        tab.pinned = false;
+                    }
                     tab.group = group;
                 }
                 remaining.splice(index..index, moved);
@@ -263,6 +283,9 @@ impl BrowserInner {
                 }
                 for t in &mut self.tabs {
                     if ids.contains(&t.id) {
+                        if group.is_some() {
+                            t.pinned = false;
+                        }
                         t.group = group;
                     }
                 }
@@ -373,6 +396,26 @@ pub fn organize(app: &AppHandle, action: Organization) -> Result<BrowserState, S
 #[cfg(test)]
 mod tests {
     use super::{Organization::*, *};
+    #[test]
+    fn pins_pack_and_follow_split() {
+        let mut b = BrowserInner::initial();
+        let a = b.add_tab("A".into(), String::new());
+        let c = b.add_tab("C".into(), String::new());
+        assert!(b.split_tabs(a, c));
+        b.organize(Pin {
+            ids: vec![c],
+            pinned: true,
+        })
+        .unwrap();
+        assert_eq!(b.tabs[0].id, a);
+        assert!(b.tabs[1].pinned);
+        b.organize(Pin {
+            ids: vec![a],
+            pinned: false,
+        })
+        .unwrap();
+        assert!(b.tabs.iter().all(|t| !t.pinned));
+    }
     #[test]
     fn space_order_and_icons_survive_restore() {
         let mut b = BrowserInner::initial();

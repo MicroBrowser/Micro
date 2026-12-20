@@ -12,7 +12,7 @@ export type Organization =
   | {kind:"assign";ids:number[];group:number|null};
 export type Tab = {
   space:number;
-  pinned:boolean;
+  pinned:boolean;private?:boolean;
   group:number|null;
   id: number;
   title: string;

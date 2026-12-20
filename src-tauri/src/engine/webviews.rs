@@ -259,11 +259,19 @@ fn load_page_with_activation(
     let initial = tauri::Url::parse("about:blank").unwrap();
     #[cfg(not(windows))]
     let initial = parsed;
+    let private = state::private(app, id);
+    let verified = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(!private));
+    let allowed = verified.clone();
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(initial))
+        .incognito(private)
         .initialization_script(super::sleep::TRACK_INPUT)
         .initialization_script(&script)
         .background_color(background)
         .on_navigation(move |url| {
+            if !allowed.load(std::sync::atomic::Ordering::Acquire) && url.as_str() != "about:blank"
+            {
+                return false;
+            }
             if url.host_str() != Some(INTERNAL_HOST) {
                 return true;
             }
@@ -319,8 +327,12 @@ fn load_page_with_activation(
                 state::emit_snapshot(&app_title);
             }
         })
-        .on_download(super::downloads::event)
+        .on_download(move |view, event| private || super::downloads::event(view, event))
         .on_new_window(move |url, _features| {
+            if private {
+                let _ = app_new_tab.emit("private-link", url.as_str());
+                return NewWindowResponse::Deny;
+            }
             let _ = app_new_tab.emit(
                 "tab-open-request",
                 OpenTabPayload {
@@ -465,6 +477,26 @@ fn load_page_with_activation(
                 }
             })
             .map_err(|e| e.to_string())?;
+        #[cfg(windows)]
+        if private {
+            webview
+                .with_webview(move |v| unsafe {
+                    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_13;
+                    use windows::core::Interface;
+                    let mut enabled = Default::default();
+                    if v.controller()
+                        .CoreWebView2()
+                        .and_then(|c| c.cast::<ICoreWebView2_13>())
+                        .and_then(|c| c.Profile())
+                        .and_then(|p| p.IsInPrivateModeEnabled(&mut enabled))
+                        .is_ok()
+                        && enabled.as_bool()
+                    {
+                        verified.store(true, std::sync::atomic::Ordering::Release);
+                    }
+                })
+                .map_err(|e| e.to_string())?;
+        }
         apply_preferences(&webview)?;
         #[cfg(windows)]
         webview.navigate(parsed).map_err(|e| e.to_string())?;

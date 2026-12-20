@@ -143,6 +143,11 @@ fn get_browser_state(app: AppHandle) -> Result<BrowserState, String> {
 }
 
 #[tauri::command]
+fn private_tab(app: AppHandle, url: Option<String>, dark: bool) -> Result<BrowserState, String> {
+    engine::private_tab(&app, url, dark)
+}
+
+#[tauri::command]
 fn create_tab(app: AppHandle) -> Result<BrowserState, String> {
     engine::create(&app)
 }
@@ -383,6 +388,7 @@ pub fn run() {
             site_permissions,
             clear_profile,
             create_tab,
+            private_tab,
             close_tab,
             activate_tab,
             split_tabs,

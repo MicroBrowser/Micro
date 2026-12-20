@@ -39,6 +39,28 @@ fn finish(app: &AppHandle) -> Result<BrowserState, String> {
     Ok(state)
 }
 
+pub fn private_tab(
+    app: &AppHandle,
+    url: Option<String>,
+    dark: bool,
+) -> Result<BrowserState, String> {
+    if !cfg!(windows) {
+        return Err("Private tabs require Windows".into());
+    }
+    if let Some(href) = &url {
+        let parsed = tauri::Url::parse(href).map_err(|_| "Invalid URL")?;
+        if !matches!(parsed.scheme(), "http" | "https") {
+            return Err("Expected web address".into());
+        }
+    }
+    let id = state::add_private(app)?;
+    if let Some(href) = url {
+        return navigate(app, id, href, dark);
+    }
+    webviews::activate(app, id)?;
+    finish(app)
+}
+
 pub fn create(app: &AppHandle) -> Result<BrowserState, String> {
     let id = state::add_tab(app, "New Tab".to_string(), String::new())?;
     webviews::activate(app, id)?;
@@ -323,7 +345,16 @@ pub fn show_split_menu(
         })
         .build(app)
         .map_err(|e| e.to_string())?;
+    let owner = app.clone();
+    let private = MenuItemBuilder::new("New private tab")
+        .handler(move |_, _| {
+            let _ = owner.emit("browser-shortcut", "privateTab");
+        })
+        .build(app)
+        .map_err(|e| e.to_string())?;
     let mut builder = MenuBuilder::new(app)
+        .item(&private)
+        .separator()
         .item(&submenu)
         .item(&pin)
         .item(&group)

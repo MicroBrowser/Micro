@@ -23,6 +23,12 @@ pub fn link(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
     if !allowed(&url) || super::state::active_id(app) != Some(id) {
         return Ok(());
     }
+    let private = super::state::private(app, id);
+    if private && kind == "peek" {
+        return app
+            .emit("private-link", url.as_str())
+            .map_err(|e| e.to_string());
+    }
     if kind == "peek" {
         return app
             .emit("peek-request", url.as_str())
@@ -34,6 +40,14 @@ pub fn link(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
         ("link-tab", "Open link in new tab"),
         ("link-copy", "Copy link address"),
     ] {
+        if private && event == "peek-request" {
+            continue;
+        }
+        let event = if private && event == "link-tab" {
+            "private-link"
+        } else {
+            event
+        };
         let owner = app.clone();
         let target = href.to_string();
         let item = MenuItemBuilder::with_id(event, label)

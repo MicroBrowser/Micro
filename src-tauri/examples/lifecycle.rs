@@ -101,7 +101,7 @@ mod suite {
         let (tx, rx) = mpsc::channel();
         page(app,id).ok()?.with_webview(move|v|unsafe{
  if let Ok(core)=v.controller().CoreWebView2(){
- let _=core.ExecuteScript(w!("document.readyState==='complete' && [location.pathname,performance.timeOrigin,history.length,window.scrollChecks]"),
+ let _=core.ExecuteScript(w!("document.readyState==='complete' && [location.pathname,performance.timeOrigin,history.length,window.scrollChecks,document.cookie]"),
  &ExecuteScriptCompletedHandler::create(Box::new(move|result,value|{result?;let _=tx.send(value);Ok(())})));
  }
  }).ok()?;
@@ -171,6 +171,36 @@ mod suite {
                 return Err("Closing the new tab did not return to its opener".into());
             }
             loaded(app, 1, "/recovered")?;
+            page(app, 1)?
+                .eval("document.cookie='ordinary=1;path=/'")
+                .map_err(|e| e.to_string())?;
+            wait("regular cookie", || {
+                probe(app, 1).is_some_and(|v| v[4] == "ordinary=1")
+            })?;
+            let secret =
+                engine::private_tab(app, Some(format!("{base}/private-test")), false)?.active_id;
+            loaded(app, secret, "/private-test")?;
+            if probe(app, secret).is_none_or(|v| v[4] != "") {
+                return Err("Private cookie isolation".into());
+            }
+            page(app, secret)?
+                .eval("document.cookie='secret=1;path=/'")
+                .map_err(|e| e.to_string())?;
+            wait("private cookie", || {
+                probe(app, secret).is_some_and(|v| v[4] == "secret=1")
+            })?;
+            if std::fs::read_to_string(dir().join("session.json"))
+                .map_err(|e| e.to_string())?
+                .contains("private-test")
+            {
+                return Err("Private URL persisted".into());
+            }
+            engine::close(app, secret)?;
+            loaded(app, 1, "/recovered")?;
+            if probe(app, 1).is_none_or(|v| v[4] != "ordinary=1") {
+                return Err("Normal profile contaminated".into());
+            }
+            sample(app, "privateIsolation", start);
             return Ok(());
         }
         loaded(app, 1, "/1")?;

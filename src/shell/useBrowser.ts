@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import {
   pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
-  createTab,
+  createTab,privateTab,
   getBrowserState,
   navigate as navigateEngine,
   openUrl,
@@ -501,6 +501,7 @@ export function useBrowser() {
           notify(exists?"Removed sleep exception for "+host:"Keeping "+host+" awake");
           return;
         }
+        case "privateTab":return void privateTab(dark).then(applyState).catch(console.error);
         case "newTab": return addTab();
         case "close": return closeTabAt(activeId);
         case "address": return focusSearch();
@@ -566,6 +567,7 @@ export function useBrowser() {
         if(!url)void peek("close").catch(console.error);
       },
       onLocation:url=>{if(/^https?:/.test(url))setPreviewLocation(url)},
+      onPrivateLink:url=>{privateTab(dark,url).then(applyState).catch(console.error)},
       onLink:url=>{openUrl(url,dark,true).then(applyState).catch(console.error)},
 
       onDownloads: setDownloadList,
@@ -612,7 +614,7 @@ export function useBrowser() {
       }
     },
     openLibrary,openPrivacy,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
-    suggestions: { command:(action:Action)=>{dismissSearch();run.current(action)}, recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:settings.bookmarks,
+    suggestions: { command:(action:Action)=>{dismissSearch();run.current(action)}, recentVisits, suggestionBounds, tabs:tabs.filter(t=>!t.private&&t.id!==activeId), bookmarks:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,

@@ -45,6 +45,12 @@ To build the desktop application, run `pnpm tauri build` from the repository roo
 
 Use **Arrange split view** again to stack the pages, swap positions or unsplit them. Dragging a split pair moves both tabs together.
 
+### Notes
+
+Open **Notes** from the toolbar or press **Ctrl+Alt+N** to start writing. Shift-click Notes on a webpage to write beside it. You can make the side panel the default in **Settings > Notes**. Small windows use the full page.
+
+Type `/` for formatting or `[[` to link another note by title. **New note from page** captures the page title and URL. Use **Show Notes folder** to find the local Markdown files. Micro edits UTF-8 notes up to 1 MiB each. Recently Deleted keeps notes for 30 days and removes expired files when Notes opens. Private windows cannot access Notes.
+
 ### Customize Micro
 
 Choose a light, dark or system theme, set the default zoom, and customize the greeting, clock, wallpaper and edge texture. Search settings let you choose a default engine and add site shortcuts. Use **Settings → Privacy** to clear browsing data or remove data for one site.

@@ -28,7 +28,16 @@ pub fn set_suggestion_bounds(window: &Window, rect: Option<[u32; 4]>) -> Result<
 }
 
 #[derive(Default)]
-pub struct Insets(Mutex<(u32, u32, u32, bool)>);
+pub struct Insets(Mutex<ChromeInsets>);
+
+#[derive(Default, Clone, Copy, PartialEq)]
+struct ChromeInsets {
+    left: u32,
+    top: u32,
+    overlay: u32,
+    controls: bool,
+    right: u32,
+}
 
 pub fn set_insets(
     window: &Window,
@@ -36,15 +45,25 @@ pub fn set_insets(
     top: u32,
     overlay: u32,
     controls: bool,
+    right: u32,
 ) -> Result<(), String> {
     let inset = window.state::<Insets>();
     let resized = {
         let mut value = inset.0.lock().map_err(|e| e.to_string())?;
-        let next = (left.min(376), top.min(108), overlay.min(376), controls);
+        let next = ChromeInsets {
+            left: left.min(376),
+            top: top.min(108),
+            overlay: overlay.min(376),
+            controls,
+            right: right.min(480),
+        };
         if *value == next {
             return Ok(());
         }
-        let resized = (value.0, value.1, value.3) != (next.0, next.1, next.3);
+        let resized = ChromeInsets {
+            overlay: next.overlay,
+            ..*value
+        } != next;
         *value = next;
         resized
     };
@@ -64,7 +83,13 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
     let size = window.inner_size().map_err(|e| e.to_string())?;
     let width = size.width as f64 / scale;
-    let (left, top, _, caption) = *window
+    let ChromeInsets {
+        left,
+        top,
+        right,
+        controls: caption,
+        ..
+    } = *window
         .state::<Insets>()
         .0
         .lock()
@@ -75,7 +100,12 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
     // Translate the entire split together without changing either viewport.
     let reserved = if caption && top >= 8.0 { 8.0 } else { top };
     let height = (size.height as f64 / scale - reserved - edge).max(1.0);
-    Ok((left, top, (width - left - edge).max(1.0), height))
+    Ok((
+        left,
+        top,
+        (width - left - edge - right as f64).max(1.0),
+        height,
+    ))
 }
 
 pub fn apply_bounds(window: &Window, id: u32) -> Result<(), String> {
@@ -170,7 +200,12 @@ fn clip_pages(_: &Window, _: &BrowserState) -> Result<(), String> {
 
 #[cfg(windows)]
 fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
-    let (left, _, overlay, caption) = *window
+    let ChromeInsets {
+        left,
+        overlay,
+        controls: caption,
+        ..
+    } = *window
         .state::<Insets>()
         .0
         .lock()

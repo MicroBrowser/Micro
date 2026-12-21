@@ -99,6 +99,7 @@ export function useBrowser() {
   },[isPrivate]);
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
   const tasks = useTasks(settings.tasksEnabled && !isPrivate, notify);
+  const [noteSource, setNoteSource] = useState<{ title: string; url: string } | null>(null);
   const [capturedTaskPage, setCapturedTaskPage] = useState<{ title: string; url: string } | null>(null);
   const [taskStartScope, setTaskStartScope] = useState<"inbox" | "today">("inbox");
   const { trackTime, retentionDays } = settings.focus;
@@ -160,6 +161,10 @@ export function useBrowser() {
     }
   },[activeId,floating,settings.autoFloat,browserState.split,browserState.tabs]);
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
+  const [notesDocked, setNotesDocked] = useState(false);
+  const [newNote, requestNote] = useState(false);
+  const canDock = !narrow && /^https?:/.test(active.url) && !isPrivate && settings.notesEnabled;
+  const notesWidth = notesDocked && canDock ? 348 : 0;
   const settingsOpen = active.url === "micro://settings";
   const [dropEdge,setDropEdge]=useState<import("./components/useTabDrag").Edge>(null);
   // Child webviews sit above the React surface. Update only on zone changes.
@@ -228,7 +233,7 @@ export function useBrowser() {
         lastTop=top;
         lastWidth = width;
         previous = right;
-        setInsets(width,top,right,slidePage && top>8).catch(console.error);
+        setInsets(width,top,right,slidePage && top>8,notesWidth).catch(console.error);
       }
       // Only track the card while its CSS transition is actually running.
       if ((slidePage && header?.getAnimations().length) || rail?.getAnimations().length || (autoHide && nativeOverlay && card?.getAnimations().length)) {
@@ -237,7 +242,7 @@ export function useBrowser() {
     };
     sync();
     return () => cancelAnimationFrame(frame);
-  }, [sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
+  }, [notesWidth, sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
 
   useLayoutEffect(() => {
     if (!searchOpen) return;
@@ -410,11 +415,23 @@ export function useBrowser() {
     openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
   }, [dark, applyState]);
 
-  const openLibrary=(page:"downloads"|"history"|"bookmarks"|"time"|"tasks")=>{
+  const openLibrary=(page:"downloads"|"history"|"bookmarks"|"time"|"tasks"|"notes")=>{
     setPanel(null);
     openUrl("micro://"+page,dark,true).then(applyState).catch(console.error);
   };
   const openDownloads=()=>openLibrary("downloads");
+  const toggleNotes = (alternate: boolean) => {
+    if (canDock && (notesDocked || alternate !== settings.notesInPanel)) {
+      setNotesDocked(!notesDocked);
+    } else openNotes();
+  };
+  const openNotes = () => {
+    if (!settings.notesEnabled || isPrivate) return;
+    const url = taskLink(active.url);
+    if (active.url !== "micro://notes") setNoteSource(url ? { title: active.title, url } : null);
+    setNotesDocked(false);
+    openLibrary("notes");
+  };
   const openTasks=(startScope: "inbox" | "today" = "inbox")=>{
     if (!settings.tasksEnabled || isPrivate) return;
     setTaskStartScope(startScope);
@@ -569,6 +586,12 @@ export function useBrowser() {
       const index = tabs.findIndex(tab => tab.id === activeId);
       if(isPrivate&&["settings","bookmark","bookmarkAll","bookmarks","downloads","downloadPanel","history","keepAwake"].includes(action))return;
       switch (action) {
+        case "newNote":
+          if (!isPrivate && settings.notesEnabled) {
+            requestNote(true);
+            if (!notesWidth && active.url !== "micro://notes") openNotes();
+          }
+          return;
         case "zoomIn": case "zoomOut": case "zoomReset": {
           if(settingsOpen||!active.url)return;
           const before=zooms.current.get(activeId)??settings.zoom;
@@ -702,7 +725,7 @@ export function useBrowser() {
 
   return {
     switchSession,privateCount:browserState.privateCount,canReturn:browserState.canReturn,
-    focus,tasks,openTasks,taskStartScope,capturedTaskPage,icons,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
+    notesWidth,toggleNotes,canDock,newNote,requestNote,focus,tasks,openNotes,noteSource,openTasks,taskStartScope,capturedTaskPage,icons,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       preview:setDropEdge,
       eligible:(id:number)=>!split && id!==activeId && !active.url.startsWith("micro://") &&

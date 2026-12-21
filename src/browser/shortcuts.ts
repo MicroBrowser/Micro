@@ -4,6 +4,7 @@ export const actions = {
   keepAwake:["Keep this site awake","Ctrl+Alt+K"],
   floatVideo:["Float video","Ctrl+Shift+P"],
   privateWindow:["Toggle private window","Ctrl+Shift+N"],
+  newNote: ["New note", "Ctrl+Alt+N"],
   newTab: ["New tab", "Ctrl+T"],
   close: ["Close tab", "Ctrl+W"],
   next: ["Next tab", "Ctrl+Tab"],

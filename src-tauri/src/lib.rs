@@ -195,8 +195,16 @@ fn set_insets(
     top: u32,
     overlay: u32,
     controls: bool,
+    right: Option<u32>,
 ) -> Result<(), String> {
-    engine::layout::set_insets(&window, left, top, overlay, controls)
+    engine::layout::set_insets(
+        &window,
+        left,
+        top,
+        overlay,
+        controls,
+        right.unwrap_or_default(),
+    )
 }
 
 #[tauri::command]
@@ -205,6 +213,16 @@ async fn organize_tabs(
     action: engine::Organization,
 ) -> Result<BrowserState, String> {
     engine::organize(&app, action)
+}
+
+#[tauri::command]
+async fn notes(
+    app: tauri::AppHandle,
+    action: engine::notes::Action,
+) -> Result<Vec<engine::notes::Note>, String> {
+    tauri::async_runtime::spawn_blocking(move || engine::notes::run(&app, action))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -462,6 +480,9 @@ pub fn run() {
                 app_data_dir.join("browsing-time.json"),
             ));
             engine::browsing_time::schedule(app.handle().clone());
+            app.manage(engine::notes::Notes(std::sync::Mutex::new(
+                app_data_dir.join("Notes"),
+            )));
             app.manage(engine::media::Icons::open(app_data_dir.join("icons.json")));
             app.manage(engine::blocker::Blocker::open(
                 app_data_dir.join("blocker.json"),
@@ -562,6 +583,7 @@ pub fn run() {
             organize_tabs,
             get_browser_state,
             focus_status,
+            notes,
             browsing_time,
             configure_browsing_time,
             change_focus,

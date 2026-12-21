@@ -58,3 +58,13 @@ The most recent measurements are in [results/latest.md](results/latest.md), with
 Each measured value is the median across the selected number of runs. Chromium and Firefox use fresh headless profiles; Micro runs in its native window with isolated browser data. The speed workload is served from localhost and does not download external pages or assets. Browser RSS includes shared pages once per process, so it can overstate physical memory compared with proportional set size. Headless results are useful for repeatable comparisons on this machine, not for ranking real world browsing, extensions, or battery life. Micro's native-window result is not directly comparable to the headless browser results.
 
 Add another browser by adding its executable names and launch family to `BROWSERS` in `run.py`. The runner intentionally does not install browsers or fetch benchmarks from the internet.
+
+## Windows profile isolation
+
+Run `pnpm build`, then `python benchmark/profiles.py` with Python 3.11 or newer.
+The test builds a temporary debug app, uses loopback port 17843, and switches
+between two disposable profiles. It checks tabs, notes, local storage and cookies
+after switching back. It reports the median of three samples across the Windows
+process tree before and after creating 20 unused profiles. Working set includes
+shared pages. Private bytes measure committed private memory. Compare repeated
+runs on the same machine, since WebView2 can release caches between samples.

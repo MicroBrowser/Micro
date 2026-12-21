@@ -377,7 +377,11 @@ pub struct BrowserStore {
 
 impl BrowserStore {
     pub fn open(session_path: PathBuf) -> Result<Self, String> {
-        let fresh = fs::read(session_path.with_file_name("startup")).is_ok_and(|v| v == b"new");
+        Self::open_resuming(session_path, false)
+    }
+    pub fn open_resuming(session_path: PathBuf, resume: bool) -> Result<Self, String> {
+        let fresh =
+            !resume && fs::read(session_path.with_file_name("startup")).is_ok_and(|v| v == b"new");
         let mut inner = {
             match fs::read(&session_path) {
                 Ok(bytes) => serde_json::from_slice::<BrowserInner>(&bytes)

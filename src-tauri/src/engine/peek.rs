@@ -106,7 +106,7 @@ pub fn manage(
     }
     let window = app.get_window("main").ok_or("Missing window")?;
     let owner = app.clone();
-    let builder=WebviewBuilder::new("peek",WebviewUrl::External("about:blank".parse().unwrap()))
+    let builder=WebviewBuilder::new("peek",WebviewUrl::External("about:blank".parse().unwrap())).data_directory(super::profiles::web_directory(app)?)
  .initialization_script("if (window===top) addEventListener('keydown',e=>{if(e.isTrusted&&e.key==='Escape')location.href='https://micro.internal/close-peek'},true)")
  .on_navigation(move|url|{
  if url.as_str()=="https://micro.internal/close-peek"{let _=owner.emit("peek-dismiss",());return false;}

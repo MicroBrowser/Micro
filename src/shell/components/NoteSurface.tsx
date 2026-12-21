@@ -27,8 +27,6 @@ export default function NoteSurface({ browser, children, pageId }: {
     [notesView, headerHeight, sidebarWidth, pageId, vertical].join(":"));
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [saved, setSaved] = useState<Box>();
-  const [small, minimize] = useState(false);
-  const [large, maximize] = useState(false);
   const drag = useRef<{ x: number; y: number; box: Box; edge: string; id: number } | undefined>(undefined);
   useLayoutEffect(() => {
     const parent = ref.current?.parentElement;
@@ -39,7 +37,6 @@ export default function NoteSurface({ browser, children, pageId }: {
     observer.observe(parent);
     return () => observer.disconnect();
   }, [floating]);
-  useLayoutEffect(() => { if (browser.newNote) minimize(false); }, [browser.newNote]);
   const top = settingsOpen ? 40 : headerHeight;
   const gap = vertical && !settingsOpen ? 8 : 0;
   const area = { left: 8, top: top + 8, width: Math.max(0, size.width - 16), height: Math.max(0, size.height - top - 16) };
@@ -47,36 +44,33 @@ export default function NoteSurface({ browser, children, pageId }: {
   const height = Math.min(area.height, saved?.height ?? 640);
   const normal = adjust({ width, height, left: saved?.left ?? size.width - width - 10,
     top: saved?.top ?? area.top + (area.height - height) / 2 }, "", 0, 0, area);
-  const box = small ? { ...normal, width: Math.min(width, 220), height: 36 } : large ? area : normal;
   function start(event: PointerEvent<HTMLElement>, edge = "") {
-    if (event.button !== 0 || (large && !small) || (event.target as Element).closest("button")) return;
+    if (event.button !== 0 || (event.target as Element).closest("button")) return;
     if (event.isTrusted) event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { edge, x: event.clientX, y: event.clientY, box: normal, id: event.pointerId };
   }
   function stop() { drag.current = undefined; }
-  const toggle = () => { maximize(!large); minimize(false); };
+
   return <aside aria-label="Notes panel" ref={ref} className="note-surface" data-mode={notesView}
-    style={floating ? box : { top, left: 0, bottom: gap, right: browser.notesWidth ? undefined : gap }}
+    style={floating ? normal : { top, left: 0, bottom: gap, right: browser.notesWidth ? undefined : gap }}
+    onPointerDown={event => {
+      const target = event.target as Element;
+      if (floating && target.closest("header") && !target.closest("a, input, summary, [role=button]")) start(event);
+    }}
     onPointerMove={event => {
       const d = drag.current;
       if (d && d.id === event.pointerId) setSaved(adjust(d.box, d.edge, event.clientX - d.x, event.clientY - d.y, area));
     }} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
-    {floating && <div className="note-grip" onPointerDown={event => start(event)}
-      onDoubleClick={event => { if (!(event.target as Element).closest("button")) small ? minimize(false) : toggle(); }}
-      tabIndex={0} title="Drag to move or use arrow keys. Hold Shift to resize."
+    <div className="note-content">{children}</div>
+    {floating && edges.map(edge => <div key={edge} data-edge={edge}
+      tabIndex={edge === "n" ? 0 : undefined}
+      aria-label={edge === "n" ? "Move Notes with arrow keys, hold Shift to resize" : undefined}
       onKeyDown={event => {
-        if (event.target !== event.currentTarget || !event.key.startsWith("Arrow") || large || small) return;
+        if (!event.key.startsWith("Arrow")) return;
         event.preventDefault();
         const dx = event.key === "ArrowRight" ? 12 : event.key === "ArrowLeft" ? -12 : 0;
         setSaved(adjust(normal, event.shiftKey ? "se" : "", dx, dx ? 0 : event.key === "ArrowDown" ? 12 : -12, area));
-      }}>
-      <span>Notes</span>
-      <button aria-label={small ? "Restore Notes" : "Minimize Notes"} onClick={() => minimize(!small)}>{small ? "▢" : "−"}</button>
-      {!small && <button aria-label={large ? "Restore Notes" : "Maximize Notes"} onClick={toggle}>{large ? "❐" : "□"}</button>}
-      <button aria-label="Close floating Notes" onClick={browser.closeNotes}>×</button>
-    </div>}
-    <div className="note-content" hidden={floating && small}>{children}</div>
-    {floating && !small && !large && edges.map(edge => <div key={edge} data-edge={edge}
+      }}
       style={{ cursor: edge + "-resize" }} onPointerDown={event => start(event, edge)} />)}
   </aside>;
 }

@@ -84,7 +84,8 @@ export function loadSettings(): BrowserSettings {
         typeof parsed.openLinksInNewTab === "boolean"
           ? parsed.openLinksInNewTab
           : DEFAULT_SETTINGS.openLinksInNewTab,
-      wallpaperMode: parsed.wallpaperMode === "color" || parsed.wallpaperMode === "image" ? parsed.wallpaperMode : "landscape",
+      wallpaperMode: parsed.wallpaperMode === "color" || parsed.wallpaperMode === "image" ? parsed.wallpaperMode
+        : parsed.wallpaperMode === "landscape" && parsed.wallpaperVersion === 2 ? "landscape" : "theme",
       wallpaperColor: /^#[0-9a-f]{6}$/i.test(parsed.wallpaperColor)
         ? parsed.wallpaperColor
         : DEFAULT_SETTINGS.wallpaperColor,
@@ -107,5 +108,5 @@ export function loadSettings(): BrowserSettings {
 }
 
 export function saveSettings(settings: BrowserSettings): void {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify({...settings,shortcutVersion:2,textureVersion:2,nativeIcons:settings.siteIcons}));
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify({...settings,wallpaperVersion:2,shortcutVersion:2,textureVersion:2,nativeIcons:settings.siteIcons}));
 }

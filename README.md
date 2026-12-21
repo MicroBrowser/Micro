@@ -47,7 +47,7 @@ Use **Arrange split view** again to stack the pages, swap positions or unsplit t
 
 ### Notes
 
-Open **Notes** from the browser menu (**Ctrl+Shift+E**) or press **Ctrl+Alt+N** to start writing. Notes opens on the left with the active tab on the right. Switch to **Floating preview** to write across tabs in a movable, resizable panel with minimize and maximize controls or **Full view** to cover the current page without navigating away. Choose your default in **Settings > Notes**. Narrow windows use preview when there is no room to dock. Right-click the sidebar footer for the browser menu.
+Open **Notes** from the browser menu (**Ctrl+Shift+E**) or press **Ctrl+Alt+N** to start writing. Notes opens on the left with the active tab on the right. Switch to **Floating preview** to write across tabs in a movable, resizable panel or **Full view** to cover the current page without navigating away. Choose your default in **Settings > Notes**. Narrow windows use preview when there is no room to dock. Right-click the sidebar footer for the browser menu.
 
 Type `/` for formatting or `[[` to link another note by title. **New note from page** captures the page title and URL. Use **Show Notes folder** to find the local Markdown files. Micro edits UTF-8 notes up to 1 MiB each. Recently Deleted keeps notes for 30 days and removes expired files when Notes opens. Private windows cannot access Notes.
 
@@ -146,4 +146,4 @@ Before opening a pull request, read the [architecture guide](docs/ARCHITECTURE.m
 
 Micro source code is licensed under the [Mozilla Public License 2.0](LICENSE). Third-party dependencies and assets retain their own licenses.
 
-The default new-tab [landscape](https://images.unsplash.com/photo-1470770841072-f978cf4d019e) is bundled under the [Unsplash License](https://unsplash.com/license).
+New tabs follow the browser theme by default. The optional [landscape](https://images.unsplash.com/photo-1470770841072-f978cf4d019e) is bundled under the [Unsplash License](https://unsplash.com/license).

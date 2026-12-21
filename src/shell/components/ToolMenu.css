@@ -88,11 +88,9 @@
 .note-surface { display: flex; flex-direction: column; }
 .note-content { flex: 1; min-height: 0; }
 .note-surface[data-mode=preview] { box-shadow: 0 12px 48px #0003; border-radius: 16px; }
-.note-grip { display: flex; height: 36px; flex: none; align-items: center; padding: 0 6px 0 15px; font-size: 13px; font-weight: 550; cursor: move; }
-.note-grip span { margin-right: auto; }
-.note-grip button { width: 30px; height: 25px; border-radius: 8px; font: 18px/1 "Segoe UI", sans-serif; }
-.note-grip button:hover { background: #8883; }
-.note-grip, .note-surface [data-edge] { touch-action: none; user-select: none; }
+.note-surface[data-mode=preview] header { cursor: move; touch-action: none; user-select: none; }
+.note-surface[data-mode=preview] header button { cursor: pointer; }
+.note-surface [data-edge] { touch-action: none; user-select: none; }
 .note-surface [data-edge] { position: absolute; z-index: 2; inset: 0; }
 .note-surface [data-edge^=n] { bottom: auto; height: 6px; }
 .note-surface [data-edge^=s] { top: auto; height: 6px; }

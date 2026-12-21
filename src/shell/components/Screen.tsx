@@ -65,7 +65,7 @@ export default function Screen({ focus, openTime, openTasks, taskCounts, isPriva
   const showTasks = preferences.tasksEnabled && preferences.showDueToday && !!taskCounts;
 
   return (
-    <div className="micro-home relative grid size-full min-w-0 place-items-center overflow-auto bg-cover bg-center" style={background}>
+    <div data-paper={wallpaperMode ?? "theme"} className="micro-home relative grid size-full min-w-0 place-items-center overflow-auto bg-cover bg-center" style={background}>
       <WallpaperShade edgeTexture={preferences.edgeTexture} edgeStrength={preferences.edgeStrength}/>
       <section className="relative z-10 grid has-[form_input[aria-expanded=true]]:[&_footer]:invisible min-h-full min-w-0 w-full max-w-[45rem] p-6 grid-rows-[1fr_auto_1fr_auto] text-center">
         <div className="self-end pb-7">
@@ -76,7 +76,7 @@ export default function Screen({ focus, openTime, openTasks, taskCounts, isPriva
           const form = event.currentTarget;
           const input = new FormData(form).get("home-search");
           if (typeof input === "string" && input.trim()) onNavigate(input);
-        }} className="engine-picker relative z-10 mx-auto flex h-12 w-full max-w-xl focus-within:ring-2 focus-within:ring-indigo-400 items-center gap-3 rounded-2xl border border-white/20 bg-white/90 px-4 shadow-2xl dark:bg-[#202124]/90">
+        }} className="engine-picker relative z-10 mx-auto flex h-12 w-full max-w-xl items-center gap-3 rounded-2xl bg-white/90 px-4 transition-colors focus-within:bg-white dark:bg-white/10 dark:focus-within:bg-white/15">
           {picker}
           <AddressInput sources={sources} inputRef={inputRef} placeholder="Search or enter a website" onNavigate={onNavigate}/>
           <kbd className="rounded border border-zinc-200 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:border-white/10">↵</kbd>

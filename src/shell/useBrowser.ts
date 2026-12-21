@@ -164,7 +164,7 @@ export function useBrowser() {
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
   const [noteMode, setNoteMode] = useState<BrowserSettings["notesView"] | null>(null);
   const [newNote, requestNote] = useState(false);
-  const canDock = !narrow && !active.url.startsWith("micro://");
+  const canDock = !narrow;
   const notesView = !settings.notesEnabled || isPrivate || active.url === "micro://notes" ? null
     : noteMode === "side" && !canDock ? "preview" : noteMode;
   const notesWidth = notesView === "side" ? 348 : 0;
@@ -239,7 +239,7 @@ export function useBrowser() {
         lastTop=top;
         lastWidth = width;
         previous = right;
-        setInsets(width,top,right,slidePage && top>8,notesWidth).catch(console.error);
+        setInsets(vertical ? width : 8,top,right,slidePage && top>8,notesWidth).catch(console.error);
       }
       // Only track the card while its CSS transition is actually running.
       if ((slidePage && header?.getAnimations().length) || rail?.getAnimations().length || (autoHide && nativeOverlay && card?.getAnimations().length)) {

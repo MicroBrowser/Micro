@@ -297,7 +297,7 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
                 </label>
                 <label className={row}>New tab background
                   <select className={field} value={settings.wallpaperMode} onChange={(e) => update({wallpaperMode: e.target.value as BrowserSettings["wallpaperMode"]})}>
-                    <option value="landscape">Alpine lake</option><option value="color">Solid color</option><option value="image">Custom image</option>
+                    <option value="theme">Match browser theme</option><option value="landscape">Alpine lake</option><option value="color">Solid color</option><option value="image">Custom image</option>
                   </select>
                 </label>
                 {settings.wallpaperMode === "color" ? <label className={row}>Background color

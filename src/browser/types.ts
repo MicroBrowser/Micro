@@ -40,7 +40,7 @@ export type BrowserState = {
 
 export type SearchEngine = "duckduckgo" | "google" | "bing" | "brave" | "startpage";
 export type Theme = "light" | "dark" | "system";
-export type WallpaperMode = "color" | "image" | "landscape";
+export type WallpaperMode = "theme" | "color" | "image" | "landscape";
 
 export type BrowserSettings = {
   focus: import("./focus").FocusSettings;
@@ -132,7 +132,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   theme: "system",
   focusAddressOnNewTab: true,
   openLinksInNewTab: true,
-  wallpaperMode: "landscape",
+  wallpaperMode: "theme",
   wallpaperColor: "#111113",
   wallpaperImage: "",
   bookmarks: [],

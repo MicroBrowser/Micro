@@ -89,7 +89,7 @@ export default function App() {
   const picker = (
     <button type="button" aria-haspopup="menu" aria-label={"Search engine: " + (settings.provider?.enabled?settings.provider.name:SEARCH_LABEL[settings.searchEngine])}
       title={"Change search engine (" + (settings.provider?.enabled?settings.provider.name:SEARCH_LABEL[settings.searchEngine]) + ")"}
-      className="flex shrink-0 items-center gap-1 rounded-md p-1 hover:bg-black/10 dark:hover:bg-white/10"
+      className="engine-toggle shrink-0 rounded-md hover:bg-black/10 dark:hover:bg-white/10"
       onClick={event => browser.openEngineMenu(event.currentTarget)}>
       <SearchIcon className="engine-rest size-4 opacity-70" />
       <img alt="" className="engine-choice size-4" src={settings.provider?.enabled?"/micro-icon.png":"/" + settings.searchEngine + ".png"} />
@@ -113,11 +113,12 @@ export default function App() {
   );
   const tools = active.private ? null : (
     <>
-      <ToolMenu browser={browser}/>
+      {vertical && <ToolMenu browser={browser}/>}
       <div className="ml-auto flex items-center gap-1">
         <BookmarkButton browser={browser}/>
         <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label="Find in page" className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
       </div>
+      {!vertical && <ToolMenu browser={browser}/>}
     </>
   );
   const bookmarks = browser.bookmarks.map((item) => (
@@ -194,7 +195,7 @@ export default function App() {
         </aside>
       )}
       <div className={vertical && !settingsOpen ? "relative flex min-w-0 flex-1 flex-col pb-2 pr-2" : "relative flex min-w-0 flex-1 flex-col"}>
-        <header ref={browser.headerRef} onContextMenu={settingsOpen?undefined:contextMenu} data-tauri-drag-region
+        <header data-tab-strip={!vertical && !settingsOpen || undefined} ref={browser.headerRef} onContextMenu={settingsOpen?undefined:contextMenu} data-tauri-drag-region
           onPointerEnter={caption.onPointerEnter} onPointerLeave={caption.onPointerLeave}
           onPointerDown={caption.onPointerDown} onFocus={caption.onPointerEnter}
           onBlur={(event) => { if (!event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
@@ -230,17 +231,23 @@ export default function App() {
         </div>
         </header>
         {!vertical && !settingsOpen && <>
-          <div className="relative flex h-10 shrink-0 items-center gap-1 px-2" onContextMenu={contextMenu}>
-            {browser.findOpen ? findBar : <>{navigation}{browser.searchOpen
+          <div className="horizontal-toolbar relative flex h-10 shrink-0 items-center gap-1 px-2" onContextMenu={contextMenu}>
+            {browser.findOpen ? findBar : <>
+              <div className="flex flex-1 items-center gap-1">{navigation}</div>
+              <div className="horizontal-address flex min-w-0">{browser.searchOpen
               ? <div className="min-w-0 flex-1 truncate rounded-lg bg-black/5 px-3 py-2 text-[13px] dark:bg-white/10">{displayUrl(active.url)}</div>
-              : address}{tools}</>}
+              : address}</div>
+              <div className="relative flex flex-1 items-center justify-end gap-1">{tools}</div>
+            </>}
           </div>
           {!active.private && settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
         </>}
         <main className="relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg bg-white dark:bg-[#151517]"
           style={{
-            marginLeft: browser.notesWidth,
-            marginBottom: browser.slidePage ? 8 - browser.headerHeight : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
+            marginLeft: browser.notesWidth + (!vertical && !settingsOpen ? 8 : 0),
+            marginRight: !vertical && !settingsOpen ? 8 : 0,
+            outline: !vertical && !settingsOpen ? "1px solid #8884" : undefined,
+            marginBottom: browser.slidePage ? 8 - browser.headerHeight : !vertical && !settingsOpen ? 8 : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
             ...(browser.split && {
               [browser.split.orientation === "stacked" ? "gridTemplateRows" : "gridTemplateColumns"]:
                 browser.split.ratio + "fr " + (1 - browser.split.ratio) + "fr",

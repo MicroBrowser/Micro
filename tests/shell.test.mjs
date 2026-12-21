@@ -66,7 +66,7 @@ test("vertical bookmarks are opt-in and independent of the horizontal bar",()=>{
 
 test("Settings closes from the right side of its own title row",()=>{
   const html=renderToStaticMarkup(createElement(Settings,{
-    request:{page:"General"},profile:{},settings:DEFAULT_SETTINGS,
+    request:{page:"General"},profile:{downloadList:{entries:[]}},settings:DEFAULT_SETTINGS,
   }));
   assert.match(html,/<h1[^>]*>.*Settings<button[^>]*aria-label="Close settings".*<\/h1>/);
 });
@@ -307,7 +307,7 @@ test("search settings show the chosen engine icon and menu label",()=>{
 test("settings expose native keyboard-operable switches",t=>{
   t.mock.getter(globalThis,"navigator",()=>({userAgent:"Windows"}));
   for(const page of ["General","New tab","Tabs","Performance","Search"]){
-    const html=renderToStaticMarkup(createElement(Settings,{request:{page},profile:{},settings:DEFAULT_SETTINGS}));
+    const html=renderToStaticMarkup(createElement(Settings,{request:{page},profile:{downloadList:{entries:[]}},settings:DEFAULT_SETTINGS}));
     assert.match(html,/role="switch"/,page);
     assert.doesNotMatch(html,/type="checkbox"(?! role="switch")/);
   }

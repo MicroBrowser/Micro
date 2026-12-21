@@ -30,14 +30,25 @@ function Preview({tabs,icons}:{tabs:Tab[];icons:boolean}) {
   </span>;
 }
 
+// Keep same-named spaces reachable. Never drop tabs or rename stored data.
+function spaceLabel(browser:Browser, item?:Collection) {
+  if (!item) return "";
+  const name=item.name.trim().toLowerCase();
+  if(name!==browser.identity?.name.trim().toLowerCase())return item.name;
+  const used=new Set(browser.spaces.map(s=>s.name.trim().toLowerCase()));
+  let index=browser.spaces.findIndex(s=>s.id===item.id)+1;
+  while(used.has("space "+index))index++;
+  return "Space "+index;
+}
+
 export default function SpaceBar({browser}:{browser:Browser}) {
   const {space,vertical,setPanel,addTab,settings}=browser;
   const open=browser.panel?.kind==="spaces";
   return <div className={"relative z-30 flex shrink-0 items-center gap-1 "+(vertical?"mx-0.5 mt-1 mb-0.5 h-9 justify-between pr-0.5":"max-w-36")}>
-    <button type="button" aria-label={"Spaces, "+space?.name} title="Switch spaces" aria-haspopup="dialog" aria-expanded={open}
+    <button type="button" aria-label={"Spaces, "+spaceLabel(browser,space)} title="Switch spaces" aria-haspopup="dialog" aria-expanded={open}
       className={"flex h-[30px] min-w-0 items-center gap-2 pl-2.5 pr-1.5 text-[13px] font-semibold tracking-tight text-zinc-700 aria-expanded:bg-zinc-500/10 dark:text-zinc-300 "+hover}
       onClick={()=>{browser.setToolsOpen(false);setPanel(open?null:{kind:"spaces",ids:[]});}}>
-      <Mark space={space} plain={vertical}/><span className="truncate">{space?.name}</span>
+      <Mark space={space} plain={vertical}/><span className="truncate">{spaceLabel(browser,space)}</span>
       <ChevronDownIcon className={"size-3 shrink-0 opacity-65 transition-transform "+(open?"rotate-180":"")}/>
     </button>
     {vertical && <button className={smallButton} aria-label="New tab" title={"New tab ("+settings.shortcuts.newTab+")"} onClick={addTab}>
@@ -63,6 +74,7 @@ function Switcher({browser}:{browser:Browser}) {
   }
   return <div role="menu" aria-label="Switch space" ref={list}>
     {spaces.map((item,index)=>{
+      const label=spaceLabel(browser,item);
       const tabs=allTabs.filter(t=>t.space===item.id);
       return <div key={item.id} className="group/row flex items-center rounded-[10px] hover:bg-zinc-500/10" data-current-space={space?.id===item.id || undefined}
         onContextMenu={e=>{e.preventDefault();setEdit(item);}}
@@ -73,8 +85,8 @@ function Switcher({browser}:{browser:Browser}) {
         }}>
         <button draggable onDragStart={e=>e.dataTransfer.setData("application/x-micro-space",String(item.id))}
           className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5"
-          role="menuitemradio" aria-checked={item.id===space?.id} aria-label={item.name+", "+tabs.length+(tabs.length===1?" tab":" tabs")}
-          title={item.name+" · Alt+↑/↓ to reorder"} onClick={()=>void submit({kind:"switch",id:item.id})}
+          role="menuitemradio" aria-checked={item.id===space?.id} aria-label={label+", "+tabs.length+(tabs.length===1?" tab":" tabs")}
+          title={label+" · Alt+↑/↓ to reorder"} onClick={()=>void submit({kind:"switch",id:item.id})}
           onKeyDown={e=>{
             if(e.key!=="ArrowUp"&&e.key!=="ArrowDown")return;
             e.preventDefault();
@@ -82,10 +94,10 @@ function Switcher({browser}:{browser:Browser}) {
             if(e.altKey)move(item.id,to);
             else list.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')[(to+spaces.length)%spaces.length]?.focus();
           }}>
-          <Mark space={item}/><span className="truncate">{item.name}</span>
+          <Mark space={item}/><span className="truncate">{label}</span>
           <Preview tabs={tabs} icons={browser.settings.siteIcons}/>
         </button>
-        <button aria-label={"Edit "+item.name} title="Edit space" className={smallButton+" opacity-55 group-hover/row:opacity-100"} onClick={()=>setEdit(item)}>
+        <button aria-label={"Edit "+label} title="Edit space" className={smallButton+" opacity-55 group-hover/row:opacity-100"} onClick={()=>setEdit(item)}>
           <svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" fill="none" strokeWidth="1.5" strokeLinejoin="round"><path d="m2 14 3-.7 9-9-2.3-2.3-9 9L2 14ZM10 4l2 2"/></svg>
         </button>
       </div>;

@@ -162,7 +162,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   );
 
   return (
-    <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><SiteIcons.Provider value={settings.siteIcons ? browser.icons : {}}><div lang={locale} data-compact={autoHide && !settingsOpen || undefined} data-palette={palette||undefined} style={{fontFamily:settings.font,"--space-tone":palette??undefined} as React.CSSProperties} onContextMenu={event => {
+    <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><SiteIcons.Provider value={settings.siteIcons ? browser.icons : {}}><div lang={locale} data-compact={autoHide && !settingsOpen || undefined} data-palette={palette||undefined} style={{fontFamily:settings.font+", system-ui", "--ui-size":settings.fontSize+"px","--space-tone":palette??undefined} as React.CSSProperties} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
     }} className="flex h-screen overflow-hidden browser-chrome text-zinc-900 dark:text-zinc-100">
       {browser.clearSite && !browser.active.private && <ClearSiteDialog site={browser.clearSite}

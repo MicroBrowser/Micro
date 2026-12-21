@@ -50,6 +50,7 @@ export const WALLPAPERS = {
 } as const;
 export type WallpaperMode = "theme" | "color" | "image" | "gallery";
 
+export const browserFonts = ["system-ui","Segoe UI","Arial","Calibri","Georgia","Verdana","Tahoma","Consolas"] as const;
 export type BrowserSettings = {
   focus: import("./focus").FocusSettings;
   showBlockedCount: boolean;
@@ -60,7 +61,8 @@ export type BrowserSettings = {
   sidebarWidth: number;
   shortcuts: Shortcuts;
   zoom: number;
-  font: "system-ui" | "Georgia" | "Verdana" | "Consolas";
+  font: typeof browserFonts[number];
+  fontSize:number;
   edgeTexture:"off"|"fine"|"bold";
   edgeStrength:number;
   wordmark:boolean;
@@ -123,6 +125,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   shortcuts: defaults,
   zoom: 100,
   font: "system-ui",
+  fontSize:14,
   edgeTexture:"fine", edgeStrength:20,
   wordmark:false,greeting:true,greetingName:"",showTime:true,
   clock: "system",

@@ -42,3 +42,14 @@ test("blocked tasks remain due and surface before other unfinished work", () => 
   waiting.status = "doing";
   assert.equal(selectTasks(tasks, "inbox", day, null, "").length, 2);
 });
+
+test("No list stays in All tasks and date views without appearing in Inbox", () => {
+  const legacy = newTask("Legacy inbox task");
+  const unfiled = { ...newTask("Unfiled", null, day), inbox: false };
+  const tasks = [legacy, unfiled];
+  assert.deepEqual(selectTasks(tasks, "inbox", day, null, ""), [legacy]);
+  assert.deepEqual(selectTasks(tasks, "today", day, null, ""), [unfiled]);
+  assert.deepEqual(selectTasks(tasks, "all", day, null, ""), [unfiled, legacy]);
+  unfiled.inbox = true;
+  assert.deepEqual(selectTasks(tasks, "inbox", day, null, ""), [unfiled, legacy]);
+});

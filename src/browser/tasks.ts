@@ -2,14 +2,20 @@ export type Status = "todo" | "doing" | "blocked" | "done";
 export type Priority = "none" | "low" | "medium" | "high";
 export type Scope = "inbox" | "today" | "upcoming" | "all" | "completed" | "trash";
 
-export type Task = {
+// Older tasks without a list belonged to Inbox before "No list" was available.
+export type TaskPlacement = { list: string | null; inbox?: boolean };
+
+export function inInbox(task: TaskPlacement) {
+  return task.list === null && task.inbox !== false;
+}
+
+export type Task = TaskPlacement & {
   id: string;
   title: string;
   status: Status;
   priority: Priority;
   due: string;
   time?: string;
-  list: string | null;
   link: string;
   subtasks: { id: string; title: string; done: boolean }[];
   trashed: boolean;
@@ -73,7 +79,7 @@ export function selectTasks(tasks: Task[], scope: Scope, today: string, list: st
     if (search) return true;
     if (list) return task.list === list;
     switch (scope) {
-      case "inbox": return task.list === null && task.status !== "done";
+      case "inbox": return inInbox(task) && task.status !== "done";
       case "today": return Boolean(task.due && task.due <= today && task.status !== "done");
       case "upcoming": return task.due > today && task.status !== "done";
       case "completed": return task.status === "done";

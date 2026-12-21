@@ -1,9 +1,9 @@
-import { TaskPriority, TaskListChoice } from "./TaskMenu";
+import { ListActions, TaskPriority, TaskListChoice } from "./TaskMenu";
 import TaskDate from "./TaskDate";
 import "./TasksPage.css";
 import { Favicon } from "./Tabs";
 import { useState, type FormEvent } from "react";
-import { localDay, newTask, selectTasks, taskLink, type Priority, type Scope, type Status, type Task } from "../../browser/tasks";
+import { inInbox, type TaskPlacement, localDay, newTask, selectTasks, taskLink, type Priority, type Scope, type Status, type Task } from "../../browser/tasks";
 import type { useTasks } from "../useTasks";
 import { FolderIcon, SearchIcon, TasksIcon } from "./Icons";
 
@@ -53,7 +53,8 @@ function TaskEditor({ task, lists, onSave, onClose, onRemove, openLink }: {
     const subtasks = subtask.trim()
       ? [...draft.subtasks, { id: crypto.randomUUID(), title: subtask.trim(), done: false }]
       : draft.subtasks;
-    onSave({ ...draft, title, link, subtasks });
+    const missingList = draft.list && !lists.some(entry => entry.id === draft.list);
+    onSave({ ...draft, title, link, subtasks, ...(missingList ? { list: null, inbox: true } : {}) });
   };
   return <aside className="task-detail" aria-label="Task details">
     <form className="grid gap-4" onSubmit={save}>
@@ -77,7 +78,7 @@ function TaskEditor({ task, lists, onSave, onClose, onRemove, openLink }: {
           <TaskDate label="Due date" due={draft.due} time={draft.time} onChange={(due, time) => patch({ due, time })} />
         </div>
         <div className="grid min-w-0 gap-1 text-xs font-medium">List
-          <TaskListChoice lists={lists} value={draft.list} onChange={list => patch({ list })} />
+          <TaskListChoice lists={lists} value={draft} onChange={patch} />
         </div>
       </div>
       <div className="grid gap-1">
@@ -129,7 +130,7 @@ export default function TasksPage({ startScope, workspace, captured, close, open
   const [query, setQuery] = useState("");
   const [time, setTime] = useState("");
   const [dueChoice, setDueChoice] = useState<string>();
-  const [destination, setDestination] = useState<string | null>(null);
+  const [destination, setDestination] = useState<TaskPlacement>({ list: null });
   const [priority, setPriority] = useState<Priority>("none");
   const [title, setTitle] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -145,7 +146,7 @@ export default function TasksPage({ startScope, workspace, captured, close, open
     if (task.trashed || task.status === "done") continue;
     counts.all++;
     if (task.list) listCounts.set(task.list, (listCounts.get(task.list) ?? 0) + 1);
-    else counts.inbox++;
+    else if (inInbox(task)) counts.inbox++;
     if (task.due) counts[task.due <= today ? "today" : "upcoming"]++;
   }
   const rows = selectTasks(store.tasks, scope, today, list, query);
@@ -160,7 +161,7 @@ export default function TasksPage({ startScope, workspace, captured, close, open
     setTime("");
     setDueChoice(undefined);
     setList(list);
-    setDestination(list);
+    setDestination({ list });
     setQuery("");
     setSelected(null);
     setListDraft(null);
@@ -172,16 +173,19 @@ export default function TasksPage({ startScope, workspace, captured, close, open
 
   function addTask(text: string, link = "") {
     if (!text.trim()) return;
-    const task = { ...newTask(text.slice(0, 300), destination, due, link), time, priority };
+    const task = { ...newTask(text.slice(0, 300), destination.list, due, link), inbox: inInbox(destination), time, priority };
     if (update(data => ({ ...data, tasks: [...data.tasks, task] }))) {
       setTitle("");
+      setDestination({ list });
       setTime("");
       setDueChoice(undefined);
       setPriority("none");
       setQuery("");
       if (scope === "completed" || scope === "trash") view("inbox");
       if ((scope === "today" && (!due || due > today)) || (scope === "upcoming" && due <= today)) view("all");
-      if ((scope === "inbox" || list) && destination !== list) view(destination ? "all" : "inbox", destination);
+      if ((scope === "inbox" && !inInbox(destination)) || (list && destination.list !== list)) {
+        view(inInbox(destination) ? "inbox" : "all", destination.list);
+      }
       if (link) setSelected(task.id);
     }
   }
@@ -196,12 +200,14 @@ export default function TasksPage({ startScope, workspace, captured, close, open
     }
   }
 
-  function removeList() {
-    if (!currentList || !window.confirm(`Remove “${currentList.title}”? Its tasks will move to Inbox.`)) return;
-    if (update(data => ({ ...data,
-      lists: data.lists.filter(entry => entry.id !== currentList.id),
-      tasks: data.tasks.map(task => task.list === currentList.id ? { ...task, list: null } : task),
-    }))) view("inbox");
+  function removeList(id: string) {
+    if (!update(data => ({
+      ...data,
+      lists: data.lists.filter(entry => entry.id !== id),
+      tasks: data.tasks.map(task => task.list === id ? { ...task, list: null, inbox: true } : task),
+    }))) return;
+    if (list === id) view("inbox");
+    else if (destination.list === id) setDestination({ list: null });
   }
 
   function taskRow(task: Task) {
@@ -256,7 +262,7 @@ export default function TasksPage({ startScope, workspace, captured, close, open
     <div className="tasks-shell">
       <nav aria-label="Task views">
         <header className="flex items-center justify-between pb-4 pl-2">
-          <h1 className="flex items-center gap-2 font-semibold"><TasksIcon className="size-5" />Tasks</h1>
+          <h1 className="text-sm font-semibold">Tasks</h1>
           <button className={button} type="button" onClick={close} aria-label="Close Tasks">&times;</button>
         </header>
         <div className="task-scopes">
@@ -265,27 +271,46 @@ export default function TasksPage({ startScope, workspace, captured, close, open
           {navigation("upcoming")}
           {navigation("all")}
         </div>
-          <div className="border-t border-zinc-500/15 pt-2">
-            <div className="flex items-center justify-between gap-1">
-              <h2 className="pl-3 text-xs font-semibold">My lists</h2>
-              <button className={button} type="button" aria-label="New list" onClick={() => setListDraft({ id: null, title: "" })}>+</button>
-            </div>
-            {store.lists.map(entry => <button type="button" key={entry.id} aria-current={list === entry.id && !query ? "page" : undefined}
-              className="task-view"
-              onClick={() => view("all", entry.id)}><FolderIcon open={list === entry.id} className="size-4 shrink-0" />
-              <span className="truncate">{entry.title}</span>
-              <small>{listCounts.get(entry.id)}</small></button>)}
-            {!listDraft && !store.lists.length && <button className="task-view opacity-60" type="button"
-              onClick={() => setListDraft({ id: null, title: "" })}><span aria-hidden="true">+</span>New list</button>}
-            {listDraft && <form className="mt-2 grid gap-2" onSubmit={saveList}>
-              <input className={field} autoFocus aria-label="List name" placeholder="List name" maxLength={80}
-                value={listDraft.title} onChange={event => setListDraft({ ...listDraft, title: event.target.value })} />
-              <div className="flex flex-wrap gap-1">
-                <button className={primary} type="submit" disabled={!listDraft.title.trim()}>Save</button>
-                <button className={button} type="button" onClick={() => setListDraft(null)}>Cancel</button>
-              </div>
-            </form>}
+        <section className="task-lists" aria-label="My lists">
+          <div className="flex items-center justify-between">
+            <h2 className="pl-2 text-xs font-medium opacity-55">My lists</h2>
+            <button className="list-action" type="button" aria-label="New list" aria-expanded={listDraft?.id === null}
+              onClick={() => setListDraft(listDraft?.id === null ? null : { id: null, title: "" })}>
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 2v12M2 8h12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
+            </button>
           </div>
+          {listDraft && <form key={listDraft.id ?? "new"} className="task-list-editor" onSubmit={saveList}
+            onKeyDown={event => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                setListDraft(null);
+              }
+            }}>
+            <FolderIcon open={false} className="size-4" />
+            <input autoFocus aria-label="List name" placeholder="List name" maxLength={80}
+              value={listDraft.title} onChange={event => setListDraft({ ...listDraft, title: event.target.value })} />
+            <button className="list-action" type="submit" aria-label="Save list" title="Save list" disabled={!listDraft.title.trim()}>
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
+            </button>
+          </form>}
+          {store.lists.filter(entry => entry.id !== listDraft?.id).map(entry =>
+            <div className="task-list-row" key={entry.id}>
+              <button type="button" aria-current={list === entry.id && !query ? "page" : undefined}
+                className="task-view" onClick={() => view("all", entry.id)}>
+                <FolderIcon open={false} className="size-4 shrink-0" />
+                <span className="truncate">{entry.title}</span>
+                <small>{listCounts.get(entry.id)}</small>
+              </button>
+              <ListActions title={entry.title} rename={() => setListDraft(entry)} remove={() => removeList(entry.id)} />
+            </div>)}
+          {!listDraft && !store.lists.length && <button className="task-view opacity-60" type="button"
+            onClick={() => setListDraft({ id: null, title: "" })}><span aria-hidden="true">+</span>New list</button>}
+        </section>
         <div className="task-scopes mt-auto border-t border-zinc-500/15 pt-2">
           {navigation("completed")}
           {navigation("trash")}
@@ -311,19 +336,10 @@ export default function TasksPage({ startScope, workspace, captured, close, open
                   <button className={button + " aria-pressed:bg-white dark:aria-pressed:bg-zinc-700"} aria-pressed={!board} onClick={() => setBoard(false)}>List</button>
                   <button className={button + " aria-pressed:bg-white dark:aria-pressed:bg-zinc-700"} aria-pressed={board} onClick={() => setBoard(true)}>Board</button>
                 </div>}
-                {currentList && <details className="relative" onBlur={event => {
-                  if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-                }} onKeyDown={event => { if (event.key === "Escape") event.currentTarget.open = false; }}>
-                  <summary aria-label="List options" className={button + " cursor-pointer list-none"}>&bull;&bull;&bull;</summary>
-                  <div className="absolute right-0 z-10 grid w-36 rounded-xl bg-white p-1 shadow-lg dark:bg-zinc-800">
-                    <button className={button} onClick={() => setListDraft(currentList)}>Rename list</button>
-                    <button className={button + " text-red-600 dark:text-red-400"} onClick={removeList}>Remove list</button>
-                  </div>
-                </details>}
               </div>
             </div>
             {scope !== "trash" && scope !== "completed" && <div className="mb-4">
-              <form className="task-composer" data-expanded={!!title || dueChoice !== undefined || priority !== "none" || destination !== list || undefined}
+              <form className="task-composer" data-expanded={!!title || dueChoice !== undefined || priority !== "none" || destination.list !== list || (!list && !inInbox(destination)) || undefined}
                 onSubmit={event => { event.preventDefault(); addTask(title); }}>
                 <label className="task-prompt">
                   <span aria-hidden="true">+</span>

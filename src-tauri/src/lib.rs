@@ -463,6 +463,20 @@ fn io_error(error: impl std::fmt::Display) -> io::Error {
     io::Error::other(error.to_string())
 }
 
+#[tauri::command]
+async fn profiles(
+    webview: tauri::Webview,
+    app: tauri::AppHandle,
+    action: engine::profiles::Action,
+) -> Result<engine::profiles::Roster, String> {
+    if webview.label() != "main" {
+        return Err("Only the browser can manage profiles.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || engine::profiles::manage(&app, action))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     use engine::launch::Launch;
@@ -496,6 +510,8 @@ pub fn run() {
         Launch::Benchmark(url) => Some(url),
         _ => None,
     };
+    let mut context = context;
+    context.config_mut().app.windows[0].create = false;
     let mut root = private.then(|| {
         tempfile::Builder::new()
             .prefix("micro-private-")
@@ -514,7 +530,7 @@ pub fn run() {
     } else {
         builder
     };
-    builder
+    let exit_code = builder
         .manage(engine::notifications::Policy::default())
         .manage(engine::layout::ToolBounds::default())
         .manage(engine::layout::NoticeBounds::default())
@@ -533,10 +549,22 @@ pub fn run() {
             if let Some(dir) = private_dir {
                 app.manage(dir);
             }
-            let app_data_dir = match (&benchmark_url, std::env::var_os("MICRO_BENCHMARK_PROFILE")) {
-                (Some(_), Some(profile)) => std::path::PathBuf::from(profile),
-                _ => engine::launch::directory(app.handle()).map_err(io_error)?,
-            };
+            let mut app_data_dir =
+                match (&benchmark_url, std::env::var_os("MICRO_BENCHMARK_PROFILE")) {
+                    (Some(_), Some(profile)) => std::path::PathBuf::from(profile),
+                    _ => engine::launch::directory(app.handle()).map_err(io_error)?,
+                };
+            let mut resume = false;
+            if !private && benchmark_url.is_none() {
+                let profiles = engine::profiles::Profiles::open(
+                    app_data_dir.clone(),
+                    app.path().app_local_data_dir()?,
+                )
+                .map_err(io_error)?;
+                resume = profiles.resume;
+                app_data_dir = profiles.data.clone();
+                app.manage(profiles);
+            }
             fs::create_dir_all(&app_data_dir).map_err(io_error)?;
             app.manage(engine::browsing_time::BrowsingTime::open(
                 app_data_dir.join("browsing-time.json"),
@@ -553,15 +581,22 @@ pub fn run() {
                 app_data_dir.join("recent.json"),
             ));
             app.manage(engine::downloads::init(&app_data_dir).map_err(io_error)?);
-            let browser_store =
-                engine::BrowserStore::open(app_data_dir.join("browser-session.json"))
-                    .map_err(io_error)?;
+            let session_path = app_data_dir.join("browser-session.json");
+            let browser_store = if resume {
+                engine::BrowserStore::open_resuming(session_path, true)
+            } else {
+                engine::BrowserStore::open(session_path)
+            }
+            .map_err(io_error)?;
             if private {
                 browser_store.make_private().map_err(io_error)?;
             }
             if !app.manage(browser_store) {
                 return Err(io::Error::other("browser store already initialized").into());
             }
+            tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                .data_directory(engine::profiles::web_directory(app.handle()).map_err(io_error)?)
+                .build()?;
             if benchmark_url.is_none() {
                 engine::restore(app.handle()).map_err(io_error)?;
                 if let Some(url) = initial_link {
@@ -642,6 +677,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            profiles,
             organize_tabs,
             get_browser_state,
             focus_status,
@@ -699,9 +735,14 @@ pub fn run() {
         ])
         .build(context)
         .expect("error while building Micro")
-        .run(move |_app, event| {
+        .run_return(move |_app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 drop(root.take());
             }
         });
+    if exit_code == 73 {
+        std::process::Command::new(std::env::current_exe().expect("Browser executable"))
+            .spawn()
+            .expect("Reopen Micro");
+    }
 }

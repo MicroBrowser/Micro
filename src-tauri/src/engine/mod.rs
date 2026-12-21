@@ -19,6 +19,7 @@ pub mod notifications;
 mod payloads;
 pub mod peek;
 pub mod profile;
+pub mod profiles;
 pub mod recent;
 pub mod search;
 pub mod sleep;

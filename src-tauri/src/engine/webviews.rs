@@ -287,6 +287,7 @@ fn load_page_with_activation(
     let verified = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(!private));
     let allowed = verified.clone();
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(initial))
+        .data_directory(super::profiles::web_directory(app)?)
         .incognito(private)
         .initialization_script(super::sleep::TRACK_INPUT)
         .background_color(background)

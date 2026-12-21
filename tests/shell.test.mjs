@@ -42,13 +42,22 @@ test("wordmark, greeting and clock render together",()=>{
   assert.match(html,/<time/);
 });
 
-test("appearance offers preview buttons for all theme modes",()=>{
+test("space palettes inherit, preserve legacy tints and accept custom colors",async()=>{
+  const {spacePalette}=await vite.ssrLoadModule("/src/shell/components/Palette.tsx");
+  assert.equal(spacePalette({color:"#aaaaaa",theme:null}),null);
+  assert.equal(spacePalette({color:"#abcdef",theme:"dark"}),"#abcdef");
+  assert.equal(spacePalette({color:"#aaaaaa",theme:"#b89abc"}),"#b89abc");
+  assert.equal(spacePalette({theme:"unknown"}),null);
+});
+
+test("General offers browser brightness and palette controls",()=>{
   const html=renderToStaticMarkup(createElement(Settings,{
-    request:{page:"Appearance"},profile:{},settings:DEFAULT_SETTINGS,
+    request:{page:"General"},profile:{downloadList:{entries:[]}},settings:DEFAULT_SETTINGS,
   }));
-  const theme = html.match(/<section[^>]*aria-labelledby="appearance-theme"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  const theme = html.match(/<div[^>]*aria-labelledby="browser-theme"[^>]*>([\s\S]*?)<\/div>/)?.[1];
   assert.ok(theme);
-  for(const mode of ["Light","Dark","System"])assert.ok(theme.includes(mode+"</button>"));
+  assert.match(html,/Browser palette/);
+  for(const mode of ["Light","Dark","System"])assert.ok(theme.includes(mode+"</label>"));
   assert.doesNotMatch(theme,/Default page zoom|Tint the browser/);
   assert.match(html,/Privacy &amp; security/);
 });
@@ -316,7 +325,8 @@ test("collapsed groups retain the active tab or split pair in either layout",()=
 test("space and group editors put destructive actions before Done",()=>{
   const item={id:7,name:"Travel",color:"#64748b",theme:"light"};
   const space=renderToStaticMarkup(createElement(SpaceEditor,{item,count:2,canDelete:true}));
-  assert.match(space,/aria-label="Light" aria-pressed="true"/);
+  assert.match(space,/aria-label="Follow browser"/);
+  assert.doesNotMatch(space,/aria-label="Light"/);
   assert.match(space,/<footer>.*Delete.*Done/);
   const browser={vertical:true,tabs:[{id:1,group:7}],groups:[item],suggestions:{}};
   const edit=renderToStaticMarkup(createElement(Organizer,{browser,panel:{kind:"edit",id:7,ids:[]}}));

@@ -1,3 +1,4 @@
+import Palette, {spacePalette} from "./Palette";
 import Profiles from "./Profiles";
 import Startup from "./Startup";
 import {resolveLocale,useTranslate} from "../locale";
@@ -21,7 +22,7 @@ type Props = {
   focus: FocusControls;
   openTasks?: () => void;
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "space"|"changeTheme"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData">;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "space"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData">;
   request: {page:"General"|"Privacy"|"Time and Focus"|"Profiles"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
@@ -29,9 +30,9 @@ type Props = {
 };
 
 const descriptions = {
-  General: "Startup, languages, bookmarks, history, import, export and downloads.",
+  General: "Theme, startup, languages, bookmarks, history, import, export and downloads.",
   Profiles: "Keep sign-ins, tabs, bookmarks, history and tasks separate on this device.",
-  Appearance: "Browser font, theme and default page zoom.",
+  Appearance: "Browser font, space colors and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
   "New tab": "Clock, greeting, wordmark, wallpaper, edge dithering and bookmarks.",
   Search: "Default search engine and search shortcuts.",
@@ -250,6 +251,24 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </div>
               </section>}
               {category === "General" && <>
+                <h3 className="general-heading" id="browser-theme">{t("Theme")}</h3>
+                <div className="settings-card grid grid-cols-3 gap-3 py-4" role="radiogroup" aria-labelledby="browser-theme">
+                  {(["light","dark","system"] as const).map(mode=>
+                    <label key={mode} className="relative cursor-pointer text-center text-sm">
+                      <input type="radio" name="browserTheme" value={mode} checked={settings.theme===mode}
+                        onChange={()=>update({theme:mode})} className="peer sr-only"/>
+                      <span aria-hidden className="mb-2 flex h-16 gap-1 overflow-hidden rounded-xl p-2 ring-1 ring-zinc-500/20 peer-checked:ring-2 peer-checked:ring-current peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4"
+                        style={{background:mode==="light"?"#e4e4e7":mode==="dark"?"#27272a":"linear-gradient(115deg,#e4e4e7 50%,#27272a 50%)"}}>
+                        <span className="mt-1 h-2 w-1/4 rounded bg-indigo-400"/>
+                        <span className="flex-1 rounded-md bg-white/40 p-2 shadow-sm"><span className="block h-1 w-2/3 rounded-full bg-zinc-500/50"/></span>
+                      </span>{t(mode[0].toUpperCase()+mode.slice(1))}
+                    </label>)}
+                </div>
+                <div className="settings-card collection-editor mt-2">
+                  <Palette value={settings.palette} onChange={palette=>update({palette})}/>
+                  {settings.tintSpaces && profile.space && spacePalette(profile.space) &&
+                    <p className="text-xs opacity-75">{profile.space.name} {t("has its own palette. Choose Follow browser in Edit space to use this palette here.")}</p>}
+                </div>
                 <Startup settings={settings} update={update} login={profile.loginStart}/>
                 <Migration profile={profile} settings={settings} setLanguage={language=>update({language})}/>
                 <h3 className="general-heading">{t("Downloads")}</h3>
@@ -289,26 +308,9 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </section>
               </>}
               {category === "Appearance" && <>
-                <h3 className="general-heading" id="appearance-theme">{t("Theme")}</h3>
-                <section className="settings-card" aria-labelledby="appearance-theme">
-                  <div className="grid grid-cols-3 gap-2 py-4 sm:gap-3">
-                    {(["system","light","dark"] as const).map(mode=>
-                      <button key={mode} aria-pressed={(profile.space?.theme??settings.theme)===mode}
-                        onClick={()=>void profile.changeTheme(mode).catch(()=>profile.notify("Could not change the theme"))}
-                        className="rounded-2xl border border-zinc-500/20 p-2 text-sm capitalize aria-pressed:ring-2 aria-pressed:ring-indigo-500">
-                        <span className="mb-2 flex h-16 gap-1 overflow-hidden rounded-xl p-2" style={{background:mode==="light"?"#e4e4e7":mode==="dark"?"#27272a":"linear-gradient(115deg,#e4e4e7 50%,#27272a 50%)"}}>
-                          <span className="mt-1 h-2 w-1/4 rounded bg-indigo-400"/>
-                          <span className="flex-1 rounded-md bg-white/40 p-2 shadow-sm"><span className="block h-1 w-2/3 rounded-full bg-zinc-500/50"/></span>
-                        </span>{t(mode[0].toUpperCase()+mode.slice(1))}
-                      </button>)}
-                  </div>
-                  {profile.space?.theme && <p className="pb-4 text-xs opacity-75">
-                    {profile.space.name} {t("uses its own theme. Choosing a theme here also makes this space follow the browser theme.")}
-                  </p>}
-                </section>
                 <h3 className="general-heading">{t("Browser appearance")}</h3>
                 <div className="settings-card">
-                  <label className={row}>{t("Tint the browser with the space color")}
+                  <label className={row}>{t("Use each space’s palette across the window")}
                     <Toggle checked={settings.tintSpaces} onChange={e=>update({tintSpaces:e.target.checked})}/>
                   </label>
                 </div>

@@ -27,7 +27,7 @@
 }
 .swatches button:hover, .theme-options button:hover { transform:scale(1.1); }
 .swatches [aria-pressed=true], .theme-options [aria-pressed=true] { outline:1.5px solid; outline-offset:2px; }
-.theme-options { display:flex; gap:10px; padding:3px; }
+.theme-options { display:flex; flex-wrap:wrap; gap:8px; padding:3px; }
 .theme-options button { width:20px; overflow:hidden; display:grid; place-items:center; }
 .theme-options i { position:absolute; inset:auto -12% -12% auto; width:55%; height:55%; border-radius:50%; }
 .theme-options b { z-index:1; font: bold 10px/14px system-ui; width:14px; border-radius:50%;  }

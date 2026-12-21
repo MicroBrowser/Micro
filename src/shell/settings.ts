@@ -77,6 +77,7 @@ export function loadSettings(): BrowserSettings {
       pinBadges:parsed.pinBadges!==false,
       privacyFeedback:parsed.privacyFeedback!==false,
       tintSpaces:parsed.tintSpaces!==false,
+      palette:typeof parsed.palette==="string" && /^#[a-f0-9]{6}$/i.test(parsed.palette) ? parsed.palette : null,
       language: readLanguage(parsed.language),
       homePage: typeof parsed.homePage==="string" ? validHome(parsed.homePage) ?? "" : "",
       theme: themes.includes(parsed.theme) ? (parsed.theme as Theme) : DEFAULT_SETTINGS.theme,

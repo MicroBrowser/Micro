@@ -1,10 +1,12 @@
 import {Locale,resolveLocale,translator} from "./locale";
 import ToolMenu from "./components/ToolMenu";
+import ClearSiteDialog from "./components/ClearSiteDialog";
+import ChromeMenu from "./components/ChromeMenu";
 import NoteSurface from "./components/NoteSurface";
 import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
 import "./components/SearchOverlay.css";
 import AddressInput,{ displayUrl } from "./components/AddressInput";
-import { lazy, Suspense, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useState, type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
 import SidebarGrip from "./components/SidebarGrip";
@@ -40,6 +42,8 @@ const TasksPage = lazy(() => import("./components/TasksPage"));
 
 export default function App() {
   const browser = useBrowser();
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
+  const closeChromeMenu = useCallback(() => setMenuAt(undefined), []);
   const { active, settings } = browser;
   const locale = resolveLocale(settings.language);
   const t = translator(locale);
@@ -76,8 +80,10 @@ export default function App() {
   function contextMenu(event: MouseEvent) {
     if (event.defaultPrevented || (event.target as HTMLElement).closest("input,textarea,[contenteditable]")) return;
     event.preventDefault();
-    if (vertical) browser.openSplitMenu(event.clientX, event.clientY, [active.id]);
-    else browser.openChromeMenu(event.clientX, event.clientY);
+    browser.setToolsOpen(false);
+    browser.setPanel(null);
+    if (browser.searchOpen) browser.dismissSearch();
+    setMenuAt({ x: event.clientX, y: event.clientY });
   }
   const sessionBar = <PrivateBar browser={browser} onClose={()=>browser.canReturn?browser.switchSession(true):void getCurrentWindow().close()}/>;
   const spaces = active.private ? null : <SpaceBar browser={browser}/>;
@@ -157,6 +163,13 @@ export default function App() {
     <Locale.Provider value={locale}><SiteIcons.Provider value={settings.siteIcons ? browser.icons : {}}><div data-compact={autoHide && !settingsOpen || undefined} data-tinted={settings.tintSpaces || undefined} style={{fontFamily: settings.font,"--space-tone":settings.tintSpaces?browser.space?.color:undefined} as React.CSSProperties} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
     }} className="flex h-screen overflow-hidden browser-chrome text-zinc-900 dark:text-zinc-100">
+      {browser.clearSite && !browser.active.private && <ClearSiteDialog site={browser.clearSite}
+        close={() => browser.setClearSite(undefined)}
+        clear={async site => {
+          await browser.clearProfile({site, cookies:true, storage:true, history:false, cache:false});
+          browser.notify("Cleared data for " + site);
+        }}/>}
+      {menuAt && <ChromeMenu point={menuAt} groups={browser.chromeMenuItems()} close={closeChromeMenu}/>}
       {browser.preview&&<Peek browser={browser}/>}
       {browser.panel?.kind!=="site"&&<Notices notices={browser.notices}/>}
       {vertical && !settingsOpen && (
@@ -209,7 +222,7 @@ export default function App() {
           style={{ height: settingsOpen ? 6 : vertical ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen ? -8 : 0, transition: browser.slidePage ? "height 180ms ease-out" : undefined }}
           className={"group flex shrink-0 items-center bg-transparent pl-2 "+(settingsOpen?"absolute inset-x-0 top-0 ":"relative ")+(browser.panel&&!vertical?"z-50":"z-20")}>
           {settingsOpen ? null : !vertical ? <>{sessionBar}{spaces}{tabList}</> : browser.findOpen ? findBar : null}
-          <div className="h-full min-w-8 flex-1" data-tauri-drag-region />
+          <div className={"h-full min-w-8 " + (vertical || settingsOpen ? "flex-1" : "w-8 shrink-0")} data-tauri-drag-region />
         <div inert={(vertical || settingsOpen) && !caption.shown}
           className={"window-actions flex h-10 shrink-0 overflow-hidden rounded-bl-lg bg-transparent " +
             (vertical || settingsOpen ? "absolute right-0 top-0 "+(caption.shown?"":"concealed"):"relative")}>

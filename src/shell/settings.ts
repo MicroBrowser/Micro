@@ -1,3 +1,4 @@
+import { shellStorage, writeShell } from "../browser/profiles";
 import {readLanguage,validHome} from "../browser/languages";
 import { readProvider, readSites } from "../browser/search";
 import { loadShortcuts, zoomLevels } from "../browser/shortcuts";
@@ -11,7 +12,7 @@ const LEGACY_SETTINGS_KEY = "mordo-settings";
 
 export function loadSettings(): BrowserSettings {
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY) ?? localStorage.getItem(LEGACY_SETTINGS_KEY);
+    const raw = shellStorage()?.data.settings ?? localStorage.getItem(SETTINGS_KEY) ?? localStorage.getItem(LEGACY_SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return DEFAULT_SETTINGS;
@@ -115,6 +116,8 @@ export function serializeSettings(settings: BrowserSettings): string {
   return JSON.stringify({...settings,wallpaperVersion:2,shortcutVersion:2,textureVersion:2,nativeIcons:settings.siteIcons});
 }
 
-export function saveSettings(settings: BrowserSettings): void {
-  localStorage.setItem(SETTINGS_KEY, serializeSettings(settings));
+export function saveSettings(settings: BrowserSettings, storage = shellStorage()): void {
+  const serialized = serializeSettings(settings);
+  if (storage) writeShell(storage, "settings", serialized);
+  else localStorage.setItem(SETTINGS_KEY, serialized);
 }

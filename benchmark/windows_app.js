@@ -37,14 +37,38 @@
     url: "http://localhost:17843/site/" + path, dark: false, newTab,
   });
 
-  async function menu(target, label, include, exclude) {
-    assert(target, "Missing menu target for " + label);
+  function rightClick(target) {
+    assert(target, "Missing context-menu target");
     const rect = target.getBoundingClientRect();
     target.dispatchEvent(new MouseEvent("contextmenu", {
       bubbles: true, cancelable: true, button: 2,
       clientX: Math.max(8, Math.min(innerWidth - 8, rect.left + 20)), clientY: rect.top + rect.height / 2,
     }));
-    await request("menu", { label, include, exclude });
+  }
+
+  async function tabMenu(target, vertical = false) {
+    rightClick(target);
+    await request("menu", {
+      label: "Duplicate Tab", include: ["Reload Tab", "Duplicate Tab", "Copy Link", "Bookmark Tab",
+        "Clear Data for This Site...", "Pin Tab", "Open in Split View", "Move to Space", "Mute Tab",
+        "Close Tab", "Close Other Tabs", vertical ? "Close Tabs Below" : "Close Tabs to the Right"],
+      exclude: ["Arrange Split View", "Reopen closed tab", "Use vertical tabs", vertical ? "Close Tabs to the Right" : "Close Tabs Below"],
+    });
+  }
+
+  async function chromeMenu(target, vertical) {
+    rightClick(target);
+    const menu = await until("browser context menu", () => document.querySelector(".chrome-context-menu:popover-open"));
+    const layout = find('.chrome-context-menu [role="menuitemcheckbox"]', "Use vertical tabs");
+    assert(layout?.getAttribute("aria-checked") === String(vertical), "Wrong layout option in the background menu");
+    assert(!menu.textContent.includes("Duplicate Tab") && menu.textContent.includes("Toggle sidebar") === vertical && menu.textContent.includes("Show bookmarks"),
+      "Incorrect background menu actions");
+    const edge = menu.getBoundingClientRect();
+    const style = getComputedStyle(menu);
+    assert(edge.left >= 5 && edge.top >= 5 && edge.right <= innerWidth - 5 && edge.bottom <= innerHeight - 5,
+      "Context menu extended outside the window");
+    assert(parseFloat(style.paddingTop) > parseFloat(style.paddingLeft), "Context menu padding is too wide on the sides");
+    return { layout, menu };
   }
 
   async function measure(count) {
@@ -117,7 +141,7 @@
     await frame();
     const metrics = await measure(count);
     const original = active(await state());
-    await menu(tab(original.id), "Duplicate tab", ["Duplicate tab"], ["Reopen closed tab"]);
+    await tabMenu(tab(original.id));
     const duplicate = await until("duplicate blank tab", async () => {
       const current = await state();
       return current.tabs.length === count + 1 && active(current);
@@ -125,22 +149,71 @@
     assert(duplicate.id !== original.id && !duplicate.url, "Duplicate reused the same tab");
     await invoke("close_tab", { id: duplicate.id });
     await until("duplicate removed", () => !tab(duplicate.id));
-    await menu(document.querySelector(".horizontal-toolbar"), "Reopen closed tab", ["New tab", "Settings"], ["Duplicate tab"]);
+    const toolbar = document.querySelector(".horizontal-toolbar");
+    await chromeMenu(toolbar, false);
+    find(".chrome-context-menu button span", "Reopen closed tab").closest("button").click();
     await until("reopened blank tab", async () => (await state()).tabs.length === count + 1);
+    const { layout: enableVertical } = await chromeMenu(toolbar, false);
+    enableVertical.click();
+    const sidebar = await until("vertical sidebar", () => document.querySelector('aside[aria-label="Tabs"]'));
+    const verticalActive = active(await state());
+    await tabMenu(tab(verticalActive.id), true);
+    const verticalCopy = await until("vertical duplicate", async () => {
+      const current = await state();
+      return current.tabs.length === count + 2 && active(current);
+    });
+    await invoke("close_tab", { id: verticalCopy.id });
+    const { layout: disableVertical } = await chromeMenu(sidebar.querySelector("footer"), true);
+    disableVertical.click();
+    const strip = await until("horizontal strip restored", () => document.querySelector('[role=tablist][aria-orientation=horizontal]'));
+    await until("crowded strip compacts", () => strip.hasAttribute("data-compact-tabs"));
+    const { tabs: crowded, activeId } = await state();
+    const unpinnedToKeep = crowded.filter(t => !t.pinned && t.id !== activeId).slice(-2);
+    const keep = new Set([crowded[0].id, activeId, ...unpinnedToKeep.map(t => t.id)]);
+    await invoke("organize_tabs", { action: { kind: "closeTabs", ids: crowded.filter(t => !keep.has(t.id)).map(t => t.id) } });
+    await until("tabs grow after closing the extra tabs", () => {
+      const regular = [...strip.querySelectorAll('[role=tab]:not([data-pin])')];
+      return regular.length === 3 && !strip.hasAttribute("data-compact-tabs") &&
+        regular.every(t => t.offsetWidth >= 180 && t.querySelector(".tab-name").getClientRects().length);
+    });
 
     const left = active(await site("left"));
-    const right = active(await site("right", true));
     await until("first site loaded", async () => (await state()).tabs.some(tab => tab.id === left.id && tab.title === "left-fresh"));
-    await invoke("split_tabs", { firstId: left.id, secondId: right.id });
+    const right = active(await site("right", true));
+    rightClick(tab(left.id));
+    await request("menu", { label: "Clear Data for This Site..." });
+    const dialog = await until("site confirmation", () => document.querySelector("dialog[open]"));
+    assert(dialog.textContent.includes("localhost"), "Confirmation omitted the tab host");
+    find("dialog button", "Cancel").click();
+    await until("dismiss site confirmation", () => !document.querySelector("dialog[open]"));
+    rightClick(tab(left.id));
+    await request("menu", { label: "Open in Split View" });
     await until("both split panes shown", () => document.querySelectorAll(".split-pair [role=tab]").length === 2);
+    await until("target opens beside current tab", () => tab(left.id)?.dataset.pane === "Right" && tab(right.id)?.dataset.pane === "Left");
+    tab(right.id).click();
+    await until("original pane focused", async () => (await state()).activeId === right.id);
     tab(left.id).click();
     await until("left pane focused", async () => (await state()).activeId === left.id);
     await invoke("reverse_split");
-    await until("split swap reflected in strip", () => tab(left.id)?.dataset.pane === "Right");
+    await until("split swap reflected in strip", () => tab(left.id)?.dataset.pane === "Left");
+    rightClick(tab(left.id));
+    await request("menu", { label: "Close Other Tabs", include: ["Arrange Split View"], exclude: ["Open in Split View"] });
+    await until("bulk close protects pins and split panes", async () => {
+      const current = await state();
+      return current.tabs.length === 3 && current.tabs.some(t => t.pinned) && current.split;
+    });
     await invoke("unsplit_tabs");
 
     await request("metrics", { values: { ...metrics, favicon_cache_reads: iconReads } });
     await notes();
+    const personal = await invoke("shell_profile");
+    assert(personal.id === "personal" && personal.data, "Legacy shell settings did not import");
+    const settings = JSON.parse(personal.data.settings);
+    assert(settings.tabLayout === "horizontal", "Existing layout did not migrate");
+    await invoke("shell_profile", { id: personal.id, data: {
+      settings: JSON.stringify({ ...settings, theme: "dark" }),
+      tasks: JSON.stringify({ tasks: [{ id: "personal-task", title: "Only in Personal" }], lists: [] }),
+    } });
     const work = (await roster({ kind: "create", name: "Work", color: 1 })).profiles.find(item => item.name === "Work");
     await request("advance");
     await roster({ kind: "switch", id: work.id, preferences: {} });
@@ -149,10 +222,18 @@
   async function second() {
     const current = await roster({ kind: "list" });
     assert(current.profiles.find(profile => profile.id === current.active).name === "Work", "Wrong active profile");
+    await until("Work shell mounted", () => document.querySelector("[data-tab-id]"));
     assert((await state()).tabs.every(tab => !tab.url), "Personal tabs appeared in Work");
+    const work = await invoke("shell_profile");
+    assert(JSON.parse(work.data.tasks).tasks.length === 0, "Personal tasks appeared in Work");
+    const staleWrite = await invoke("shell_profile", { id: "personal", data: work.data }).then(() => false, () => true);
+    assert(staleWrite, "A stale Personal settings write reached Work");
     assert(!(await invoke("notes", { action: { kind: "list" } })).length, "Personal notes appeared in Work");
     await site("left");
     await until("Work site starts without Personal cookies", async () => active(await state()).title === "left-fresh");
+    await invoke("clear_profile", { options: {site:"localhost", cookies:true, storage:true, cache:false, history:false} });
+    await site("verify", true);
+    await until("Work site data cleared", async () => active(await state()).title === "verify-fresh");
     await request("advance");
     await roster({ kind: "switch", id: "personal", preferences: {} });
   }
@@ -160,19 +241,39 @@
   async function third() {
     const current = await roster({ kind: "list" });
     assert(current.active === "personal", "Personal did not return");
+    const personal = await invoke("shell_profile");
+    assert(JSON.parse(personal.data.tasks).tasks[0]?.id === "personal-task", "Personal tasks did not return");
+    assert(JSON.parse(personal.data.settings).theme === "dark", "Personal settings did not return");
+    await until("Personal theme applied", () => document.documentElement.classList.contains("dark"));
     await until("Personal tabs restored", async () => active(await state()).url === "http://localhost:17843/site/left");
     await site("verify", true);
     await until("Personal cookie restored", async () => active(await state()).title === "verify-returning");
+    const verify = active(await state());
+    rightClick(tab(verify.id));
+    await request("menu", { label: "Clear Data for This Site..." });
+    const clear = await until("confirm cookie removal", () => find("dialog[open] button", "Clear data"));
+    clear.click();
+    await until("site data cleared", () => !document.querySelector("dialog[open]"));
+    const fresh = active(await site("verify", true));
+    await until("cookie gone on next visit", async () => active(await state()).title === "verify-fresh");
+    rightClick(tab(verify.id));
+    await request("menu", { label: "Close Tabs to the Right" });
+    await until("directional close keeps target", async () => {
+      const {tabs} = await state();
+      return tabs.some(t => t.id === verify.id) && !tabs.some(t => t.id === fresh.id);
+    });
     await request("pass");
   }
 
   (async () => {
     try {
       const { step, tabs } = await request("step");
-      if (step === 0) await first(tabs);
-      else if (step === 1) await second();
-      else if (step === 2) await third();
-      else throw Error("Unexpected profile step " + step);
+      assert(step === 0, "Profile switching reloaded the browser interface");
+      await first(tabs);
+      assert((await request("step")).step === 1, "Work did not open in the same window");
+      await second();
+      assert((await request("step")).step === 2, "Personal did not reopen in the same window");
+      await third();
     } catch (error) {
       await request("fail", { message: String(error.stack ?? error) });
     }

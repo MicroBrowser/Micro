@@ -297,11 +297,14 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 [aria-orientation=horizontal][role=tablist] [role=tab]:not([data-pin],[data-pane]) {
   width: var(--tab-width, 240px);
 }
-[data-compact-tabs] [role=tab]:not([data-pin],[data-pane]) {
+[data-compact-tabs] [role=tab][data-active=true]:not([data-pin],[data-pane]) {
+  min-width: 88px;
+}
+[data-compact-tabs] [role=tab][data-active=false]:not([data-pin],[data-pane]) {
   justify-content: center; padding: 0; gap: 0;
 }
-[data-compact-tabs] [role=tab]:not([data-pane]) .tab-name { display: none; }
-[data-compact-tabs] [role=tab]:not([data-pane]) > button { position: absolute; right: 0; top: 0; width: 15px; height: 15px; background: Canvas; color: CanvasText; }
-[data-compact-tabs] .tab-audio { position:absolute; bottom:0; left:0; z-index:2; background:Canvas; color:CanvasText; border-radius:50%; }
+[data-compact-tabs] [role=tab][data-active=false]:not([data-pane]) .tab-name { display: none; }
+[data-compact-tabs] [role=tab]:is([data-pin],[data-active=false]):not([data-pane]) > button { position: absolute; right: 0; top: 0; width: 15px; height: 15px; background: Canvas; color: CanvasText; }
+[data-compact-tabs] [role=tab][data-active=false]:not([data-pane]) .tab-audio { position:absolute; bottom:0; left:0; z-index:2; background:Canvas; color:CanvasText; border-radius:50%; }
 [data-compact-tabs] .tab-audio button { width:14px; height:14px; }
 [data-compact-tabs] .tab-audio svg { width:11px; }

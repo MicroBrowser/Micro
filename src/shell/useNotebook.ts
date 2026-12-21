@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { notes, type Note, type NoteAction } from "../browser/notes";
+import { notes as requestNotes, registerDraftWriter, type Note, type NoteAction } from "../browser/notes";
 import { markdown, splitNote } from "../browser/noteText";
 
 type Draft = { id: string; previous: string | null; title: string; body: string };
-const recovery = "micro-note-draft-v1";
+import { shellStorage, shellStorageKey } from "../browser/profiles";
+
+const draftKey = "micro-note-draft-v1";
 const blank = (title = "", body = ""): Draft => ({ id: crypto.randomUUID(), previous: null, title, body });
 
 export function useNotebook() {
+  const owner = useRef(shellStorage()?.id).current;
+  const recovery = shellStorageKey(draftKey, owner);
+  const selection = shellStorageKey("micro-note-selection", owner);
+  const notes = (action: NoteAction) => requestNotes(action, owner);
   const [items, setItems] = useState<Note[]>([]);
   const [ready, setReady] = useState(false);
   const [draft, setDraft] = useState<Draft>();
@@ -113,7 +119,7 @@ export function useNotebook() {
           void flush();
         }
       }
-      const last = rows.find(row => !row.deleted && row.id === sessionStorage.getItem("micro-note-selection"));
+      const last = rows.find(row => !row.deleted && row.id === sessionStorage.getItem(selection));
       if (last && !current.current) replace({ id: last.id, previous: last.text, ...splitNote(last.text ?? "") });
       setReady(true);
     } catch (reason) { setError(String(reason)); }
@@ -123,9 +129,11 @@ export function useNotebook() {
     mounted.current = true;
     void load();
     const commit = () => { if (current.current) void flush(); };
+    const unregister = registerDraftWriter(flush);
     window.addEventListener("blur", commit);
     document.addEventListener("visibilitychange", commit);
     return () => {
+      unregister();
       mounted.current = false;
       window.removeEventListener("blur", commit);
       document.removeEventListener("visibilitychange", commit);

@@ -27,7 +27,6 @@ export type TaskStore = {
 };
 
 export const EMPTY_TASKS: TaskStore = { tasks: [], lists: [] };
-const KEY = "micro-tasks-v1";
 
 export function localDay(date = new Date()) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
@@ -38,19 +37,6 @@ export function taskLink(value: string): string {
   if (!URL.canParse(value)) return "";
   const url = new URL(value);
   return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password ? url.href : "";
-}
-
-export function loadTasks(): TaskStore {
-  try {
-    const value = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    return Array.isArray(value?.tasks) && Array.isArray(value?.lists) ? value : EMPTY_TASKS;
-  } catch {
-    return EMPTY_TASKS;
-  }
-}
-
-export function saveTasks(value: TaskStore) {
-  localStorage.setItem(KEY, JSON.stringify(value));
 }
 
 export function newTask(title: string, list: string | null = null, due = "", link = ""): Task {

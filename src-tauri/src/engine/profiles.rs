@@ -65,6 +65,8 @@ pub struct Profile {
     named_storage: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pending_shell_data: Option<ShellData>,
+    #[serde(default)]
+    fresh_shell: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -97,6 +99,7 @@ impl Default for Roster {
                 avatar: None,
                 named_storage: false,
                 pending_shell_data: None,
+                fresh_shell: false,
             }],
             preferences: None,
             resume: false,
@@ -148,7 +151,8 @@ pub struct Profiles {
     pub data: PathBuf,
     web: WebStorage,
     pub resume: std::sync::atomic::AtomicBool,
-    operation: Mutex<()>,
+    pub(super) operation: Mutex<()>,
+    shell_owner: Mutex<String>,
 }
 
 #[derive(Clone)]
@@ -228,10 +232,10 @@ fn read(path: &Path) -> Result<Roster, String> {
     Ok(roster)
 }
 
-fn save(path: &Path, roster: &Roster) -> Result<(), String> {
+fn save(path: &Path, value: &impl Serialize) -> Result<(), String> {
     let mut file =
         tempfile::NamedTempFile::new_in(path.parent().unwrap()).map_err(|e| e.to_string())?;
-    file.write_all(&serde_json::to_vec(roster).map_err(|e| e.to_string())?)
+    file.write_all(&serde_json::to_vec(value).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
     file.as_file().sync_all().map_err(|e| e.to_string())?;
     file.persist(path).map_err(|e| e.to_string())?;
@@ -271,6 +275,7 @@ impl Profiles {
             web,
             resume: std::sync::atomic::AtomicBool::new(resume),
             operation: Mutex::new(()),
+            shell_owner: Mutex::new(ORIGINAL.into()),
         })
     }
 
@@ -484,6 +489,7 @@ impl Roster {
                 avatar,
                 named_storage: false,
                 pending_shell_data: None,
+                fresh_shell: true,
             });
         }
         Ok(())
@@ -578,6 +584,85 @@ fn delete_native_profile(
     result
 }
 
+#[derive(Clone, Serialize)]
+pub struct ShellProfile {
+    id: String,
+    data: Option<ShellData>,
+}
+
+fn shell_profile(data_dir: &Path, profile: &Profile) -> Result<ShellProfile, String> {
+    let data = match fs::read(data_dir.join("shell-data.json")) {
+        Ok(bytes) => Some(serde_json::from_slice::<ShellData>(&bytes).map_err(|e| e.to_string())?),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            profile.pending_shell_data.clone().or_else(|| {
+                (profile.fresh_shell
+                    && !data_dir
+                        .parent()
+                        .is_some_and(|root| root.join("webview").is_dir()))
+                .then(|| ShellData {
+                    settings: "{}".into(),
+                    tasks: r#"{"tasks":[],"lists":[]}"#.into(),
+                })
+            })
+        }
+        Err(error) => return Err(error.to_string()),
+    };
+    Ok(ShellProfile {
+        id: profile.id.clone(),
+        data,
+    })
+}
+
+pub fn shell_data(
+    app: &AppHandle,
+    write: Option<(String, ShellData)>,
+) -> Result<Option<ShellProfile>, String> {
+    let Some(profiles) = app.try_state::<Profiles>() else {
+        return Ok(None);
+    };
+    let _operation = profiles.operation.lock().map_err(|e| e.to_string())?;
+    let roster = profiles.state.lock().map_err(|e| e.to_string())?;
+    let profile = roster
+        .profiles
+        .iter()
+        .find(|p| p.id == roster.active)
+        .ok_or("Missing profile")?;
+    let scope = super::runtime_profile::scope(app);
+    if let Some((id, data)) = write {
+        if id != profile.id || roster.resume {
+            return Err("The active profile changed.".into());
+        }
+        if !data.valid() {
+            return Err("Invalid browser settings or tasks.".into());
+        }
+        save(&scope.data.join("shell-data.json"), &data)?;
+        return Ok(None);
+    }
+    let shell = shell_profile(&scope.data, profile)?;
+    if let (Some(_), Some(data)) = (&profile.pending_shell_data, &shell.data) {
+        let path = scope.data.join("shell-data.json");
+        if !path.try_exists().map_err(|e| e.to_string())? {
+            save(&path, data)?;
+        }
+    }
+    Ok(Some(shell))
+}
+
+pub fn note_scope(
+    app: &AppHandle,
+    expected: Option<&str>,
+) -> Result<std::sync::Arc<super::runtime_profile::Scope>, String> {
+    if let (Some(expected), Some(profiles)) = (expected, app.try_state::<Profiles>()) {
+        let _operation = profiles.operation.lock().map_err(|e| e.to_string())?;
+        let roster = profiles.state.lock().map_err(|e| e.to_string())?;
+        if roster.active != expected || roster.resume {
+            return Err("The active profile changed.".into());
+        }
+        return Ok(super::runtime_profile::scope(app));
+    }
+    Ok(super::runtime_profile::scope(app))
+}
+
 fn prepare_switch(profiles: &Profiles, id: &str) -> Result<super::runtime_profile::Scope, String> {
     let roster = profiles.state.lock().map_err(|error| error.to_string())?;
     if id == roster.active {
@@ -600,10 +685,16 @@ fn prepare_switch(profiles: &Profiles, id: &str) -> Result<super::runtime_profil
     super::runtime_profile::Scope::open(data, browser, Some(web))
 }
 
+fn needs_shell_replacement(profiles: &Profiles, shell: &ShellProfile) -> Result<bool, String> {
+    let owner = profiles.shell_owner.lock().map_err(|e| e.to_string())?;
+    Ok(shell.data.is_none() || *owner != ORIGINAL)
+}
+
 fn switch_in_window(
     app: &AppHandle,
     profiles: &Profiles,
     next: super::runtime_profile::Scope,
+    shell: ShellProfile,
 ) -> Result<(), String> {
     let window = app.get_window("main").ok_or("Missing browser window")?;
     super::focus::suspend_for_profile_switch(app);
@@ -611,16 +702,19 @@ fn switch_in_window(
     if let Some(id) = super::video::current(app) {
         super::video::restore(app, id)?;
     }
-    // Close the old shell last so it remains visible while the old pages detach.
+    let replace_shell = needs_shell_replacement(profiles, &shell)?;
+    // Legacy storage needs one visit in its original shell to import its data.
     for (label, view) in app.webviews() {
         if label != "main" {
             view.close().map_err(|error| error.to_string())?;
         }
     }
-    app.get_webview("main")
-        .ok_or("Missing browser shell")?
-        .close()
-        .map_err(|error| error.to_string())?;
+    if replace_shell {
+        app.get_webview("main")
+            .ok_or("Missing browser shell")?
+            .close()
+            .map_err(|error| error.to_string())?;
+    }
     // This dispatch runs after the close messages queued above.
     let (sender, receiver) = std::sync::mpsc::sync_channel(1);
     app.run_on_main_thread(move || {
@@ -639,15 +733,27 @@ fn switch_in_window(
     let web = next.web.clone().ok_or("Missing destination web storage")?;
     app.state::<super::runtime_profile::Runtime>()
         .swap(std::sync::Arc::new(next));
-    attach_shell(app, &window, web)?;
+    if replace_shell {
+        attach_shell(app, &window, web)?;
+    }
     super::restore(app)?;
     // Keep the restart marker until the new profile has a working shell.
     let mut state = profiles.state.lock().map_err(|error| error.to_string())?;
     state.resume = false;
-    save(&profiles.registry, &state)?;
+    save(&profiles.registry, &*state)?;
     profiles
         .resume
         .store(true, std::sync::atomic::Ordering::Release);
+    drop(state);
+    if !replace_shell {
+        use tauri::Emitter;
+        app.emit_to(
+            tauri::EventTarget::webview("main"),
+            "profile-shell-changed",
+            shell,
+        )
+        .map_err(|e| e.to_string())?;
+    }
     Ok(())
 }
 
@@ -656,6 +762,30 @@ pub fn attach_shell(
     window: &tauri::Window,
     web: WebStorage,
 ) -> Result<(), String> {
+    let profiles = app.state::<Profiles>();
+    let roster = profiles.state.lock().map_err(|e| e.to_string())?;
+    let profile = roster
+        .profiles
+        .iter()
+        .find(|p| p.id == roster.active)
+        .ok_or("Missing profile")?;
+    let scope = super::runtime_profile::scope(app);
+    let imported = shell_profile(&scope.data, profile)?.data.is_some();
+    let owner = if imported {
+        ORIGINAL.to_string()
+    } else {
+        profile.id.clone()
+    };
+    let web = if imported {
+        web_storage(
+            profiles.root.parent().ok_or("Missing profile root")?,
+            ORIGINAL,
+            false,
+        )?
+    } else {
+        web
+    };
+    drop(roster);
     let size = window.inner_size().map_err(|error| error.to_string())?;
     let builder = tauri::webview::WebviewBuilder::from_config(&app.config().app.windows[0])
         .data_directory(web.directory)
@@ -664,13 +794,10 @@ pub fn attach_shell(
         Some(identifier) => builder.profile_identifier(identifier),
         None => builder,
     };
-    let builder = match migration_script(app)? {
-        Some(script) => builder.initialization_script(&script),
-        None => builder,
-    };
     window
         .add_child(builder, tauri::PhysicalPosition::new(0, 0), size)
         .map_err(|error| error.to_string())?;
+    *profiles.shell_owner.lock().map_err(|e| e.to_string())? = owner;
     Ok(())
 }
 
@@ -714,7 +841,11 @@ pub fn migration_script(app: &AppHandle) -> Result<Option<String>, String> {
     )))
 }
 
-pub fn manage(app: &AppHandle, action: Action) -> Result<Roster, String> {
+pub fn manage(
+    app: &AppHandle,
+    action: Action,
+    reply: impl FnOnce(Roster, bool) -> Result<(), String>,
+) -> Result<(), String> {
     let profiles = app
         .try_state::<Profiles>()
         .ok_or("Profiles are unavailable in private windows.")?;
@@ -729,12 +860,24 @@ pub fn manage(app: &AppHandle, action: Action) -> Result<Roster, String> {
     }
     let prepared = if let Action::Switch { id, .. } = &action {
         if live {
-            Some(prepare_switch(&profiles, id)?)
+            let next = prepare_switch(&profiles, id)?;
+            let roster = profiles.state.lock().map_err(|e| e.to_string())?;
+            let target = roster
+                .profiles
+                .iter()
+                .find(|p| &p.id == id)
+                .ok_or("Unknown profile")?;
+            let shell = shell_profile(&next.data, target)?;
+            Some((next, shell))
         } else {
             None
         }
     } else {
         None
+    };
+    let keep_shell = match &prepared {
+        Some((_, shell)) => !needs_shell_replacement(&profiles, shell)?,
+        None => false,
     };
     let roster = profiles.apply(action, |id| {
         let removal = tauri::async_runtime::block_on(app.remove_profile(id));
@@ -763,16 +906,31 @@ pub fn manage(app: &AppHandle, action: Action) -> Result<Roster, String> {
         super::runtime_profile::scope(app).blocker.clone().flush();
         super::focus::checkpoint(app);
         super::runtime_profile::scope(app).time.clone().flush();
-        if let Some(next) = prepared {
-            if let Err(error) = switch_in_window(app, &profiles, next) {
-                eprintln!("Recovering the selected profile after a webview switch failed: {error}");
+        let mut reply = Some(reply);
+        if !keep_shell {
+            if let Err(error) = reply.take().unwrap()(roster.clone(), true) {
+                eprintln!("Recovering the selected profile after its switch reply failed: {error}");
                 app.exit(73);
+                return Ok(());
+            }
+        }
+        if let Some((next, shell)) = prepared {
+            if let Err(error) = switch_in_window(app, &profiles, next, shell) {
+                eprintln!("Recovering the selected profile after a webview switch failed: {error}");
+                if let Some(reply) = reply {
+                    let _ = reply(roster, true);
+                }
+                app.exit(73);
+            } else if let Some(reply) = reply {
+                reply(roster, false)?;
             }
         } else {
             app.exit(73);
         }
+        Ok(())
+    } else {
+        reply(roster, false)
     }
-    Ok(roster)
 }
 
 #[cfg(windows)]

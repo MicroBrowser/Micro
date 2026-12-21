@@ -1,0 +1,37 @@
+.chrome-context-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: max-content;
+  min-width: min(218px, calc(100vw - 12px));
+  max-width: calc(100vw - 12px);
+  max-height: calc(100vh - 12px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 7px 4px;
+  border: 1px solid #80808036;
+  border-radius: 10px;
+  background: #fcfcfd;
+  color: #252529;
+  box-shadow: 0 6px 22px #0003;
+  font-size: 13px;
+}
+.dark .chrome-context-menu { background: #28282c; color: #f1f1f3; }
+.chrome-context-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+  gap: 14px;
+  width: 100%;
+  padding: 3px 8px;
+  border-radius: 5px;
+  text-align: start;
+}
+.chrome-context-menu button:enabled:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  outline: none;
+}
+.chrome-context-menu button:disabled { opacity: .45; }
+.chrome-context-menu kbd { font: inherit; font-size: 11px; opacity: .68; white-space: nowrap; }
+.chrome-context-menu hr { margin: 4px 4px; border-color: #80808036; }

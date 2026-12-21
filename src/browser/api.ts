@@ -48,8 +48,8 @@ export async function setSplitOrientation(
   return invoke("set_split_orientation", { orientation });
 }
 
-export async function showSplitMenu(x: number, y: number, selectedIds: number[], targetId: number, vertical: boolean, bookmarked: boolean, visible:boolean): Promise<void> {
-  await invoke("show_split_menu", { x, y, selectedIds, targetId, vertical, bookmarked, visible });
+export async function showSplitMenu(x: number, y: number, selectedIds: number[], targetId: number, vertical: boolean, bookmarked: boolean): Promise<void> {
+  await invoke("show_split_menu", { x, y, selectedIds, targetId, vertical, bookmarked });
 }
 
 export async function navigate(id: number, url: string, dark: boolean): Promise<BrowserState> {
@@ -104,16 +104,6 @@ export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean
 }
 
 // Native menus stay above child webviews even when both split panes are visible.
-type BrowserMenuItem = { text: string; enabled?: boolean; action: () => void };
-
-export async function showBrowserMenu(x: number, y: number, groups: BrowserMenuItem[][]) {
-  const items = groups.flatMap((group, index) =>
-    index ? [{ item: "Separator" as const }, ...group] : group);
-  const menu = await Menu.new({ items });
-  try { await menu.popup(new LogicalPosition(x, y)); }
-  finally { await menu.close(); }
-}
-
 export async function showBookmarkMenu(x:number,y:number,remove:()=>void) {
   const menu=await Menu.new({items:[{text:"Remove bookmark",action:remove}]});
   try { await menu.popup(new LogicalPosition(x,y)); }

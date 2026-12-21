@@ -280,14 +280,17 @@ async fn organize_tabs(
 async fn notes(
     app: tauri::AppHandle,
     action: engine::notes::Action,
+    expected_profile: Option<String>,
 ) -> Result<Vec<engine::notes::Note>, String> {
     if engine::snapshot(&app)?.tabs.iter().any(|tab| tab.private) {
         return Err("Notes are unavailable in private browsing.".into());
     }
-    let notes = engine::runtime_profile::scope(&app).notes.clone();
-    tauri::async_runtime::spawn_blocking(move || engine::notes::run(&app, &notes, action))
-        .await
-        .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let scope = engine::profiles::note_scope(&app, expected_profile.as_deref())?;
+        engine::notes::run(&app, &scope.notes, action)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -392,18 +395,8 @@ fn show_split_menu(
     target_id: u32,
     vertical: bool,
     bookmarked: bool,
-    visible: bool,
 ) -> Result<(), String> {
-    engine::show_split_menu(
-        &app,
-        x,
-        y,
-        selected_ids,
-        target_id,
-        vertical,
-        bookmarked,
-        visible,
-    )
+    engine::show_split_menu(&app, x, y, selected_ids, target_id, vertical, bookmarked)
 }
 
 #[tauri::command]
@@ -473,17 +466,80 @@ fn io_error(error: impl std::fmt::Display) -> io::Error {
 }
 
 #[tauri::command]
-async fn profiles(
+async fn shell_profile(
     webview: tauri::Webview,
-    app: tauri::AppHandle,
-    action: engine::profiles::Action,
-) -> Result<engine::profiles::Roster, String> {
+    app: AppHandle,
+    id: Option<String>,
+    data: Option<engine::profiles::ShellData>,
+) -> Result<Option<engine::profiles::ShellProfile>, String> {
     if webview.label() != "main" {
-        return Err("Only the browser can manage profiles.".into());
+        return Err("Only the browser can access shell settings.".into());
     }
-    tauri::async_runtime::spawn_blocking(move || engine::profiles::manage(&app, action))
+    let write = match (id, data) {
+        (Some(id), Some(data)) => Some((id, data)),
+        (None, None) => None,
+        _ => return Err("Missing profile or shell data.".into()),
+    };
+    tauri::async_runtime::spawn_blocking(move || engine::profiles::shell_data(&app, write))
         .await
         .map_err(|e| e.to_string())?
+}
+
+fn handle_profiles(invoke: tauri::ipc::Invoke) {
+    let tauri::ipc::Invoke {
+        message, resolver, ..
+    } = invoke;
+    let webview = message.webview_ref();
+    if webview.label() != "main" {
+        resolver.reject("Only the browser can manage profiles.");
+        return;
+    }
+    #[derive(serde::Deserialize)]
+    struct Request {
+        action: engine::profiles::Action,
+    }
+    let request = match message.payload() {
+        tauri::ipc::InvokeBody::Json(payload) => {
+            <Request as serde::Deserialize>::deserialize(payload)
+        }
+        tauri::ipc::InvokeBody::Raw(_) => {
+            resolver.reject("Expected a JSON profile request.");
+            return;
+        }
+    };
+    let action = match request {
+        Ok(request) => request.action,
+        Err(error) => {
+            resolver.reject(error.to_string());
+            return;
+        }
+    };
+    let app = webview.app_handle().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let reply = resolver.clone();
+        let app_for_reply = app.clone();
+        let result = engine::profiles::manage(&app, action, move |roster, switching| {
+            if !switching {
+                reply.resolve(roster);
+                return Ok(());
+            }
+            // Complete the outgoing shell's IPC response on its window thread
+            // before the engine queues the close of that shell.
+            let (sent, receive) = std::sync::mpsc::sync_channel(1);
+            app_for_reply
+                .run_on_main_thread(move || {
+                    reply.resolve(roster);
+                    let _ = sent.send(());
+                })
+                .map_err(|error| error.to_string())?;
+            receive
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .map_err(|error| error.to_string())
+        });
+        if let Err(error) = result {
+            resolver.reject(error);
+        }
+    });
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -691,64 +747,74 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![
-            profiles,
-            organize_tabs,
-            get_browser_state,
-            focus_status,
-            notes,
-            browsing_time,
-            configure_browsing_time,
-            change_focus,
-            migration_profiles,
-            import_profile,
-            export_data,
-            recent_visits,
-            forget_visits,
-            tool_bounds,
-            notice_bounds,
-            suggestion_bounds,
-            set_insets,
-            set_page_zoom,
-            page_icons,
-            mute_tabs,
-            is_default_browser,
-            login_start,
-            default_browser,
-            page_tool,
-            video,
-            configure_pages,
-            set_startup,
-            blocked_count,
-            peek,
-            blocker_settings,
-            check_inactive_tabs,
-            downloads,
-            site_data,
-            site_permissions,
-            clear_profile,
-            create_tab,
-            private_window,
-            private_tab,
-            close_tab,
-            reopen_tab,
-            activate_tab,
-            split_tabs,
-            unsplit_tabs,
-            reverse_split,
-            set_split_orientation,
-            show_split_menu,
-            navigate,
-            open_url,
-            set_webview_background,
-            search_backdrop,
-            set_search_open,
-            split_guide,
-            reload_page,
-            stop_page,
-            find_in_page,
-            webview_history
-        ])
+        .invoke_handler({
+            let handle: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![
+                shell_profile,
+                organize_tabs,
+                get_browser_state,
+                focus_status,
+                notes,
+                browsing_time,
+                configure_browsing_time,
+                change_focus,
+                migration_profiles,
+                import_profile,
+                export_data,
+                recent_visits,
+                forget_visits,
+                tool_bounds,
+                notice_bounds,
+                suggestion_bounds,
+                set_insets,
+                set_page_zoom,
+                page_icons,
+                mute_tabs,
+                is_default_browser,
+                login_start,
+                default_browser,
+                page_tool,
+                video,
+                configure_pages,
+                set_startup,
+                blocked_count,
+                peek,
+                blocker_settings,
+                check_inactive_tabs,
+                downloads,
+                site_data,
+                site_permissions,
+                clear_profile,
+                create_tab,
+                private_window,
+                private_tab,
+                close_tab,
+                reopen_tab,
+                activate_tab,
+                split_tabs,
+                unsplit_tabs,
+                reverse_split,
+                set_split_orientation,
+                show_split_menu,
+                navigate,
+                open_url,
+                set_webview_background,
+                search_backdrop,
+                set_search_open,
+                split_guide,
+                reload_page,
+                stop_page,
+                find_in_page,
+                webview_history
+            ];
+            move |invoke| {
+                if invoke.message.command() == "profiles" {
+                    handle_profiles(invoke);
+                    true
+                } else {
+                    handle(invoke)
+                }
+            }
+        })
         .build(context)
         .expect("error while building Micro")
         .run_return(move |_app, event| {

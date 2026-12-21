@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import type { BrowserSettings } from "./types";
 
@@ -17,4 +18,71 @@ export function profiles(action: Change | {kind:"list"}, settings?:BrowserSettin
     return invoke<Roster>("profiles",{action:{...action,preferences}});
   }
   return invoke<Roster>("profiles",{action});
+}
+
+type ShellData = {settings:string; tasks:string};
+export type ShellProfile = {id:string; data:ShellData|null};
+
+export const loadShellProfile = () => invoke<ShellProfile|null>("shell_profile");
+export const onShellProfileChanged = (change: (profile:ShellProfile) => void) =>
+  listen<ShellProfile>("profile-shell-changed", ({payload}) => change(payload));
+
+type ShellStorage = {id:string; data:ShellData};
+let activeShell: ShellStorage | undefined;
+let pendingSave: Promise<unknown> = Promise.resolve();
+
+export function shellStorage() { return activeShell; }
+
+export function shellStorageKey(key:string, id = activeShell?.id) {
+  return id ? key + ":" + id : key;
+}
+
+export function setShellProfile(profile: ShellProfile) {
+  const validJson = (key: string, fallback: string, test: (value: unknown) => boolean) => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw && test(JSON.parse(raw))) return raw;
+    } catch { /* Keep the fallback when old storage is malformed. */ }
+    return fallback;
+  };
+  const data = profile.data ?? {
+    settings: validJson("micro-settings", validJson("mordo-settings", "{}", value => !!value && typeof value === "object" && !Array.isArray(value)),
+      value => !!value && typeof value === "object" && !Array.isArray(value)),
+    tasks: validJson("micro-tasks-v1", '{"tasks":[],"lists":[]}', value => {
+      const tasks = value as {tasks?:unknown; lists?:unknown} | null;
+      return Array.isArray(tasks?.tasks) && Array.isArray(tasks?.lists);
+    }),
+  };
+  if (!activeShell) {
+    for (const [storage, key] of [
+      [localStorage, "micro-note-draft-v1"],
+      [sessionStorage, "micro-note-selection"],
+    ] as const) {
+      try {
+        const value = storage.getItem(key);
+        const scopedKey = shellStorageKey(key, profile.id);
+        if (value && !storage.getItem(scopedKey)) storage.setItem(scopedKey, value);
+        if (value) storage.removeItem(key);
+      } catch { /* The original value is still available in its legacy shell. */ }
+    }
+  }
+  activeShell = {id:profile.id, data};
+  if (!profile.data) return persistShell(activeShell);
+}
+
+function persistShell(storage: ShellStorage) {
+  const data = {...storage.data};
+  const save = pendingSave.catch(() => {}).then(() => invoke("shell_profile", {id:storage.id, data}));
+  pendingSave = save;
+  return save;
+}
+
+export const flushShell = () => pendingSave;
+
+export function writeShell(storage: ShellStorage, field: keyof ShellData, value: string) {
+  if (storage !== activeShell || storage.data[field] === value) return;
+  storage.data[field] = value;
+  void persistShell(storage).catch(error => {
+    console.error("Could not save profile data", error);
+  });
 }

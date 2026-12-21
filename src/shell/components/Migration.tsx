@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import type { useBrowser } from "../useBrowser";
 import type { BrowserSettings } from "../../browser/types";
 import type { MigrationProfile } from "../../browser/api";
-import Toggle from "./Toggle";
+import {languageNames,readLanguage,type InterfaceLanguage} from "../../browser/languages";
 import "./Migration.css";
 
 type Props = {
   profile: Pick<ReturnType<typeof useBrowser>, "migrationProfiles" | "bringData" | "exportData" | "openLibrary">;
   settings: BrowserSettings;
-  setLanguage: (value: "system" | "en" | "es") => void;
+  setLanguage: (value: InterfaceLanguage) => void;
 };
 
 export default function Migration({profile,settings,setLanguage}: Props) {
@@ -22,7 +22,6 @@ export default function Migration({profile,settings,setLanguage}: Props) {
   const [file,setFile] = useState<File>();
   const [busy,setBusy] = useState(false);
   const [message,status] = useState("");
-  const [version,refresh] = useState(0);
   const { migrationProfiles } = profile;
   useEffect(() => {
     let active=true;
@@ -32,7 +31,7 @@ export default function Migration({profile,settings,setLanguage}: Props) {
       select(items[0]?.id ?? "");
     }).catch(error=>{if(active)status(String(error))});
     return ()=>{active=false};
-  },[migrationProfiles,version]);
+  },[migrationProfiles]);
   const source=sources.find(s=>s.id===selected);
   const browserProfiles=sources.filter(s=>s.browser===source?.browser);
   const canImport=source ? (source.history && history) || (source.bookmarks && bookmarks) : !!file;
@@ -47,8 +46,10 @@ export default function Migration({profile,settings,setLanguage}: Props) {
     <h3 className="general-heading">{t("Languages")}</h3>
     <div className="general-card">
       <label><span>{t("Interface language")}<small>{t("Websites still use your system preferences.")}</small></span>
-        <select value={settings.language} onChange={e=>setLanguage(e.target.value==="es"?"es":e.target.value==="en"?"en":"system")}>
-          <option value="system">{t("Match system")} ({resolveLocale("system")==="es"?"Espa\u00f1ol":"English"})</option><option value="en">English</option><option value="es">Espa&ntilde;ol</option>
+        <select className="preference-select language-select" aria-label={t("Interface language")}
+          value={settings.language} onChange={e=>setLanguage(readLanguage(e.target.value))}>
+          <option value="system">{t("Match system")} ({languageNames[resolveLocale("system")]})</option>
+          {Object.entries(languageNames).map(([code,label])=><option key={code} lang={code} value={code}>{label}</option>)}
         </select>
       </label>
     </div>
@@ -60,7 +61,6 @@ export default function Migration({profile,settings,setLanguage}: Props) {
           {[...new Set(sources.map(item=>item.browser))].map(name=>
             <button key={name} disabled={busy} aria-pressed={source?.browser===name} onClick={()=>choose(sources.find(s=>s.browser===name)!.id)}><img src={"/browsers/"+name.toLowerCase().replace(" ","-")+".png"} alt="" />{name}</button>)}
           <button className={source?"secondary":""} disabled={busy} aria-pressed={!source} onClick={()=>{if(source)choose("")}}>{t("Bookmarks HTML")}</button>
-          <button className="secondary" disabled={busy} onClick={()=>{choose("");refresh(n=>n+1)}}>{t("Refresh")}</button>
         </div>
         {source ? browserProfiles.length>1 && <label>{t("Profile")}
           <select disabled={busy} value={selected} onChange={e=>choose(e.target.value)}>
@@ -69,8 +69,8 @@ export default function Migration({profile,settings,setLanguage}: Props) {
           <input type="file" aria-label="Bookmarks HTML file" disabled={busy} accept=".html,.htm" onChange={e=>setFile(e.target.files?.[0])}/>}
       </div>
       {source && <div><span>{t("What to bring")}</span>
-        {source.bookmarks && <label><Toggle disabled={busy} checked={bookmarks} onChange={e=>setBookmarks(e.target.checked)}/>{t("Bookmarks")}</label>}
-        {source.history && <label><Toggle disabled={busy} checked={history} onChange={e=>setHistory(e.target.checked)}/>{t("History")}</label>}
+        {source.bookmarks && <label><input type="checkbox" className="import-check" disabled={busy} checked={bookmarks} onChange={e=>setBookmarks(e.target.checked)}/>{t("Bookmarks")}</label>}
+        {source.history && <label><input type="checkbox" className="import-check" disabled={busy} checked={history} onChange={e=>setHistory(e.target.checked)}/>{t("History")}</label>}
         <small>{t("Existing entries stay. Folders become individual bookmarks. History has room for 250 unique addresses in total.")}</small>
       </div>}
       {busy && <p role="status">{t("Working…")}</p>}

@@ -186,3 +186,5 @@ export const migrationProfiles = () => invoke<MigrationProfile[]>("migration_pro
 export const importProfile = (id:string,bookmarks:boolean,history:boolean) =>
   invoke<{bookmarks:import("./types").Bookmark[];history:number;skipped:number}>("import_profile",{id,bookmarks,history});
 export const exportDataFile = (kind:"history"|"bookmarks",content:string) => invoke<boolean>("export_data",{kind,content});
+
+export const loginStart = (enabled?:boolean) => invoke<boolean>("login_start",{enabled});

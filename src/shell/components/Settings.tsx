@@ -1,3 +1,4 @@
+import Startup from "./Startup";
 import {useTranslate} from "../locale";
 import Migration from "./Migration";
 import { ToolIcon, paths } from "./ToolIcon";
@@ -20,7 +21,7 @@ type Props = {
   openNotes?: () => void;
   openTasks?: () => void;
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"migrationProfiles"|"bringData"|"exportData">;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData">;
   request: {page:"General"|"Privacy"|"Time and Focus"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
@@ -224,13 +225,9 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
                 <button className="mt-4 text-sm text-indigo-600 hover:underline dark:text-indigo-300" onClick={()=>onNavigate("https://github.com/MicroBrowser/Micro")}>{t("View source on GitHub ↗")}</button>
               </section>}
               {category === "General" && <>
-                <h3 className="general-heading">{t("Startup")}</h3>
+                <Startup settings={settings} update={update} login={profile.loginStart}/>
+                <h3 className="general-heading">{t("Tabs")}</h3>
                 <div className="settings-card">
-                <label className={row}>{t("On startup")}
-                  <select className={field} value={settings.startup} onChange={e => update({ startup: e.target.value === "new" ? "new" : "restore" })}>
-                    <option value="new">{t("Open a new tab")}</option><option value="restore">{t("Continue where you left off")}</option>
-                  </select>
-                </label>
                 <label className={row}>{t("Float playing videos when switching tabs")}
                   <Toggle checked={settings.autoFloat} onChange={e=>update({autoFloat:e.target.checked})}/>
                 </label>

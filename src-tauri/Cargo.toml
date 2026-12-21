@@ -40,6 +40,7 @@ strip = true
 
 [target.'cfg(windows)'.dependencies]
 tauri-plugin-single-instance = "2"
+winreg = "0.56"
 webview2-com = "0.39"
 base64 = "0.21.7"
 windows-core = "0.62"

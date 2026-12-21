@@ -47,7 +47,9 @@ Use **Arrange split view** again to stack the pages, swap positions or unsplit t
 
 ### Customize Micro
 
-Choose **Settings > General > Languages** to follow the system language or select English or Spanish. Untranslated controls use English. This preference does not change the language requested by websites.
+Choose **Settings > General > Languages** to choose from 14 interface languages including Amharic, or match the system. English is the default. Untranslated controls use English. This preference does not change the language requested by websites.
+
+Open Settings with the gear beside Find or press **Ctrl+,**. Under **Startup**, choose whether to start Micro at Windows sign-in and set the home page for **Alt+Home**. Leave the address blank to open a new tab.
 
 Use **Settings > Features** to hide Notes, Tasks or Time and Focus without deleting saved data. Disabling Time and Focus ends the current session and pauses tracking. Manage blocking, site preferences and browsing data under **Privacy & security**.
 

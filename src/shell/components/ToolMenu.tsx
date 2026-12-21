@@ -54,8 +54,7 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
   items.push(
     ["history", "History", () => browser.openLibrary("history")],
     ["downloads", "Downloads", browser.openDownloads],
-    ["bookmarks", "Bookmarks", () => browser.openLibrary("bookmarks")],
-    ["settings", "Settings", browser.openSettings]);
+    ["bookmarks", "Bookmarks", () => browser.openLibrary("bookmarks")]);
   return <>
     <button ref={trigger} aria-label={t("Browser menu")} title={t("Browser menu")} aria-haspopup="menu" aria-expanded={open}
       className="tool-launch" onClick={() => setOpen(!open)} onContextMenu={event => {
@@ -79,7 +78,7 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
         <button role="menuitem" aria-label={t("Private browsing")} title={settings.shortcuts.privateWindow}
           onClick={() => browser.switchSession()}><Icon name="privateWindow" /></button>
       </div>
-      {items.map(([key, label, run]) => <button key={key} role="menuitem" data-divider={key === "history" || key === "settings" || undefined}
+      {items.map(([key, label, run]) => <button key={key} role="menuitem" data-divider={key === "history" || undefined}
         onPointerEnter={() => {
           cancel();
           setRecent(null);

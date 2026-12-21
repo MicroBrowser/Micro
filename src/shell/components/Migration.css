@@ -61,3 +61,36 @@
   .settings-content { padding-inline:14px; }
   .settings-card button, .settings-card select { max-width:100%; }
 }
+
+.startup-card form { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:16px 19px; }
+.startup-card form label { flex:1 1 200px; }
+.startup-card form div { min-width:0; gap:8px; }
+.startup-card input:not([type=checkbox]) { flex:1; width:165px; min-width:0; font-size:13px; background:#8882; border-radius:10px; padding:6px 10px; }
+.startup-card input[aria-invalid=true] { outline:1px solid #db5757; }
+.import-check { appearance:none; width:17px; height:17px; border-radius:5px; border:1px solid #8888; cursor:pointer; display:grid; place-content:center; }
+.import-check:checked { background:#252529; border-color:transparent; color:white; }
+.dark .import-check:checked { background:#eeeef0; color:#242428; }
+.import-check:checked::after { content:""; width:9px; height:5px; border:solid currentColor; border-width:0 0 2px 2px; transform:translateY(-1px) rotate(-45deg); }
+.import-check:disabled { opacity:.6; }
+@media (forced-colors:active) { .import-check { appearance:auto; } }
+.general-card select.preference-select { font-size:13px; padding:5px 10px; cursor:pointer; border-radius:10px; }
+@supports (appearance:base-select) {
+  .preference-select, .preference-select::picker(select) { appearance:base-select; }
+  .preference-select { align-items:center; gap:12px; }
+  .preference-select::picker-icon {
+    content:""; background:currentColor; width:10px; height:12px; opacity:.62;
+    clip-path:polygon(0 33%,50% 0,100% 33%,87% 45%,50% 21%,13% 45%,0 33%,0 67%,13% 55%,50% 79%,87% 55%,100% 67%,50% 100%,0 67%);
+  }
+  .preference-select::picker(select) {
+    margin:4px 0; padding:6px; border:1px solid #8884; border-radius:20px;
+    background:white; color:#222226; font:inherit; width:max-content;
+    min-width:anchor-size(width); max-width:calc(100vw - 16px); max-height:min(560px,80vh);
+    box-shadow:0 12px 36px #0002; overflow-y:auto; overscroll-behavior:contain;
+    inset-inline:auto anchor(right); position-try-fallbacks:flip-block,flip-inline;
+  }
+  .dark .preference-select::picker(select) { background:#29292e; color:#f4f4f5; }
+  .preference-select option { display:flex; align-items:center; gap:16px; padding:7px 10px; border-radius:15px; min-height:34px; font-size:13px; cursor:pointer; }
+  .preference-select option::checkmark { order:1; margin-left:auto; font-weight:700; }
+  .preference-select option:is(:checked,:hover,:focus-visible) { background:#8882; }
+  .preference-select option:focus-visible { outline:1px solid #8889; outline-offset:-1px; }
+}

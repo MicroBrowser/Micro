@@ -166,6 +166,20 @@ async fn is_default_browser() -> bool {
 }
 
 #[tauri::command]
+fn login_start(webview: tauri::Webview, enabled: Option<bool>) -> Result<bool, String> {
+    if webview.label() != "main" {
+        return Err("Unavailable".into());
+    }
+    #[cfg(windows)]
+    return engine::external::login_start(enabled);
+    #[cfg(not(windows))]
+    {
+        let _ = enabled;
+        Err("Windows only".into())
+    }
+}
+
+#[tauri::command]
 async fn default_browser(webview: tauri::Webview) -> Result<(), String> {
     if webview.label() != "main" {
         return Err("Use Micro settings".into());
@@ -648,6 +662,7 @@ pub fn run() {
             page_icons,
             mute_tabs,
             is_default_browser,
+            login_start,
             default_browser,
             page_tool,
             video,

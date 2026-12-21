@@ -77,6 +77,12 @@ struct Tracker {
 #[derive(Default)]
 pub struct Activity(Mutex<Tracker>);
 
+pub(super) fn reset_for_profile_switch(app: &AppHandle) {
+    if let Ok(mut tracker) = app.state::<Activity>().0.lock() {
+        *tracker = Tracker::default();
+    }
+}
+
 pub fn sleeping(app: &AppHandle) -> Result<Vec<u32>, String> {
     Ok(app
         .state::<Activity>()

@@ -1,4 +1,4 @@
-use super::{blocker::Blocker, constants::INTERNAL_HOST};
+use super::constants::INTERNAL_HOST;
 use tauri::{
     AppHandle, Emitter, Manager, Url, WebviewUrl,
     menu::{ContextMenu, MenuBuilder, MenuItemBuilder},
@@ -116,7 +116,7 @@ pub fn manage(
  })
  .on_new_window(|_,_|NewWindowResponse::Deny)
  .on_page_load(|view,load|{if matches!(load.event(),tauri::webview::PageLoadEvent::Finished){
- view.app_handle().state::<Blocker>().hide_banners(&view,load.url());
+ super::runtime_profile::scope(view.app_handle()).blocker.clone().hide_banners(&view,load.url());
  let _=view.app_handle().emit("peek-location",load.url().as_str());
  }});
     let builder = match storage.identifier {
@@ -131,7 +131,7 @@ pub fn manage(
         .map_err(|e| e.to_string())?;
     #[cfg(windows)]
     {
-        let blocker = app.state::<Blocker>().inner().clone();
+        let blocker = super::runtime_profile::scope(app).blocker.clone();
         view.with_webview(move |v| unsafe {
             if let Ok(core) = v.controller().CoreWebView2() {
                 let _ = blocker.attach(&core, v.environment());

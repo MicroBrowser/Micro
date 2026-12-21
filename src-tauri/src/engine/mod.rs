@@ -21,6 +21,7 @@ pub mod peek;
 pub mod profile;
 pub mod profiles;
 pub mod recent;
+pub mod runtime_profile;
 pub mod search;
 pub mod sleep;
 mod state;

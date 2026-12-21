@@ -85,20 +85,22 @@ fn destination(dir: &Path, suggested: &Path, entries: &[Entry]) -> Option<PathBu
     None
 }
 
-fn save(app: &AppHandle, data: &Downloads) -> Result<(), String> {
-    let path = app.state::<Store>().1.clone();
+fn save(app: &AppHandle, store: &Store, data: &Downloads) -> Result<(), String> {
+    let path = &store.1;
     let tmp = path.with_extension("tmp");
     fs::write(&tmp, serde_json::to_vec(data).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
     fs::rename(tmp, path).map_err(|e| e.to_string())?;
-    let _ = app.emit("downloads-changed", data);
+    if std::ptr::eq(store, super::runtime_profile::scope(app).downloads.as_ref()) {
+        let _ = app.emit("downloads-changed", data);
+    }
     Ok(())
 }
 
 #[cfg(windows)]
 pub(super) fn capture(app: &AppHandle, bytes: &[u8]) -> Result<String, String> {
     use std::io::Write;
-    let state = app.state::<Store>();
+    let state = super::runtime_profile::scope(app).downloads.clone();
     let mut data = state.0.lock().map_err(|e| e.to_string())?;
     let time = super::recent::now();
     let name = format!("Micro-{time}.jpg");
@@ -115,13 +117,19 @@ pub(super) fn capture(app: &AppHandle, bytes: &[u8]) -> Result<String, String> {
             source: String::new(),
         },
     );
-    save(app, &data)?;
+    save(app, &state, &data)?;
     Ok(format!("Saved {name} to Downloads"))
 }
 
-pub fn event(page: tauri::Webview, event: DownloadEvent<'_>) -> bool {
+pub fn event(
+    state: &std::sync::Arc<Store>,
+    page: tauri::Webview,
+    event: DownloadEvent<'_>,
+) -> bool {
     let app = page.app_handle();
-    let state = app.state::<Store>();
+    if !std::sync::Arc::ptr_eq(state, &super::runtime_profile::scope(app).downloads) {
+        return false;
+    }
     let Ok(mut data) = state.0.lock() else {
         return false;
     };
@@ -193,7 +201,7 @@ pub fn event(page: tauri::Webview, event: DownloadEvent<'_>) -> bool {
         }
         _ => return true,
     }
-    if let Err(e) = save(app, &data) {
+    if let Err(e) = save(app, state, &data) {
         eprintln!("Download list: {e}");
     }
     true
@@ -205,7 +213,7 @@ pub fn manage(
     index: Option<usize>,
     expected: Option<String>,
 ) -> Result<Downloads, String> {
-    let state = app.state::<Store>();
+    let state = super::runtime_profile::scope(app).downloads.clone();
     let mut data = state.0.lock().map_err(|e| e.to_string())?;
     if let Some(path) = expected {
         if index
@@ -265,12 +273,17 @@ pub fn manage(
         "automatic" => data.ask = false,
         _ => return Err("Unknown action".into()),
     }
-    save(app, &data)?;
+    save(app, &state, &data)?;
     Ok(data.clone())
 }
 
 pub fn busy(app: &AppHandle) -> bool {
-    app.state::<Store>().0.lock().map_or(true, |d| {
-        d.entries.iter().any(|e| e.status == "Downloading")
-    })
+    super::runtime_profile::scope(app)
+        .downloads
+        .clone()
+        .0
+        .lock()
+        .map_or(true, |d| {
+            d.entries.iter().any(|e| e.status == "Downloading")
+        })
 }

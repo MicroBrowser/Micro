@@ -7,6 +7,21 @@ use std::sync::Mutex;
 #[derive(Default)]
 pub struct ToolBounds(Mutex<[Option<[u32; 4]>; 2]>);
 
+pub(super) fn reset_for_profile_switch(app: &tauri::AppHandle) {
+    if let Ok(mut bounds) = app.state::<ToolBounds>().0.lock() {
+        *bounds = Default::default();
+    }
+    if let Ok(mut bounds) = app.state::<SuggestionBounds>().0.lock() {
+        *bounds = Default::default();
+    }
+    if let Ok(mut bounds) = app.state::<NoticeBounds>().0.lock() {
+        *bounds = Default::default();
+    }
+    if let Ok(mut insets) = app.state::<Insets>().0.lock() {
+        *insets = Default::default();
+    }
+}
+
 pub fn set_tool_bounds(window: &Window, menu: bool, rect: Option<[u32; 4]>) -> Result<(), String> {
     let bounds = window.state::<ToolBounds>();
     let mut regions = bounds.0.lock().map_err(|e| e.to_string())?;

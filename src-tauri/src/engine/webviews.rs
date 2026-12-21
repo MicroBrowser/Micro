@@ -10,6 +10,12 @@ use super::url::title_for;
 #[derive(Default)]
 pub struct PagePreferences(std::sync::Mutex<PageConfig>);
 
+pub(super) fn reset_for_profile_switch(app: &AppHandle) {
+    if let Ok(mut preferences) = app.state::<PagePreferences>().0.lock() {
+        *preferences = PageConfig::default();
+    }
+}
+
 #[derive(Default)]
 struct PageConfig {
     options: super::tools::Options,
@@ -287,6 +293,7 @@ fn load_page_with_activation(
     let verified = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(!private));
     let allowed = verified.clone();
     let storage = super::profiles::active_web(app)?;
+    let downloads = super::runtime_profile::scope(app).downloads.clone();
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(initial))
         .data_directory(storage.directory)
         .incognito(private)
@@ -344,8 +351,9 @@ fn load_page_with_activation(
                     if !restored.swap(false, std::sync::atomic::Ordering::Relaxed) {
                         super::recent::record(&app_nav, id, payload.url());
                     }
-                    app_nav
-                        .state::<super::blocker::Blocker>()
+                    super::runtime_profile::scope(&app_nav)
+                        .blocker
+                        .clone()
                         .hide_banners(&webview, payload.url());
                     let _ = apply_preferences(&webview);
                     let _ = app_nav.emit("tab-load-state", (id, false));
@@ -360,7 +368,7 @@ fn load_page_with_activation(
                 state::emit_snapshot(&app_title);
             }
         })
-        .on_download(move |view, event| private || super::downloads::event(view, event))
+        .on_download(move |view, event| private || super::downloads::event(&downloads, view, event))
         .on_new_window(move |url, _features| {
             if private {
                 let _ = app_new_tab.emit("private-link", url.as_str());
@@ -409,8 +417,9 @@ fn load_page_with_activation(
                 {
                     eprintln!("Could not disable built-in error pages: {e}");
                 }
-                if let Err(e) = app_keys
-                    .state::<super::blocker::Blocker>()
+                if let Err(e) = super::runtime_profile::scope(&app_keys)
+                    .blocker
+                    .clone()
                     .attach(&core, view.environment())
                 {
                     eprintln!("Request filter unavailable: {e}");

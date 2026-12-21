@@ -78,6 +78,13 @@ pub fn checkpoint(app: &AppHandle) {
     }
 }
 
+pub(super) fn suspend_for_profile_switch(app: &AppHandle) {
+    checkpoint(app);
+    if let Ok(mut active) = app.state::<Focus>().0.lock() {
+        *active = None;
+    }
+}
+
 #[derive(Default)]
 pub struct Focus(Mutex<Option<Session>>);
 

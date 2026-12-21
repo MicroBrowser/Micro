@@ -6,7 +6,7 @@ use std::{
     env, fs,
     path::{Path, PathBuf},
 };
-use tauri::{AppHandle, Manager, Url};
+use tauri::Url;
 
 #[derive(Serialize)]
 pub struct Profile {
@@ -200,7 +200,7 @@ fn read(
 }
 
 pub fn import(
-    app: &AppHandle,
+    recent: &Recent,
     id: String,
     bookmarks: bool,
     history: bool,
@@ -209,7 +209,7 @@ pub fn import(
         .into_iter()
         .find(|p| p.id == id)
         .ok_or("Profile unavailable. Refresh the list.")?;
-    read(profile, bookmarks, history, &app.state::<Recent>())
+    read(profile, bookmarks, history, recent)
 }
 
 #[cfg(windows)]

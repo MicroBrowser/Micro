@@ -61,7 +61,7 @@ export default function Profiles({profile,switchId}:{profile:ReturnType<typeof u
   }
   const editing=mode==="create"||mode==="edit";
   const valid=editing?!!name.trim():mode==="delete"?name===selected?.name:true;
-  const buttons={create:"Create profile",edit:"Save",delete:"Delete profile",switch:"Restart and switch",migrate:"Restart and upgrade"};
+  const buttons={create:"Create profile",edit:"Save",delete:"Delete profile",switch:"Switch profile",migrate:"Restart and upgrade"};
   return <section className="profiles">
     <div className="profile-heading"><h3>On this device</h3>
       <button disabled={!!mode||busy} onClick={()=>show("create")}>+ Add profile</button></div>
@@ -98,7 +98,7 @@ export default function Profiles({profile,switchId}:{profile:ReturnType<typeof u
           <button key={background} type="button" aria-label={["Slate","Blue","Purple","Pink","Orange","Gold","Green","Teal"][index]}
             aria-pressed={color===index} style={{background}} onClick={()=>setColor(index)}>{color===index?"✓":""}</button>)}</div></>:
        mode==="switch"?<><strong>Switch to {selected?.name}?</strong>
-         <p>Micro will restart and restore this profile’s tabs. Save unfinished work first. Private tabs and unsaved form entries will close.</p></>:
+         <p>Micro will open this profile in the current window. Save unfinished work first. Open pages will reload when you switch back.</p></>:
        mode==="migrate"?<><strong>Upgrade {selected?.name}?</strong>
          <p>Micro will restart and keep this profile's tabs, bookmarks, history, settings, notes and tasks. Websites open with fresh storage, so you'll need to sign in again.</p></>:
        <><strong>Delete {selected?.name} from this device?</strong>
@@ -116,7 +116,7 @@ export default function Profiles({profile,switchId}:{profile:ReturnType<typeof u
         {p.id!==roster.active&&p.id!=="personal"&&<button disabled={!!mode} className="remove" onClick={()=>show("delete",p)}>Delete</button>}
       </div>)}</div>
     {roster.canMigrate && <div className="profile-startup">
-      <span><strong>Browser storage</strong><small>Move the current profile to shared WebView2 storage.</small></span>
+      <span><strong>Browser storage</strong><small>Move the current profile to shared WebView2 storage. This one-time change signs you out of websites.</small></span>
       <button disabled={!!mode||busy} onClick={()=>show("migrate",roster.profiles.find(p=>p.id===roster.active))}>Upgrade storage</button>
     </div>}
     {roster.migrationPending && <p role="status">Micro is restoring this profile's preferences and tasks.</p>}

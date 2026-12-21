@@ -5,7 +5,7 @@ use std::{
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
 };
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 use uuid::Uuid;
 
@@ -207,16 +207,8 @@ fn apply(root: &Path, action: Action, app: Option<&AppHandle>) -> io::Result<Vec
     Ok(vec![entry(root, &dest, &id, stamp)?])
 }
 
-pub fn run(app: &AppHandle, action: Action) -> Result<Vec<Note>, String> {
-    let state = app.state::<Notes>();
+pub fn run(app: &AppHandle, state: &Notes, action: Action) -> Result<Vec<Note>, String> {
     let folder = state.0.lock().map_err(|e| e.to_string())?;
-    if super::state::snapshot(app)?
-        .tabs
-        .iter()
-        .any(|tab| tab.private)
-    {
-        return Err("Notes are unavailable in private browsing.".into());
-    }
     apply(&folder, action, Some(app)).map_err(|err| err.to_string())
 }
 

@@ -200,7 +200,7 @@ fn set_insets(
     top: u32,
     overlay: u32,
     controls: bool,
-    right: Option<u32>,
+    panel: Option<u32>,
 ) -> Result<(), String> {
     engine::layout::set_insets(
         &window,
@@ -208,7 +208,7 @@ fn set_insets(
         top,
         overlay,
         controls,
-        right.unwrap_or_default(),
+        panel.unwrap_or_default(),
     )
 }
 

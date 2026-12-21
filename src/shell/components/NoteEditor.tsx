@@ -16,7 +16,6 @@ function BlockOption({ name }: { name: string }) {
     <span>{name}</span>{shortcut && <kbd>{shortcut}</kbd>}
   </>;
 }
-const marks = [["Bold", "B"], ["Italic", "I"], ["Strikethrough", "S"], ["Code", "<>"], ["Link", "↗"]];
 function format(editor: Editor, style: string) {
   const cmd = editor.chain().focus();
   switch (style) {
@@ -48,16 +47,11 @@ export default function NoteEditor(props: Props) {
   live.current = props;
   const [editor, setEditor] = useState<Editor>();
   const [link, setLink] = useState<string>();
-  const [styles, setStyles] = useState(false);
   const [hint, setHint] = useState<{ from: number; type: string; query: string; top: number; left: number; width: number; maxHeight: number }>();
   const [index, setIndex] = useState(0);
-  const [source, setSource] = useState(false);
-  const [, redraw] = useState(0);
   const commands = useRef<(event: KeyboardEvent) => boolean>(() => false);
   useEffect(() => {
-    if (source) return;
     function refresh(ed: Editor) {
-      redraw(n => n + 1);
       const { $from, empty, from } = ed.state.selection;
       const prefix = $from.parent.textBetween(0, $from.parentOffset);
       const match = /(?:^|\s)(\/|\[\[)([^\]\n/]*)$/.exec(prefix);
@@ -109,7 +103,7 @@ export default function NoteEditor(props: Props) {
       window.removeEventListener("resize", refreshPosition);
       ed.destroy();
     };
-  }, [source]);
+  }, []);
 
   const slash = hint?.type === "/";
   const query = hint?.query.trim() ?? "";
@@ -148,23 +142,6 @@ export default function NoteEditor(props: Props) {
     return true;
   };
   return <>
-    {!props.readOnly && <div role="toolbar" aria-label="Formatting" className="note-tools">
-      {!source && editor && <>
-        <button aria-expanded={styles} onClick={() => setStyles(!styles)}>Aa ⌄</button>
-        {styles && <div className="note-popup" onBlur={event => {
-          if (!event.currentTarget.contains(event.relatedTarget)) setStyles(false);
-        }}>
-          {blocks.map(value => <button key={value} onClick={() => { format(editor, value); setStyles(false); }}><BlockOption name={value} /></button>)}
-        </div>}
-        {marks.map(([name, symbol]) => <button key={name} aria-label={name} title={name}
-          aria-pressed={editor.isActive(name === "Strikethrough" ? "strike" : name.toLowerCase())}
-          onMouseDown={event => event.preventDefault()} onClick={() => name === "Link" ? editLink() : format(editor, name)}>{symbol}</button>)}
-        <button aria-label="Checklist" title="Checklist" onClick={() => format(editor, "Checklist")}>☑</button>
-      </>}
-      <button className="ml-auto" aria-pressed={source} onClick={() => { setStyles(false); setSource(!source); setLink(undefined); }}>
-        {source ? "Rich text" : "Markdown"}
-      </button>
-    </div>}
     {link !== undefined && editor && <form className="note-link" onSubmit={event => {
       event.preventDefault();
       const url = taskLink(link);
@@ -179,8 +156,7 @@ export default function NoteEditor(props: Props) {
       <button disabled={!taskLink(link)}>Apply</button>
       <button type="button" onClick={() => { editor.chain().focus().unsetLink().run(); setLink(undefined); }}>Remove link</button>
     </form>}
-    {source ? <textarea className="note-source" aria-label="Markdown source" value={props.body} onChange={event => props.onChange(event.target.value)} />
-      : <div ref={host} className="note-editor" data-empty={!props.body && !props.readOnly || undefined} />}
+    <div ref={host} className="note-editor" data-empty={!props.body && !props.readOnly || undefined} />
     {hint && options.length > 0 && <div className="note-popup note-suggest" aria-label={slash ? "Block styles" : "Note links"} style={{ top: hint.top, left: hint.left, width: hint.width, maxHeight: hint.maxHeight }}>
       {options.map((item, i) => <button id={"suggest-note-" + i} key={item} aria-label={item} aria-pressed={index === i} onMouseMove={() => setIndex(i)}
         onMouseDown={event => event.preventDefault()} onClick={() => choose(item)}>

@@ -23,11 +23,15 @@ export function useToolRect<T extends HTMLElement>(menu: boolean, visible: boole
     };
     const observer = new ResizeObserver(measure);
     observer.observe(el);
+    // Moving a floating panel changes its native clipping region without resizing it.
+    const position = new MutationObserver(schedule);
+    position.observe(el, { attributes: true, attributeFilter: ["style"] });
     window.addEventListener("resize", schedule);
     frame = requestAnimationFrame(measure);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      position.disconnect();
       window.removeEventListener("resize", schedule);
       void toolBounds(menu, null).catch(console.error);
     };

@@ -70,8 +70,8 @@ export async function setSearchOpen(open: boolean): Promise<void> {
   await invoke("set_search_open", { open });
 }
 
-export async function setInsets(left: number, top: number, overlay: number, controls: boolean, right = 0): Promise<void> {
-  await invoke("set_insets", { left, top, overlay, controls, right });
+export async function setInsets(left: number, top: number, overlay: number, controls: boolean, panel = 0): Promise<void> {
+  await invoke("set_insets", { left, top, overlay, controls, panel });
 }
 
 export async function reloadPage(id: number, hard = false): Promise<void> {

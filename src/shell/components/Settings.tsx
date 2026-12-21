@@ -1,3 +1,4 @@
+import { ToolIcon, paths } from "./ToolIcon";
 import Toggle from "./Toggle";
 import { TexturePicker } from "./Wallpaper";
 import ProviderForm from "./ProviderForm";
@@ -338,7 +339,7 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
                   <span>Open Notes in <span className="mt-1 block text-xs opacity-70">Preview floats over the page as you switch tabs.</span></span>
                   <select className="rounded-lg bg-zinc-500/10 px-3 py-2" value={settings.notesView}
                     onChange={event => update({ notesView: event.target.value as BrowserSettings["notesView"] })}>
-                    <option value="side">Right panel</option>
+                    <option value="side">Left panel</option>
                     <option value="preview">Preview</option>
                     <option value="full">Full view</option>
                   </select>
@@ -407,7 +408,7 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
               </div>}
               {category === "Shortcuts" && <>
                 {actionNames.map(id => <div key={id} className={row}>
-                  {actions[id][0]}
+                  <span className="flex items-center gap-2">{id in paths && <ToolIcon name={id as keyof typeof paths} />}{actions[id][0]}</span>
                   <div className="ml-auto flex items-center gap-2">
                     {settings.shortcuts[id]!==defaults[id]&&<button type="button" aria-label={"Reset "+actions[id][0]}
                       className="rounded-lg px-2 py-1.5 text-xs hover:bg-zinc-500/10"

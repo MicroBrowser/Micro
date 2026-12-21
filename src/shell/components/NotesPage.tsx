@@ -131,7 +131,7 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
   }
   const views = setMode && <div className="note-views" role="group" aria-label="Notes view">
     {([
-      ["side", "Right panel", "M3 4h18v16H3zM14 4v16"],
+      ["side", "Left panel", "M3 4h18v16H3zM10 4v16"],
       ["preview", "Floating preview", "M3 5h17v6H9v8H3zM12 13h10v8H12z"],
       ["full", "Full view", "M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"],
     ] as const).map(([key, label, path]) => <button key={key} title={label} aria-label={label}
@@ -210,7 +210,7 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
               {deleted && selected && <button className="note-primary" onClick={() => move(selected)}>Restore note</button>}
               <input ref={title} aria-label="Note title" className="note-title" placeholder="Title" readOnly={!editable}
                 value={draft.title} onChange={e => book.change({ title: e.target.value })}
-                onKeyDown={event => { if (event.key === "Enter") document.querySelector<HTMLElement>(".notes-stage .tiptap, .note-source")?.focus(); }} />
+                onKeyDown={event => { if (event.key === "Enter") document.querySelector<HTMLElement>(".notes-stage .tiptap")?.focus(); }} />
               <NoteEditor body={draft.body} readOnly={!editable} names={names.map(n => nameOf(n.text))}
                 openLink={openLink} onChange={body => book.change({ body })} />
               {!deleted && (links.length > 0 || backlinks.length > 0) && <div className="note-connections">

@@ -1,29 +1,22 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { useBrowser } from "../useBrowser";
 import { useToolRect } from "./useToolRect";
+import { RecentItems } from "./Library";
 import "./ToolMenu.css";
 
-const paths = {
-  profile: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 7 0 0 1 16 0",
-  notes: "M5 4h14v17H5z M8 2v4m4-4v4m4-4v4M9 11h6M9 15h4",
-  tasks: "M3 6l2 2 3-4M11 6h10M3 13l2 2 3-4M11 13h10M11 20h10",
-  time: "M5 3h14M5 21h14M7 3c0 6 10 11 10 18M17 3c0 6-10 11-10 18",
-  history: "M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v5l3 2",
-  downloads: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
-  bookmarks: "M6 21V4h12v17l-6-4z",
-  settings: "M4 9l2-4 4 1 2-3 4 1 1 4 4 2v4l-4 2-1 4-4 1-2-3-4 1-2-4 2-3z M15 12a3 3 0 1 0-6 0 3 3 0 0 0 6 0",
-  privateWindow: "M2 12h20M5 12l3-8 4 1 4-1 3 8M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm-12 0h6",
-};
-
-function Icon({ name }: { name: keyof typeof paths }) {
-  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
-}
+import { ToolIcon as Icon, type paths } from "./ToolIcon";
 
 export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBrowser> }) {
   const { settings, vertical } = browser;
   const { toolsOpen: open, setToolsOpen: setOpen } = browser;
   useEffect(() => () => setOpen(false), [setOpen]);
+  const [recent, setRecent] = useState<"history" | "downloads" | null>(null);
+  const timer = useRef(0);
+  const cancel = () => clearTimeout(timer.current);
+  useEffect(() => {
+    if (!open) setRecent(null);
+    return cancel;
+  }, [open]);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useToolRect<HTMLDivElement>(true, open, String(vertical));
   useLayoutEffect(() => {
@@ -65,7 +58,9 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
       className="tool-launch" onClick={() => setOpen(!open)} onContextMenu={event => {
         event.stopPropagation(); event.preventDefault(); setOpen(true);
       }}><Icon name="profile" /></button>
+    {!open && browser.panel?.kind === "downloads" && <RecentItems browser={browser} kind="downloads" />}
     {open && <div ref={menu} role="menu" aria-label="Browser tools" className="tool-menu" popover="auto"
+      onPointerLeave={() => { cancel(); setRecent(null); }}
       onToggle={event => { if (event.newState === "closed") setOpen(false); }}
       onClick={event => { if ((event.target as Element).closest("button")) setOpen(false); }}
       onKeyDown={event => {
@@ -82,7 +77,16 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
           onClick={() => browser.switchSession()}><Icon name="privateWindow" /></button>
       </div>
       {items.map(([key, label, run]) => <button key={key} role="menuitem" data-divider={key === "history" || key === "settings" || undefined}
+        onPointerEnter={() => {
+          cancel();
+          setRecent(null);
+          if ((key === "history" || key === "downloads") && innerWidth >= 600) {
+            timer.current = window.setTimeout(() => setRecent(key), 350);
+          }
+        }}
+        onPointerLeave={cancel}
         onClick={() => { if (key !== "notes") browser.closeNotes(); run(); }}><Icon name={key} />{label}<kbd>{settings.shortcuts[key]}</kbd></button>)}
+      {recent && menu.current && <RecentItems key={recent} browser={browser} kind={recent} anchor={menu.current} />}
     </div>}
   </>;
 }

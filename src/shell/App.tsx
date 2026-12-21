@@ -1,5 +1,5 @@
 import ToolMenu from "./components/ToolMenu";
-import { useToolRect } from "./components/useToolRect";
+import NoteSurface from "./components/NoteSurface";
 import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
 import "./components/SearchOverlay.css";
 import AddressInput,{ displayUrl } from "./components/AddressInput";
@@ -9,7 +9,7 @@ import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/Window
 import SidebarGrip from "./components/SidebarGrip";
 import Peek from "./components/Peek";
 import {Notices} from "./components/Notices";
-import Library, {HistoryButton} from "./components/Library";
+import Library from "./components/Library";
 import BookmarkButton from "./components/BookmarkButton";
 import PrivateBar from "./components/PrivateBar";
 import SpaceBar from "./components/SpaceBar";
@@ -30,8 +30,6 @@ import {
   ReloadIcon,
   StopIcon,
   SearchIcon,
-  SettingsIcon,
-  TasksIcon,
 } from "./components/Icons";
 import { useBrowser } from "./useBrowser";
 
@@ -66,8 +64,6 @@ export default function App() {
   const { vertical, autoHide, sidebarHidden, sidebar, caption, settingsOpen } = browser;
   const library=/^micro:\/\/(history|bookmarks|downloads)$/.test(active.url);
   const timePage = active.url === "micro://time";
-  const notesRef = useToolRect<HTMLElement>(false, !!browser.notesView && !browser.notesWidth,
-    [browser.notesView, browser.headerHeight, browser.sidebarWidth, active.id, vertical].join(":"));
   const notesPage = active.url === "micro://notes";
   const tasksPage = active.url === "micro://tasks";
   const taskCounts = dueSummary(browser.tasks.store.tasks, browser.tasks.today);
@@ -117,22 +113,11 @@ export default function App() {
   );
   const tools = active.private ? null : (
     <>
-      {vertical && <ToolMenu browser={browser}/>}
-      <HistoryButton browser={browser} className={button}/>
-      <BookmarkButton browser={browser}/>
-      <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label="Find in page" className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
-      <HistoryButton browser={browser} className={button} kind="downloads"/>
-      {settings.notesEnabled && <button title="Notes (Shift-click for full view)"
-        aria-label="Notes" aria-pressed={!!browser.notesView} className={button} onClick={event => browser.toggleNotes(event.shiftKey)}>
-        <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
-          <path d="M5 3h14v12l-6 6H5zM13 21v-6h6M8 8h8M8 11h5" />
-        </svg>
-      </button>}
-      {settings.tasksEnabled && <button title="Tasks" aria-label="Tasks" className={button} onClick={() => browser.openTasks()}>
-        <TasksIcon className="size-4" />
-      </button>}
-      {!vertical && <ToolMenu browser={browser}/>}
-      <button title="Settings" aria-label="Settings" className={button} onClick={browser.openSettings}><SettingsIcon className="size-4" /></button>
+      <ToolMenu browser={browser}/>
+      <div className="ml-auto flex items-center gap-1">
+        <BookmarkButton browser={browser}/>
+        <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label="Find in page" className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
+      </div>
     </>
   );
   const bookmarks = browser.bookmarks.map((item) => (
@@ -140,7 +125,7 @@ export default function App() {
       className="max-w-36 shrink-0 truncate rounded-md px-2 py-1 text-xs hover:bg-black/5 dark:hover:bg-white/10">{item.title}</button>
   ));
   const findBar = (
-          <div className={"flex min-w-0 flex-1 items-center gap-2 px-2" + (vertical ? " pr-36" : "")}>
+          <div className={"ml-auto flex min-w-0 max-w-lg flex-1 items-center gap-2 px-2" + (vertical ? " pr-36" : "")}>
             <SearchIcon className="size-4 shrink-0 text-zinc-500" />
             <input
               ref={browser.findRef}
@@ -208,7 +193,7 @@ export default function App() {
           </div>
         </aside>
       )}
-      <div className={vertical && !settingsOpen ? "relative flex min-w-0 flex-1 flex-col pb-2 pr-2" : "flex min-w-0 flex-1 flex-col"}>
+      <div className={vertical && !settingsOpen ? "relative flex min-w-0 flex-1 flex-col pb-2 pr-2" : "relative flex min-w-0 flex-1 flex-col"}>
         <header ref={browser.headerRef} onContextMenu={settingsOpen?undefined:contextMenu} data-tauri-drag-region
           onPointerEnter={caption.onPointerEnter} onPointerLeave={caption.onPointerLeave}
           onPointerDown={caption.onPointerDown} onFocus={caption.onPointerEnter}
@@ -254,7 +239,7 @@ export default function App() {
         </>}
         <main className="relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg bg-white dark:bg-[#151517]"
           style={{
-            marginRight: browser.notesWidth,
+            marginLeft: browser.notesWidth,
             marginBottom: browser.slidePage ? 8 - browser.headerHeight : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
             ...(browser.split && {
               [browser.split.orientation === "stacked" ? "gridTemplateRows" : "gridTemplateColumns"]:
@@ -322,18 +307,14 @@ export default function App() {
             <div><span>{browser.dropEdge==="center"?"Move to an edge to split":"Split "+browser.dropEdge}</span></div>
           </div>}
         </main>
-        {browser.notesView && <aside aria-label="Notes panel" ref={notesRef} className="note-surface"
-          data-mode={browser.notesView} style={{
-            right: vertical && !settingsOpen ? 8 : 0, bottom: vertical && !settingsOpen ? 8 : 0,
-            top: settingsOpen ? 40 : browser.headerHeight,
-          }}>
+        {browser.notesView && <NoteSurface browser={browser} pageId={active.id}>
           <Suspense fallback={<p role="status">Loading notes...</p>}>
             <NotesPage source={page ? { title: active.title, url: active.url } : null} close={browser.closeNotes}
               mode={browser.notesView} setMode={browser.setNoteMode} canDock={browser.canDock}
               requestNew={browser.newNote} consumed={() => browser.requestNote(false)}
               shortcut={settings.shortcuts.newNote} openLink={browser.openBookmark} />
           </Suspense>
-        </aside>}
+        </NoteSurface>}
         {browser.searchOpen && (
           <div className="search-shade"
             onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}

@@ -123,3 +123,11 @@ test("both keyboard paths support zoom keys and every discrete step",()=>{
     assert.equal(stepZoom(z,-1),levels[i-1]??50);
   }
 });
+
+test("the old Notes and capture defaults migrate only once", () => {
+  const old = { ...defaults, capture: "Ctrl+Shift+E", notes: "Ctrl+Alt+E", tasks: "Ctrl+Alt+Y" };
+  assert.deepEqual(loadShortcuts(old, true), { ...defaults, tasks: old.tasks });
+  assert.deepEqual(loadShortcuts(old), old);
+  const customized = { ...old, notes: "Ctrl+Alt+Z" };
+  assert.deepEqual(loadShortcuts(customized, true), customized);
+});

@@ -67,16 +67,10 @@
 .notes-stage header { justify-content: space-between; }
 .note-scroll article { max-width: 760px; margin: auto; padding: 20px clamp(18px, 5cqw, 48px) 100px; }
 .note-title { display: block; width: 100%; font-weight: 650; letter-spacing: -.035em; font-size: clamp(25px, 3cqw, 34px); margin-bottom: 14px; }
-.note-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; position: relative; padding-bottom: 8px; border-bottom: 1px solid var(--wash); margin-bottom: 16px; }
-.note-tools .note-popup { left: 0; right: auto; max-height: 38vh; overflow: auto; }
-.note-tools [aria-label=Bold] { font-weight: 700; }
-.note-tools [aria-label=Italic] { font-style: italic; }
-.note-tools [aria-label=Strikethrough] { text-decoration: line-through; }
 .note-suggest { position: fixed; width: 235px; max-height: 250px; overflow: auto; right: auto; top: auto; }
 .note-editor { position: relative; }
 .note-editor[data-empty]::before { content: "Start writing, or type / for styles"; position: absolute; pointer-events: none; color: var(--muted); font-size: 16px; line-height: 1.7; }
-.note-editor .tiptap, .note-source { font-size: 16px; line-height: 1.7; outline: none; min-height: 42vh; overflow-wrap: anywhere; }
-.note-source { width: 100%; font: 14px/1.65 monospace; min-height: 55vh; }
+.note-editor .tiptap { font-size: 16px; line-height: 1.7; outline: none; min-height: 42vh; overflow-wrap: anywhere; }
 .notes-page .tiptap h1, .notes-page .tiptap h2, .notes-page .tiptap h3 { font-weight: 650; margin-block: .6em .2em; }
 .notes-page .tiptap h1 { font-size: 1.7em; }
 .notes-page .tiptap h2 { font-size: 1.4em; }
@@ -112,7 +106,6 @@
 .notes-page .note-popup button { min-height: 33px; gap: 10px; text-align: left; }
 .note-style-icon { display: grid; place-items: center; width: 18px; font-size: 14px; font-weight: 550; }
 .note-popup kbd { margin-left: auto; color: var(--muted); font: inherit; font-size: 11px; }
-.note-tools .note-popup { width: min(290px,100%); }
 @container notes (width < 900px) {
   .notes-page .notes-compact-actions, .notes-page .note-compact-close { display: flex; }
   .notes-stage .note-edited { display: none; }
@@ -124,8 +117,6 @@
   .notes-list header { padding: 10px 9px; flex-wrap: wrap; }
   .notes-list header h1 { font-size: 16px; }
   .note-scroll article { padding: 10px 14px 72px; }
-  .note-tools { gap: 1px; }
-  .note-tools button { min-width: 26px; padding-inline: 5px; }
   .notes-page .note-link { flex-wrap: wrap; margin-inline: 0; }
   .note-link input { flex-basis: 100%; }
   .note-title { font-size: 24px; }

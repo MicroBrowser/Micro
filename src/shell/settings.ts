@@ -54,7 +54,7 @@ export function loadSettings(): BrowserSettings {
       provider:readProvider(parsed.provider),
       searchSites: readSites(parsed.searchSites),
       searchAliases: { ...DEFAULT_SETTINGS.searchAliases, ...parsed.searchAliases },
-      shortcuts: loadShortcuts(parsed.shortcuts),
+      shortcuts: loadShortcuts(parsed.shortcuts, parsed.shortcutVersion !== 2),
       zoom: zoomLevels.includes(parsed.zoom) ? parsed.zoom : 100,
       strictTracking:parsed.strictTracking===true,
       autoFloat:parsed.autoFloat!==false,
@@ -107,5 +107,5 @@ export function loadSettings(): BrowserSettings {
 }
 
 export function saveSettings(settings: BrowserSettings): void {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify({...settings,textureVersion:2,nativeIcons:settings.siteIcons}));
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify({...settings,shortcutVersion:2,textureVersion:2,nativeIcons:settings.siteIcons}));
 }

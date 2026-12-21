@@ -2,7 +2,7 @@ import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Markdown } from "@tiptap/markdown";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { taskLink } from "../../browser/tasks";
 
 import { blocks, stylesByName, blockShortcut } from "./noteBlocks";
@@ -36,7 +36,10 @@ function format(editor: Editor, style: string) {
   }
 }
 
+export type NoteEditorHandle = { focusStart: () => void };
+
 type Props = {
+  ref?: Ref<NoteEditorHandle>;
   body: string; readOnly: boolean; names: string[]; onChange: (body: string) => void;
   openLink: (url: string) => void;
 };
@@ -46,6 +49,9 @@ export default function NoteEditor(props: Props) {
   const live = useRef(props);
   live.current = props;
   const [editor, setEditor] = useState<Editor>();
+  useImperativeHandle(props.ref, () => ({
+    focusStart: () => { editor?.commands.focus("start"); },
+  }), [editor]);
   const [link, setLink] = useState<string>();
   const [hint, setHint] = useState<{ from: number; type: string; query: string; top: number; left: number; width: number; maxHeight: number }>();
   const [index, setIndex] = useState(0);

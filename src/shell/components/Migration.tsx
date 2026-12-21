@@ -1,3 +1,5 @@
+import {useTranslate} from "../locale";
+import {resolveLocale} from "../locale";
 import { useEffect, useState } from "react";
 import type { useBrowser } from "../useBrowser";
 import type { BrowserSettings } from "../../browser/types";
@@ -8,10 +10,11 @@ import "./Migration.css";
 type Props = {
   profile: Pick<ReturnType<typeof useBrowser>, "migrationProfiles" | "bringData" | "exportData" | "openLibrary">;
   settings: BrowserSettings;
-  setLanguage: (value: "system" | "en") => void;
+  setLanguage: (value: "system" | "en" | "es") => void;
 };
 
 export default function Migration({profile,settings,setLanguage}: Props) {
+  const t=useTranslate();
   const [sources,setSources] = useState<MigrationProfile[]>([]);
   const [selected,select] = useState("");
   const [bookmarks,setBookmarks] = useState(true);
@@ -41,43 +44,43 @@ export default function Migration({profile,settings,setLanguage}: Props) {
   }
   function choose(id:string) {select(id);status("");setFile(undefined);setHistory(false);setBookmarks(true);}
   return <>
-    <h3 className="general-heading">Languages</h3>
+    <h3 className="general-heading">{t("Languages")}</h3>
     <div className="general-card">
-      <label><span>Interface language<small>Micro is available in English. Websites use your system preferences.</small></span>
-        <select value={settings.language} onChange={e=>setLanguage(e.target.value==="en"?"en":"system")}>
-          <option value="system">Match system (English)</option><option value="en">English</option>
+      <label><span>{t("Interface language")}<small>{t("Websites still use your system preferences.")}</small></span>
+        <select value={settings.language} onChange={e=>setLanguage(e.target.value==="es"?"es":e.target.value==="en"?"en":"system")}>
+          <option value="system">{t("Match system")} ({resolveLocale("system")==="es"?"Espa\u00f1ol":"English"})</option><option value="en">English</option><option value="es">Espa&ntilde;ol</option>
         </select>
       </label>
     </div>
-    <h3 className="general-heading">Bring your browser with you</h3>
-    <section className="general-card" aria-label="Browser data">
-      <div><span>Import browser data<small>Bring bookmarks and recent history into this profile.</small></span>
-        <button className="primary" disabled={busy||!canImport} onClick={()=>run(()=>profile.bringData(source,bookmarks,history,file))}>Import</button>
+    <h3 className="general-heading">{t("Bring your browser with you")}</h3>
+    <section className="general-card" aria-label={t("Browser data")}>
+      <div><span>{t("Import browser data")}<small>{t("Bring bookmarks and recent history into this profile.")}</small></span>
+        <button className="primary" disabled={busy||!canImport} onClick={()=>run(()=>profile.bringData(source,bookmarks,history,file))}>{t("Import")}</button>
         <div className="browser-choices">
           {[...new Set(sources.map(item=>item.browser))].map(name=>
-            <button key={name} disabled={busy} aria-pressed={source?.browser===name} onClick={()=>choose(sources.find(s=>s.browser===name)!.id)}>{name}</button>)}
-          <button disabled={busy} aria-pressed={!source} onClick={()=>{if(source)choose("")}}>Bookmarks HTML</button>
-          <button disabled={busy} onClick={()=>{choose("");refresh(n=>n+1)}}>Refresh</button>
+            <button key={name} disabled={busy} aria-pressed={source?.browser===name} onClick={()=>choose(sources.find(s=>s.browser===name)!.id)}><img src={"/browsers/"+name.toLowerCase().replace(" ","-")+".png"} alt="" />{name}</button>)}
+          <button className={source?"secondary":""} disabled={busy} aria-pressed={!source} onClick={()=>{if(source)choose("")}}>{t("Bookmarks HTML")}</button>
+          <button className="secondary" disabled={busy} onClick={()=>{choose("");refresh(n=>n+1)}}>{t("Refresh")}</button>
         </div>
-        {source ? <label>Profile
+        {source ? browserProfiles.length>1 && <label>{t("Profile")}
           <select disabled={busy} value={selected} onChange={e=>choose(e.target.value)}>
             {browserProfiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
           </select></label> :
           <input type="file" aria-label="Bookmarks HTML file" disabled={busy} accept=".html,.htm" onChange={e=>setFile(e.target.files?.[0])}/>}
       </div>
-      {source && <div><span>What to bring</span>
-        {source.bookmarks && <label><Toggle disabled={busy} checked={bookmarks} onChange={e=>setBookmarks(e.target.checked)}/>Bookmarks</label>}
-        {source.history && <label><Toggle disabled={busy} checked={history} onChange={e=>setHistory(e.target.checked)}/>History</label>}
-        <small>Existing entries stay. Folders become individual bookmarks. History has room for 250 unique addresses in total.</small>
+      {source && <div><span>{t("What to bring")}</span>
+        {source.bookmarks && <label><Toggle disabled={busy} checked={bookmarks} onChange={e=>setBookmarks(e.target.checked)}/>{t("Bookmarks")}</label>}
+        {source.history && <label><Toggle disabled={busy} checked={history} onChange={e=>setHistory(e.target.checked)}/>{t("History")}</label>}
+        <small>{t("Existing entries stay. Folders become individual bookmarks. History has room for 250 unique addresses in total.")}</small>
       </div>}
-      {busy && <p role="status">Working…</p>}
+      {busy && <p role="status">{t("Working…")}</p>}
       {message && <p role="status">{message}</p>}
-      <div><span>Export bookmarks<small>Save an HTML file other browsers can import.</small></span>
-        <button disabled={busy||!settings.bookmarks.length} onClick={()=>run(()=>profile.exportData("bookmarks"))}>Export HTML…</button></div>
-      <div><span>Export history<small>Save each retained address, title, last visit and visit count.</small></span>
-        <button disabled={busy} onClick={()=>run(()=>profile.exportData("history"))}>Export CSV…</button></div>
-      <div><button onClick={()=>profile.openLibrary("bookmarks")}>Manage bookmarks</button>
-        <button onClick={()=>profile.openLibrary("history")}>View history</button></div>
+      <div><span>{t("Export bookmarks")}<small>{t("Save an HTML file other browsers can import.")}</small></span>
+        <button disabled={busy||!settings.bookmarks.length} onClick={()=>run(()=>profile.exportData("bookmarks"))}>{t("Export HTML…")}</button></div>
+      <div><span>{t("Export history")}<small>{t("Save each retained address, title, last visit and visit count.")}</small></span>
+        <button disabled={busy} onClick={()=>run(()=>profile.exportData("history"))}>{t("Export CSV…")}</button></div>
+      <div><button onClick={()=>profile.openLibrary("bookmarks")}>{t("Manage bookmarks")}</button>
+        <button onClick={()=>profile.openLibrary("history")}>{t("View history")}</button></div>
     </section>
   </>;
 }

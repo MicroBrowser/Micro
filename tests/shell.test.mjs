@@ -44,8 +44,8 @@ test("appearance offers preview buttons for all theme modes",()=>{
   const html=renderToStaticMarkup(createElement(Settings,{
     request:{page:"Appearance"},profile:{},settings:DEFAULT_SETTINGS,
   }));
-  for(const mode of ["light","dark","system"])assert.ok(html.includes(mode+"</button>"));
-  assert.match(html,/Ads &amp; trackers/);
+  for(const mode of ["Light","Dark","System"])assert.ok(html.includes(mode+"</button>"));
+  assert.match(html,/Privacy &amp; security/);
 });
 
 
@@ -367,4 +367,26 @@ test("audio is scoped to tabs and icons come from the local origin cache",async(
    assert.match(html,/src="data:image\/png/);
    assert.doesNotMatch(html,/google\.com\/s2/);
  }
+});
+
+test("features are grouped above About and disabled tools leave settings navigation",()=>{
+  const render=enabled=>renderToStaticMarkup(createElement(Settings,{
+    request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,notesEnabled:enabled,tasksEnabled:enabled,timeEnabled:enabled},
+  }));
+  const html=render(true);
+  assert.match(html,/Features[\s\S]+About/);
+  assert.equal((html.match(/role="switch"/g)||[]).length,3);
+  assert.doesNotMatch(render(false).split("</nav>")[0],/Notes|Tasks|Time and Focus/);
+});
+
+test("interface language follows the operating system unless explicitly selected",async()=>{
+  const {resolveLocale, Locale}=await vite.ssrLoadModule("/src/shell/locale.ts");
+  assert.equal(resolveLocale("system","es-MX"),"es");
+  assert.equal(resolveLocale("system","de-DE"),"en");
+  assert.equal(resolveLocale("en","es-ES"),"en");
+  const html=renderToStaticMarkup(createElement(Locale.Provider,{value:"es"},createElement(Settings,{
+    request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,language:"es"},
+  })));
+  assert.match(html,/Funciones/);
+  assert.match(html,/Herramientas/);
 });

@@ -33,16 +33,24 @@ fn discover(local: &Path, roaming: &Path) -> Vec<Profile> {
         ("Chrome", local.join("Google/Chrome/User Data"), false),
         ("Chromium", local.join("Chromium/User Data"), false),
         ("Vivaldi", local.join("Vivaldi/User Data"), false),
+        ("Opera", roaming.join("Opera Software/Opera Stable"), false),
+        (
+            "Opera GX",
+            roaming.join("Opera Software/Opera GX Stable"),
+            false,
+        ),
         ("Firefox", roaming.join("Mozilla/Firefox/Profiles"), true),
         ("Zen", roaming.join("zen/Profiles"), true),
         ("LibreWolf", roaming.join("LibreWolf/Profiles"), true),
     ] {
-        let Ok(dirs) = fs::read_dir(root) else {
+        let Ok(dirs) = fs::read_dir(&root) else {
             continue;
         };
-        for dir in dirs.flatten() {
-            let path = dir.path();
-            let name = dir.file_name().to_string_lossy().into_owned();
+        let legacy = browser.starts_with("Opera") && !root.join("Default").exists();
+        let paths = dirs
+            .flatten()
+            .map(|dir| (dir.path(), dir.file_name().to_string_lossy().into_owned()));
+        for (path, name) in paths.chain(legacy.then(|| (root, "Default".to_owned()))) {
             if !gecko && name != "Default" && !name.starts_with("Profile ") {
                 continue;
             }
@@ -240,6 +248,20 @@ pub fn export(_: String, _: String) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn opera_uses_legacy_or_default_profile_without_duplicates() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("Opera Software/Opera GX Stable");
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("Bookmarks"), "{}").unwrap();
+        let profiles = || discover(temp.path(), temp.path());
+        assert_eq!(profiles()[0].id, "Opera GX/Default");
+        fs::create_dir(root.join("Default")).unwrap();
+        fs::write(root.join("Default/History"), "").unwrap();
+        assert_eq!(profiles().len(), 1);
+        assert!(profiles()[0].history);
+    }
+
     #[test]
     fn chromium_import_is_repeatable_and_does_not_modify_the_source() {
         let tmp = tempfile::tempdir().unwrap();

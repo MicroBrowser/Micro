@@ -1,3 +1,4 @@
+import {useTranslate} from "../locale";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { useBrowser } from "../useBrowser";
 import { useToolRect } from "./useToolRect";
@@ -7,6 +8,7 @@ import "./ToolMenu.css";
 import { ToolIcon as Icon, type paths } from "./ToolIcon";
 
 export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBrowser> }) {
+  const t=useTranslate();
   const { settings, vertical } = browser;
   const { toolsOpen: open, setToolsOpen: setOpen } = browser;
   useEffect(() => () => setOpen(false), [setOpen]);
@@ -48,13 +50,14 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
   const items: Item[] = [];
   if (settings.notesEnabled) items.push(["notes", "Notes", () => browser.toggleNotes(false)]);
   if (settings.tasksEnabled) items.push(["tasks", "Tasks", () => browser.openTasks()]);
-  items.push(["time", "Time", () => browser.openLibrary("time")],
+  if (settings.timeEnabled) items.push(["time", "Time", () => browser.openLibrary("time")]);
+  items.push(
     ["history", "History", () => browser.openLibrary("history")],
     ["downloads", "Downloads", browser.openDownloads],
     ["bookmarks", "Bookmarks", () => browser.openLibrary("bookmarks")],
     ["settings", "Settings", browser.openSettings]);
   return <>
-    <button ref={trigger} aria-label="Browser menu" title="Browser menu" aria-haspopup="menu" aria-expanded={open}
+    <button ref={trigger} aria-label={t("Browser menu")} title={t("Browser menu")} aria-haspopup="menu" aria-expanded={open}
       className="tool-launch" onClick={() => setOpen(!open)} onContextMenu={event => {
         event.stopPropagation(); event.preventDefault(); setOpen(true);
       }}><Icon name="profile" /></button>
@@ -72,8 +75,8 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
           buttons[(pos + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length].focus();
         }
       }}>
-      <div className="tool-profile"><Icon name="profile" />Personal
-        <button role="menuitem" aria-label="Private browsing" title={settings.shortcuts.privateWindow}
+      <div className="tool-profile"><Icon name="profile" />{t("Personal")}
+        <button role="menuitem" aria-label={t("Private browsing")} title={settings.shortcuts.privateWindow}
           onClick={() => browser.switchSession()}><Icon name="privateWindow" /></button>
       </div>
       {items.map(([key, label, run]) => <button key={key} role="menuitem" data-divider={key === "history" || key === "settings" || undefined}
@@ -85,7 +88,7 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
           }
         }}
         onPointerLeave={cancel}
-        onClick={() => { if (key !== "notes") browser.closeNotes(); run(); }}><Icon name={key} />{label}<kbd>{settings.shortcuts[key]}</kbd></button>)}
+        onClick={() => { if (key !== "notes") browser.closeNotes(); run(); }}><Icon name={key} />{t(label)}<kbd>{settings.shortcuts[key]}</kbd></button>)}
       {recent && menu.current && <RecentItems key={recent} browser={browser} kind={recent} anchor={menu.current} />}
     </div>}
   </>;

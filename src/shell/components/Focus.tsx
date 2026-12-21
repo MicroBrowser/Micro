@@ -1,3 +1,4 @@
+import {useTranslate} from "../locale";
 import { SiteMark, useSiteOrigins } from "./SiteMark";
 import { useEffect, useState } from "react";
 import type { FocusSettings } from "../../browser/focus";
@@ -161,26 +162,27 @@ export function FocusPreferences({ focus, settings, onChange }: {
   settings: FocusSettings;
   onChange: (settings: FocusSettings) => void;
 }) {
+  const t=useTranslate();
   const update = (patch: Partial<FocusSettings>) => onChange({ ...settings, ...patch });
   const row = "flex items-center justify-between gap-4 border-b border-black/10 py-4 text-sm dark:border-white/10";
   return <div>
-    <h2 className="mb-3 text-base font-medium">Focus</h2>
+    <h2 className="mb-3 text-base font-medium">{t("Focus")}</h2>
     <div className="flex justify-start pb-3">
       <FocusActions focus={focus} settings={settings} />
     </div>
     <label className={row}>
-      <span>Focus length</span>
+      <span>{t("Focus length")}</span>
       <select className="rounded-md bg-zinc-500/10 px-2 py-1.5" value={settings.minutes}
         onChange={event => update({ minutes: Number(event.target.value) })}>
         {[25, 50, 90].map(minutes => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
       </select>
     </label>
     <label className={row}>
-      <span>Repeat with breaks <span className="mt-1 block text-xs opacity-70">Take a longer break after every fourth round.</span></span>
+      <span>{t("Repeat with breaks")} <span className="mt-1 block text-xs opacity-70">{t("Take a longer break after every fourth round.")}</span></span>
       <Toggle checked={settings.repeat} onChange={event => update({ repeat: event.target.checked })} />
     </label>
     <label className={row}>
-      <span>Daily focus goal <span className="mt-1 block text-xs opacity-70">See your progress at the bottom of a new tab.</span></span>
+      <span>{t("Daily focus goal")} <span className="mt-1 block text-xs opacity-70">{t("See your progress at the bottom of a new tab.")}</span></span>
       <select className="rounded-md bg-zinc-500/10 px-2 py-1.5" value={settings.goalMinutes}
         onChange={event => update({ goalMinutes: Number(event.target.value) })}>
         {[30, 60, 120, 180, 240, 360].map(minutes => <option key={minutes} value={minutes}>
@@ -188,22 +190,22 @@ export function FocusPreferences({ focus, settings, onChange }: {
         </option>)}
       </select>
     </label>
-    <h2 className="mt-6 text-base font-medium">Sites blocked during Focus</h2>
-    <p className="mt-1 text-xs opacity-70">Sites and their subdomains are blocked during focus rounds.</p>
+    <h2 className="mt-6 text-base font-medium">{t("Sites blocked during Focus")}</h2>
+    <p className="mt-1 text-xs opacity-70">{t("Sites and their subdomains are blocked during focus rounds.")}</p>
     <BlockedSites value={settings.sites} onChange={sites => update({ sites })} />
     {focus.session && <p className="text-xs opacity-70">Changes to the length, breaks and sites apply to your next session.</p>}
-    <h2 className="mt-6 text-base font-medium">Time</h2>
+    <h2 className="mt-6 text-base font-medium">{t("Time")}</h2>
     <label className={row}>
-      <span>Count time on websites <span className="mt-1 block text-xs opacity-70">Stored on this device while Micro is in front. Private windows keep nothing.</span></span>
+      <span>{t("Count time on websites")} <span className="mt-1 block text-xs opacity-70">{t("Stored on this device while Micro is in front. Private windows keep nothing.")}</span></span>
       <Toggle checked={settings.trackTime} onChange={event => update({ trackTime: event.target.checked })} />
     </label>
     <label className={row}>
-      <span>Keep time for <span className="mt-1 block text-xs opacity-70">Older records are removed.</span></span>
+      <span>{t("Keep time for")} <span className="mt-1 block text-xs opacity-70">{t("Older records are removed.")}</span></span>
       <select className="rounded-md bg-zinc-500/10 px-2 py-1.5" value={settings.retentionDays}
         onChange={event => update({ retentionDays: Number(event.target.value) })}>
-        <option value={30}>30 days</option>
-        <option value={90}>90 days</option>
-        <option value={365}>A year</option>
+        <option value={30}>{t("30 days")}</option>
+        <option value={90}>{t("90 days")}</option>
+        <option value={365}>{t("A year")}</option>
       </select>
     </label>
   </div>;

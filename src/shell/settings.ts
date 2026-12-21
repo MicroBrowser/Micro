@@ -31,6 +31,7 @@ export function loadSettings(): BrowserSettings {
       showBlockedCount: parsed.showBlockedCount !== false,
       notesView: parsed.notesView === "preview" || parsed.notesView === "full" ? parsed.notesView : "side",
       notesEnabled: parsed.notesEnabled !== false,
+      timeEnabled: parsed.timeEnabled !== false,
       tasksEnabled: parsed.tasksEnabled !== false,
       showDueToday: parsed.showDueToday !== false,
       tabLayout: parsed.tabLayout === "horizontal" || parsed.tabLayout === "compact"
@@ -75,7 +76,7 @@ export function loadSettings(): BrowserSettings {
       pinBadges:parsed.pinBadges!==false,
       privacyFeedback:parsed.privacyFeedback!==false,
       tintSpaces:parsed.tintSpaces!==false,
-      language: parsed.language==="en" ? "en" : "system",
+      language: parsed.language==="es" ? "es" : parsed.language==="en" ? "en" : "system",
       theme: themes.includes(parsed.theme) ? (parsed.theme as Theme) : DEFAULT_SETTINGS.theme,
       focusAddressOnNewTab:
         typeof parsed.focusAddressOnNewTab === "boolean"

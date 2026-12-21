@@ -1,3 +1,4 @@
+import {useTranslate} from "../locale";
 import { createContext,useContext,memo, useLayoutEffect, useEffect, useRef, useState } from "react";
 import { useTabDrag } from "./useTabDrag";
 import type { MouseEvent } from "react";
@@ -72,6 +73,7 @@ function Tabs({
   split,
   onOpenSplitMenu,
 }: Props) {
+  const t = useTranslate();
   const [selectedIds, setSelectedIds] = useState<number[]>([activeId]);
   const anchorId = useRef(activeId);
   const drag=useTabDrag(vertical,selectedIds,onReorder,onAssign,splitDrag);
@@ -199,7 +201,7 @@ function Tabs({
                   <path d="M3 9h4l5-4v14l-5-4H3Z"/><path d={tab.muted?"m16 10 5 5m0-5-5 5":"M16 9q3 3 0 6M19 6q6 6 0 12"}/>
                 </svg></button></span>}
               {count&&<span aria-label={count+" unread"} className="pointer-events-none absolute right-0 top-0 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-4 text-white ring-1 ring-white group-hover:opacity-0 dark:ring-zinc-800">{count}</span>}
-              <span className="tab-name truncate">{tab.title}</span>
+              <span className="tab-name truncate">{!tab.url ? t(tab.title) : tab.title}</span>
               {active&&selectedIds.length>1&&<span className="tab-name shrink-0 rounded-full bg-black/10 px-1.5 text-[11px] font-medium tabular-nums dark:bg-white/15" title={selectedIds.length+" tabs selected"}>{selectedIds.length}</span>}
 
 
@@ -286,16 +288,16 @@ function Tabs({
                 <span className="truncate">{group.name}</span>
                 <span className="text-[11px] font-medium tabular-nums opacity-70">{items.length}</span>
               </button>
-              {vertical&&<button type="button" className="collection-action" title="New tab in group"
+              {vertical&&<button type="button" className="collection-action" title={t("New tab in group")}
                 aria-label={"New tab in "+group.name} onClick={()=>onNewInGroup(group.id)}><PlusIcon className="size-3.5"/></button>}
-              <button type="button" className="collection-action" title="Group options"
+              <button type="button" className="collection-action" title={t("Group options")}
                 aria-label={"Edit "+group.name} aria-haspopup="dialog" onClick={()=>onGroup(group.id,true)}>⋯</button>
             </div>
             {visible.length>0&&<div className="collection-tabs">{visible.map(renderUnit)}</div>}
           </div>;
         })}
       </div>
-        {!vertical && <button type="button" aria-label="New tab" title={"New tab ("+newTabKey+")"} onClick={onAdd}
+        {!vertical && <button type="button" aria-label={t("New tab")} title={"New tab ("+newTabKey+")"} onClick={onAdd}
           className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-white/10">
           <PlusIcon className="size-4"/>
         </button>}

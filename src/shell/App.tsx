@@ -153,9 +153,9 @@ export default function App() {
   );
 
   return (
-    <Locale.Provider value={locale}><SiteIcons.Provider value={settings.siteIcons ? browser.icons : {}}><div data-compact={autoHide && !settingsOpen || undefined} data-tinted={settings.tintSpaces && !settingsOpen || undefined} style={{fontFamily: settings.font,"--space-tone":settings.tintSpaces?browser.space?.color:undefined} as React.CSSProperties} onContextMenu={event => {
+    <Locale.Provider value={locale}><SiteIcons.Provider value={settings.siteIcons ? browser.icons : {}}><div data-compact={autoHide && !settingsOpen || undefined} data-tinted={settings.tintSpaces || undefined} style={{fontFamily: settings.font,"--space-tone":settings.tintSpaces?browser.space?.color:undefined} as React.CSSProperties} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
-    }} className="flex h-screen overflow-hidden bg-zinc-100 text-zinc-900 dark:bg-[#202124] dark:text-zinc-100">
+    }} className="flex h-screen overflow-hidden browser-chrome text-zinc-900 dark:text-zinc-100">
       {browser.preview&&<Peek browser={browser}/>}
       {browser.panel?.kind!=="site"&&<Notices notices={browser.notices}/>}
       {vertical && !settingsOpen && (
@@ -169,7 +169,7 @@ export default function App() {
           {autoHide && <button aria-label="Show sidebar" tabIndex={sidebarHidden ? 0 : -1} className="absolute inset-0 cursor-e-resize" onClick={sidebar.onPointerEnter} />}
           <div ref={browser.cardRef} inert={sidebarHidden}
             style={{ width: settings.sidebarWidth, transform: sidebarHidden ? "translateX(calc(-100% - 8px))" : "translateX(0)" }}
-            className="absolute inset-y-2 left-2 flex flex-col rounded-xl bg-zinc-100 transition-transform duration-200 ease-out data-[overlay]:shadow-xl motion-reduce:transition-none dark:bg-[#202124]"
+            className="absolute inset-y-2 left-2 flex flex-col rounded-xl browser-chrome transition-transform duration-200 ease-out data-[overlay]:shadow-xl motion-reduce:transition-none"
             data-overlay={(autoHide && !sidebarHidden) || undefined}>
           <div data-tauri-drag-region className="flex h-10 shrink-0 items-center px-2">
             <button disabled={browser.narrow} aria-label={autoHide ? t("Pin sidebar") : t("Hide sidebar")}

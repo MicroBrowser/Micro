@@ -5,7 +5,7 @@ import { readProvider, type Provider } from "../../browser/search";
 export default function ProviderForm({provider,save}:{provider?:Provider;save:(value?:Provider)=>void}){
   const t=useTranslate();
   const [error,setError]=useState(false);
-  return <details className="border-y border-zinc-500/15 py-4 text-sm">
+  return <details className="py-4 text-sm">
     <summary className="cursor-pointer font-medium">{t("Custom search engine")}</summary>
     <form className="mt-4 grid gap-3" key={JSON.stringify(provider)} onSubmit={event=>{
       event.preventDefault();

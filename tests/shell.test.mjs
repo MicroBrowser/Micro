@@ -46,10 +46,21 @@ test("appearance offers preview buttons for all theme modes",()=>{
   const html=renderToStaticMarkup(createElement(Settings,{
     request:{page:"Appearance"},profile:{},settings:DEFAULT_SETTINGS,
   }));
-  for(const mode of ["Light","Dark","System"])assert.ok(html.includes(mode+"</button>"));
+  const theme = html.match(/<section[^>]*aria-labelledby="appearance-theme"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(theme);
+  for(const mode of ["Light","Dark","System"])assert.ok(theme.includes(mode+"</button>"));
+  assert.doesNotMatch(theme,/Default page zoom|Tint the browser/);
   assert.match(html,/Privacy &amp; security/);
 });
 
+
+test("search settings put the default engine before shortcuts and custom setup",()=>{
+  const html=renderToStaticMarkup(createElement(Settings,{
+    request:{page:"Search"},profile:{},settings:DEFAULT_SETTINGS,
+  }));
+  assert.match(html,/New tab<\/button>[\s\S]*Search<\/button>[\s\S]*Time and Focus<\/button>/);
+  assert.match(html,/Default search engine[\s\S]*Search shortcuts[\s\S]*Custom search engine/);
+});
 
 test("resting addresses retain local ports, paths and internal schemes",()=>{
   assert.equal(displayUrl("http://localhost:8000/index"),"localhost:8000/index");

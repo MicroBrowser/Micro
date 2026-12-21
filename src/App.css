@@ -202,13 +202,15 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 [aria-orientation="horizontal"] [data-drop="before"]::after { inset:2px auto 2px 0; width:3px; }
 [aria-orientation="horizontal"] [data-drop="after"]::after { inset:2px 0 2px auto; width:3px; }
 
-[data-tinted], [data-tinted] aside > div:has(.address-field) {
-  background-color:color-mix(in srgb,var(--space-tone,#888) 11%,#f4f4f5);
-  transition-property:background-color,transform;
+:root { --browser-chrome: var(--color-zinc-100, #f4f4f5); }
+.dark { --browser-chrome: #202124; }
+[data-tinted] {
+  --browser-chrome: color-mix(in srgb, var(--space-tone, #888) 11%, #f4f4f5);
 }
-.dark [data-tinted], .dark [data-tinted] aside > div:has(.address-field) {
-  background-color:color-mix(in srgb,var(--space-tone,#888) 14%,#202124);
+.dark [data-tinted] {
+  --browser-chrome: color-mix(in srgb, var(--space-tone, #888) 14%, #202124);
 }
+.browser-chrome { background-color: var(--browser-chrome); }
 [role=tab] > button { opacity:0; pointer-events:none; transition:opacity .12s; }
 [role=tab]:hover > button, [role=tab] > button:focus-visible { opacity:1; pointer-events:auto }
 [role=tab][data-asleep] > :is(.site-icon,.tab-name) {opacity:.67}

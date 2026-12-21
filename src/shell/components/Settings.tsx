@@ -34,8 +34,8 @@ const descriptions = {
   Appearance: "Browser font, theme and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
   "New tab": "Clock, greeting, wordmark, wallpaper, edge dithering and bookmarks.",
-  "Time and Focus": "Set session length, breaks, daily goals, blocked sites and website time retention.",
   Search: "Default search engine and search shortcuts.",
+  "Time and Focus": "Set session length, breaks, daily goals, blocked sites and website time retention.",
   Privacy: "Manage ad and tracker protection, site settings and browsing data.",
   Performance: "Keep the browser responsive with automatic tab sleep and site exceptions.",
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
@@ -138,14 +138,20 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
     const [drawer,setDrawer]=useState(false);
     const enabled = (name: string) => name!=="Time and Focus" || settings.timeEnabled;
     const titleFor = (name:typeof sections[number]) => t(name==="Privacy" ? "Privacy & security" : name);
-    const matches = sections.filter(name => {
-      if (!enabled(name)) return false;
+    const search = query.trim().toLocaleLowerCase();
+    const matches = sections.filter(enabled).flatMap(name => {
+      if (!search) return [{name, rank: 0}];
+      const titles = [name, titleFor(name)].map(title=>title.toLocaleLowerCase());
       const shortcuts = name === "Shortcuts" ? "hotkeys " + Object.values(actions).flat().join(" ") : "";
-      return [name,titleFor(name), descriptions[name],t(descriptions[name]), shortcuts].join(" ").toLowerCase().includes(query.trim().toLowerCase());
-    });
+      const details = [descriptions[name], t(descriptions[name]), shortcuts].join(" ").toLocaleLowerCase();
+      if (titles.includes(search)) return [{name, rank: 0}];
+      if (titles.some(title=>title.startsWith(search))) return [{name, rank: 1}];
+      if (titles.some(title=>title.includes(search))) return [{name, rank: 2}];
+      return details.includes(search) ? [{name, rank: 3}] : [];
+    }).sort((a,b)=>a.rank-b.rank).map(({name})=>name);
 
     return (
-      <div ref={scroller} onKeyDown={event=>{if(event.key==="Escape")setDrawer(false)}} className="settings-root @container h-full min-w-0 overflow-auto rounded-xl bg-[linear-gradient(110deg,#e1e1e4,#c4c4c8_256px)] dark:bg-[linear-gradient(110deg,#28292d,#1f2023_256px)]">
+      <div ref={scroller} onKeyDown={event=>{if(event.key==="Escape")setDrawer(false)}} className="settings-root @container h-full min-w-0 overflow-auto rounded-xl">
         <div className="settings-frame flex min-h-full" data-drawer={drawer||undefined}>
           {drawer && <button aria-label="Dismiss categories" className="settings-shade" onClick={()=>setDrawer(false)} />}
           <nav aria-label={t("Settings categories")} className="settings-nav flex shrink-0 flex-col gap-1 px-4 pb-4 pt-2">
@@ -172,7 +178,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                     setError("");
                     scroller.current?.scrollTo(0, 0);
                   }}
-                  className="flex h-9 shrink-0 items-center gap-3 rounded-[10px] px-3 text-left text-sm transition-colors hover:bg-black/5 aria-[current=page]:bg-white aria-[current=page]:font-medium aria-[current=page]:shadow-sm dark:hover:bg-white/5 dark:aria-[current=page]:bg-white/10">
+                  className="flex h-9 shrink-0 items-center gap-3 rounded-[10px] px-3 text-left text-sm settings-category transition-colors aria-[current=page]:font-medium">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={icons[name]}/></svg>
                   {titleFor(name)}
                 </button></Fragment>
@@ -268,19 +274,16 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                     <ChevronDownIcon className="ml-1 size-3 opacity-65"/>
                   </button>
                 </div>
-                <ProviderForm provider={settings.provider} save={provider=>update({provider})}/>
                 </div>
                 <SearchSites sites={settings.searchSites} save={searchSites=>update({searchSites})}/>
+                <section className="settings-card mt-6">
+                  <ProviderForm provider={settings.provider} save={provider=>update({provider})}/>
+                </section>
               </>}
               {category === "Appearance" && <>
-                <h3 className="general-heading">{t("Browser appearance")}</h3>
-                <div className="settings-card">
-                <label className={row}>{t("Darken light websites in dark mode")}
-                  <Toggle checked={settings.darkenPages} onChange={e=>update({darkenPages:e.target.checked})}/>
-                </label>
-                <label className={row}>{t("Tint the browser with the space color")}<Toggle checked={settings.tintSpaces} onChange={e=>update({tintSpaces:e.target.checked})}/></label>
-                <fieldset className="mb-5"><legend className="mb-3 text-sm font-medium">{t("Theme")}</legend>
-                  <div className="grid grid-cols-3 gap-3">
+                <h3 className="general-heading" id="appearance-theme">{t("Theme")}</h3>
+                <section className="settings-card" aria-labelledby="appearance-theme">
+                  <div className="grid grid-cols-3 gap-2 py-4 sm:gap-3">
                     {(["system","light","dark"] as const).map(mode=>
                       <button key={mode} aria-pressed={settings.theme===mode} onClick={()=>update({theme:mode})}
                         className="rounded-2xl border border-zinc-500/20 p-2 text-sm capitalize aria-pressed:ring-2 aria-pressed:ring-indigo-500">
@@ -290,10 +293,18 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                         </span>{t(mode[0].toUpperCase()+mode.slice(1))}
                       </button>)}
                   </div>
-                </fieldset>
+                </section>
+                <h3 className="general-heading">{t("Browser appearance")}</h3>
+                <div className="settings-card">
+                  <label className={row}>{t("Tint the browser with the space color")}
+                    <Toggle checked={settings.tintSpaces} onChange={e=>update({tintSpaces:e.target.checked})}/>
+                  </label>
                 </div>
                 <h3 className="general-heading">{t("Web pages")}</h3>
                 <div className="settings-card">
+                <label className={row}>{t("Darken light websites in dark mode")}
+                  <Toggle checked={settings.darkenPages} onChange={e=>update({darkenPages:e.target.checked})}/>
+                </label>
                 <label className={row}>{t("Default page zoom")}
                   <select className={field} value={settings.zoom} onChange={event => update({zoom: Number(event.target.value)})}>
                     {zoomLevels.map(zoom => <option key={zoom} value={zoom}>{zoom}%</option>)}

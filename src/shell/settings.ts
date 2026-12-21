@@ -75,6 +75,7 @@ export function loadSettings(): BrowserSettings {
       pinBadges:parsed.pinBadges!==false,
       privacyFeedback:parsed.privacyFeedback!==false,
       tintSpaces:parsed.tintSpaces!==false,
+      language: parsed.language==="en" ? "en" : "system",
       theme: themes.includes(parsed.theme) ? (parsed.theme as Theme) : DEFAULT_SETTINGS.theme,
       focusAddressOnNewTab:
         typeof parsed.focusAddressOnNewTab === "boolean"

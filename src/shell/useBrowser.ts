@@ -1,3 +1,5 @@
+import { migrationProfiles, importProfile, exportDataFile, type MigrationProfile } from "../browser/api";
+import { mergeBookmarks, readBookmarks, bookmarkHTML, historyCSV } from "../browser/migration";
 import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -414,8 +416,31 @@ export function useBrowser() {
     showSplitMenu(x, y, selectedIds, targetId, vertical, saved, settings.bookmarkBar).catch(console.error);
   }, [settings.bookmarks, settings.bookmarkBar, vertical]);
 
+  useEffect(()=>{
+    document.documentElement.lang = settings.language==="system" && /^en(-|$)/i.test(navigator.language) ? navigator.language : "en";
+  },[settings.language]);
+  async function bringData(source:MigrationProfile|undefined,bookmarks:boolean,history:boolean,file?:File) {
+    if (isPrivate) throw Error("Import is unavailable in private browsing.");
+    const data = source ? await importProfile(source.id, bookmarks && source.bookmarks, history && source.history)
+      : {bookmarks: file ? await readBookmarks(file) : [], history:0, skipped:0};
+    const current = preferences.current;
+    const merged = mergeBookmarks(current.bookmarks,data.bookmarks);
+    const added = merged.length-current.bookmarks.length;
+    if (added) {
+      const next = {...current, bookmarks:merged};
+      try {saveSettings(next);}
+      catch {throw Error("Not enough local space for these bookmarks. Imported history entries: "+data.history+".");}
+      setSettings(next);
+    }
+    return "Bookmarks added: "+added+". History entries added: "+data.history+". Skipped: "+(data.skipped+data.bookmarks.length-added)+".";
+  }
+  async function exportData(kind:"bookmarks"|"history") {
+    if (isPrivate) throw Error("Export is unavailable in private browsing.");
+    const content=kind==="bookmarks" ? bookmarkHTML(settings.bookmarks) : historyCSV(await recentVisits());
+    return await exportDataFile(kind,content) ? "Export saved." : "";
+  }
   const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
-  const [settingsRequest, setSettingsRequest] = useState<{page:"Downloads"|"General"|"Privacy"|"Time and Focus"}>({page:"General"});
+  const [settingsRequest, setSettingsRequest] = useState<{page:"General"|"Privacy"|"Time and Focus"}>({page:"General"});
   const openSettings = useCallback(() => {
     setSettingsRequest({page:"General"});
     openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
@@ -747,7 +772,7 @@ export function useBrowser() {
         }catch(error){console.error(error);}
       }
     },
-    isDefaultBrowser,defaultBrowser,appVersion,openLibrary,openPrivacy,openTimeSettings,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
+    migrationProfiles,bringData,exportData,isDefaultBrowser,defaultBrowser,appVersion,openLibrary,openPrivacy,openTimeSettings,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
     suggestions: { recentVisits:isPrivate?async()=>[]:recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:isPrivate?[]:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,

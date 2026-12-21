@@ -86,6 +86,7 @@ export type BrowserSettings = {
   pinBadges:boolean;
   privacyFeedback:boolean;
   tintSpaces:boolean;
+  language: "system"|"en";
   theme: Theme;
   focusAddressOnNewTab: boolean;
   openLinksInNewTab: boolean;
@@ -129,6 +130,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   blockNotifications:false,downloadAlerts:true,bookmarkAlerts:true,pinBadges:true,
   privacyFeedback:true,
   tintSpaces:true,
+  language: "system",
   theme: "system",
   focusAddressOnNewTab: true,
   openLinksInNewTab: true,

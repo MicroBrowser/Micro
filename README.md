@@ -45,6 +45,14 @@ To build the desktop application, run `pnpm tauri build` from the repository roo
 
 Use **Arrange split view** again to stack the pages, swap positions or unsplit them. Dragging a split pair moves both tabs together.
 
+### Move to Micro
+
+On Windows, close your previous browser and open **Settings > General > Bring your browser with you**. Choose a detected profile, select bookmarks or recent history, then click **Import**. Micro checks standard local profile folders for Brave, Chrome, Chromium, Edge, Firefox, LibreWolf, Vivaldi and Zen. For other browsers or custom profile locations, export bookmarks as HTML and choose **Bookmarks HTML**.
+
+Micro keeps existing bookmarks, flattens folders and skips duplicate or unsupported links. History has a total capacity of 250 unique addresses. Import fills free slots with recent addresses and leaves existing entries intact. Passwords, cookies and sign-ins stay in your previous browser.
+
+General also offers bookmark export as HTML and history export as CSV. History contains the last recorded visit and count for each retained address. Under **Downloads**, choose a folder or ask for a destination each time.
+
 ### Notes
 
 Open **Notes** from the browser menu (**Ctrl+Shift+E**) or press **Ctrl+Alt+N** to start writing. Notes opens on the left with the active tab on the right. Switch to **Floating preview** to write across tabs in a movable, resizable panel or **Full view** to cover the current page without navigating away. Choose your default in **Settings > Notes**. Narrow windows use preview when there is no room to dock. Right-click the sidebar footer for the browser menu.

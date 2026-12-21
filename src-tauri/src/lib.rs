@@ -37,6 +37,48 @@ fn check_inactive_tabs(app: AppHandle, policy: engine::sleep::Policy) -> Result<
 }
 
 #[tauri::command]
+async fn migration_profiles(
+    webview: tauri::Webview,
+) -> Result<Vec<engine::migration::Profile>, String> {
+    if webview.label() != "main" {
+        return Err("Unavailable".into());
+    }
+    tauri::async_runtime::spawn_blocking(engine::migration::profiles)
+        .await
+        .map_err(|e| e.to_string())
+}
+#[tauri::command]
+async fn import_profile(
+    webview: tauri::Webview,
+    app: AppHandle,
+    id: String,
+    bookmarks: bool,
+    history: bool,
+) -> Result<engine::migration::Imported, String> {
+    if webview.label() != "main" {
+        return Err("Unavailable".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        engine::migration::import(&app, id, bookmarks, history)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn export_data(
+    webview: tauri::Webview,
+    kind: String,
+    content: String,
+) -> Result<bool, String> {
+    if webview.label() != "main" {
+        return Err("Unavailable".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || engine::migration::export(kind, content))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn downloads(
     app: AppHandle,
     action: String,
@@ -593,6 +635,9 @@ pub fn run() {
             browsing_time,
             configure_browsing_time,
             change_focus,
+            migration_profiles,
+            import_profile,
+            export_data,
             recent_visits,
             forget_visits,
             tool_bounds,

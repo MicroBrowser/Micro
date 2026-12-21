@@ -1,3 +1,4 @@
+import Migration from "./Migration";
 import { ToolIcon, paths } from "./ToolIcon";
 import Toggle from "./Toggle";
 import { TexturePicker } from "./Wallpaper";
@@ -18,15 +19,15 @@ type Props = {
   openNotes?: () => void;
   openTasks?: () => void;
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads">;
-  request: {page:"Downloads"|"General"|"Privacy"|"Time and Focus"};
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"migrationProfiles"|"bringData"|"exportData">;
+  request: {page:"General"|"Privacy"|"Time and Focus"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
   onNavigate: (url: string) => void;
 };
 
 const descriptions = {
-  General: "Startup and address bar behavior.",
+  General: "Startup, languages, bookmarks, history, import, export and downloads.",
   Appearance: "Browser font, theme and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
   "New tab": "Clock, greeting, logo, wallpaper, edge dithering and favorites.",
@@ -37,8 +38,6 @@ const descriptions = {
   Privacy: "Clear browsing data, manage site data, cookies, history, cache and pop-ups.",
   "Ads & trackers": "Block advertising and tracking requests, or allow specific websites.",
   Performance: "Keep the browser responsive with automatic tab sleep and site exceptions.",
-  Downloads: "Choose a download folder and find saved files.",
-  Bookmarks: "Search and manage saved pages.",
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
   Notifications:"Website notifications, download alerts, bookmarks, protection confirmations and unread badges.",
   About:"Micro version, browser engine and open source license.",
@@ -57,8 +56,6 @@ const icons: Record<keyof typeof descriptions,string> = {
   Privacy:"M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3",
   "Ads & trackers":"M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6",
   Performance:"M3 18a10 10 0 1 1 18 0ZM12 15l5-6",
-  Downloads:"M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
-  Bookmarks:"M6 3h12v18l-6-4-6 4Z",
   Shortcuts:"M2 5h20v14H2zM6 9h1m4 0h1m4 0h1M8 15h8",
 };
 const sections = Object.keys(descriptions) as (keyof typeof descriptions)[];
@@ -72,7 +69,7 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
     const {downloadList,manageDownloads}=profile;
     useEffect(()=>{setCategory(request.page);setQuery("");scroller.current?.scrollTo(0,0);},[request]);
     useEffect(()=>{
-      if (category==="Downloads") manageDownloads("list").catch(e=>setDownloadError(String(e)));
+      if (category==="General") manageDownloads("list").catch(e=>setDownloadError(String(e)));
     },[category,manageDownloads]);
     function downloadAction(...args:Parameters<typeof manageDownloads>) {
       setDownloadError("");
@@ -81,7 +78,6 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
     const [query, setQuery] = useState("");
     const [recording, setRecording] = useState<Action | null>(null);
     const [error, setError] = useState("");
-    const [filter, setFilter] = useState("");
     const [registration,setRegistration]=useState("");
     const [pending,setPending]=useState(false);
     const [isDefault,setDefault]=useState(false);
@@ -226,6 +222,17 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
                 <label className={row}>Focus the address bar on new tabs
                   <Toggle checked={settings.focusAddressOnNewTab} onChange={(e) => update({focusAddressOnNewTab: e.target.checked})} />
                 </label>
+                <Migration profile={profile} settings={settings} setLanguage={language=>update({language})}/>
+                <h3 className="general-heading">Downloads</h3>
+                <section className="general-card" aria-label="Downloads">
+                  <div><span className="break-all">Download location<small>{downloadList.folder || (downloadList.separate ? "Downloads / Micro" : "System Downloads folder")}</small></span>
+                    {(downloadList.folder||downloadList.separate)&&<button onClick={()=>downloadAction("default")}>Reset</button>}
+                    <button onClick={()=>downloadAction("choose")}>Choose folder...</button></div>
+                  <label><span>Ask where to save each file<small>Choose a destination for each download.</small></span>
+                    <Toggle checked={!!downloadList.ask} onChange={event=>downloadAction(event.target.checked?"ask":"automatic")}/></label>
+                  <div><button onClick={profile.openDownloads}>View downloads</button></div>
+                  {downloadError && <p role="alert">{downloadError}</p>}
+                </section>
                 <button className="my-5 text-left text-sm text-indigo-600 dark:text-indigo-300"
                   onClick={() => onChange({ ...DEFAULT_SETTINGS, bookmarks: settings.bookmarks, wallpaperImage: settings.wallpaperImage })}>
                   Reset preferences and keep bookmarks and wallpaper image
@@ -376,36 +383,6 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
                   <Toggle checked={settings.openLinksInNewTab} onChange={(e) => update({openLinksInNewTab: e.target.checked})} />
                 </label>
               </>}
-              {category === "Downloads" && <>
-                <label className={row}>Save files to
-                  <select value={downloadList.separate ? "separate":"default"} className={field}
-                    onChange={e=>downloadAction(e.target.value==="separate"?"separate":"default")}>
-                    <option value="default">Downloads</option><option value="separate">Downloads / Micro</option>
-                  </select>
-                </label>
-                <div className={row}><button className={field} onClick={profile.openDownloads}>View downloads</button>
-                  <button disabled={!downloadList.entries.length} className="text-xs disabled:opacity-50" onClick={()=>downloadAction("clear")}>Clear list and keep files</button>
-                </div>
-                {downloadError && <p role="alert" className={row}>{downloadError}</p>}
-                {!downloadList.entries.length && <p className={row}>New downloads will appear here.</p>}
-                {downloadList.entries.map(({path,status},index)=><div key={index} className={row}>
-                  <span className="min-w-0 flex-1 truncate" title={path}>{path.split(/[\\/]/).pop()}<small className="block opacity-70">{status}</small></span>
-                  {status==="Completed" && <button className={field} onClick={()=>downloadAction("show",index)}>Show in folder</button>}
-                </div>)}
-              </>}
-              {category === "Bookmarks" && <div className="pb-4">
-                <input type="search" aria-label="Search bookmarks" placeholder="Search bookmarks" className={field + " mt-4 w-full"}
-                  value={filter} onChange={(e) => setFilter(e.target.value)} />
-                {!settings.bookmarks.length && <p className="mt-5 text-sm">Right-click a tab and choose Bookmark tab to save a page.</p>}
-                {settings.bookmarks.filter(({title,url}) => (title + " " + url).toLowerCase().includes(filter.toLowerCase())).map((item) => (
-                  <div className={row} key={item.url}>
-                    <button className="min-w-0 flex-1 text-left" onClick={() => onNavigate(item.url)}>
-                      <span className="block truncate">{item.title}</span><span className="block truncate text-xs opacity-70">{item.url}</span>
-                    </button>
-                    <button className={field} onClick={() => update({bookmarks: settings.bookmarks.filter((b) => b.url !== item.url)})}>Remove</button>
-                  </div>
-                ))}
-              </div>}
               {category === "Shortcuts" && <>
                 {actionNames.map(id => <div key={id} className={row}>
                   <span className="flex items-center gap-2">{id in paths && <ToolIcon name={id as keyof typeof paths} />}{actions[id][0]}</span>

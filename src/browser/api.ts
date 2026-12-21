@@ -136,8 +136,8 @@ export type DataChoice = { history: boolean; cache: boolean; cookies: boolean; s
 export const siteData = () => invoke<SiteData>("site_data");
 export const clearProfile = (options: DataChoice & {site?: string}) => invoke<void>("clear_profile", {options});
 
-export type Downloads = {separate: boolean; entries: {path: string;time:number;status:string}[]};
-export const downloads = (action: "list"|"folder"|"show"|"remove"|"clear"|"separate"|"default",index?:number,expected?:string) =>
+export type Downloads = {separate: boolean; folder?:string|null; ask?:boolean; entries: {path: string;time:number;status:string}[]};
+export const downloads = (action: "list"|"choose"|"ask"|"automatic"|"folder"|"show"|"remove"|"clear"|"separate"|"default",index?:number,expected?:string) =>
   invoke<Downloads>("downloads",{action,index,expected});
 
 export const checkInactiveTabs = (policy: import("./types").BrowserSettings["sleep"]) =>
@@ -180,3 +180,9 @@ export const muteTabs=(ids:number[],muted:boolean)=>invoke<void>("mute_tabs",{id
 export const noticeBounds=(rect:number[]|null)=>invoke<void>("notice_bounds",{rect});
 
 export const toolBounds = (menu: boolean, rect: number[] | null) => invoke<void>("tool_bounds", { menu, rect });
+
+export type MigrationProfile = {id:string;browser:string;name:string;bookmarks:boolean;history:boolean};
+export const migrationProfiles = () => invoke<MigrationProfile[]>("migration_profiles");
+export const importProfile = (id:string,bookmarks:boolean,history:boolean) =>
+  invoke<{bookmarks:import("./types").Bookmark[];history:number;skipped:number}>("import_profile",{id,bookmarks,history});
+export const exportDataFile = (kind:"history"|"bookmarks",content:string) => invoke<boolean>("export_data",{kind,content});

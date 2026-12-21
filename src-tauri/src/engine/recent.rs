@@ -93,6 +93,40 @@ impl Recent {
         *entries = next.clone();
         Ok(next)
     }
+    pub(super) fn import(&self, rows: Vec<(String, String, i64, u32)>) -> Result<usize, String> {
+        use std::collections::HashSet;
+        use std::io::Write;
+        let mut entries = self.entries.lock().map_err(|e| e.to_string())?;
+        let mut next = entries.clone();
+        let mut seen: HashSet<_> = entries.iter().map(|e| e.url.clone()).collect();
+        let mut candidates = Vec::new();
+        for (url, title, time, visits) in rows {
+            if next.len() >= 250 {
+                break;
+            }
+            let Ok(url) = Url::parse(&url) else { continue };
+            remember(&mut candidates, &url, &title);
+            if let Some(mut visit) = candidates.pop()
+                && seen.insert(visit.url.clone())
+            {
+                visit.time = time.clamp(0, now() as i64) as u64;
+                visit.visits = visits.max(1);
+                next.push(visit);
+            }
+        }
+        let added = next.len() - entries.len();
+        if added > 0 {
+            next.sort_by_key(|v| std::cmp::Reverse(v.time));
+            let mut file =
+                tempfile::NamedTempFile::new_in(self.path.parent().ok_or("Invalid profile")?)
+                    .map_err(|e| e.to_string())?;
+            file.write_all(&serde_json::to_vec(&next).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+            file.persist(&self.path).map_err(|e| e.to_string())?;
+            *entries = next;
+        }
+        Ok(added)
+    }
     pub fn clear(&self) -> Result<(), String> {
         let mut entries = self.entries.lock().map_err(|e| e.to_string())?;
         fs::write(&self.path, b"[]").map_err(|e| e.to_string())?;

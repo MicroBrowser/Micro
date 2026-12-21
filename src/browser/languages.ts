@@ -2,6 +2,7 @@ export const languageNames = {
   de:"Deutsch", en:"English", es:"Español", fr:"Français", it:"Italiano",
   "pt-BR":"Português (Brasil)", tr:"Türkçe", ru:"Русский", uk:"Українська",
   ko:"한국어", "zh-CN":"中文（中国）", "zh-TW":"中文（台灣）", ja:"日本語", am:"አማርኛ",
+  ar:"العربية", hi:"हिन्दी", nl:"Nederlands", pl:"Polski",
 } as const;
 export type Language = keyof typeof languageNames;
 export type InterfaceLanguage = Language | "system";

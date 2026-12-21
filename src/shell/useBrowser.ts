@@ -1,3 +1,4 @@
+import {useSiteIcons} from "./useSiteIcons";
 import { shellStorage } from "../browser/profiles";
 import {loginStart} from "../browser/api";
 import { resolveLocale } from "./locale";
@@ -7,7 +8,7 @@ import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  noticeBounds,muteTabs,pageIcons,isDefaultBrowser,defaultBrowser,appVersion,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,privateTab,privateWindow,
   getBrowserState,
@@ -35,6 +36,7 @@ import {useProfiles} from "./useProfiles";
 import { loadSettings, saveSettings } from "./settings";
 
 const INITIAL_STATE: BrowserState = {
+  iconScope:0,
   spaces:[],groups:[], tabs: [{ id: 1,space:0,group:null,pinned:false, title: "New Tab", url: "" }],
   activeId: 1, privateCount:0, canReturn:false, canReopen:false,
   navigation:{},failed:[],sleeping: [],
@@ -65,7 +67,7 @@ function useEdgeReveal() {
   return { shown, hide: () => { cancel(); setShown(false); }, onPointerEnter: reveal, onPointerLeave: dismiss, onPointerDown: reveal };
 }
 
-export function useBrowser() {
+export function useBrowser(initialView?:import("../browser/profiles").ProfileView) {
   const notices=useNotices(noticeBounds);
   const {notify}=notices;
   const focus = useFocus(notify);
@@ -73,36 +75,11 @@ export function useBrowser() {
   const [previewLocation,setPreviewLocation]=useState("");
 
   const addressRef = useRef<HTMLInputElement>(null);
-  const [browserState, setBrowserState] = useState<BrowserState>(INITIAL_STATE);
+  const [browserState, setBrowserState] = useState<BrowserState>(initialView?.browser ?? INITIAL_STATE);
   const latest = useRef(browserState);
   useLayoutEffect(() => { latest.current = browserState; }, [browserState]);
-  const [address, setAddress] = useState("");
+  const [address, setAddress] = useState(() => browserState.tabs.find(tab => tab.id === browserState.activeId)?.url ?? "");
   const isPrivate=!!browserState.tabs[0]?.private;
-  const [icons,setIcons]=useState<Record<string,string>>({});
-  const onIcon=useCallback(([origin,png,privateIcon]:[string,string,boolean])=>{
-    if(privateIcon!==!!latest.current.tabs[0]?.private)return;
-    setIcons(old=>{
-      if(!origin)return {};
-      if(old[origin]===png)return old;
-      const next={...old};
-      delete next[origin];
-      next[origin]=png;
-      const origins=Object.keys(next);
-      if(origins.length>512){
-        // Keep sleeping tabs recognizable without loading their pages.
-        const open=new Set(latest.current.tabs.flatMap(({url})=>URL.canParse(url)?[new URL(url).origin]:[]));
-        const oldest=origins.find(key=>key!==origin&&!open.has(key))??origins[0];
-        delete next[oldest];
-      }
-      return next;
-    });
-  },[]);
-  useLayoutEffect(()=>{
-    let current=true;
-    setIcons({});
-    pageIcons().then(value=>{if(current)setIcons(old=>({...value,...old}))}).catch(console.error);
-    return ()=>{current=false};
-  },[isPrivate]);
   const storage = useRef(shellStorage()).current;
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
   const profileControls=useProfiles(settings,setSettings);
@@ -150,6 +127,7 @@ export function useBrowser() {
 
   const space = browserState.spaces.find(s=>s.id===browserState.tabs.find(t=>t.id===browserState.activeId)?.space);
   const appearance = space?.theme ?? settings.theme;
+  const {icons,onIcon,requestIcon}=useSiteIcons(browserState.iconScope,space?.id,isPrivate,settings.siteIcons,initialView?.icons);
   const tabs = browserState.tabs.filter(t=>t.space===(space?.id ?? 0));
   const groups = browserState.groups.filter(g=>tabs.some(t=>t.group===g.id));
   const activeId = browserState.activeId;
@@ -174,15 +152,6 @@ export function useBrowser() {
     }
   },[activeId,floating,settings.autoFloat,browserState.split,browserState.tabs]);
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
-  const [noteMode, setNoteMode] = useState<BrowserSettings["notesView"] | null>(null);
-  const [newNote, requestNote] = useState(false);
-  const canDock = !narrow;
-  const notesView = !settings.notesEnabled || isPrivate || active.url === "micro://notes" ? null
-    : noteMode === "side" && !canDock ? "preview" : noteMode;
-  const notesWidth = notesView === "side" ? 348 : 0;
-  useEffect(() => {
-    if (isPrivate || !settings.notesEnabled || active.url === "micro://notes") setNoteMode(null);
-  }, [isPrivate, settings.notesEnabled, active.url]);
   const settingsOpen = active.url === "micro://settings";
   const [dropEdge,setDropEdge]=useState<import("./components/useTabDrag").Edge>(null);
   // Child webviews sit above the React surface. Update only on zone changes.
@@ -251,7 +220,7 @@ export function useBrowser() {
         lastTop=top;
         lastWidth = width;
         previous = right;
-        setInsets(vertical ? width : 8,top,right,slidePage && top>8,notesWidth).catch(console.error);
+        setInsets(vertical ? width : 8,top,right,slidePage && top>8).catch(console.error);
       }
       // Only track the card while its CSS transition is actually running.
       if ((slidePage && header?.getAnimations().length) || rail?.getAnimations().length || (autoHide && nativeOverlay && card?.getAnimations().length)) {
@@ -260,7 +229,7 @@ export function useBrowser() {
     };
     sync();
     return () => cancelAnimationFrame(frame);
-  }, [notesWidth, sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
+  }, [sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
 
   useLayoutEffect(() => {
     if (!searchOpen) return;
@@ -451,28 +420,17 @@ export function useBrowser() {
     return await exportDataFile(kind,content) ? "Export saved." : "";
   }
   const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
-  const [settingsRequest, setSettingsRequest] = useState<{page:"General"|"Privacy"|"Time and Focus"|"Profiles";switchId?:string}>({page:"General"});
+  const [settingsRequest, setSettingsRequest] = useState<{page:"General"|"Privacy"|"Time and Focus"|"Profiles"}>({page:"General"});
   const openSettings = useCallback(() => {
     setSettingsRequest({page:"General"});
     openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
   }, [dark, applyState]);
 
-  const openLibrary=(page:"downloads"|"history"|"bookmarks"|"time"|"tasks"|"notes")=>{
+  const openLibrary=(page:"downloads"|"history"|"bookmarks"|"time"|"tasks")=>{
     setPanel(null);
     openUrl("micro://"+page,dark,true).then(applyState).catch(console.error);
   };
   const openDownloads=()=>openLibrary("downloads");
-  const closeNotes = () => setNoteMode(null);
-  const openNotes = () => {
-    if (settings.notesEnabled && !isPrivate) setNoteMode(settings.notesView);
-  };
-  const toggleNotes = (alternate = false) => {
-    if (!settings.notesEnabled || isPrivate) return;
-    if (active.url === "micro://notes") { closeTabAt(active.id); return; }
-    if (alternate) setNoteMode(notesView === "full" ? "side" : "full");
-    else if (notesView) closeNotes();
-    else openNotes();
-  };
   const openTasks=(startScope: "inbox" | "today" = "inbox")=>{
     if (!settings.tasksEnabled || isPrivate) return;
     setTaskStartScope(startScope);
@@ -667,15 +625,8 @@ export function useBrowser() {
       const index = tabs.findIndex(tab => tab.id === activeId);
       if(isPrivate&&["settings","bookmark","bookmarkAll","bookmarks","downloads","downloadPanel","history","keepAwake"].includes(action))return;
       switch (action) {
-        case "notes": return toggleNotes();
-        case "tasks": if (!isPrivate && settings.tasksEnabled) { closeNotes(); openTasks(); } return;
-        case "time": if (!isPrivate && settings.timeEnabled) { closeNotes(); openLibrary("time"); } return;
-        case "newNote":
-          if (!isPrivate && settings.notesEnabled) {
-            requestNote(true);
-            if (!notesView && active.url !== "micro://notes") openNotes();
-          }
-          return;
+        case "tasks": if (!isPrivate && settings.tasksEnabled) { openTasks(); } return;
+        case "time": if (!isPrivate && settings.timeEnabled) { openLibrary("time"); } return;
         case "zoomIn": case "zoomOut": case "zoomReset": {
           if(settingsOpen||!active.url)return;
           const before=zooms.current.get(activeId)??settings.zoom;
@@ -822,7 +773,7 @@ export function useBrowser() {
 
   return {
     switchSession,privateCount:browserState.privateCount,canReturn:browserState.canReturn,
-    toolsOpen,setToolsOpen,notesView,setNoteMode,closeNotes,notesWidth,toggleNotes,canDock,newNote,requestNote,focus,tasks,openNotes,openTasks,taskStartScope,capturedTaskPage,icons,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
+    toolsOpen,setToolsOpen,focus,tasks,openTasks,taskStartScope,capturedTaskPage,icons,requestIcon,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       preview:setDropEdge,
       eligible:(id:number)=>!split && id!==activeId && !active.url.startsWith("micro://") &&
@@ -868,7 +819,7 @@ export function useBrowser() {
     setSettings,
     settingsOpen,
     ...profileControls,
-    openProfiles:(switchId?:string)=>{closeNotes();openSettings();setSettingsRequest({page:"Profiles",switchId})},
+    openProfiles:()=>{openSettings();setSettingsRequest({page:"Profiles"})},
     openSettings,
     resolvedTheme,
     addressRef,

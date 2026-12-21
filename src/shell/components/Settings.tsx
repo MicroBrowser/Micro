@@ -22,7 +22,7 @@ type Props = {
   openTasks?: () => void;
   onClose:()=>void;
   profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData">;
-  request: {page:"General"|"Privacy"|"Time and Focus"|"Profiles";switchId?:string};
+  request: {page:"General"|"Privacy"|"Time and Focus"|"Profiles"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
   onNavigate: (url: string) => void;
@@ -30,7 +30,7 @@ type Props = {
 
 const descriptions = {
   General: "Startup, languages, bookmarks, history, import, export and downloads.",
-  Profiles: "Keep sign-ins, tabs, bookmarks, history, notes and tasks separate on this device.",
+  Profiles: "Keep sign-ins, tabs, bookmarks, history and tasks separate on this device.",
   Appearance: "Browser font, theme and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
   "New tab": "Clock, greeting, wordmark, wallpaper, edge dithering and bookmarks.",
@@ -40,7 +40,7 @@ const descriptions = {
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
   Notifications:"Website notifications, download alerts, bookmarks, protection confirmations and unread badges.",
   "Time and Focus": "Set session length, breaks, daily goals, blocked sites and website time retention.",
-  Features:"Manage Notes, Tasks and Time and Focus. Turning a tool off keeps its data.",
+  Features:"Manage Tasks and Time and Focus. Turning a tool off keeps its data.",
   About:"Micro version, browser engine and open source license.",
 };
 const icons: Record<keyof typeof descriptions,string> = {
@@ -158,8 +158,8 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
     );
 
     return (
-      <div ref={scroller} onKeyDown={event=>{if(event.key==="Escape")setDrawer(false)}} className="settings-root @container h-full min-w-0 overflow-auto rounded-xl">
-        <div className="settings-frame flex min-h-full" data-drawer={drawer||undefined}>
+      <div onKeyDown={event=>{if(event.key==="Escape")setDrawer(false)}} className="settings-root @container h-full min-w-0 overflow-hidden rounded-xl">
+        <div className="settings-frame flex h-full" data-drawer={drawer||undefined}>
           {drawer && <button aria-label="Dismiss categories" className="settings-shade" onClick={()=>setDrawer(false)} />}
           <nav aria-label={t("Settings categories")} className="settings-nav flex shrink-0 flex-col gap-1 px-4 pb-4 pt-2">
             <h1 data-tauri-drag-region className="mb-0.5 flex h-8 w-full shrink-0 items-center gap-2 pl-1 text-sm font-semibold tracking-tight">
@@ -169,7 +169,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="m4 4 8 8m0-8-8 8"/></svg>
               </button>
             </h1>
-            <label className="mt-2 mb-1.5 flex h-7 w-full shrink-0 items-center gap-2 rounded-lg bg-white/65 px-2.5 shadow-sm focus-within:ring-2 focus-within:ring-indigo-400 dark:bg-white/10">
+            <label className="mt-5 mb-2 flex h-7 w-full shrink-0 items-center gap-2 rounded-lg bg-white/65 px-2.5 shadow-sm focus-within:ring-2 focus-within:ring-indigo-400 dark:bg-white/10">
               <SearchIcon className="size-3.5 opacity-60"/>
               <input type="search" placeholder={t("Search settings")} aria-label={t("Search settings")}
               className="min-w-0 flex-1 bg-transparent text-[13px] outline-none" value={query} onChange={event => setQuery(event.target.value)} />
@@ -191,7 +191,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </button></Fragment>
             ))}
           </nav>
-          <div className="settings-body m-2 min-w-0 flex-1 rounded-2xl bg-[#f1f1f3] @3xl:ml-0 ring-1 ring-black/5 dark:ring-white/5 dark:bg-[#17181b] @container">
+          <div ref={scroller} className="settings-body overflow-auto m-2 min-w-0 flex-1 rounded-2xl bg-[#f1f1f3] @3xl:ml-0 dark:bg-[#17181b] @container">
             <div className="settings-compact">
               <button aria-label={t("Settings categories")} aria-expanded={drawer} onClick={()=>setDrawer(!drawer)}>
                 <svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor"><path d="M2 4h14M2 9h14M2 14h14"/></svg>
@@ -217,7 +217,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </section>
               )}
               <div className="settings-groups">
-              {category==="Profiles"&&<Profiles profile={profile} switchId={request.switchId}/>}
+              {category==="Profiles"&&<Profiles profile={profile}/>}
               {category==="Notifications"&&<>
                 <h3 className="general-heading">{t("Website notifications")}</h3>
                 <div className="settings-card">
@@ -422,21 +422,6 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
               </>}
               {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
               {category === "Features" && <>
-                <h3 className="general-heading">{t("Notes")}</h3>
-                <div className="settings-card">
-                  <label className={row}><span>{t("Enable Notes")}<small className="block opacity-70">{t("Write notes beside any page.")}</small></span>
-                    <Toggle checked={settings.notesEnabled} onChange={event=>update({notesEnabled:event.target.checked})}/>
-                  </label>
-                  {settings.notesEnabled && <label className={row}>
-                    <span>{t("Open Notes in")} <span className="mt-1 block text-xs opacity-70">{t("Preview floats over the page as you switch tabs.")}</span></span>
-                    <select className="rounded-lg bg-zinc-500/10 px-3 py-2" value={settings.notesView}
-                      onChange={event => update({ notesView: event.target.value as BrowserSettings["notesView"] })}>
-                      <option value="side">{t("Left panel")}</option>
-                      <option value="full">{t("Full view")}</option>
-                      <option value="preview">{t("Floating preview")}</option>
-                    </select>
-                  </label>}
-                </div>
                 <h3 className="general-heading">{t("Tasks")}</h3>
                 <div className="settings-card">
                   <label className={row}><span>{t("Enable Tasks")}<small className="block opacity-70">{t("Plan your day and organize lists.")}</small></span>
@@ -475,7 +460,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
               {category === "Shortcuts" && <>
                 <h3 className="general-heading">{t("Keyboard shortcuts")}</h3>
                 <div className="settings-card">
-                {actionNames.filter(id=>id==="time"?settings.timeEnabled:id==="tasks"?settings.tasksEnabled:id==="notes"||id==="newNote"?settings.notesEnabled:true).map(id => <div key={id} className={row}>
+                {actionNames.filter(id=>id==="time"?settings.timeEnabled:id==="tasks"?settings.tasksEnabled:true).map(id => <div key={id} className={row}>
                   <span className="flex items-center gap-2">{id in paths && <ToolIcon name={id as keyof typeof paths} />}{t(actions[id][0])}</span>
                   <div className="ml-auto flex items-center gap-2">
                     {settings.shortcuts[id]!==defaults[id]&&<button type="button" aria-label={"Reset "+actions[id][0]}

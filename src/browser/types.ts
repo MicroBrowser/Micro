@@ -21,6 +21,7 @@ export type Tab = {
 };
 
 export type BrowserState = {
+  iconScope:number;
   canReopen: boolean;
   privateCount:number;
   canReturn:boolean;
@@ -46,8 +47,6 @@ export type WallpaperMode = "theme" | "color" | "image";
 export type BrowserSettings = {
   focus: import("./focus").FocusSettings;
   showBlockedCount: boolean;
-  notesView: "side" | "preview" | "full";
-  notesEnabled: boolean;
   timeEnabled: boolean;
   tasksEnabled: boolean;
   showDueToday: boolean;
@@ -108,8 +107,6 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
     goalMinutes: 120, trackTime: true, retentionDays: 90,
   },
   showBlockedCount: true,
-  notesView: "side",
-  notesEnabled: true,
   timeEnabled: true,
   tasksEnabled: true,
   showDueToday: true,

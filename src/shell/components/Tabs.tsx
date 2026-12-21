@@ -1,3 +1,4 @@
+import {IconRequests} from "../useSiteIcons";
 import {useTranslate} from "../locale";
 import { createContext,useContext,memo, useLayoutEffect, useEffect, useRef, useState } from "react";
 import { useTabDrag } from "./useTabDrag";
@@ -54,10 +55,15 @@ type Props = {
 };
 
 export const SiteIcons=createContext<Record<string,string>>({});
-export function Favicon({url,enabled=true}:{url:string;enabled?:boolean}) {
+export function Favicon({url,enabled=true,host}:{url:string;enabled?:boolean;host?:string}) {
   const icons=useContext(SiteIcons);
   const [failed,setFailed]=useState<string>();
-  const src=enabled&&URL.canParse(url) ? icons[new URL(url).origin] : undefined;
+  const request=useContext(IconRequests);
+  const origin=enabled && URL.canParse(url) ? new URL(url).origin : "";
+  const src=icons[origin];
+  useLayoutEffect(()=>{
+    if(enabled && !src && (origin || host))request?.(origin,host);
+  },[request,origin,host,enabled,src]);
   if(!src||src===failed)return <GlobeIcon className="site-icon site-globe size-4 shrink-0"/>;
   return <img className="site-icon size-4 shrink-0 object-contain" alt="" src={src} onError={()=>setFailed(src)}/>;
 }
@@ -115,13 +121,13 @@ function Tabs({
       // already reflects compaction and can't tell us how much room is free.
       const newTabButton = list.nextElementSibling as HTMLElement;
       let available = frame.clientWidth - newTabButton.offsetWidth - 4 - 8;
-      available -= 4 * Math.max(0, tabs.length + fixed.length - 1);
+      available -= 2 * Math.max(0, tabs.length + fixed.length - 1);
       fixed.forEach(item => { available -= item.offsetWidth; });
       const ideal = Math.floor(available / Math.max(1, tabs.length));
-      const compact = ideal < 88;
+      const compact = ideal < 52;
       const remaining = compact && activeRegular && tabs.length > 1
-        ? Math.floor((available - 88) / (tabs.length - 1)) : ideal;
-      const width = Math.min(240, Math.max(36, remaining));
+        ? Math.floor((available - 52) / (tabs.length - 1)) : ideal;
+      const width = Math.min(232, Math.max(24, remaining));
       const widthValue = width + "px";
       if (list.style.getPropertyValue("--tab-width") !== widthValue || list.hasAttribute("data-compact-tabs") !== compact) {
         list.style.setProperty("--tab-width", widthValue);
@@ -212,6 +218,8 @@ function Tabs({
               </svg>}
               {error?<span aria-label="Page failed to load" className="grid size-4 shrink-0 place-items-center rounded-full bg-orange-500/20 text-xs font-bold text-orange-700 dark:text-orange-300">!</span>:tab.url === "micro://settings" ? <SettingsIcon className="size-4 shrink-0" /> : /^https?:/.test(tab.url) ? (
                 <Favicon url={tab.url} enabled={siteIcons}/>
+              ) : vertical && !tab.url ? (
+                <GlobeIcon className="size-4 shrink-0 opacity-65" />
               ) : (
                 <img src="/micro-icon.png" alt="" className="size-4 shrink-0 object-contain" />
               )}
@@ -278,8 +286,8 @@ function Tabs({
             list.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 32 : 1);
         }} aria-orientation={vertical ? "vertical" : "horizontal"}
         className={vertical
-          ? "flex shrink-0 flex-col gap-1 px-2 pt-1 pb-2 [scrollbar-width:none]"
-          : "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"}>
+          ? "flex shrink-0 flex-col gap-0.5 px-0.5 pt-1 pb-2 [scrollbar-width:none]"
+          : "flex min-w-0 items-center gap-0.5 overflow-x-auto p-1 [scrollbar-width:none]"}>
         {vertical && tabs.some(t=>t.pinned&&!inPair(t)) && <div className="pin-grid" role="group" aria-label="Pinned tabs">{tabs.filter(t=>t.pinned&&!inPair(t)).map(renderUnit)}</div>}
         {tabs.map(tab=>{
           if(vertical&&tab.pinned&&!inPair(tab))return null;

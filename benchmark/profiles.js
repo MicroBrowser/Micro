@@ -2,7 +2,6 @@
  const call=window.__TAURI_INTERNALS__.invoke, profiles=action=>call('profiles',{action});
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const report=async data=>(await fetch('/result',{method:'POST',body:JSON.stringify(data)})).text();
- const notes=action=>call('notes',{action});
  const state=()=>call("get_browser_state");
  const check=(ok,label)=>{if(!ok)throw Error(label)};
  try {
@@ -19,11 +18,9 @@
  const personal=roster.active==='personal';
  check(personal===(stage==='start'||stage==='return'),'selected profile');
  const history=await call('recent_visits');
- const entries=await notes({kind:'list'});
  const url="http://localhost:17843/site.html";
  if(stage==='migrated'){
  check(!roster.canMigrate && !roster.migrationPending,"migration acknowledged");
- check(entries.length===1&&entries[0].text===roster.active,"notes survived migration");
  const {data}=await call("shell_profile");
  const settings=JSON.parse(data.settings);
  const tasks=JSON.parse(data.tasks);
@@ -31,12 +28,19 @@
  check(history.some(v=>v.url===url),"history survived migration");
  }else if(stage==='return'){
  check(history.some(v=>v.url===url),'history restored');
- check(entries.length===1 && entries[0].text==='personal','restored notes');
  check((await state()).tabs.some(t=>t.url===url),'restored tabs');
  }else{
  check(!history.length,'history isolated');
- check(!entries.length && !(await state()).tabs.some(t=>t.url===url),'empty profile');
+ check(!(await state()).tabs.some(t=>t.url===url),'empty profile');
  if(stage==='start'){
+ await click(".tool-launch");
+ await click('[title="Switch spaces"]');
+ check(!el(".tool-menu") && el('[aria-label="Switch space"]'),"Profile and space menus overlapped");
+ await click(".tool-launch");
+ check(!el('[aria-label="Switch space"]'),"Space menu remained open");
+ document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));
+ await wait(100);
+ check(!el(".tool-menu"),"Clicking outside did not dismiss profile menu");
  await report('initial');
  for(let i=2;i<=21;i++) roster=await profiles({kind:'create',name:'Work '+i,color:i%8});
  await report('dormant');
@@ -71,7 +75,6 @@
  await click('[aria-label="Close settings"]');
 
  }
- await notes({kind:'save',id:crypto.randomUUID(),previous:null,text:roster.active});
  await call('open_url',{url,dark:false,newTab:true});
  }
  const expectedTitle=stage==='return'?'returning':stage==='migrated'?'migrated-fresh':'fresh';
@@ -128,7 +131,11 @@
  return;
  }
  await report('switch');
- await click(".tool-launch");await click(personal?'.profile-others button[title="Business"]':'.profile-others button[title="Personal"]');await click(".profile-editor .confirm");
+ await click(".tool-launch");
+ const panel=el(".tool-menu");
+ check(panel && panel.offsetWidth<=232 && panel.scrollWidth<=panel.clientWidth,"Compact profile menu overflowed");
+ await click(personal?'.profile-others button[title="Business"]':'.profile-others button[title="Personal"]');
+ check(!el(".profile-editor"),"Switching opened a confirmation form");
  if(stage==="start")return; // The legacy view imports its storage in a new document.
  for(let i=0;i<60;i++){
    if ((await profiles({kind:"list"})).active !== roster.active) return true;

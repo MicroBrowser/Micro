@@ -1,20 +1,29 @@
-import {useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {avatarIcons,type AvatarChoice,type Change,type Identity} from "../../browser/profiles";
 import type {useProfiles} from "../useProfiles";
 import {Avatar,AvatarIcon,colors} from "./Avatar";
 import "./Profiles.css";
 
-type Mode = "edit"|"switch"|"delete"|"create"|"migrate";
-export default function Profiles({profile,switchId}:{profile:ReturnType<typeof useProfiles>;switchId?:string}){
+type Mode = "edit"|"delete"|"create"|"migrate";
+export default function Profiles({profile}:{profile:ReturnType<typeof useProfiles>}){
   const {roster,changeProfile,profileError}=profile;
-  const [target,setTarget]=useState(switchId);
-  const [mode,setMode]=useState<Mode|undefined>(switchId?"switch":undefined);
+  const [target,setTarget]=useState<string>();
+  const [mode,setMode]=useState<Mode>();
   const [name,setName]=useState("");
   const [color,setColor]=useState(1);
   const [avatar,setAvatar]=useState<AvatarChoice|null>(null);
   const photoInput=useRef<HTMLInputElement>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
+  const editor=useRef<HTMLFormElement>(null);
+  useEffect(()=>{
+    if(!mode||busy)return;
+    const outside=(event:PointerEvent)=>{
+      if(editor.current&&!event.composedPath().includes(editor.current))setMode(undefined);
+    };
+    window.addEventListener("pointerdown",outside,true);
+    return ()=>window.removeEventListener("pointerdown",outside,true);
+  },[mode,busy]);
   if(!roster)return <p role="status">{profileError||"Loading profiles…"}</p>;
   const selected=roster.profiles.find(p=>p.id===target);
   function show(next?:Mode,p?:Identity){
@@ -61,11 +70,11 @@ export default function Profiles({profile,switchId}:{profile:ReturnType<typeof u
   }
   const editing=mode==="create"||mode==="edit";
   const valid=editing?!!name.trim():mode==="delete"?name===selected?.name:true;
-  const buttons={create:"Create profile",edit:"Save",delete:"Delete profile",switch:"Switch profile",migrate:"Restart and upgrade"};
+  const buttons={create:"Create profile",edit:"Save",delete:"Delete profile",migrate:"Restart and upgrade"};
   return <section className="profiles">
     <div className="profile-heading"><h3>On this device</h3>
       <button disabled={!!mode||busy} onClick={()=>show("create")}>+ Add profile</button></div>
-    {mode&&<form className="profile-editor" onKeyDown={e=>{if(e.key==="Escape"&&!busy){e.stopPropagation();show()}}}
+    {mode&&<form ref={editor} className="profile-editor" onKeyDown={e=>{if(e.key==="Escape"&&!busy){e.stopPropagation();show()}}}
       onSubmit={e=>{
         e.preventDefault();
         if(!valid||busy)return;
@@ -97,12 +106,10 @@ export default function Profiles({profile,switchId}:{profile:ReturnType<typeof u
         <div className="profile-colors" role="group" aria-label="Profile color">{colors.map((background,index)=>
           <button key={background} type="button" aria-label={["Slate","Blue","Purple","Pink","Orange","Gold","Green","Teal"][index]}
             aria-pressed={color===index} style={{background}} onClick={()=>setColor(index)}>{color===index?"✓":""}</button>)}</div></>:
-       mode==="switch"?<><strong>Switch to {selected?.name}?</strong>
-         <p>Micro will open this profile in the current window. Save unfinished work first. Open pages will reload when you switch back.</p></>:
        mode==="migrate"?<><strong>Upgrade {selected?.name}?</strong>
-         <p>Micro will restart and keep this profile's tabs, bookmarks, history, settings, notes and tasks. Websites open with fresh storage, so you'll need to sign in again.</p></>:
+         <p>Micro will restart and keep this profile's tabs, bookmarks, history, settings and tasks. Websites open with fresh storage, so you'll need to sign in again.</p></>:
        <><strong>Delete {selected?.name} from this device?</strong>
-         <p>This permanently removes its sign-ins, history, tabs, bookmarks, notes, tasks and settings. Downloaded files stay on disk.</p>
+         <p>This permanently removes its sign-ins, history, tabs, bookmarks, tasks and settings. Downloaded files stay on disk.</p>
          <label>Type “{selected?.name}” to confirm<input autoFocus value={name} onChange={e=>setName(e.target.value)}/></label></>}
       {error&&<p role="alert">{error}</p>}
       <footer><button type="button" disabled={busy} onClick={()=>show()}>Cancel</button>
@@ -111,9 +118,9 @@ export default function Profiles({profile,switchId}:{profile:ReturnType<typeof u
     <div className="settings-card">{roster.profiles.map(p=>
       <div key={p.id} className="profile-row">
         <Avatar profile={p}/><strong>{p.name}</strong>
-        {p.id===roster.active?<small>Current</small>:<button disabled={!!mode} onClick={()=>show("switch",p)}>Switch</button>}
-        <button disabled={!!mode} onClick={()=>show("edit",p)}>Edit</button>
-        {p.id!==roster.active&&p.id!=="personal"&&<button disabled={!!mode} className="remove" onClick={()=>show("delete",p)}>Delete</button>}
+        {p.id===roster.active?<small>Current</small>:<button disabled={!!mode||busy} onClick={()=>void submit({kind:"switch",id:p.id})}>Switch</button>}
+        <button disabled={!!mode||busy} onClick={()=>show("edit",p)}>Edit</button>
+        {p.id!==roster.active&&p.id!=="personal"&&<button disabled={!!mode||busy} className="remove" onClick={()=>show("delete",p)}>Delete</button>}
       </div>)}</div>
     {roster.canMigrate && <div className="profile-startup">
       <span><strong>Browser storage</strong><small>Move the current profile to shared WebView2 storage. This one-time change signs you out of websites.</small></span>

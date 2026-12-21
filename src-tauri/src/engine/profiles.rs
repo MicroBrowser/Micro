@@ -648,21 +648,6 @@ pub fn shell_data(
     Ok(Some(shell))
 }
 
-pub fn note_scope(
-    app: &AppHandle,
-    expected: Option<&str>,
-) -> Result<std::sync::Arc<super::runtime_profile::Scope>, String> {
-    if let (Some(expected), Some(profiles)) = (expected, app.try_state::<Profiles>()) {
-        let _operation = profiles.operation.lock().map_err(|e| e.to_string())?;
-        let roster = profiles.state.lock().map_err(|e| e.to_string())?;
-        if roster.active != expected || roster.resume {
-            return Err("The active profile changed.".into());
-        }
-        return Ok(super::runtime_profile::scope(app));
-    }
-    Ok(super::runtime_profile::scope(app))
-}
-
 fn prepare_switch(profiles: &Profiles, id: &str) -> Result<super::runtime_profile::Scope, String> {
     let roster = profiles.state.lock().map_err(|error| error.to_string())?;
     if id == roster.active {
@@ -747,10 +732,23 @@ fn switch_in_window(
     drop(state);
     if !replace_shell {
         use tauri::Emitter;
+        #[derive(Clone, Serialize)]
+        struct Handoff {
+            #[serde(flatten)]
+            shell: ShellProfile,
+            browser: super::state::BrowserState,
+            icons: std::collections::BTreeMap<String, String>,
+        }
+        let browser = super::state::snapshot(app)?;
+        let icons = super::media::sidebar_icons(app, &browser);
         app.emit_to(
             tauri::EventTarget::webview("main"),
             "profile-shell-changed",
-            shell,
+            Handoff {
+                shell,
+                browser,
+                icons,
+            },
         )
         .map_err(|e| e.to_string())?;
     }
@@ -892,7 +890,7 @@ pub fn manage(
         removal.map_err(|error| error.to_string())
     })?;
     if switching {
-        // The switch dialog lives in a temporary Settings tab. Save the
+        // When switching from Settings, save the
         // underlying page as active without waking it just before exit.
         if let Ok(state) = super::state::snapshot(app) {
             if state

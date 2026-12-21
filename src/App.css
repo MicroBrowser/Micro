@@ -211,13 +211,78 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   --browser-chrome: color-mix(in srgb, var(--space-tone, #888) 14%, #202124);
 }
 .browser-chrome { background-color: var(--browser-chrome); }
+.browser-chrome {
+  --glass-light: #fff9;
+  --glass-shade: #64748b12;
+  --glass-edge: #fff9;
+}
+.dark .browser-chrome {
+  --glass-light: #ffffff0c;
+  --glass-shade: #00000012;
+  --glass-edge: #ffffff19;
+}
+.sidebar-glass {
+  background-image: linear-gradient(150deg, var(--glass-light), transparent 58%, var(--glass-shade));
+  box-shadow: inset 0 1px var(--glass-edge), inset 0 0 0 1px #8881;
+}
+.sidebar-glass[data-overlay], .settings-frame[data-drawer] .settings-nav, .browser-chrome .tool-menu {
+  background-color: color-mix(in srgb, var(--browser-chrome) 91%, transparent);
+  backdrop-filter: blur(22px) saturate(135%);
+  box-shadow: inset 0 1px var(--glass-edge), 0 0 0 1px #8882, 0 10px 32px #0002;
+}
+.settings-frame[data-drawer] .settings-nav { box-shadow:0 10px 32px #0002; }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .sidebar-glass[data-overlay], .settings-frame[data-drawer] .settings-nav, .browser-chrome .tool-menu {
+    background-color: var(--browser-chrome);
+    backdrop-filter: none;
+  }
+}
 [role=tab] > button { opacity:0; pointer-events:none; transition:opacity .12s; }
 [role=tab]:hover > button, [role=tab] > button:focus-visible { opacity:1; pointer-events:auto }
-[role=tab][data-asleep] > :is(.site-icon,.tab-name) {opacity:.67}
-[role=tab][data-asleep] > .site-icon {filter:saturate(.25)}
+[role=tab][data-asleep] > .tab-name {opacity:.67}
+[role=tab][data-asleep] > .site-icon {opacity:.9; filter:saturate(.8)}
 [role=tab][data-asleep]:is(:hover,:focus-within) > :is(.site-icon,.tab-name) {opacity:.9}
 @media(prefers-reduced-motion:no-preference) {
   [role=tab] > :is(.site-icon,.tab-name) {transition:opacity .15s,filter .15s}
+}
+/* The docked sidebar shares the frame. Only the floating rail has a card edge. */
+.sidebar-glass[data-expanded] {
+  background: transparent;
+  box-shadow: none;
+  isolation: isolate;
+  --rail-fill: color-mix(in srgb,currentColor 7%,transparent);
+  --rail-selected: color-mix(in srgb,currentColor 8%,transparent);
+}
+.rail-reflection {
+  position:absolute; inset:-8px; overflow:hidden; pointer-events:none; z-index:-1;
+  mask-image: linear-gradient(to right,transparent,black);
+}
+.rail-reflection > div {
+  position:absolute; inset:-36px; background:left center / cover;
+  opacity:.33; filter:blur(28px);
+}
+.sidebar-glass[data-expanded] > .address-field {
+  border-radius:12px;
+  background:var(--rail-fill);
+  box-shadow:none;
+}
+.sidebar-glass[data-expanded] > .address-field:hover { background:var(--rail-selected); }
+.sidebar-glass[data-expanded] [role=tablist] > [role=tab]:not([data-multi=true]) {
+  border-radius:12px;
+  font-weight:500;
+  color:inherit;
+}
+.sidebar-glass[data-expanded] [role=tablist] > [data-active=false]:not([data-multi=true]):hover {
+  background:var(--rail-fill);
+}
+.sidebar-glass[data-expanded] [role=tablist] > [data-active=true]:not([data-multi=true]) {
+  background:var(--rail-selected);
+  border-color:color-mix(in srgb,currentColor 9%,transparent);
+  font-weight:600;
+  box-shadow:none;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .rail-reflection { display:none; }
 }
 .pin-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px;padding-bottom:7px;border-bottom:1px solid #8883 }
 [role=tab][data-pin] {width:44px;min-width:0;padding:0;justify-content:center}
@@ -294,17 +359,54 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 [data-pin] .tab-audio button { width:16px; height:16px; }
 [data-pin] .tab-audio svg { width:12px; }
 
-[aria-orientation=horizontal][role=tablist] [role=tab]:not([data-pin],[data-pane]) {
-  width: var(--tab-width, 240px);
+/* Titles can use the close button space until the button is revealed. */
+[role=tablist] [role=tab]:not([data-pin],[data-pane]) > button {
+  position:absolute; right:4px; width:22px; height:22px;
 }
+[role=tablist] [role=tab]:not([data-pin],[data-pane]):is(:hover,:focus-within) {
+  padding-right:28px;
+}
+[role=tablist] [role=tab]:not([data-pin],[data-pane]) > .tab-name {
+  min-width:0;
+}
+[aria-orientation=vertical] .rail, .rail .collection-tabs { gap:2px; }
+[aria-orientation=horizontal] :is(.tab-collection,.collection-tabs) { gap:2px; }
+[aria-orientation=horizontal] [role=tab][data-pin] {
+  width:32px;
+  border:1px solid #8884;
+}
+[aria-orientation=horizontal][role=tablist] [role=tab]:not([data-pin],[data-pane]) {
+  width:var(--tab-width,232px); min-width:0;
+  gap:6px; padding-inline:clamp(4px,calc(var(--tab-width,232px) * .1),10px);
+}
+[aria-orientation=horizontal] [role=tab]:not([data-pin],[data-pane]) > .tab-name {
+  text-overflow:clip;
+  mask-image:linear-gradient(to right,black calc(100% - 9px),transparent);
+  flex:1;
+}
+[aria-orientation=horizontal] > [role=tab]:not([data-pin],[data-active=true],[data-multi=true],:hover)::after {
+  content:""; position:absolute; right:-2px; width:1px; height:16px;
+  background:color-mix(in srgb,currentColor 22%,transparent);
+}
+[aria-orientation=horizontal] > [role=tab]:has(+ [data-active=true])::after { display:none; }
 [data-compact-tabs] [role=tab][data-active=true]:not([data-pin],[data-pane]) {
-  min-width: 88px;
+  min-width:52px; padding-inline:4px; gap:2px;
+}
+[data-compact-tabs][role=tablist] [role=tab][data-active=false]:not([data-pin],[data-pane]):is(:hover,:focus-within) {
+  padding:0;
+}
+[data-compact-tabs] [role=tab][data-active=true]:not([data-pin],[data-pane]) > button {
+  width:20px; height:20px;
+}
+[data-compact-tabs] [role=tab][data-active=true]:not([data-pane]) .tab-name { display:none; }
+[data-compact-tabs] [role=tab]:not([data-pane]) .tab-audio {
+  position:absolute; bottom:0; left:0; z-index:2; background:Canvas; color:CanvasText; border-radius:50%;
 }
 [data-compact-tabs] [role=tab][data-active=false]:not([data-pin],[data-pane]) {
   justify-content: center; padding: 0; gap: 0;
 }
 [data-compact-tabs] [role=tab][data-active=false]:not([data-pane]) .tab-name { display: none; }
 [data-compact-tabs] [role=tab]:is([data-pin],[data-active=false]):not([data-pane]) > button { position: absolute; right: 0; top: 0; width: 15px; height: 15px; background: Canvas; color: CanvasText; }
-[data-compact-tabs] [role=tab][data-active=false]:not([data-pane]) .tab-audio { position:absolute; bottom:0; left:0; z-index:2; background:Canvas; color:CanvasText; border-radius:50%; }
+
 [data-compact-tabs] .tab-audio button { width:14px; height:14px; }
 [data-compact-tabs] .tab-audio svg { width:11px; }

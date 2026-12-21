@@ -105,42 +105,32 @@
       unchanged_activations: 20, unchanged_session_rewrites: 0, tab_switch_favicon_cache_reads: switchIconReads };
   }
 
-  async function notes() {
-    document.querySelector('[aria-label="Browser menu"]').click();
-    (await until("Notes menu item", () => find('[role="menuitem"]', "Notes") ??
-      [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent.trim().startsWith("Notes")))).click();
-    const panel = await until("Notes panel", () => document.querySelector('.note-surface[data-mode="side"]'));
-    const initial = panel.getBoundingClientRect();
-    const viewMenu = await until("Notes view dropdown", () => panel.querySelector(".note-views summary"));
-    const options = [...viewMenu.parentElement.querySelectorAll("button")].map(el => el.textContent.trim());
-    assert(options.join("/") === "Left panel/Full view/Floating preview", "Notes view order changed: " + options);
-    viewMenu.click();
-    find(".note-views[open] button", "Full view").click();
-    await until("full Notes view", () => panel.dataset.mode === "full");
-    const full = panel.getBoundingClientRect();
-    assert(Math.abs(initial.top - full.top) < 1 && Math.abs(initial.bottom - full.bottom) < 1,
-      "Docked and full Notes frames do not line up");
-    (await until("empty Notes create", () => find(".note-rows .note-blank button", "New note"))).click();
-    const title = await until("note title", () => panel.querySelector('[aria-label="Note title"]'));
-    await until("note body", () => panel.querySelector('[aria-label="Note body"]'));
-    title.focus();
-    title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-    const body = await until("caret moved to note body", () => {
-      const editor = panel.querySelector('[aria-label="Note body"]');
-      return document.activeElement === editor && editor;
+  async function checkSleepingIcon(stage) {
+    const sleeping = (await state()).tabs.find(t => t.url === "https://sleeping.invalid/");
+    assert(sleeping, "Missing background tab " + stage);
+    await until("saved sleeping favicon " + stage, () => {
+      const row = tab(sleeping.id);
+      const image = row?.querySelector("img.site-icon");
+      return row?.hasAttribute("data-asleep") && image?.naturalWidth && image.getBoundingClientRect().width > 0;
     });
-    assert(!body.textContent && body.querySelectorAll("p").length === 1, "Enter inserted a blank line");
-    const close = [...panel.querySelectorAll('[aria-label^="Close Notes"]')].find(el => el.getClientRects().length);
-    close.click();
-    await until("Notes closed", () => !document.querySelector(".note-surface"));
   }
 
   async function first(count) {
     await until("long tab strip", () => document.querySelectorAll("[data-tab-id]").length === count);
     await frame();
     await frame();
+    await checkSleepingIcon("at startup");
     const metrics = await measure(count);
-    const original = active(await state());
+    await checkSleepingIcon("after ordinary tab switches");
+    const initial = await state();
+    const original = active(initial);
+    const requestIcons = known => invoke("page_icons", {request: {
+      scope:initial.iconScope, space:original.space, private:false, sidebar:true,
+      origins:[], hosts:[], known
+    }});
+    const icons = await requestIcons([]);
+    assert(icons["https://sleeping.invalid"] && !icons["https://unrelated.invalid"], "Wrong sidebar icon batch");
+    assert(!Object.keys(await requestIcons(Object.keys(icons))).length, "Re-sent known icons");
     await tabMenu(tab(original.id));
     const duplicate = await until("duplicate blank tab", async () => {
       const current = await state();
@@ -156,6 +146,9 @@
     const { layout: enableVertical } = await chromeMenu(toolbar, false);
     enableVertical.click();
     const sidebar = await until("vertical sidebar", () => document.querySelector('aside[aria-label="Tabs"]'));
+    const rows = sidebar.querySelectorAll('[role=tab]:not([data-pin])');
+    assert(rows[0].offsetHeight === 36 && rows[1].offsetTop - rows[0].offsetTop === 38,
+      "Vertical tabs should have 36px rows with 2px gaps");
     const verticalActive = active(await state());
     await tabMenu(tab(verticalActive.id), true);
     const verticalCopy = await until("vertical duplicate", async () => {
@@ -167,6 +160,9 @@
     disableVertical.click();
     const strip = await until("horizontal strip restored", () => document.querySelector('[role=tablist][aria-orientation=horizontal]'));
     await until("crowded strip compacts", () => strip.hasAttribute("data-compact-tabs"));
+    const compactTab = strip.querySelector('[role=tab][data-active=false]:not([data-pin])');
+    assert(compactTab.offsetWidth === 24, "Inactive compact tab should be 24px");
+    assert(strip.querySelector('[data-active=true]').offsetWidth === 52, "Active compact tab should be 52px");
     const { tabs: crowded, activeId } = await state();
     const unpinnedToKeep = crowded.filter(t => !t.pinned && t.id !== activeId).slice(-2);
     const keep = new Set([crowded[0].id, activeId, ...unpinnedToKeep.map(t => t.id)]);
@@ -205,7 +201,6 @@
     await invoke("unsplit_tabs");
 
     await request("metrics", { values: { ...metrics, favicon_cache_reads: iconReads } });
-    await notes();
     const personal = await invoke("shell_profile");
     assert(personal.id === "personal" && personal.data, "Legacy shell settings did not import");
     const settings = JSON.parse(personal.data.settings);
@@ -224,18 +219,35 @@
     assert(current.profiles.find(profile => profile.id === current.active).name === "Work", "Wrong active profile");
     await until("Work shell mounted", () => document.querySelector("[data-tab-id]"));
     assert((await state()).tabs.every(tab => !tab.url), "Personal tabs appeared in Work");
+    const workState = await state();
+    const workIcons = await invoke("page_icons", {request: {
+      scope:workState.iconScope, space:active(workState).space, private:false, sidebar:true,
+      origins:["https://sleeping.invalid"], hosts:[], known:[]
+    }});
+    assert(!workIcons["https://sleeping.invalid"], "Sleeping icon crossed profiles");
     const work = await invoke("shell_profile");
     assert(JSON.parse(work.data.tasks).tasks.length === 0, "Personal tasks appeared in Work");
     const staleWrite = await invoke("shell_profile", { id: "personal", data: work.data }).then(() => false, () => true);
     assert(staleWrite, "A stale Personal settings write reached Work");
-    assert(!(await invoke("notes", { action: { kind: "list" } })).length, "Personal notes appeared in Work");
     await site("left");
     await until("Work site starts without Personal cookies", async () => active(await state()).title === "left-fresh");
     await invoke("clear_profile", { options: {site:"localhost", cookies:true, storage:true, cache:false, history:false} });
     await site("verify", true);
     await until("Work site data cleared", async () => active(await state()).title === "verify-fresh");
     await request("advance");
+    // Inspect the first commit, before the general favicon cache can fill in.
+    const originalList = document.querySelector('[role=tablist]');
+    const firstRender = new Promise(resolve => {
+      const observer = new MutationObserver(() => {
+        const list = document.querySelector('[role=tablist]');
+        if (!list || list === originalList) return;
+        observer.disconnect();
+        resolve(!!list.querySelector("[data-asleep] img.site-icon"));
+      });
+      observer.observe(document.getElementById("root"), {childList:true, subtree:true});
+    });
     await roster({ kind: "switch", id: "personal", preferences: {} });
+    assert(await Promise.race([firstRender, wait(4000).then(()=>false)]), "Missing sleeping icon on first profile render");
   }
 
   async function third() {
@@ -244,6 +256,7 @@
     const personal = await invoke("shell_profile");
     assert(JSON.parse(personal.data.tasks).tasks[0]?.id === "personal-task", "Personal tasks did not return");
     assert(JSON.parse(personal.data.settings).theme === "dark", "Personal settings did not return");
+    await checkSleepingIcon("after switching profiles");
     await until("Personal theme applied", () => document.documentElement.classList.contains("dark"));
     await until("Personal tabs restored", async () => active(await state()).url === "http://localhost:17843/site/left");
     await site("verify", true);

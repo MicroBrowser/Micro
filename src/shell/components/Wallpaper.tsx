@@ -1,11 +1,12 @@
 import type { BrowserSettings } from "../../browser/types";
 
-type Background = Pick<BrowserSettings,"wallpaperMode"|"wallpaperImage"|"wallpaperColor">;
+type Background = Pick<BrowserSettings,"wallpaperMode"|"wallpaperPreset"|"wallpaperImage"|"wallpaperColor">;
 type Texture = Pick<BrowserSettings,"edgeTexture"|"edgeStrength">;
 
-export function wallpaperStyle({wallpaperMode, wallpaperImage, wallpaperColor}: Background) {
+export function wallpaperStyle({wallpaperMode, wallpaperPreset, wallpaperImage, wallpaperColor}: Background) {
   if (!wallpaperMode || wallpaperMode === "theme") return { backgroundColor: "var(--home-paper)" };
   if (wallpaperMode === "color") return {backgroundColor:wallpaperColor};
+  if (wallpaperMode === "gallery") return {backgroundImage:`url("/wallpapers/${wallpaperPreset}.jpg")`};
   return wallpaperImage ? {backgroundImage:"url("+JSON.stringify(wallpaperImage)+")"}
     : {backgroundColor:"var(--home-paper)"};
 }

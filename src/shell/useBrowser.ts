@@ -794,6 +794,14 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     vertical,
     autoHide,
     allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
+    changeTheme: async (theme:BrowserSettings["theme"]) => {
+      // An explicit choice in Appearance also returns this space to inheritance.
+      if (space?.theme) {
+        const {id,name,color,icon}=space;
+        applyState(await organizeTabs({kind:"rename",id,name,color,icon:icon??"",theme:null}));
+      }
+      setSettings(current=>({...current,theme}));
+    },
     organize: async (action:import("../browser/types").Organization) => {
       applyState(await organizeTabs(action));
       if(action.kind!=="order") setPanel(null);

@@ -10,7 +10,7 @@ import SearchSites from "./SearchSites";
 import { ChevronDownIcon, SearchIcon } from "./Icons";
 import { zoomLevels, actions, actionNames, defaults, chord, loadShortcuts, type Action } from "../../browser/shortcuts";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { DEFAULT_SETTINGS, SEARCH_LABELS, type BrowserSettings } from "../../browser/types";
+import { DEFAULT_SETTINGS, SEARCH_LABELS, WALLPAPERS, type BrowserSettings } from "../../browser/types";
 
 import BlockingSettings from "./BlockingSettings";
 import PerformanceSettings from "./Performance";
@@ -21,7 +21,7 @@ type Props = {
   focus: FocusControls;
   openTasks?: () => void;
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData">;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "space"|"changeTheme"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData">;
   request: {page:"General"|"Privacy"|"Time and Focus"|"Profiles"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
@@ -293,7 +293,8 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <section className="settings-card" aria-labelledby="appearance-theme">
                   <div className="grid grid-cols-3 gap-2 py-4 sm:gap-3">
                     {(["system","light","dark"] as const).map(mode=>
-                      <button key={mode} aria-pressed={settings.theme===mode} onClick={()=>update({theme:mode})}
+                      <button key={mode} aria-pressed={(profile.space?.theme??settings.theme)===mode}
+                        onClick={()=>void profile.changeTheme(mode).catch(()=>profile.notify("Could not change the theme"))}
                         className="rounded-2xl border border-zinc-500/20 p-2 text-sm capitalize aria-pressed:ring-2 aria-pressed:ring-indigo-500">
                         <span className="mb-2 flex h-16 gap-1 overflow-hidden rounded-xl p-2" style={{background:mode==="light"?"#e4e4e7":mode==="dark"?"#27272a":"linear-gradient(115deg,#e4e4e7 50%,#27272a 50%)"}}>
                           <span className="mt-1 h-2 w-1/4 rounded bg-indigo-400"/>
@@ -301,6 +302,9 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                         </span>{t(mode[0].toUpperCase()+mode.slice(1))}
                       </button>)}
                   </div>
+                  {profile.space?.theme && <p className="pb-4 text-xs opacity-75">
+                    {profile.space.name} {t("uses its own theme. Choosing a theme here also makes this space follow the browser theme.")}
+                  </p>}
                 </section>
                 <h3 className="general-heading">{t("Browser appearance")}</h3>
                 <div className="settings-card">
@@ -331,7 +335,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <div className="settings-card">
                 <label className={row}>{t("New tab background")}
                   <select className={field} value={settings.wallpaperMode} onChange={(e) => update({wallpaperMode: e.target.value as BrowserSettings["wallpaperMode"]})}>
-                    <option value="theme">{t("Match browser theme")}</option><option value="color">{t("Solid color")}</option><option value="image">{t("Custom image")}</option>
+                    <option value="theme">{t("Match browser theme")}</option><option value="color">{t("Solid color")}</option><option value="gallery">{t("Micro wallpapers")}</option><option value="image">{t("Custom image")}</option>
                   </select>
                 </label>
                 {settings.wallpaperMode === "color" ? <label className={row}>{t("Background color")}
@@ -351,6 +355,20 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                   </div>}
                   {wallpaperError && <p role="alert">{wallpaperError}</p>}
                 </>}
+                <div role="group" aria-label={t("Micro wallpapers")} className="grid grid-cols-2 @lg:grid-cols-4 gap-3 py-4">
+                  {(Object.keys(WALLPAPERS) as Array<keyof typeof WALLPAPERS>).map(id => (
+                    <button type="button" key={id} aria-pressed={settings.wallpaperMode === "gallery" && settings.wallpaperPreset === id}
+                      className="group relative overflow-hidden rounded-xl text-left outline-offset-2 aria-pressed:outline-2 focus-visible:ring-2 focus-visible:ring-blue-500"
+                      onClick={() => update({wallpaperMode:"gallery",wallpaperPreset:id})}>
+                      <img className="aspect-video w-full object-cover motion-safe:transition-transform group-hover:scale-105"
+                        src={`/wallpapers/${id}-preview.jpg`} alt="" />
+                      <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 to-transparent px-2.5 pt-5 pb-2 text-xs font-medium text-white">
+                        {WALLPAPERS[id]}
+                      </span>
+                      {settings.wallpaperMode === "gallery" && settings.wallpaperPreset === id && <span aria-hidden className="absolute top-2 right-2 grid size-5 place-items-center rounded-full bg-white text-xs font-bold text-black">✓</span>}
+                    </button>
+                  ))}
+                </div>
                 {settings.wallpaperMode !== "color" && <TexturePicker settings={settings} update={update}/>}
                 </div>
                 <h3 className="general-heading">{t("Content")}</h3>

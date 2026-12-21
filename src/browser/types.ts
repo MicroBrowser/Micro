@@ -42,7 +42,13 @@ export type BrowserState = {
 
 export type SearchEngine = "duckduckgo" | "google" | "bing" | "brave" | "startpage";
 export type Theme = "light" | "dark" | "system";
-export type WallpaperMode = "theme" | "color" | "image";
+export const WALLPAPERS = {
+  fjord: "Blue Hour",
+  dunes: "Ember Dunes",
+  cedars: "Cedar Mist",
+  prism: "Prism",
+} as const;
+export type WallpaperMode = "theme" | "color" | "image" | "gallery";
 
 export type BrowserSettings = {
   focus: import("./focus").FocusSettings;
@@ -94,6 +100,7 @@ export type BrowserSettings = {
   focusAddressOnNewTab: boolean;
   openLinksInNewTab: boolean;
   wallpaperMode: WallpaperMode;
+  wallpaperPreset: keyof typeof WALLPAPERS;
   wallpaperColor: string;
   wallpaperImage: string;
   bookmarks: Bookmark[];
@@ -138,6 +145,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   focusAddressOnNewTab: true,
   openLinksInNewTab: true,
   wallpaperMode: "theme",
+  wallpaperPreset: "fjord",
   wallpaperColor: "#111113",
   wallpaperImage: "",
   bookmarks: [],

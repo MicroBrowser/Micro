@@ -201,6 +201,55 @@
     await invoke("unsplit_tabs");
 
     await request("metrics", { values: { ...metrics, favicon_cache_reads: iconReads } });
+    await invoke("organize_tabs", {action:{kind:"space",name:"Design",icon:"✈",color:"#0d9488",theme:"dark"}});
+    const testSpace = active(await state()).space;
+    await until("space theme applied", () => document.querySelector(".micro-home") && document.documentElement.classList.contains("dark"));
+    document.querySelector('button[aria-label="Settings"]').click();
+    const panel = await until("Settings panel", () => document.querySelector(".settings-body"));
+    const bounds = panel.getBoundingClientRect();
+    const style = getComputedStyle(panel);
+    assert(parseFloat(style.borderTopLeftRadius) > 0 && style.borderTopLeftRadius === style.borderBottomLeftRadius &&
+      style.borderTopRightRadius === style.borderBottomRightRadius, "Settings corners differ");
+    panel.scrollTop = panel.scrollHeight;
+    await frame();
+    const after = panel.getBoundingClientRect();
+    assert(panel.scrollTop > 0 && after.top === bounds.top && after.bottom === bounds.bottom, "Settings edges moved while scrolling");
+    assert(getComputedStyle(panel).boxShadow === "none" && getComputedStyle(document.querySelector(".settings-nav")).boxShadow === "none",
+      "Unexpected outline between settings and sidebar");
+    find(".settings-category", "Appearance").click();
+    const modes = await until("theme choices", () => panel.querySelector('[aria-labelledby="appearance-theme"]'));
+    assert(find('[aria-labelledby="appearance-theme"] button', "Dark").getAttribute("aria-pressed") === "true",
+      "Theme selector ignored the active space");
+    for (const mode of ["Light","System","Dark"]) {
+      find('[aria-labelledby="appearance-theme"] button', mode).click();
+      const dark = mode === "System" ? matchMedia("(prefers-color-scheme: dark)").matches : mode === "Dark";
+      await until(mode + " applied", () => document.documentElement.classList.contains("dark") === dark &&
+        modes.querySelector('[aria-pressed=true]').textContent.trim() === mode);
+    }
+    const updated = (await state()).spaces.find(s => s.id === testSpace);
+    assert(!updated.theme && updated.color === "#0d9488" && updated.icon === "✈", "Space preferences changed unexpectedly");
+    for (const id of ["fjord","cedars","prism","dunes"]) {
+      find(".settings-category", "New tab").click();
+      const preview = await until(id + " preview", () => document.querySelector('img[src="/wallpapers/' + id + '-preview.jpg"]'));
+      await preview.decode();
+      preview.closest("button").click();
+      await until("selected wallpaper", () => preview.closest("button").getAttribute("aria-pressed") === "true");
+      document.querySelector('[aria-label="Close settings"]').click();
+      await until(id + " wallpaper on new tab", () => {
+        const home = document.querySelector(".micro-home");
+        return home && getComputedStyle(home).backgroundImage.includes("/wallpapers/" + id + ".jpg");
+      });
+      const full = new Image();
+      full.src = preview.src.replace("-preview.jpg", ".jpg");
+      await full.decode();
+      assert(full.naturalWidth > 1500, "Wallpaper resolution too low");
+      if (id !== "dunes") {
+        document.querySelector('button[aria-label="Settings"]').click();
+        await until("Settings reopened", () => document.querySelector(".settings-body"));
+      }
+    }
+    await invoke("organize_tabs", {action:{kind:"remove",id:testSpace}});
+    await until("original space restored", async () => active(await state()).space !== testSpace);
     const personal = await invoke("shell_profile");
     assert(personal.id === "personal" && personal.data, "Legacy shell settings did not import");
     const settings = JSON.parse(personal.data.settings);

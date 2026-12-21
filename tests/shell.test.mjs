@@ -277,6 +277,12 @@ test("legacy branding defaults change once and later opt-ins are remembered",t=>
   assert.equal(loadSettings().edgeTexture,"fine");
   stored={};
   assert.equal(loadSettings().greeting,true);
+  stored={wallpaperMode:"gallery",wallpaperPreset:"cedars",wallpaperImage:"data:image/png;base64,AA=="};
+  assert.equal(loadSettings().wallpaperMode,"gallery");
+  assert.equal(loadSettings().wallpaperPreset,"cedars");
+  assert.equal(loadSettings().wallpaperImage,stored.wallpaperImage);
+  stored.wallpaperPreset="../unknown";
+  assert.equal(loadSettings().wallpaperPreset,"fjord");
   stored={greeting:false};
   assert.equal(loadSettings().greeting,false);
   stored={edgeTexture:"bold",edgeStrength:65};

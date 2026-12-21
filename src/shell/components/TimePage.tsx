@@ -46,7 +46,7 @@ export function useTimeOverview(end: number | null, days: number, enabled: boole
 }
 
 const button = "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors hover:bg-zinc-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-30 disabled:hover:bg-transparent";
-const card = "rounded-2xl bg-white p-5 shadow-sm ring-1 ring-black/[.035] dark:bg-zinc-900 dark:ring-white/[.065] sm:p-6";
+const card = "time-card min-w-0 rounded-2xl bg-white shadow-sm ring-1 ring-black/[.035] dark:bg-zinc-900 dark:ring-white/[.065]";
 const shortDate = (day: number) => formatDate(day, { month: "short", day: "numeric" });
 
 type Bar = { label: string; ms: number; day?: number };
@@ -81,7 +81,7 @@ function TimeChart({ bars, week, selectDay }: { bars: Bar[]; week: boolean; sele
     </div>
     <div className="mt-2 grid text-[10px] text-zinc-500 dark:text-zinc-400" style={grid} aria-hidden="true">
       {bars.map((bar, index) => <span key={bar.label}
-        className={week ? "truncate text-center" : `whitespace-nowrap ${index % 6 ? "invisible sm:visible" : ""}`}>
+        className={week ? "truncate text-center" : `whitespace-nowrap ${index % 6 ? "time-tick" : ""}`}>
         {week || index % 3 === 0 ? bar.label : ""}
       </span>)}
     </div>
@@ -128,8 +128,8 @@ export default function TimePage({ focus, settings, isPrivate, openSettings, upd
   const period = first && last && first.day !== last.day
     ? `${shortDate(first.day)} – ${shortDate(last.day)}`
     : last && !isCurrent ? shortDate(last.day) : "Today";
-  return <div className="h-full overflow-y-auto bg-zinc-100 px-4 py-6 dark:bg-zinc-950 sm:px-8">
-    <div className="mx-auto max-w-[76rem]">
+  return <div className="time-view h-full min-w-0 overflow-y-auto bg-zinc-100 py-6 dark:bg-zinc-950">
+    <div className="time-column mx-auto max-w-[76rem]">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-lg font-semibold">Time</h1>
         {!isPrivate && <button className={button} onClick={openSettings}>Settings</button>}
@@ -156,10 +156,10 @@ export default function TimePage({ focus, settings, isPrivate, openSettings, upd
             </div>
           </div>
         </div>
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(17rem,1fr)] xl:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)]">
+        <div className="time-panels">
           <div className="grid min-w-0 gap-4 self-start">
             <section className={card} aria-label="Time on websites">
-              <h2 className="text-[clamp(1.75rem,3.5vw,3rem)] font-semibold leading-tight tracking-tight tabular-nums">{formatTime(total)}</h2>
+              <h2 className="text-[clamp(1.75rem,3.5cqw,3rem)] font-semibold leading-tight tracking-tight tabular-nums">{formatTime(total)}</h2>
               <p className="mt-1 text-xs opacity-65">On websites</p>
               {error && <p role="status" className="mt-3 text-sm">Website time is unavailable.</p>}
               {!settings.trackTime && <p className="mt-3 text-sm opacity-70">Website time tracking is off.</p>}
@@ -199,7 +199,7 @@ export default function TimePage({ focus, settings, isPrivate, openSettings, upd
               {!sites.size && <p className="text-sm opacity-65">Website time will appear here as you browse.</p>}
             </section>
           </div>
-          <aside className="space-y-4 self-start">
+          <aside className="min-w-0 space-y-4 self-start">
             <section className={card}>
               <FocusTimer focus={focus} settings={settings} setMinutes={minutes => updateFocus({ minutes })} />
               {(focused > 0 || focus.session) && <p className="mt-4 border-t border-zinc-500/15 pt-3 text-xs tabular-nums text-zinc-600 dark:text-zinc-400">

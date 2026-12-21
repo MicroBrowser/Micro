@@ -3,6 +3,22 @@ use tauri::{LogicalPosition, LogicalSize, Manager, Window, window::Color};
 use super::{BrowserState, constants::CHROME_HEIGHT, state::SplitOrientation};
 use std::sync::Mutex;
 
+// Chrome drawn above child WebView2 windows needs a cutout in each visible pane.
+#[derive(Default)]
+pub struct ToolBounds(Mutex<[Option<[u32; 4]>; 2]>);
+
+pub fn set_tool_bounds(window: &Window, menu: bool, rect: Option<[u32; 4]>) -> Result<(), String> {
+    let bounds = window.state::<ToolBounds>();
+    let mut regions = bounds.0.lock().map_err(|e| e.to_string())?;
+    let slot = &mut regions[usize::from(menu)];
+    if *slot == rect {
+        return Ok(());
+    }
+    *slot = rect;
+    drop(regions);
+    clip_pages(window, &super::snapshot(window.app_handle())?)
+}
+
 #[derive(Default)]
 pub struct SuggestionBounds(Mutex<Option<[u32; 4]>>);
 
@@ -211,6 +227,10 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
         .lock()
         .map_err(|e| e.to_string())?;
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let tools = window
+        .try_state::<ToolBounds>()
+        .and_then(|state| state.0.lock().ok().map(|v| *v))
+        .unwrap_or_default();
     let notice = window
         .try_state::<NoticeBounds>()
         .and_then(|state| state.0.lock().ok().and_then(|v| *v));
@@ -244,7 +264,11 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
                     if view.controller().ParentWindow(&mut host).is_err() || host.is_invalid() {
                         return;
                     }
-                    if left == 0 && dropdown.is_none() && notice.is_none() {
+                    if left == 0
+                        && tools.iter().all(Option::is_none)
+                        && dropdown.is_none()
+                        && notice.is_none()
+                    {
                         SetWindowRgn(host, None, true);
                         return;
                     }
@@ -279,6 +303,9 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
                             let _ = DeleteObject(mask.into());
                         }
                     };
+                    for [l, t, r, b] in tools.into_iter().flatten() {
+                        exclude(px(l), px(t), px(r), px(b), 0);
+                    }
                     if let Some([l, t, r, b]) = dropdown {
                         exclude(px(l), px(t), px(r), px(b), px(20));
                     }

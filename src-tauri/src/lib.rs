@@ -179,6 +179,11 @@ fn recent_visits(
 }
 
 #[tauri::command]
+fn tool_bounds(window: tauri::Window, menu: bool, rect: Option<[u32; 4]>) -> Result<(), String> {
+    engine::layout::set_tool_bounds(&window, menu, rect)
+}
+
+#[tauri::command]
 fn notice_bounds(window: tauri::Window, rect: Option<[u32; 4]>) -> Result<(), String> {
     engine::layout::set_notice_bounds(&window, rect)
 }
@@ -455,6 +460,7 @@ pub fn run() {
     };
     builder
         .manage(engine::notifications::Policy::default())
+        .manage(engine::layout::ToolBounds::default())
         .manage(engine::layout::NoticeBounds::default())
         .manage(engine::video::Player::default())
         .manage(engine::sleep::Activity::default())
@@ -589,6 +595,7 @@ pub fn run() {
             change_focus,
             recent_visits,
             forget_visits,
+            tool_bounds,
             notice_bounds,
             suggestion_bounds,
             set_insets,

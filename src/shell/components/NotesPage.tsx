@@ -7,7 +7,9 @@ import NoteEditor from "./NoteEditor";
 import "./NotesPage.css";
 
 type Props = {
-  expand?: () => void;
+  mode?: "side" | "preview" | "full";
+  setMode?: (mode: "side" | "preview" | "full") => void;
+  canDock?: boolean;
   requestNew: boolean;
   consumed: () => void;
   shortcut: string;
@@ -36,7 +38,7 @@ function highlight(value: string, query: string) {
   return <>{value.slice(0, i)}<mark>{value.slice(i, i + query.length)}</mark>{value.slice(i + query.length)}</>;
 }
 
-export default function NotesPage({ source, close, openLink, expand, requestNew, consumed, shortcut }: Props) {
+export default function NotesPage({ source, close, openLink, mode, setMode, canDock, requestNew, consumed, shortcut }: Props) {
   const book = useNotebook();
   const { draft, items, ready, saving, error, conflict, version } = book;
   const [deleted, setDeleted] = useState(false);
@@ -127,6 +129,16 @@ export default function NotesPage({ source, close, openLink, expand, requestNew,
       </div>
     </details>;
   }
+  const views = setMode && <div className="note-views" role="group" aria-label="Notes view">
+    {([
+      ["side", "Right panel", "M3 4h18v16H3zM14 4v16"],
+      ["preview", "Floating preview", "M3 5h17v6H9v8H3zM12 13h10v8H12z"],
+      ["full", "Full view", "M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"],
+    ] as const).map(([key, label, path]) => <button key={key} title={label} aria-label={label}
+      disabled={key === "side" && !canDock} aria-pressed={key === mode} onClick={() => setMode(key)}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d={path} /></svg>
+    </button>)}
+  </div>;
   const newButton = <button aria-label="New note" title={`New note (${shortcut})`} disabled={!ready} onClick={() => create()}><Icon name="pencil" /></button>;
   return <div className="notes-page" tabIndex={-1} data-selected={!!draft || undefined} onKeyDown={event => {
     if (event.nativeEvent.isComposing || event.defaultPrevented) return;
@@ -144,9 +156,7 @@ export default function NotesPage({ source, close, openLink, expand, requestNew,
         <header>
           {deleted && <button aria-label="Back to Notes" onClick={switchList}><Icon name="back" /></button>}
           <div className="grow"><h1>{deleted ? "Recently Deleted" : "Notes"}</h1><small>{visible.length} {visible.length === 1 ? "note" : "notes"}</small></div>
-          {expand && <button title="Open Notes in a tab" aria-label="Open Notes in a tab" onClick={async () => {
-            if (await book.flush()) expand();
-          }}>↗</button>}
+          {views}
           {!deleted && newButton}
           <button aria-label="Close Notes" onClick={async () => { if (await book.flush()) close(); }}><Icon name="close" /></button>
         </header>
@@ -185,14 +195,13 @@ export default function NotesPage({ source, close, openLink, expand, requestNew,
         </div> : <>
           <header>
             <button aria-label="Back to list" onClick={() => book.open()}><Icon name="back" /></button>
-            <small role="status">{saving ? "Saving…" : selected ? "Edited " + new Date(selected.modified).toLocaleString() : "New note"}</small>
+            <small className="note-edited" role="status">{saving ? "Saving…" : selected ? "Edited " + new Date(selected.modified).toLocaleString() : "New note"}</small>
             <div className="flex gap-1">
-              {expand && !deleted && <button aria-label="Expand note" title="Open in a tab" onClick={async () => {
-                if (await book.flush()) expand();
-              }}>↗</button>}
+              <div className="notes-compact-actions">{views}</div>
               {selected && !deleted && <button aria-label={selected.pinned ? "Unpin" : "Pin"} aria-pressed={selected.pinned}
                 onClick={() => book.act({ kind: "pin", id: selected.id, pinned: !selected.pinned })}><Icon name="pin" /></button>}
               {selected && actions(selected)}
+              <button className="note-compact-close" aria-label="Close Notes editor" onClick={async () => { if (await book.flush()) close(); }}><Icon name="close" /></button>
             </div>
           </header>
           <div className="note-scroll" key={version}>

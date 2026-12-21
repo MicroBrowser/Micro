@@ -45,7 +45,7 @@ export type WallpaperMode = "color" | "image" | "landscape";
 export type BrowserSettings = {
   focus: import("./focus").FocusSettings;
   showBlockedCount: boolean;
-  notesInPanel: boolean;
+  notesView: "side" | "preview" | "full";
   notesEnabled: boolean;
   tasksEnabled: boolean;
   showDueToday: boolean;
@@ -103,7 +103,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
     goalMinutes: 120, trackTime: true, retentionDays: 90,
   },
   showBlockedCount: true,
-  notesInPanel: false,
+  notesView: "side",
   notesEnabled: true,
   tasksEnabled: true,
   showDueToday: true,

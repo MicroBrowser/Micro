@@ -178,3 +178,5 @@ export const seekVideo=(position:number)=>invoke<void>("video",{action:"seek:"+M
 export const pageIcons=()=>invoke<Record<string,string>>("page_icons");
 export const muteTabs=(ids:number[],muted:boolean)=>invoke<void>("mute_tabs",{ids,muted});
 export const noticeBounds=(rect:number[]|null)=>invoke<void>("notice_bounds",{rect});
+
+export const toolBounds = (menu: boolean, rect: number[] | null) => invoke<void>("tool_bounds", { menu, rect });

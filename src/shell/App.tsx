@@ -1,3 +1,5 @@
+import ToolMenu from "./components/ToolMenu";
+import { useToolRect } from "./components/useToolRect";
 import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
 import "./components/SearchOverlay.css";
 import AddressInput,{ displayUrl } from "./components/AddressInput";
@@ -64,6 +66,8 @@ export default function App() {
   const { vertical, autoHide, sidebarHidden, sidebar, caption, settingsOpen } = browser;
   const library=/^micro:\/\/(history|bookmarks|downloads)$/.test(active.url);
   const timePage = active.url === "micro://time";
+  const notesRef = useToolRect<HTMLElement>(false, !!browser.notesView && !browser.notesWidth,
+    [browser.notesView, browser.headerHeight, browser.sidebarWidth, active.id, vertical].join(":"));
   const notesPage = active.url === "micro://notes";
   const tasksPage = active.url === "micro://tasks";
   const taskCounts = dueSummary(browser.tasks.store.tasks, browser.tasks.today);
@@ -113,12 +117,13 @@ export default function App() {
   );
   const tools = active.private ? null : (
     <>
+      {vertical && <ToolMenu browser={browser}/>}
       <HistoryButton browser={browser} className={button}/>
       <BookmarkButton browser={browser}/>
       <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label="Find in page" className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
       <HistoryButton browser={browser} className={button} kind="downloads"/>
-      {settings.notesEnabled && <button title={browser.canDock ? settings.notesInPanel ? "Notes (Shift-click for full page)" : "Notes (Shift-click for side panel)" : "Notes"}
-        aria-label="Notes" aria-pressed={!!browser.notesWidth} className={button} onClick={event => browser.toggleNotes(event.shiftKey)}>
+      {settings.notesEnabled && <button title="Notes (Shift-click for full view)"
+        aria-label="Notes" aria-pressed={!!browser.notesView} className={button} onClick={event => browser.toggleNotes(event.shiftKey)}>
         <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
           <path d="M5 3h14v12l-6 6H5zM13 21v-6h6M8 8h8M8 11h5" />
         </svg>
@@ -126,6 +131,7 @@ export default function App() {
       {settings.tasksEnabled && <button title="Tasks" aria-label="Tasks" className={button} onClick={() => browser.openTasks()}>
         <TasksIcon className="size-4" />
       </button>}
+      {!vertical && <ToolMenu browser={browser}/>}
       <button title="Settings" aria-label="Settings" className={button} onClick={browser.openSettings}><SettingsIcon className="size-4" /></button>
     </>
   );
@@ -195,7 +201,7 @@ export default function App() {
           {!active.private&&settings.sidebarBookmarks&&bookmarks.length>0&&<nav aria-label="Saved bookmarks" className="mx-2 mb-1 flex max-h-28 shrink-0 flex-col overflow-auto border-b border-zinc-500/15 pb-1 [&_button]:text-left">{bookmarks}</nav>}
           {spaces}{tabList}
           <footer className="mt-auto flex shrink-0 flex-col">{sessionBar}
-          {!active.private&&<div className="relative mx-2 flex shrink-0 flex-wrap items-center justify-between gap-0.5 border-t border-black/10 py-1.5 dark:border-white/10">
+          {!active.private&&<div className="sidebar-tools relative mx-2 flex shrink-0 items-center justify-between gap-0.5 border-t border-black/10 py-1.5 dark:border-white/10">
             {tools}
           </div>}</footer>
           {!autoHide && <SidebarGrip width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
@@ -264,7 +270,7 @@ export default function App() {
           {notesPage && (settings.notesEnabled && !active.private
             ? <Suspense fallback={<p role="status" className="p-5 text-sm opacity-65">Loading notes...</p>}>
                 <NotesPage requestNew={browser.newNote} consumed={() => browser.requestNote(false)} shortcut={settings.shortcuts.newNote}
-                  source={browser.noteSource} close={() => browser.closeTab(active.id)} openLink={browser.openBookmark} />
+                  source={null} close={() => browser.closeTab(active.id)} openLink={browser.openBookmark} />
               </Suspense>
             : <div className="grid h-full place-content-center justify-items-center gap-3 text-sm">
                 <p>{active.private ? "Notes are unavailable in private browsing." : "Notes are turned off."}</p>
@@ -316,12 +322,15 @@ export default function App() {
             <div><span>{browser.dropEdge==="center"?"Move to an edge to split":"Split "+browser.dropEdge}</span></div>
           </div>}
         </main>
-        {!!browser.notesWidth && <aside aria-label="Notes panel" className="absolute" style={{
-          width: browser.notesWidth, right: vertical ? 8 : 0, bottom: vertical ? 8 : 0, top: browser.headerHeight,
-        }}>
-          <Suspense fallback={null}>
-            <NotesPage source={{ title: active.title, url: active.url }} close={() => browser.toggleNotes(false)}
-              expand={browser.openNotes} requestNew={browser.newNote} consumed={() => browser.requestNote(false)}
+        {browser.notesView && <aside aria-label="Notes panel" ref={notesRef} className="note-surface"
+          data-mode={browser.notesView} style={{
+            right: vertical && !settingsOpen ? 8 : 0, bottom: vertical && !settingsOpen ? 8 : 0,
+            top: settingsOpen ? 40 : browser.headerHeight,
+          }}>
+          <Suspense fallback={<p role="status">Loading notes...</p>}>
+            <NotesPage source={page ? { title: active.title, url: active.url } : null} close={browser.closeNotes}
+              mode={browser.notesView} setMode={browser.setNoteMode} canDock={browser.canDock}
+              requestNew={browser.newNote} consumed={() => browser.requestNote(false)}
               shortcut={settings.shortcuts.newNote} openLink={browser.openBookmark} />
           </Suspense>
         </aside>}

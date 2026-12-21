@@ -335,8 +335,13 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
                   <Toggle checked={settings.notesEnabled} onChange={event => update({ notesEnabled: event.target.checked })} />
                 </label>
                 {settings.notesEnabled && <label className={row}>
-                  <span>Open Notes beside webpages <span className="mt-1 block text-xs opacity-70">Shift-click Notes to switch between the panel and the full page.</span></span>
-                  <Toggle checked={settings.notesInPanel} onChange={event => update({ notesInPanel: event.target.checked })} />
+                  <span>Open Notes in <span className="mt-1 block text-xs opacity-70">Preview floats over the page as you switch tabs.</span></span>
+                  <select className="rounded-lg bg-zinc-500/10 px-3 py-2" value={settings.notesView}
+                    onChange={event => update({ notesView: event.target.value as BrowserSettings["notesView"] })}>
+                    <option value="side">Right panel</option>
+                    <option value="preview">Preview</option>
+                    <option value="full">Full view</option>
+                  </select>
                 </label>}
                 <button className={row + " w-full"} disabled={!settings.notesEnabled} onClick={openNotes}>Open Notes <span aria-hidden>&rsaquo;</span></button>
               </>}

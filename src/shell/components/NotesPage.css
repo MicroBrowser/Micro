@@ -39,7 +39,7 @@
 .notes-page input::placeholder { color: var(--muted); }
 .note-search:focus-within, .note-link:focus-within { box-shadow: inset 0 0 0 1px var(--muted); }
 .note-rows, .note-scroll { overflow: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
-.note-rows { padding: 0 9px 100px; }
+.note-rows { padding: 0 9px 160px; }
 .note-rows h2, .note-connections h3 { padding: 12px 10px 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
 .note-row { display: flex; align-items: center; border-radius: 11px; margin-bottom: 3px; padding-right: 5px; }
 .notes-page .note-select { display: grid; gap: 3px; flex: 1; min-width: 0; text-align: left; justify-content: stretch; padding: 10px; background: transparent; }
@@ -103,4 +103,30 @@
 @container notes (width < 900px) {
   .notes-layout { grid-template-columns: minmax(0,1fr); }
   [data-selected] > .notes-layout .notes-list, .notes-page:not([data-selected]) > .notes-layout .notes-stage { display: none; }
+}
+
+.note-views { display: flex; align-items: center; gap: 1px; }
+.notes-compact-actions, .notes-page .note-compact-close { display: none; }
+.notes-page .note-views button { min-width: 25px; min-height: 26px; padding: 5px; }
+.notes-page .note-suggest { padding: 6px; border-radius: 18px; }
+.notes-page .note-popup button { min-height: 33px; gap: 10px; text-align: left; }
+.note-style-icon { display: grid; place-items: center; width: 18px; font-size: 14px; font-weight: 550; }
+.note-popup kbd { margin-left: auto; color: var(--muted); font: inherit; font-size: 11px; }
+.note-tools .note-popup { width: min(290px,100%); }
+@container notes (width < 900px) {
+  .notes-page .notes-compact-actions, .notes-page .note-compact-close { display: flex; }
+  .notes-stage .note-edited { display: none; }
+  .notes-layout .notes-stage header { padding: 9px; }
+  .notes-page .note-notice { width: calc(100% - 22px); bottom: 10px; }
+}
+@container notes (width < 460px) {
+  .notes-layout { padding: 4px; }
+  .notes-list header { padding: 10px 9px; flex-wrap: wrap; }
+  .notes-list header h1 { font-size: 16px; }
+  .note-scroll article { padding: 10px 14px 72px; }
+  .note-tools { gap: 1px; }
+  .note-tools button { min-width: 26px; padding-inline: 5px; }
+  .notes-page .note-link { flex-wrap: wrap; margin-inline: 0; }
+  .note-link input { flex-basis: 100%; }
+  .note-title { font-size: 24px; }
 }

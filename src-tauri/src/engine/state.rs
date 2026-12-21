@@ -441,6 +441,7 @@ impl BrowserInner {
 pub struct BrowserStore {
     inner: Mutex<BrowserInner>,
     session_path: PathBuf,
+    last_saved: Mutex<Option<Vec<u8>>>,
 }
 
 impl BrowserStore {
@@ -479,6 +480,7 @@ impl BrowserStore {
         Ok(Self {
             inner: Mutex::new(inner),
             session_path,
+            last_saved: Mutex::default(),
         })
     }
 
@@ -509,7 +511,7 @@ impl BrowserStore {
             .filter_map(|(id, journey)| Some((*remapped.get(&id)?, journey)))
             .collect();
         inner.next_id = next;
-        self.persist(&inner)
+        self.persist(&inner).map(|_| ())
     }
 
     pub fn make_private(&self) -> Result<(), String> {
@@ -529,9 +531,9 @@ impl BrowserStore {
         .map_err(|e| e.to_string())
     }
 
-    fn persist(&self, inner: &BrowserInner) -> Result<(), String> {
+    fn persist(&self, inner: &BrowserInner) -> Result<bool, String> {
         if inner.private_window {
-            return Ok(());
+            return Ok(false);
         }
         let mut safe;
         let inner = if inner.tabs.iter().any(|t| t.private) {
@@ -545,11 +547,17 @@ impl BrowserStore {
             inner
         };
         let bytes = serde_json::to_vec(inner).map_err(|error| error.to_string())?;
+        let mut last = self.last_saved.lock().map_err(|e| e.to_string())?;
+        if last.as_ref() == Some(&bytes) {
+            return Ok(false);
+        }
         let temporary_path = self.session_path.with_extension("json.tmp");
-        fs::write(&temporary_path, bytes)
+        fs::write(&temporary_path, &bytes)
             .map_err(|error| format!("write browser session: {error}"))?;
         fs::rename(&temporary_path, &self.session_path)
-            .map_err(|error| format!("replace browser session: {error}"))
+            .map_err(|error| format!("replace browser session: {error}"))?;
+        *last = Some(bytes);
+        Ok(true)
     }
 }
 
@@ -699,6 +707,18 @@ pub fn audio(app: &AppHandle, id: u32, audible: Option<bool>, muted: Option<bool
     emit_snapshot(app)
 }
 
+pub(super) fn page_privacy(app: &AppHandle, id: u32, url: &str) -> Option<bool> {
+    read_browser_store(app, |store| {
+        store
+            .tabs
+            .iter()
+            .find(|tab| tab.id == id && tab.url == url)
+            .map(|tab| tab.private)
+    })
+    .ok()
+    .flatten()
+}
+
 pub fn tabs(app: &AppHandle) -> Result<Vec<TabState>, String> {
     read_browser_store(app, |store| store.tabs.clone())
 }
@@ -765,6 +785,23 @@ mod session_tests {
         assert_eq!(s.switch_session(true).unwrap().len(), 2);
         assert_eq!(s.active_id, regular);
         assert!(s.aside.is_none());
+    }
+
+    #[test]
+    fn unchanged_sessions_skip_disk_writes_and_failed_writes_can_retry() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("session.json");
+        let store = BrowserStore::open(path.clone()).unwrap();
+        let mut session = BrowserInner::initial();
+        assert!(store.persist(&session).unwrap());
+        assert!(!store.persist(&session).unwrap());
+        session.set_title(1, "Changed".into());
+        let blocked = path.with_extension("json.tmp");
+        fs::create_dir(&blocked).unwrap();
+        assert!(store.persist(&session).is_err());
+        fs::remove_dir(&blocked).unwrap();
+        assert!(store.persist(&session).unwrap());
+        assert!(!store.persist(&session).unwrap());
     }
 
     #[test]

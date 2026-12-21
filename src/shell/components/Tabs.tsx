@@ -78,6 +78,7 @@ function Tabs({
   const anchorId = useRef(activeId);
   const drag=useTabDrag(vertical,selectedIds,onReorder,onAssign,splitDrag);
 
+  const strip = useRef<HTMLDivElement>(null);
   const tabElements = useRef(new Map<number, HTMLDivElement>());
 
   useEffect(() => {
@@ -90,8 +91,9 @@ function Tabs({
   }, [activeId, tabs]);
 
   // Title and loading updates should not pull the strip back while the user scrolls.
-  const activeGroup = tabs.find(tab => tab.id === activeId)?.group;
-  const collapsedActive = groups.some(group => group.id === activeGroup && group.collapsed) ? activeId : "";
+  const activeTab = tabs.find(tab => tab.id === activeId);
+  const collapsedActive = groups.some(group => group.id === activeTab?.group && group.collapsed) ? activeId : "";
+  const activeRegular = !!activeTab && !activeTab.pinned && activeId !== split?.firstId && activeId !== split?.secondId;
   const stripLayout = vertical ? "" : [
     ...tabs.map(t => [t.id,t.pinned,t.group].join(":")),
     ...groups.map(g => [g.id,g.name,g.collapsed].join(":")),
@@ -99,7 +101,8 @@ function Tabs({
   ].join("|");
   useLayoutEffect(() => {
     const list = drag.list.current;
-    if (hidden || !list) return;
+    const frame = strip.current;
+    if (hidden || !list || !frame) return;
     if (vertical) {
       list.removeAttribute("data-compact-tabs");
       list.style.removeProperty("--tab-width");
@@ -108,21 +111,29 @@ function Tabs({
     const layout = () => {
       const tabs = list.querySelectorAll('[role=tab]:not([data-pin]):not([data-pane])');
       const fixed = list.querySelectorAll<HTMLElement>('[data-pin], .collection-heading, .split-pair');
-      let available = list.clientWidth - 8 - 4 * (tabs.length - 1);
-      fixed.forEach(item => { available -= item.offsetWidth + 4; });
-      const width = Math.min(240, Math.max(36, Math.floor(available / Math.max(1, tabs.length))));
+      // Size from the frame between the toolbar controls. The list's width
+      // already reflects compaction and can't tell us how much room is free.
+      const newTabButton = list.nextElementSibling as HTMLElement;
+      let available = frame.clientWidth - newTabButton.offsetWidth - 4 - 8;
+      available -= 4 * Math.max(0, tabs.length + fixed.length - 1);
+      fixed.forEach(item => { available -= item.offsetWidth; });
+      const ideal = Math.floor(available / Math.max(1, tabs.length));
+      const compact = ideal < 88;
+      const remaining = compact && activeRegular && tabs.length > 1
+        ? Math.floor((available - 88) / (tabs.length - 1)) : ideal;
+      const width = Math.min(240, Math.max(36, remaining));
       const widthValue = width + "px";
-      if (list.style.getPropertyValue("--tab-width") !== widthValue) {
+      if (list.style.getPropertyValue("--tab-width") !== widthValue || list.hasAttribute("data-compact-tabs") !== compact) {
         list.style.setProperty("--tab-width", widthValue);
-        list.toggleAttribute("data-compact-tabs", width < 88);
+        list.toggleAttribute("data-compact-tabs", compact);
         list.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
     };
     layout();
     const observer = new ResizeObserver(layout);
-    observer.observe(list);
+    observer.observe(frame);
     return () => observer.disconnect();
-  }, [vertical, hidden, stripLayout, drag.list]);
+  }, [vertical, hidden, stripLayout, activeRegular, drag.list]);
 
   useLayoutEffect(() => {
     if (!hidden) tabElements.current.get(activeId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -258,7 +269,7 @@ function Tabs({
   }
 
   return (
-    <div className={vertical ? "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]" : "flex h-10 min-w-0 items-center gap-1"}>
+    <div ref={strip} className={vertical ? "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]" : "flex h-10 min-w-0 flex-1 items-center"}>
       <div role="tablist" aria-multiselectable="true" aria-label={selectedIds.length>1?selectedIds.length+" tabs selected":"Tabs"}
         onKeyDown={event=>{if(event.key==="Escape"){anchorId.current=activeId;setSelectedIds([activeId]);}}} ref={drag.list}
         onWheel={event => {
@@ -309,9 +320,10 @@ function Tabs({
         })}
       </div>
         {!vertical && <button type="button" aria-label={t("New tab")} title={"New tab ("+newTabKey+")"} onClick={onAdd}
-          className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-white/10">
+          className="ml-1 grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-white/10">
           <PlusIcon className="size-4"/>
         </button>}
+        {!vertical && <div className="h-full flex-1" data-tauri-drag-region />}
       </div>
 
   );

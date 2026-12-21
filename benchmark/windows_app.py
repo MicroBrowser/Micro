@@ -170,19 +170,26 @@ def exercise(root):
         profile_path = str(profile)
         env = dict(os.environ, APPDATA=profile_path, LOCALAPPDATA=profile_path, UI_PROFILE=profile_path)
         env.pop("WEBVIEW2_USER_DATA_FOLDER", None)
-        process = subprocess.Popen([root / "ui_check.exe"], cwd=root, env=env)
+        stderr_path = root / "browser-stderr.log"
+        with stderr_path.open("wb") as stderr:
+            process = subprocess.Popen([root / "ui_check.exe"], cwd=root, env=env, stderr=stderr)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             report = result.get(timeout=140)
             if report["kind"] != "pass":
                 raise RuntimeError(report["message"])
-            print("Windows app smoke passed", flush=True)
         except queue.Empty as error:
             raise RuntimeError(f"Windows app smoke timed out at profile step {step}") from error
         finally:
             subprocess.run(["taskkill", "/pid", str(process.pid), "/t", "/f"], capture_output=True)
             process.wait(timeout=15)
             server.shutdown()
+            stderr = stderr_path.read_text(encoding="utf-8", errors="replace")
+            if stderr.strip():
+                print(stderr, end="", flush=True)
+        if "0x80070578" in stderr:
+            raise AssertionError("Windows tried to send a message to a closed webview")
+        print("Windows app smoke passed", flush=True)
 
 
 if __name__ == "__main__":

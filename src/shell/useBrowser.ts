@@ -1,5 +1,6 @@
+import { shellStorage } from "../browser/profiles";
 import {loginStart} from "../browser/api";
-import { resolveLocale, translator } from "./locale";
+import { resolveLocale } from "./locale";
 import { migrationProfiles, importProfile, exportDataFile, type MigrationProfile } from "../browser/api";
 import { mergeBookmarks, readBookmarks, bookmarkHTML, historyCSV } from "../browser/migration";
 import {useNotices} from "./components/Notices";
@@ -13,7 +14,7 @@ import {
   navigate as navigateEngine,
   openUrl,
   reloadPage,
-  showSplitMenu, showBookmarkMenu, showBrowserMenu, reopenTab,
+  showSplitMenu, showBookmarkMenu, reopenTab,
   setWebviewBackground,
   setInsets,
   peek,splitGuide,searchBackdrop,setSearchOpen,setSplitOrientation,
@@ -102,6 +103,7 @@ export function useBrowser() {
     pageIcons().then(value=>{if(current)setIcons(old=>({...value,...old}))}).catch(console.error);
     return ()=>{current=false};
   },[isPrivate]);
+  const storage = useRef(shellStorage()).current;
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
   const profileControls=useProfiles(settings,setSettings);
   const tasks = useTasks(settings.tasksEnabled && !isPrivate, notify);
@@ -359,7 +361,7 @@ export function useBrowser() {
     return () => window.clearInterval(timer);
   }, [settings.sleep]);
 
-  useEffect(() => saveSettings(settings), [settings]);
+  useEffect(() => saveSettings(settings, storage), [settings, storage]);
 
   useLayoutEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -418,11 +420,12 @@ export function useBrowser() {
     [applyState],
   );
 
+  const [clearSite, setClearSite] = useState<string>();
   const openSplitMenu = useCallback((x: number, y: number, selectedIds: number[], targetId = latest.current.activeId) => {
     const url = latest.current.tabs.find((tab) => tab.id === targetId)?.url;
     const saved = settings.bookmarks.some((item) => item.url === url);
-    showSplitMenu(x, y, selectedIds, targetId, vertical, saved, settings.bookmarkBar).catch(console.error);
-  }, [settings.bookmarks, settings.bookmarkBar, vertical]);
+    showSplitMenu(x, y, selectedIds, targetId, vertical, saved).catch(console.error);
+  }, [settings.bookmarks, vertical]);
 
   useEffect(()=>{
     document.documentElement.lang = resolveLocale(settings.language);
@@ -436,7 +439,7 @@ export function useBrowser() {
     const added = merged.length-current.bookmarks.length;
     if (added) {
       const next = {...current, bookmarks:merged};
-      try {saveSettings(next);}
+      try {saveSettings(next, storage);}
       catch {throw Error("Not enough local space for these bookmarks. Imported history entries: "+data.history+".");}
       setSettings(next);
     }
@@ -626,34 +629,37 @@ export function useBrowser() {
     }
   }
 
-  function openChromeMenu(x: number, y: number) {
+  function chromeMenuItems() {
     const webPage = /^https?:/.test(active.url);
-    const t = translator(resolveLocale(settings.language));
-    const menuAction = (id: Action, text: string, enabled = true) => ({
-      text: t(text) + "\t" + settings.shortcuts[id],
-      enabled,
-      action: () => run.current(id),
+    const item = (id: Action, label: string, enabled = true) => ({
+      id, label, enabled, shortcut: settings.shortcuts[id], run: () => run.current(id),
     });
-    void showBrowserMenu(x, y, [
+    return [
       [
-        menuAction("newTab", "New tab"),
-        menuAction("privateWindow", isPrivate ? "Leave private browsing" : "Private browsing", !isPrivate || browserState.canReturn),
-        menuAction("reopenTab", "Reopen closed tab", browserState.canReopen),
+        item("newTab", "New tab"),
+        item("privateWindow", isPrivate ? "Leave private browsing" : "Private browsing", !isPrivate || browserState.canReturn),
+        item("reopenTab", "Reopen closed tab", browserState.canReopen),
       ],
       [
-        menuAction("bookmark", "Bookmark this page", !isPrivate && webPage && !settings.bookmarks.some(item => item.url === active.url)),
-        menuAction("copyLink", "Copy link", webPage),
+        item("bookmark", "Bookmark this page", !isPrivate && webPage && !settings.bookmarks.some(bookmark => bookmark.url === active.url)),
+        item("copyLink", "Copy link", webPage),
       ],
       [
-        menuAction("split", browserState.split ? "Unsplit tabs" : "Split view", !!browserState.split ||
+        item("split", browserState.split ? "Unsplit tabs" : "Split view", !!browserState.split ||
           (!active.url.startsWith("micro://") && !!findSplitPartner())),
-        menuAction("sidebar", "Toggle sidebar"),
+        ...(vertical ? [item("sidebar", "Toggle sidebar")] : []),
+        {
+          id: "verticalTabs", label: "Use vertical tabs", enabled: true, checked: vertical,
+          run: () => setSettings(current => ({
+            ...current, tabLayout: current.tabLayout === "horizontal" ? "expanded" : "horizontal",
+          })),
+        },
       ],
       [
-        menuAction("bookmarks", "Open bookmarks manager", !isPrivate),
-        menuAction("settings", "Settings", !isPrivate),
+        item("bookmarks", "Show bookmarks", !isPrivate),
+        item("settings", "Settings", !isPrivate),
       ],
-    ]).catch(console.error);
+    ];
   }
   useLayoutEffect(() => {
     run.current = (action) => {
@@ -788,11 +794,13 @@ export function useBrowser() {
       onOrganizer: ([kind,ids])=>setPanel({kind,ids}),
       onBookmarkSelection:savePages,
       onBookmark: bookmarkTab,
-      onBar: ([,visible]) => setSettings(current => ({...current,bookmarkBar:visible})),
+      onCopyLink: ({url}) => {
+        navigator.clipboard.writeText(url).catch(() => notify("Could not copy the link."));
+      },
+      onClearSite: ({url, private: privateTab}) => {
+        if (!privateTab && /^https?:/.test(url)) setClearSite(new URL(url).hostname);
+      },
       onSavedPage: openBookmark,
-      onVerticalTabs: (enabled) => setSettings((current) => ({
-        ...current, tabLayout: enabled ? "expanded" : "horizontal",
-      })),
       onBrowserState: applyState,
       onOpenRequest: ({ url }) => {
         openUrl(url, dark, openLinksInNewTab).then(applyState).catch(console.error);
@@ -871,7 +879,7 @@ export function useBrowser() {
     sleeping: browserState.sleeping,
     split: browserState.split,
     openSplitMenu,
-    openChromeMenu,
+    chromeMenuItems, clearSite, setClearSite,
     navigate,
     navigation:browserState.navigation[activeId]??[!nativeOverlay,!nativeOverlay],goHistory,
     reload,

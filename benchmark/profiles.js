@@ -12,29 +12,30 @@
  const type=async name=>{const input=el(".profile-editor input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,name);input.dispatchEvent(new Event("input",{bubbles:true}));await wait(150)};
  const menu=async()=>{await click(".tool-launch");await click(".profile-name")};
 
+ async function exerciseStage() {
  const stage=await report('stage');
 
  let roster=await profiles({kind:'list'});
  const personal=roster.active==='personal';
  check(personal===(stage==='start'||stage==='return'),'selected profile');
- const marker=localStorage.getItem('profile-marker');
  const history=await call('recent_visits');
  const entries=await notes({kind:'list'});
  const url="http://localhost:17843/site.html";
  if(stage==='migrated'){
  check(!roster.canMigrate && !roster.migrationPending,"migration acknowledged");
  check(entries.length===1&&entries[0].text===roster.active,"notes survived migration");
- const settings=JSON.parse(localStorage.getItem("micro-settings"));
- const tasks=JSON.parse(localStorage.getItem("micro-tasks-v1"));
+ const {data}=await call("shell_profile");
+ const settings=JSON.parse(data.settings);
+ const tasks=JSON.parse(data.tasks);
  check(settings.greetingName==="Sam" && tasks.tasks.some(task=>task.title==="Keep this task"),"shell data survived migration");
  check(history.some(v=>v.url===url),"history survived migration");
  }else if(stage==='return'){
  check(history.some(v=>v.url===url),'history restored');
- check(marker==='personal' && entries.length===1 && entries[0].text==='personal','restored notes and shell');
+ check(entries.length===1 && entries[0].text==='personal','restored notes');
  check((await state()).tabs.some(t=>t.url===url),'restored tabs');
  }else{
  check(!history.length,'history isolated');
- check(!marker && !entries.length && !(await state()).tabs.some(t=>t.url===url),'empty profile');
+ check(!entries.length && !(await state()).tabs.some(t=>t.url===url),'empty profile');
  if(stage==='start'){
  await report('initial');
  for(let i=2;i<=21;i++) roster=await profiles({kind:'create',name:'Work '+i,color:i%8});
@@ -70,7 +71,6 @@
  await click('[aria-label="Close settings"]');
 
  }
- localStorage.setItem('profile-marker',roster.active);
  await notes({kind:'save',id:crypto.randomUUID(),previous:null,text:roster.active});
  await call('open_url',{url,dark:false,newTab:true});
  }
@@ -92,6 +92,15 @@
  }
  if(stage==='work'){
  check(roster.canMigrate,"legacy Work can upgrade");
+ const opened = await call("open_url",{url:"micro://tasks",newTab:true,dark:false});
+ const taskTab = opened.activeId;
+ const taskSelector = '.task-composer input[aria-label="New task"]';
+ for(let i=0;i<60&&!el(taskSelector);i++)await wait(100);
+ check(el(taskSelector),"Task composer opened");
+ Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el(taskSelector),"Keep this task");
+ el(taskSelector).dispatchEvent(new Event("input",{bubbles:true}));
+ await click('.task-composer button[type="submit"]');
+ await call("close_tab",{id:taskTab});
  await menu();
  async function selectCategory(label) {
    const find=()=>[...document.querySelectorAll(".settings-nav button")].find(button=>button.textContent.trim()===label);
@@ -105,7 +114,13 @@
  check(input,"Missing greeting name");
  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"Sam");
  input.dispatchEvent(new Event("input",{bubbles:true}));
- localStorage.setItem("micro-tasks-v1",JSON.stringify({tasks:[{id:crypto.randomUUID(),title:"Keep this task",status:"todo",priority:"none",list:null,subtasks:[],trashed:false}],lists:[]}));
+ let shell;
+ for(let i=0;i<40;i++){
+   shell=await call("shell_profile");
+   if(JSON.parse(shell.data.settings).greetingName==="Sam")break;
+   await wait(100);
+ }
+ check(JSON.parse(shell.data.settings).greetingName==="Sam","saved greeting");
  await selectCategory("Profiles");
  await click(".profile-startup button");
  await report("migrate");
@@ -114,5 +129,13 @@
  }
  await report('switch');
  await click(".tool-launch");await click(personal?'.profile-others button[title="Business"]':'.profile-others button[title="Personal"]');await click(".profile-editor .confirm");
+ if(stage==="start")return; // The legacy view imports its storage in a new document.
+ for(let i=0;i<60;i++){
+   if ((await profiles({kind:"list"})).active !== roster.active) return true;
+   await wait(100);
+ }
+ throw Error("Profile switch did not finish");
+ }
+ while(await exerciseStage()) await wait(300);
  }catch(e){await report('fail '+e)}
 })()

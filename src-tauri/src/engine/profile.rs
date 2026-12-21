@@ -70,20 +70,58 @@ fn domain(value: &str) -> String {
     value.trim_start_matches('.').to_ascii_lowercase()
 }
 
-pub fn list(app: &AppHandle) -> Result<BTreeMap<String, Site>, String> {
+// The persistent shell may belong to the profile that launched Micro. Use
+// the active profile's runtime for storage operations, even on an empty tab.
+fn with_profile_view<T>(
+    app: &AppHandle,
+    operation: impl FnOnce(&tauri::Webview) -> Result<T, String>,
+) -> Result<T, String> {
+    #[cfg(windows)]
+    if let Some(profiles) = app.try_state::<super::profiles::Profiles>() {
+        let _guard = profiles.operation.lock().map_err(|e| e.to_string())?;
+        let storage = super::profiles::active_web(app)?;
+        let window = app.get_window("main").ok_or("Missing browser window")?;
+        let builder = tauri::webview::WebviewBuilder::new(
+            format!("site-data-{}", uuid::Uuid::new_v4().simple()),
+            tauri::WebviewUrl::External("about:blank".parse().unwrap()),
+        )
+        .data_directory(storage.directory)
+        .additional_browser_args(super::WEBVIEW_ARGS)
+        .on_navigation(|url| url.as_str() == "about:blank");
+        let builder = match storage.identifier {
+            Some(id) => builder.profile_identifier(id),
+            None => builder,
+        };
+        let view = window
+            .add_child(
+                builder,
+                tauri::PhysicalPosition::new(0, 0),
+                tauri::PhysicalSize::new(0, 0),
+            )
+            .map_err(|e| e.to_string())?;
+        let result = operation(&view);
+        let closed = view.close().map_err(|e| e.to_string());
+        return result.and_then(|value| closed.map(|()| value));
+    }
     let page = app.get_webview("main").ok_or("Missing browser")?;
-    let mut result = BTreeMap::<String, Site>::new();
-    for cookie in page.cookies().map_err(|e| e.to_string())? {
-        if let Some(name) = cookie.domain() {
-            result.entry(domain(name)).or_default().cookies += 1;
+    operation(&page)
+}
+
+pub fn list(app: &AppHandle) -> Result<BTreeMap<String, Site>, String> {
+    with_profile_view(app, |page| {
+        let mut result = BTreeMap::<String, Site>::new();
+        for cookie in page.cookies().map_err(|e| e.to_string())? {
+            if let Some(name) = cookie.domain() {
+                result.entry(domain(name)).or_default().cookies += 1;
+            }
         }
-    }
-    for origin in origins(app)? {
-        if let Some(name) = host(&origin) {
-            result.entry(name).or_default().storage = true;
+        for origin in origins(app)? {
+            if let Some(name) = host(&origin) {
+                result.entry(name).or_default().storage = true;
+            }
         }
-    }
-    Ok(result)
+        Ok(result)
+    })
 }
 
 #[derive(serde::Deserialize)]
@@ -96,43 +134,44 @@ pub struct Clear {
 }
 
 pub fn clear(app: &AppHandle, options: Clear) -> Result<(), String> {
-    let page = app.get_webview("main").ok_or("Missing browser")?;
-    if options.site.is_some() && (options.history || options.cache) {
-        return Err("History and cache are profile-wide.".into());
-    }
-    if options.history || options.cache {
-        native(&page, None, options.history, options.cache)?;
-        super::media::forget_regular(app);
-    }
-    if options.history {
-        super::state::journey::clear(app)?;
-        super::runtime_profile::scope(app).recent.clone().clear()?;
-    }
-    if options.storage {
-        for origin in origins(app)? {
-            if let Some(name) = host(&origin) {
-                if options.site.as_ref().is_some_and(|s| s != &name) {
-                    continue;
+    with_profile_view(app, |page| {
+        if options.site.is_some() && (options.history || options.cache) {
+            return Err("History and cache are profile-wide.".into());
+        }
+        if options.history || options.cache {
+            native(page, None, options.history, options.cache)?;
+            super::media::forget_regular(app);
+        }
+        if options.history {
+            super::state::journey::clear(app)?;
+            super::runtime_profile::scope(app).recent.clone().clear()?;
+        }
+        if options.storage {
+            for origin in origins(app)? {
+                if let Some(name) = host(&origin) {
+                    if options.site.as_ref().is_some_and(|s| s != &name) {
+                        continue;
+                    }
+                    native(page, Some(origin.clone()), false, false)?;
+                    update(app, |sites| {
+                        sites.remove(&origin);
+                    })?;
                 }
-                native(&page, Some(origin.clone()), false, false)?;
-                update(app, |sites| {
-                    sites.remove(&origin);
-                })?;
             }
         }
-    }
-    if options.cookies {
-        for cookie in page.cookies().map_err(|e| e.to_string())? {
-            if options
-                .site
-                .as_ref()
-                .is_none_or(|s| cookie.domain().is_some_and(|d| domain(d) == *s))
-            {
-                page.delete_cookie(cookie).map_err(|e| e.to_string())?;
+        if options.cookies {
+            for cookie in page.cookies().map_err(|e| e.to_string())? {
+                if options
+                    .site
+                    .as_ref()
+                    .is_none_or(|s| cookie.domain().is_some_and(|d| domain(d) == *s))
+                {
+                    page.delete_cookie(cookie).map_err(|e| e.to_string())?;
+                }
             }
         }
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 #[cfg(not(windows))]

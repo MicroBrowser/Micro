@@ -189,7 +189,7 @@ def compare_arm(exe, dist, turns):
     with exe.open("rb") as binary, mmap.mmap(binary.fileno(), 0, access=mmap.ACCESS_READ) as image:
         if image.find(b"org.microbrowser.fixture") < 0 or image.find(b"UI_PROFILE") < 0:
             raise RuntimeError("Expected a disposable Micro profile fixture")
-    isolated_exe = dist.parent / f"micro-switch-{uuid.uuid4().hex}.exe"
+    isolated_exe = exe.parent / f"micro-switch-{uuid.uuid4().hex}.exe"
     shutil.copyfile(exe, isolated_exe)
     exe = isolated_exe
     trial = Run(exe, turns)
@@ -259,7 +259,8 @@ def compare_arm(exe, dist, turns):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("baseline", type=pathlib.Path, help="Restart-based Windows fixture exe")
+    parser.add_argument("baseline", type=pathlib.Path, help="Baseline Windows fixture exe")
+    parser.add_argument("--baseline-dist", type=pathlib.Path, help="Frontend build used by the baseline fixture")
     parser.add_argument("--candidate", type=pathlib.Path, help="Already built same-window fixture")
     parser.add_argument("--turns", type=int, default=6)
     args = parser.parse_args()
@@ -270,10 +271,10 @@ if __name__ == "__main__":
             shutil.copyfile(args.candidate, root / "ui_check.exe")
         else:
             profiles.build(root)
-        baseline = root / "restart_fixture.exe"
+        baseline = root / "baseline_fixture.exe"
         shutil.copyfile(args.baseline, baseline)
         results = {
-            "restart": compare_arm(baseline, root / "dist", args.turns),
+            "baseline": compare_arm(baseline, args.baseline_dist.resolve() if args.baseline_dist else root / "dist", args.turns),
             "same_window": compare_arm(root / "ui_check.exe", root / "dist", args.turns),
         }
         if len(set(results["same_window"]["frames"])) != 1:

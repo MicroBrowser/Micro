@@ -75,10 +75,11 @@ runs on the same machine, since WebView2 can release caches between samples.
 
 ## Switching profiles in Windows
 
-Run `pnpm build` and `python -B benchmark/profile_switch.py PATH_TO_RESTART_FIXTURE`.
-The baseline must be an isolated fixture built with `profiles.build` from the
-restart-based revision. Use `--candidate PATH_TO_IN_WINDOW_FIXTURE` to reuse an
-already built candidate. Close other copies of the test executables first.
+Run `pnpm build` and `python -B benchmark/profile_switch.py PATH_TO_BASELINE_FIXTURE`.
+Build the baseline from the earlier revision with `profiles.build` and pass its
+frontend build with `--baseline-dist PATH_TO_DIST`. Use
+`--candidate PATH_TO_CANDIDATE_FIXTURE` to reuse an already built candidate.
+Close other copies of the test executables first.
 The runner uses distinct temporary data folders and the same loopback page for
 both arms. It reports elapsed time from the switch request to page readiness
 and peak and settled process-tree memory. It excludes the first visit to each

@@ -1,3 +1,4 @@
+import { shellStorageKey } from "../../browser/profiles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Note } from "../../browser/notes";
 import { markdown, nameOf, noteLinks, section, snippet } from "../../browser/noteText";
@@ -56,8 +57,8 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
   const title = useRef<HTMLInputElement>(null);
   const editor = useRef<NoteEditorHandle>(null);
   useEffect(() => {
-    if (ready && draft && !deleted) sessionStorage.setItem("micro-note-selection", draft.id);
-    if (ready && !draft) sessionStorage.removeItem("micro-note-selection");
+    if (ready && draft && !deleted) sessionStorage.setItem(shellStorageKey("micro-note-selection"), draft.id);
+    if (ready && !draft) sessionStorage.removeItem(shellStorageKey("micro-note-selection"));
   }, [ready, draft?.id, deleted]);
   const selected = items.find(item => item.id === draft?.id);
   const trash = useMemo(() => items.filter(item => !!item.deleted), [items]);

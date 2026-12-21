@@ -37,17 +37,6 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
   }, [open, vertical]);
-  useEffect(() => {
-    const footer = vertical ? trigger.current?.closest("footer") : null;
-    if (!footer) return;
-    const show = (event: MouseEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(true);
-    };
-    footer.addEventListener("contextmenu", show);
-    return () => footer.removeEventListener("contextmenu", show);
-  }, [vertical]);
   type Item = [Exclude<keyof typeof paths,"profile"|"privateWindow">, string, () => void];
   const items: Item[] = [];
   if (settings.notesEnabled) items.push(["notes", "Notes", () => browser.toggleNotes(false)]);

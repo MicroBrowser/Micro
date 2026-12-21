@@ -3,7 +3,7 @@ use super::*;
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Collection {
     pub id: u32,
-    name: String,
+    pub(crate) name: String,
     color: String,
     #[serde(default)]
     icon: Option<String>,
@@ -70,6 +70,10 @@ pub enum Organization {
     },
     Remove {
         id: u32,
+    },
+    MoveToSpace {
+        ids: Vec<u32>,
+        space: u32,
     },
     Move {
         ids: Vec<u32>,
@@ -239,6 +243,52 @@ impl BrowserInner {
                     if ids.contains(&t.id) {
                         t.pinned = false;
                         t.group = Some(id);
+                    }
+                }
+            }
+            MoveToSpace { ids, space }
+                if space != here && self.spaces.iter().any(|s| s.id == space) =>
+            {
+                // A space owns its groups. Move only the chosen tabs and detach
+                // their source group and any split that would cross spaces.
+                if ids.is_empty()
+                    || ids
+                        .iter()
+                        .any(|id| !self.tabs.iter().any(|t| t.id == *id && t.space == here))
+                {
+                    return Err("Selection changed".into());
+                }
+                self.openers.retain(|id| !ids.contains(id));
+                if self
+                    .split
+                    .as_ref()
+                    .is_some_and(|s| ids.contains(&s.first_id) || ids.contains(&s.second_id))
+                {
+                    self.split = None;
+                }
+                let mut remaining = Vec::new();
+                let mut moved = Vec::new();
+                for mut tab in self.tabs.drain(..) {
+                    if ids.contains(&tab.id) {
+                        tab.space = space;
+                        tab.group = None;
+                        moved.push(tab);
+                    } else {
+                        remaining.push(tab);
+                    }
+                }
+                let next = remaining
+                    .iter()
+                    .rev()
+                    .find(|t| t.space == here)
+                    .map(|t| t.id);
+                remaining.extend(moved);
+                self.tabs = remaining;
+                self.spaces.iter_mut().find(|s| s.id == space).unwrap().last = ids.first().copied();
+                if ids.contains(&self.active_id) {
+                    match next {
+                        Some(id) => self.activate_tab(id),
+                        None => self.blank(here),
                     }
                 }
             }
@@ -424,6 +474,45 @@ pub fn organize(app: &AppHandle, action: Organization) -> Result<BrowserState, S
 #[cfg(test)]
 mod tests {
     use super::{Organization::*, *};
+    #[test]
+    fn moving_tabs_keeps_the_source_usable_and_selects_the_arrival() {
+        let mut b = BrowserInner::initial();
+        let a = b.active_id;
+        b.organize(Space {
+            name: "Work".into(),
+            color: "#123456".into(),
+            icon: None,
+            theme: None,
+        })
+        .unwrap();
+        let destination = b.space();
+        b.organize(Switch { id: 0 }).unwrap();
+        let other = b.add_tab("B".into(), String::new());
+        assert!(b.split_tabs(a, other));
+        assert!(
+            b.organize(MoveToSpace {
+                ids: vec![a],
+                space: 999
+            })
+            .is_err()
+        );
+        b.organize(MoveToSpace {
+            ids: vec![other],
+            space: destination,
+        })
+        .unwrap();
+        assert_eq!(b.active_id, a);
+        assert!(b.split.is_none());
+        b.organize(MoveToSpace {
+            ids: vec![a],
+            space: destination,
+        })
+        .unwrap();
+        assert_eq!(b.space(), 0);
+        assert_ne!(b.active_id, a);
+        b.organize(Switch { id: destination }).unwrap();
+        assert_eq!(b.active_id, a);
+    }
     #[test]
     fn bulk_close_is_atomic_and_keeps_unselected_panes() {
         let mut b = BrowserInner::initial();

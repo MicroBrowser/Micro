@@ -1,7 +1,10 @@
+import { shellStorage } from "../browser/profiles";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { EMPTY_TASKS, loadTasks, localDay, saveTasks, type TaskStore } from "../browser/tasks";
+import { loadTasks, saveTasks } from "../browser/taskStorage";
+import { EMPTY_TASKS, localDay, type TaskStore } from "../browser/tasks";
 
 export function useTasks(enabled: boolean, notify: (message: string) => void) {
+  const storage = useRef(shellStorage()).current;
   const [store, setStore] = useState(() => enabled ? loadTasks() : EMPTY_TASKS);
   const current = useRef(store);
   const [today, setToday] = useState(localDay);
@@ -38,7 +41,7 @@ export function useTasks(enabled: boolean, notify: (message: string) => void) {
     if (!enabled) return false;
     const next = change(current.current);
     try {
-      saveTasks(next);
+      saveTasks(next, storage);
     } catch {
       notify("Couldn’t save tasks on this device.");
       return false;
@@ -46,7 +49,7 @@ export function useTasks(enabled: boolean, notify: (message: string) => void) {
     current.current = next;
     setStore(next);
     return true;
-  }, [enabled, notify]);
+  }, [enabled, notify, storage]);
 
   return { store: enabled ? store : EMPTY_TASKS, today, update };
 }

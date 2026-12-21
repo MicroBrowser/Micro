@@ -1,6 +1,6 @@
 use tauri::{
     AppHandle, Emitter, LogicalPosition, Manager,
-    menu::{CheckMenuItemBuilder, ContextMenu, MenuBuilder, MenuItemBuilder, SubmenuBuilder},
+    menu::{ContextMenu, MenuBuilder, MenuItemBuilder, SubmenuBuilder},
 };
 
 use super::{BrowserState, SplitOrientation, state, url::title_for, webviews};
@@ -225,7 +225,6 @@ pub fn show_split_menu(
     target_id: u32,
     vertical: bool,
     bookmarked: bool,
-    visible: bool,
 ) -> Result<(), String> {
     use tauri::menu::IsMenuItem;
     let menu_state = app.state::<TabMenu>();
@@ -266,10 +265,10 @@ pub fn show_split_menu(
         .filter(|t| ids.contains(&t.id))
         .any(|t| !t.pinned);
     let label = match (pinned, ids.len() == 1) {
-        (true, true) => "Pin tab",
-        (false, true) => "Unpin tab",
-        (true, false) => "Pin tabs",
-        _ => "Unpin tabs",
+        (true, true) => "Pin Tab",
+        (false, true) => "Unpin Tab",
+        (true, false) => "Pin Tabs",
+        _ => "Unpin Tabs",
     };
     let owner = app.clone();
     let pin = MenuItemBuilder::with_id("pin-tabs", label)
@@ -286,39 +285,16 @@ pub fn show_split_menu(
         .build(app)
         .map_err(|e| e.to_string())?;
     handles.push(pin.kind());
-    let mut submenu = SubmenuBuilder::new(app, "Arrange split view");
-
-    if current.split.is_none() {
-        let can_split = selected_ids.len() == 2
-            && current
-                .tabs
-                .iter()
-                .filter(|t| selected_ids.contains(&t.id))
-                .map(|t| (t.group, t.pinned))
-                .collect::<std::collections::HashSet<_>>()
-                .len()
-                == 1
-            && !current
-                .tabs
-                .iter()
-                .any(|tab| internal(&tab.url).is_some() && selected_ids.contains(&tab.id));
-        let app_split = app.clone();
-        let split_item = MenuItemBuilder::with_id("split-selected-tabs", "Add tabs to split view")
-            .enabled(can_split)
-            .handler(move |_, _| {
-                if can_split {
-                    let app = app_split.clone();
-                    let (first, second) = (selected_ids[0], selected_ids[1]);
-                    tauri::async_runtime::spawn(async move {
-                        let _ = split(&app, first, second);
-                    });
-                }
-            })
-            .build(app)
-            .map_err(|e| e.to_string())?;
-        handles.push(split_item.kind());
-        submenu = submenu.item(&split_item);
-    } else if let Some(split_state) = current.split {
+    let target = targets
+        .iter()
+        .find(|t| t.id == target_id)
+        .ok_or("Selection changed")?;
+    let mut submenu = SubmenuBuilder::new(app, "Arrange Split View");
+    let pair = current
+        .split
+        .as_ref()
+        .filter(|p| p.first_id == target_id || p.second_id == target_id);
+    if let Some(split_state) = pair {
         let unsplit_app = app.clone();
         let unsplit_item = MenuItemBuilder::with_id("unsplit-tabs", "Unsplit tabs")
             .handler(move |_, _| {
@@ -389,24 +365,15 @@ pub fn show_split_menu(
             .item(&reverse_item);
     }
 
-    let submenu = submenu.build().map_err(|e| e.to_string())?;
-    let toggle_app = app.clone();
-    let layout = CheckMenuItemBuilder::with_id("vertical-tabs", "Use vertical tabs")
-        .checked(vertical)
-        .handler(move |_, _| {
-            let _ = toggle_app.emit("vertical-tabs", !vertical);
-        })
-        .build(app)
-        .map_err(|e| e.to_string())?;
     let in_private = current.tabs.iter().any(|t| t.private);
     let owner = app.clone();
     let ids = targets.iter().map(|t| t.id).collect::<Vec<_>>();
     let mute = !targets.iter().all(|t| t.muted);
     let label = match (mute, ids.len() > 1) {
-        (true, false) => "Mute tab",
-        (true, true) => "Mute tabs",
-        (false, false) => "Unmute tab",
-        (false, true) => "Unmute tabs",
+        (true, false) => "Mute Tab",
+        (true, true) => "Mute Tabs",
+        (false, false) => "Unmute Tab",
+        (false, true) => "Unmute Tabs",
     };
     let audio = MenuItemBuilder::new(label)
         .handler(move |_, _| {
@@ -415,111 +382,240 @@ pub fn show_split_menu(
         .build(app)
         .map_err(|e| e.to_string())?;
     handles.push(audio.kind());
-    let mut builder = MenuBuilder::new(app)
-        .item(&submenu)
-        .item(&audio)
-        .item(&pin)
-        .item(&group)
-        .separator();
-    if let [tab] = targets.as_slice() {
+    let mut builder = MenuBuilder::new(app);
+    let single = targets.len() == 1;
+    if single {
+        let id = target.id;
+        let web = target.url.starts_with("https://") || target.url.starts_with("http://");
         let owner = app.clone();
-        let id = tab.id;
-        let duplicate = MenuItemBuilder::new("Duplicate tab")
-            .enabled(state::duplicable_url(&tab.url))
+        let reload = MenuItemBuilder::new("Reload Tab")
+            .enabled(web && !current.sleeping.contains(&id))
+            .handler(move |_, _| {
+                let _ = webviews::reload(&owner, id, false);
+            })
+            .build(app)
+            .map_err(|e| e.to_string())?;
+        let owner = app.clone();
+        let duplicate = MenuItemBuilder::new("Duplicate Tab")
+            .enabled(state::duplicable_url(&target.url))
             .handler(move |_, _| {
                 let owner = owner.clone();
                 tauri::async_runtime::spawn(async move {
-                    match state::duplicate_tab(&owner, id)
-                        .and_then(|id| id.map(|id| activate(&owner, id)).transpose())
-                    {
-                        Ok(_) => {}
-                        Err(error) => eprintln!("duplicate tab: {error}"),
+                    if let Ok(Some(id)) = state::duplicate_tab(&owner, id) {
+                        let _ = activate(&owner, id);
                     }
                 });
             })
             .build(app)
             .map_err(|e| e.to_string())?;
-        handles.push(duplicate.kind());
-        builder = builder.item(&duplicate).separator();
-    }
-    if targets.len() > 1 {
-        let count = targets.len();
-        let ids: Vec<_> = targets.iter().map(|t| t.id).collect();
-        let pages: Vec<_> = targets
-            .into_iter()
-            .filter(|t| t.url.starts_with("https://") || t.url.starts_with("http://"))
-            .collect();
-        let owner = app.clone();
-        let save =
-            MenuItemBuilder::with_id("save-selection", format!("Bookmark {} tabs", pages.len()))
-                .enabled(!pages.is_empty())
+        builder = builder.item(&reload).item(&duplicate);
+        handles.extend([reload.kind(), duplicate.kind()]);
+        for (label, event, enabled) in [
+            ("Copy Link", "copy-tab-link", web),
+            (
+                if bookmarked {
+                    "Bookmarked"
+                } else {
+                    "Bookmark Tab"
+                },
+                "bookmark-tab",
+                web && !bookmarked && !in_private,
+            ),
+            (
+                "Clear Data for This Site...",
+                "clear-tab-site",
+                web && !in_private,
+            ),
+        ] {
+            let owner = app.clone();
+            let tab = target.clone();
+            let action = MenuItemBuilder::new(label)
+                .enabled(enabled)
                 .handler(move |_, _| {
-                    let _ = owner.emit("bookmark-selection", &pages);
+                    let _ = owner.emit(event, &tab);
                 })
                 .build(app)
                 .map_err(|e| e.to_string())?;
-        let owner = app.clone();
-        let close = MenuItemBuilder::with_id("close-selection", format!("Close {count} tabs"))
-            .handler(move |_, _| {
-                let _ =
-                    state::organize(&owner, state::Organization::CloseTabs { ids: ids.clone() });
-            })
-            .build(app)
-            .map_err(|e| e.to_string())?;
-        handles.extend([save.kind(), close.kind()]);
-        if !in_private {
-            builder = builder.item(&save);
+            handles.push(action.kind());
+            builder = builder.item(&action);
         }
-        builder = builder.item(&close).separator();
-    }
-    let mut saved = SubmenuBuilder::new(app, "Bookmarks and lists");
-    if let Some(tab) = current.tabs.iter().find(|t| t.id == target_id) {
-        let target = tab.clone();
-        let bookmark_app = app.clone();
-        let bookmark = MenuItemBuilder::with_id("bookmark-tab", "Bookmark this tab")
-            .enabled(
-                !bookmarked && (tab.url.starts_with("https://") || tab.url.starts_with("http://")),
-            )
+    } else if !in_private {
+        let pages: Vec<_> = targets
+            .iter()
+            .filter(|t| t.url.starts_with("https://") || t.url.starts_with("http://"))
+            .cloned()
+            .collect();
+        let owner = app.clone();
+        let save = MenuItemBuilder::new(format!("Bookmark {} Tabs", pages.len()))
+            .enabled(!pages.is_empty())
             .handler(move |_, _| {
-                let _ = bookmark_app.emit("bookmark-tab", &target);
+                let _ = owner.emit("bookmark-selection", &pages);
             })
             .build(app)
             .map_err(|e| e.to_string())?;
-        handles.push(bookmark.kind());
-        saved = saved.item(&bookmark);
+        handles.push(save.kind());
+        builder = builder.item(&save);
     }
-    for (action, label) in [
-        ("bookmarkAll", "Bookmark all tabs"),
-        ("bookmarks", "Open bookmarks manager"),
+    if single || !in_private {
+        builder = builder.separator();
+    }
+    builder = builder.item(&pin);
+    if pair.is_some() && single {
+        builder = builder.item(&submenu.build().map_err(|e| e.to_string())?);
+    } else {
+        let compatible = |t: &state::TabState| {
+            t.id != target_id
+                && t.space == space
+                && t.group == target.group
+                && t.pinned == target.pinned
+                && !t.url.starts_with("micro://")
+        };
+        let partner = match targets.len() {
+            1 => current
+                .tabs
+                .iter()
+                .filter(|t| compatible(t))
+                .max_by_key(|t| t.id == current.active_id),
+            2 => targets.iter().find(|t| compatible(t)),
+            _ => None,
+        };
+        let ids = partner
+            .filter(|_| !target.url.starts_with("micro://") && current.split.is_none())
+            .map(|t| {
+                if single && target_id != current.active_id {
+                    (t.id, target_id)
+                } else if single {
+                    (target_id, t.id)
+                } else {
+                    (targets[0].id, targets[1].id)
+                }
+            });
+        let owner = app.clone();
+        let open = MenuItemBuilder::new("Open in Split View")
+            .enabled(ids.is_some())
+            .handler(move |_, _| {
+                if let Some((a, b)) = ids {
+                    let app = owner.clone();
+                    tauri::async_runtime::spawn(async move {
+                        let _ = split(&app, a, b);
+                    });
+                }
+            })
+            .build(app)
+            .map_err(|e| e.to_string())?;
+        handles.push(open.kind());
+        builder = builder.item(&open);
+    }
+    let mut spaces = SubmenuBuilder::new(app, "Move to Space").enabled(current.spaces.len() > 1);
+    for destination in current.spaces.iter().filter(|s| s.id != space) {
+        let owner = app.clone();
+        let ids = selected_ids.clone();
+        let space = destination.id;
+        let item = MenuItemBuilder::new(
+            destination
+                .name
+                .replace('&', "&&")
+                .replace(['\t', '\r', '\n'], " "),
+        )
+        .handler(move |_, _| {
+            let _ = state::organize(
+                &owner,
+                state::Organization::MoveToSpace {
+                    ids: ids.clone(),
+                    space,
+                },
+            );
+        })
+        .build(app)
+        .map_err(|e| e.to_string())?;
+        handles.push(item.kind());
+        spaces = spaces.item(&item);
+    }
+    builder = builder
+        .item(&spaces.build().map_err(|e| e.to_string())?)
+        .item(&group)
+        .item(&audio)
+        .separator();
+
+    // A split occupies one visual slot at its earliest member.
+    let mut ordered = Vec::new();
+    let mut seen_pair = false;
+    for tab in current.tabs.iter().filter(|t| t.space == space) {
+        if let Some(p) = current
+            .split
+            .as_ref()
+            .filter(|p| p.first_id == tab.id || p.second_id == tab.id)
+        {
+            if !seen_pair {
+                ordered.extend(
+                    [p.first_id, p.second_id]
+                        .into_iter()
+                        .map(|id| (id, tab.pinned)),
+                );
+                seen_pair = true;
+            }
+        } else {
+            ordered.push((tab.id, tab.pinned));
+        }
+    }
+    let mut keep = selected_ids.clone();
+    if let Some(p) = &current.split {
+        if keep.contains(&p.first_id) || keep.contains(&p.second_id) {
+            keep.extend([p.first_id, p.second_id]);
+        }
+    }
+    let boundary = ordered
+        .iter()
+        .rposition(|(id, _)| keep.contains(id))
+        .ok_or("Selection changed")?;
+    let candidates = |start| {
+        ordered
+            .iter()
+            .skip(start)
+            .filter(|(id, pinned)| !pinned && !keep.contains(id))
+            .map(|(id, _)| *id)
+            .collect::<Vec<_>>()
+    };
+    for (label, ids) in [
+        (
+            if single {
+                "Close Tab".to_string()
+            } else {
+                format!("Close {} Tabs", targets.len())
+            },
+            selected_ids,
+        ),
+        ("Close Other Tabs".into(), candidates(0)),
+        (
+            if vertical {
+                "Close Tabs Below"
+            } else {
+                "Close Tabs to the Right"
+            }
+            .into(),
+            candidates(boundary + 1),
+        ),
     ] {
         let owner = app.clone();
-        let item = MenuItemBuilder::with_id(action, label)
+        let item = MenuItemBuilder::new(label)
+            .enabled(!ids.is_empty())
             .handler(move |_, _| {
-                let _ = owner.emit("browser-shortcut", action);
+                if let [id] = ids.as_slice() {
+                    let _ = close(&owner, *id);
+                } else {
+                    let _ = state::organize(
+                        &owner,
+                        state::Organization::CloseTabs { ids: ids.clone() },
+                    );
+                }
             })
             .build(app)
             .map_err(|e| e.to_string())?;
-        saved = saved.item(&item);
         handles.push(item.kind());
+        builder = builder.item(&item);
     }
-    if !vertical {
-        let bar_app = app.clone();
-        let toggle = CheckMenuItemBuilder::with_id("bookmark-bar", "Show bookmarks bar")
-            .checked(visible)
-            .handler(move |_, _| {
-                let _ = bar_app.emit("bookmark-bar", (false, !visible));
-            })
-            .build(app)
-            .map_err(|e| e.to_string())?;
-        saved = saved.item(&toggle);
-        handles.push(toggle.kind());
-    }
-    if !in_private {
-        builder = builder.item(&saved.build().map_err(|e| e.to_string())?);
-    }
-    handles.push(layout.kind());
     drop(handles);
-    let menu = builder.item(&layout).build().map_err(|e| e.to_string())?;
+    let menu = builder.build().map_err(|e| e.to_string())?;
     let window = app
         .get_window("main")
         .ok_or_else(|| "main window not found".to_string())?;

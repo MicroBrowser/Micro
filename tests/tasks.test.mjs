@@ -31,3 +31,25 @@ test("task links are ordinary web addresses", () => {
   assert.equal(taskLink("https://a:b@example.org"), "");
   assert.equal(taskLink("micro://settings"), "");
 });
+
+test("blocked tasks remain due and surface before other unfinished work", () => {
+  const waiting = { ...newTask("Await review", null, day), status: "blocked" };
+  const next = newTask("Publish", null, day);
+  const tasks = [next, waiting];
+  assert.deepEqual(selectTasks(tasks, "today", day, null, ""), [waiting, next]);
+  assert.deepEqual(dueSummary(tasks, day), { today: 2, overdue: 0 });
+  assert.deepEqual(selectTasks(tasks, "completed", day, null, ""), []);
+  waiting.status = "doing";
+  assert.equal(selectTasks(tasks, "inbox", day, null, "").length, 2);
+});
+
+test("No list stays in All tasks and date views without appearing in Inbox", () => {
+  const legacy = newTask("Legacy inbox task");
+  const unfiled = { ...newTask("Unfiled", null, day), inbox: false };
+  const tasks = [legacy, unfiled];
+  assert.deepEqual(selectTasks(tasks, "inbox", day, null, ""), [legacy]);
+  assert.deepEqual(selectTasks(tasks, "today", day, null, ""), [unfiled]);
+  assert.deepEqual(selectTasks(tasks, "all", day, null, ""), [unfiled, legacy]);
+  unfiled.inbox = true;
+  assert.deepEqual(selectTasks(tasks, "inbox", day, null, ""), [unfiled, legacy]);
+});

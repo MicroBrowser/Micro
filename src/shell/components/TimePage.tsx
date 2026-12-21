@@ -1,8 +1,8 @@
+import { SiteMark, useSiteOrigins } from "./SiteMark";
 import { useEffect, useState } from "react";
 import { readBrowsingTime, type FocusSettings, type TimeOverview } from "../../browser/focus";
 import { BlockedSites, FocusTimer, type FocusControls } from "./Focus";
 import { ArrowLeftIcon } from "./Icons";
-import Toggle from "./Toggle";
 
 const date = (day: number) => new Date(day * 86_400_000);
 const formatDate = (day: number, options: Intl.DateTimeFormatOptions) =>
@@ -103,8 +103,11 @@ export default function TimePage({ focus, settings, isPrivate, openSettings, upd
   const first = days[0];
   const total = days.reduce((sum, day) => sum + day.hoursMs.reduce((a, b) => a + b, 0), 0);
   const focused = days.reduce((sum, day) => sum + day.focusMs, 0);
+  const origins = useSiteOrigins();
+  const opens = new Map<string, number>();
   const sites = new Map<string, number>();
   for (const day of days) {
+    for (const [site, count] of Object.entries(day.opens)) opens.set(site, (opens.get(site) ?? 0) + count);
     for (const [site, ms] of Object.entries(day.sites)) sites.set(site, (sites.get(site) ?? 0) + ms);
   }
   const mostVisited = [...sites].sort((a, b) => b[1] - a[1]);
@@ -128,7 +131,7 @@ export default function TimePage({ focus, settings, isPrivate, openSettings, upd
   return <div className="h-full overflow-y-auto bg-zinc-100 px-4 py-6 dark:bg-zinc-950 sm:px-8">
     <div className="mx-auto max-w-[76rem]">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold">Time and Focus</h1>
+        <h1 className="text-lg font-semibold">Time</h1>
         {!isPrivate && <button className={button} onClick={openSettings}>Settings</button>}
       </header>
       {isPrivate ? <p className="text-sm opacity-70">Private windows keep no website time.</p> : (
@@ -152,9 +155,6 @@ export default function TimePage({ focus, settings, isPrivate, openSettings, upd
                 disabled={!last || isCurrent} onClick={() => shift(1)}><ArrowLeftIcon className="size-3.5 rotate-180" /></button>
             </div>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300">Track time
-            <Toggle checked={settings.trackTime} onChange={event => updateFocus({ trackTime: event.target.checked })} />
-          </label>
         </div>
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(17rem,1fr)] xl:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)]">
           <div className="grid min-w-0 gap-4 self-start">
@@ -166,23 +166,37 @@ export default function TimePage({ focus, settings, isPrivate, openSettings, upd
               <TimeChart bars={bars} week={week} selectDay={day => { setEnd(day); setWeek(false); }} />
             </section>
             <section className={card}>
-              <h2 className="mb-3 font-medium">Sites</h2>
-              {sites.size === 0 ? <p className="text-sm opacity-65">Website time will appear here as you browse.</p> :
-                <ul className="divide-y divide-zinc-500/15">
-                  {mostVisited.map(([name, ms]) => {
-                    const share = total ? Math.round(ms / total * 100) : 0;
-                    return <li key={name} className="py-2.5 text-sm">
-                      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3">
-                        <span className="truncate font-medium">{name}</span>
-                        <span aria-label={`${share}% of time`} className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">{share}%</span>
-                        <span className="min-w-12 text-right text-xs tabular-nums">{formatTime(ms)}</span>
+              <table className="w-full table-fixed text-right text-xs tabular-nums">
+                <thead className="text-[11px] uppercase opacity-60 [&_th]:pb-2 [&_th]:font-medium">
+                  <tr>
+                    <th className="text-left">Sites</th>
+                    <th className="w-12 sm:w-16" title="Times you switched to this site">Opens</th>
+                    <th className="w-12 sm:w-16">Share</th>
+                    <th className="w-16 sm:w-20"><span className="sr-only">Time</span></th>
+                  </tr>
+                </thead>
+                {mostVisited.map(([name, ms]) => {
+                  const share = total ? ms / total * 100 : 0;
+                  return <tbody key={name}>
+                    <tr className="[&>*]:pt-3">
+                      <th scope="row" className="text-left text-sm font-medium">
+                        <div className="flex items-center gap-3" title={name}>
+                          <SiteMark site={name} origins={origins} /><span className="truncate">{name}</span>
+                        </div>
+                      </th>
+                      <td className="opacity-70">{opens.get(name) ?? 0}</td>
+                      <td className="opacity-70">{Math.round(share)}%</td>
+                      <td className="whitespace-nowrap opacity-70">{formatTime(ms).replace(" min", "m").replace(" h", "h")}</td>
+                    </tr>
+                    <tr aria-hidden="true"><td colSpan={4} className="pt-1.5 pb-2 pl-7">
+                      <div className="h-1 overflow-hidden rounded-full bg-zinc-500/10">
+                        <div className="h-full rounded-full bg-zinc-500/75 dark:bg-zinc-400" style={{ width: `${share}%` }} />
                       </div>
-                      <div aria-hidden="true" className="mt-2 h-0.5 rounded-full bg-zinc-200 dark:bg-zinc-800">
-                        <div className="h-full rounded-full bg-zinc-500 dark:bg-zinc-400" style={{ width: `${share}%` }} />
-                      </div>
-                    </li>;
-                  })}
-                </ul>}
+                    </td></tr>
+                  </tbody>;
+                })}
+              </table>
+              {!sites.size && <p className="text-sm opacity-65">Website time will appear here as you browse.</p>}
             </section>
           </div>
           <aside className="space-y-4 self-start">

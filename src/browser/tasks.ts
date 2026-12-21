@@ -1,14 +1,21 @@
-export type Status = "todo" | "doing" | "done";
+export type Status = "todo" | "doing" | "blocked" | "done";
 export type Priority = "none" | "low" | "medium" | "high";
 export type Scope = "inbox" | "today" | "upcoming" | "all" | "completed" | "trash";
 
-export type Task = {
+// Older tasks without a list belonged to Inbox before "No list" was available.
+export type TaskPlacement = { list: string | null; inbox?: boolean };
+
+export function inInbox(task: TaskPlacement) {
+  return task.list === null && task.inbox !== false;
+}
+
+export type Task = TaskPlacement & {
   id: string;
   title: string;
   status: Status;
   priority: Priority;
   due: string;
-  list: string | null;
+  time?: string;
   link: string;
   subtasks: { id: string; title: string; done: boolean }[];
   trashed: boolean;
@@ -61,6 +68,8 @@ export function dueSummary(tasks: Task[], today: string) {
   return summary;
 }
 
+const rank: Record<Status, number> = { blocked: 0, doing: 1, todo: 2, done: 3 };
+
 export function selectTasks(tasks: Task[], scope: Scope, today: string, list: string | null, query: string) {
   const search = query.trim().toLocaleLowerCase();
   return tasks.filter(task => {
@@ -70,12 +79,13 @@ export function selectTasks(tasks: Task[], scope: Scope, today: string, list: st
     if (search) return true;
     if (list) return task.list === list;
     switch (scope) {
-      case "inbox": return task.list === null && task.status !== "done";
+      case "inbox": return inInbox(task) && task.status !== "done";
       case "today": return Boolean(task.due && task.due <= today && task.status !== "done");
       case "upcoming": return task.due > today && task.status !== "done";
       case "completed": return task.status === "done";
       default: return true;
     }
-  }).sort((a, b) => Number(a.status === "done") - Number(b.status === "done") ||
-    (a.due || "9999").localeCompare(b.due || "9999"));
+  }).sort((a, b) => rank[a.status] - rank[b.status] ||
+    (a.due || "9999").localeCompare(b.due || "9999") ||
+    (a.time || "24:00").localeCompare(b.time || "24:00"));
 }

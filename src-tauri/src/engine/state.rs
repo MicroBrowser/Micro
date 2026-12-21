@@ -398,6 +398,11 @@ impl BrowserStore {
         inner
             .journeys
             .retain(|id, h| inner.tabs.iter().any(|t| t.id == *id && h.valid(&t.url)));
+        for tab in &mut inner.tabs {
+            if let Some(title) = super::tabs::internal(&tab.url) {
+                tab.title = title.into();
+            }
+        }
         inner.migrate_collections();
         Ok(Self {
             inner: Mutex::new(inner),

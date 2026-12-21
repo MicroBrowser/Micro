@@ -74,9 +74,10 @@ export default function App() {
   const page = Boolean(active.url) && !settingsOpen && !library && !timePage && !notesPage && !tasksPage;
   const button = "grid size-8 shrink-0 place-items-center rounded-lg text-zinc-600 hover:bg-black/5 disabled:opacity-35 dark:text-zinc-300 dark:hover:bg-white/10";
   function contextMenu(event: MouseEvent) {
-    if ((event.target as HTMLElement).closest("input")) return;
+    if (event.defaultPrevented || (event.target as HTMLElement).closest("input,textarea,[contenteditable]")) return;
     event.preventDefault();
-    browser.openSplitMenu(event.clientX, event.clientY, [active.id]);
+    if (vertical) browser.openSplitMenu(event.clientX, event.clientY, [active.id]);
+    else browser.openChromeMenu(event.clientX, event.clientY);
   }
   const sessionBar = <PrivateBar browser={browser} onClose={()=>browser.canReturn?browser.switchSession(true):void getCurrentWindow().close()}/>;
   const spaces = active.private ? null : <SpaceBar browser={browser}/>;
@@ -120,10 +121,10 @@ export default function App() {
       {vertical && <ToolMenu browser={browser}/>}
       <div className="ml-auto flex items-center gap-1">
         <BookmarkButton browser={browser}/>
-        {!vertical && <ToolMenu browser={browser}/>}
         <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label={t("Find in page")} className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
         <button className={button} title={t("Settings")+" ("+settings.shortcuts.settings+")"} aria-label={t("Settings")}
           onClick={()=>{browser.closeNotes();browser.openSettings()}}><SettingsIcon className="size-4"/></button>
+        {!vertical && <ToolMenu browser={browser}/>}
       </div>
     </>
   );

@@ -1,5 +1,5 @@
 import {loginStart} from "../browser/api";
-import { resolveLocale } from "./locale";
+import { resolveLocale, translator } from "./locale";
 import { migrationProfiles, importProfile, exportDataFile, type MigrationProfile } from "../browser/api";
 import { mergeBookmarks, readBookmarks, bookmarkHTML, historyCSV } from "../browser/migration";
 import {useNotices} from "./components/Notices";
@@ -13,7 +13,7 @@ import {
   navigate as navigateEngine,
   openUrl,
   reloadPage,
-  showSplitMenu,showBookmarkMenu,
+  showSplitMenu, showBookmarkMenu, showBrowserMenu, reopenTab,
   setWebviewBackground,
   setInsets,
   peek,splitGuide,searchBackdrop,setSearchOpen,setSplitOrientation,
@@ -35,7 +35,7 @@ import { loadSettings, saveSettings } from "./settings";
 
 const INITIAL_STATE: BrowserState = {
   spaces:[],groups:[], tabs: [{ id: 1,space:0,group:null,pinned:false, title: "New Tab", url: "" }],
-  activeId: 1, privateCount:0, canReturn:false,
+  activeId: 1, privateCount:0, canReturn:false, canReopen:false,
   navigation:{},failed:[],sleeping: [],
   split: null,
 };
@@ -618,6 +618,43 @@ export function useBrowser() {
     privateWindow(close).then(applyState).catch(()=>notify("Could not switch browsing sessions."));
   };
   const run = useRef<(action: Action) => void>(() => {});
+  function findSplitPartner() {
+    const index = tabs.findIndex(tab => tab.id === activeId);
+    for (let offset = 1; offset < tabs.length; offset++) {
+      const other = tabs[(index + tabs.length - offset) % tabs.length];
+      if (other.group === active.group && other.pinned === active.pinned && !other.url.startsWith("micro://")) return other;
+    }
+  }
+
+  function openChromeMenu(x: number, y: number) {
+    const webPage = /^https?:/.test(active.url);
+    const t = translator(resolveLocale(settings.language));
+    const menuAction = (id: Action, text: string, enabled = true) => ({
+      text: t(text) + "\t" + settings.shortcuts[id],
+      enabled,
+      action: () => run.current(id),
+    });
+    void showBrowserMenu(x, y, [
+      [
+        menuAction("newTab", "New tab"),
+        menuAction("privateWindow", isPrivate ? "Leave private browsing" : "Private browsing", !isPrivate || browserState.canReturn),
+        menuAction("reopenTab", "Reopen closed tab", browserState.canReopen),
+      ],
+      [
+        menuAction("bookmark", "Bookmark this page", !isPrivate && webPage && !settings.bookmarks.some(item => item.url === active.url)),
+        menuAction("copyLink", "Copy link", webPage),
+      ],
+      [
+        menuAction("split", browserState.split ? "Unsplit tabs" : "Split view", !!browserState.split ||
+          (!active.url.startsWith("micro://") && !!findSplitPartner())),
+        menuAction("sidebar", "Toggle sidebar"),
+      ],
+      [
+        menuAction("bookmarks", "Open bookmarks manager", !isPrivate),
+        menuAction("settings", "Settings", !isPrivate),
+      ],
+    ]).catch(console.error);
+  }
   useLayoutEffect(() => {
     run.current = (action) => {
       if (searchOpen && action !== "address") dismissSearch();
@@ -663,6 +700,12 @@ export function useBrowser() {
         }
         case "newTab": return addTab();
         case "close": return closeTabAt(activeId);
+        case "reopenTab":
+          if (browserState.canReopen) reopenTab().then(applyState).catch(error => notify(String(error)));
+          return;
+        case "copyLink":
+          if (/^https?:/.test(active.url)) navigator.clipboard.writeText(active.url).catch(() => notify("Could not copy the link."));
+          return;
         case "address": return focusSearch();
         case "find": return openFind();
         case "reload": return reload();
@@ -686,9 +729,9 @@ export function useBrowser() {
           return;
         case "split": {
           if (browserState.split) unsplitTabs().then(applyState).catch(console.error);
-          else if (!settingsOpen && tabs.length > 1) {
-            const other = tabs[(index + tabs.length - 1) % tabs.length];
-            if (!other.url.startsWith("micro://")&&!active.url.startsWith("micro://")) splitTabs(other.id, activeId).then(applyState).catch(console.error);
+          else if (!active.url.startsWith("micro://")) {
+            const partner = findSplitPartner();
+            if (partner) splitTabs(partner.id, activeId).then(applyState).catch(console.error);
           }
         }
       }
@@ -828,6 +871,7 @@ export function useBrowser() {
     sleeping: browserState.sleeping,
     split: browserState.split,
     openSplitMenu,
+    openChromeMenu,
     navigate,
     navigation:browserState.navigation[activeId]??[!nativeOverlay,!nativeOverlay],goHistory,
     reload,

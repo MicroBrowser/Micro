@@ -21,7 +21,6 @@ export default function SearchSites({sites,save}:{sites:SearchSite[];save:(sites
   }
   return <section className="mt-6 text-sm">
     <h3 className="general-heading">{t("Search shortcuts")}</h3>
-    <p className="mb-3 mt-1 opacity-70">{t("Try")} <kbd>yt cats</kbd> or put <kbd>!yt</kbd> anywhere in your search. Separate keywords with spaces.</p>
     <div className="settings-card search-shortcuts">
     {sites.map((site,i)=>(more||site.enabled)&&<div key={site.url+i+site.keys} className="flex min-h-12 items-center gap-3 border-b border-zinc-500/15 px-1">
       {site.icon?<img alt="" src={"/"+site.icon+".png"} className="size-4"/>:<span className="grid size-5 place-items-center rounded-md bg-zinc-500/10 text-xs">{site.name[0]}</span>}

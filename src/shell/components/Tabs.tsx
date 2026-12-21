@@ -90,19 +90,20 @@ function Tabs({
   }, [activeId, tabs]);
 
   // Title and loading updates should not pull the strip back while the user scrolls.
+  const activeGroup = tabs.find(tab => tab.id === activeId)?.group;
+  const collapsedActive = groups.some(group => group.id === activeGroup && group.collapsed) ? activeId : "";
   const stripLayout = vertical ? "" : [
     ...tabs.map(t => [t.id,t.pinned,t.group].join(":")),
     ...groups.map(g => [g.id,g.name,g.collapsed].join(":")),
-    split?.firstId,split?.secondId
+    split?.firstId,split?.secondId,collapsedActive
   ].join("|");
   useLayoutEffect(() => {
     const list = drag.list.current;
     if (hidden || !list) return;
-    const reveal = () => tabElements.current.get(activeId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (vertical) {
       list.removeAttribute("data-compact-tabs");
       list.style.removeProperty("--tab-width");
-      reveal(); return;
+      return;
     }
     const layout = () => {
       const tabs = list.querySelectorAll('[role=tab]:not([data-pin]):not([data-pane])');
@@ -110,15 +111,22 @@ function Tabs({
       let available = list.clientWidth - 8 - 4 * (tabs.length - 1);
       fixed.forEach(item => { available -= item.offsetWidth + 4; });
       const width = Math.min(240, Math.max(36, Math.floor(available / Math.max(1, tabs.length))));
-      list.style.setProperty("--tab-width", width + "px");
-      list.toggleAttribute("data-compact-tabs", width < 88);
-      reveal();
+      const widthValue = width + "px";
+      if (list.style.getPropertyValue("--tab-width") !== widthValue) {
+        list.style.setProperty("--tab-width", widthValue);
+        list.toggleAttribute("data-compact-tabs", width < 88);
+        list.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
     };
     layout();
     const observer = new ResizeObserver(layout);
     observer.observe(list);
     return () => observer.disconnect();
-  }, [activeId, vertical, hidden, stripLayout, drag.list]);
+  }, [vertical, hidden, stripLayout, drag.list]);
+
+  useLayoutEffect(() => {
+    if (!hidden) tabElements.current.get(activeId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [activeId, vertical, hidden, stripLayout]);
 
   function selectTab(tabId: number, event: Pick<MouseEvent,"ctrlKey"|"metaKey"|"shiftKey">) {
     const toggle=event.ctrlKey||event.metaKey;
@@ -140,12 +148,15 @@ function Tabs({
     onOpenSplitMenu(event.clientX, event.clientY, menuSelectedIds, tabId);
   }
 
+  const selectedSet = new Set(selectedIds);
+  const failedSet = new Set(failed);
+  const sleepingSet = new Set(sleeping);
   function renderTab(tab: Tab, position?: string) {
           const count=pinBadges&&tab.pinned&&unreadCount(tab.title);
           const active = tab.id === activeId;
-          const selected = selectedIds.includes(tab.id);
-          const error=failed.includes(tab.id);
-          const asleep = sleeping.includes(tab.id);
+          const selected = selectedSet.has(tab.id);
+          const error = failedSet.has(tab.id);
+          const asleep = sleepingSet.has(tab.id);
           const inSplit = position !== undefined;
           return (
             <div

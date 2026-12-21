@@ -1,5 +1,9 @@
 # Browser benchmarks
 
+## Windows app smoke
+
+After `pnpm build`, run `python -B benchmark/windows_app.py` on an interactive Windows desktop with WebView2 installed. The fixture opens the real app with a disposable profile and uses loopback pages. It checks native tab and toolbar menus, split focus and swapping, Notes editing, and an isolated profile round trip inside one window. The 240-tab run also reports switch time, strip layout reads, favicon reads and unchanged session writes.
+
 ## Windows tab lifecycle
 
 Run `cargo build --locked --manifest-path src-tauri/Cargo.toml --example lifecycle`, then `python -B benchmark/lifecycle.py`. Append `--scale` for the 10, 50 and 100 tab memory checkpoints. The runner uses an isolated profile, a hidden native host and loopback fixtures. It waits a real minute before invoking the idle policy. CI runs the smaller version.

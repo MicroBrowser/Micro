@@ -124,16 +124,12 @@ fn icon(app: &AppHandle, id: u32, url: &str, png: &[u8], fallback: bool) {
     let origin = page.origin().ascii_serialization();
     let data = format!("data:image/png;base64,{}", STANDARD.encode(png));
     let store = super::runtime_profile::scope(app).icons.clone();
-    let private = state::private(app, id);
+    let Some(private) = state::page_privacy(app, id, url) else {
+        return;
+    };
     let Ok(mut cache) = store.cache(private).lock() else {
         return;
     };
-    if !state::tabs(app).is_ok_and(|tabs| {
-        tabs.iter()
-            .any(|t| t.id == id && t.url == url && t.private == private)
-    }) {
-        return;
-    }
     if fallback && cache.0.iter().any(|(k, _)| k == &origin) {
         return;
     }

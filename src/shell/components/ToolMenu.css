@@ -14,25 +14,27 @@
   position: fixed;
   inset: auto;
   margin: 0;
-  width: min(290px, 100vw - 12px);
+  width: min(232px, 100vw - 12px);
   max-height: calc(100vh - 12px);
   overflow: auto;
   overscroll-behavior: contain;
-  border-radius: 24px;
+  border-radius: 18px;
   padding: 7px;
   color: #28282c;
   background: #fff;
   box-shadow: 0 4px 24px #0002, inset 0 0 0 1px #8882;
-  font-size: 15px;
+  font-size: 13px;
 }
 .dark .tool-menu { color: #ededf0; background: #28282b; }
 .tool-profile, .tool-menu > button {
-  width: 100%; display: flex; align-items: center; gap: 11px; min-height: 40px;
-  padding: 6px 10px; border-radius: 13px;
+  width: 100%; display: flex; align-items: center; gap: 9px; min-height: 32px;
+  padding: 4px 8px; border-radius: 10px;
 }
 .tool-profile { font-weight: 550; padding: 3px 5px 9px 10px; margin-bottom: 6px; position: relative; }
+.tool-profile button { width: 27px; height: 27px; }
+.tool-menu svg { width: 16px; height: 16px; }
 .tool-profile button, .tool-menu kbd { margin-left: auto; }
-.tool-menu kbd { font: inherit; font-size: 13px; opacity: .55; }
+.tool-menu kbd { font: inherit; font-size: 11.5px; opacity: .6; }
 .tool-menu > button svg, .tool-profile svg { opacity: .74; }
 .tool-menu > button[data-divider] { position: relative; margin-top: 13px; }
 .tool-menu > button[data-divider]::before, .tool-profile::after {

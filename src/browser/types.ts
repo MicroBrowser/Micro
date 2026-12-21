@@ -47,6 +47,7 @@ export type BrowserSettings = {
   showBlockedCount: boolean;
   notesView: "side" | "preview" | "full";
   notesEnabled: boolean;
+  timeEnabled: boolean;
   tasksEnabled: boolean;
   showDueToday: boolean;
   tabLayout: "horizontal" | "expanded" | "compact";
@@ -86,7 +87,7 @@ export type BrowserSettings = {
   pinBadges:boolean;
   privacyFeedback:boolean;
   tintSpaces:boolean;
-  language: "system"|"en";
+  language: "system"|"en"|"es";
   theme: Theme;
   focusAddressOnNewTab: boolean;
   openLinksInNewTab: boolean;
@@ -106,6 +107,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   showBlockedCount: true,
   notesView: "side",
   notesEnabled: true,
+  timeEnabled: true,
   tasksEnabled: true,
   showDueToday: true,
   tabLayout: "expanded",

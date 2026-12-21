@@ -1,3 +1,4 @@
+import {useTranslate,resolveLocale} from "../locale";
 import { Favicon } from "./Tabs";
 import { wallpaperStyle, WallpaperShade } from "./Wallpaper";
 import AddressInput,{type Sources} from "./AddressInput";
@@ -7,7 +8,8 @@ import { formatTime, useTimeOverview } from "./TimePage";
 import { TasksIcon } from "./Icons";
 import type { Bookmark, WallpaperMode, BrowserSettings } from "../../browser/types";
 
-function Clock({ wordmark,greeting,showTime,clock, clockStyle, showDate }: BrowserSettings) {
+function Clock({ language, wordmark,greeting,showTime,clock, clockStyle, showDate }: BrowserSettings) {
+  const t=useTranslate();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     let timer: number;
@@ -21,16 +23,16 @@ function Clock({ wordmark,greeting,showTime,clock, clockStyle, showDate }: Brows
   return <div className="wallpaper-ink">
     {wordmark && <h1 className="mb-2 text-[clamp(3rem,8cqw,6rem)] font-semibold leading-none tracking-[-0.065em] flex items-center justify-center gap-[.2em]"><img alt="" src="/micro-icon.png" className="size-[.82em]"/>Micro</h1>}
     {greeting && <p className="mb-2 text-[11.5px] font-semibold uppercase leading-4 tracking-[.18em] opacity-85">
-      Good {now.getHours()<12?"morning":now.getHours()<18?"afternoon":"evening"}
+      {t(now.getHours()<12?"Good morning":now.getHours()<18?"Good afternoon":"Good evening")}
     </p>}
     {showTime && <div className="home-clock flex flex-wrap items-baseline justify-center gap-x-2 gap-y-1 text-base leading-5">
       <time className={"font-semibold tracking-[.01em] tabular-nums "+(clockStyle==="classic"?"font-serif":"")}>
-        {new Intl.DateTimeFormat(undefined,{hour:"numeric",minute:"2-digit",hour12:clock==="system"?undefined:clock==="12"})
+        {new Intl.DateTimeFormat(resolveLocale(language),{hour:"numeric",minute:"2-digit",hour12:clock==="system"?undefined:clock==="12"})
           .formatToParts(now).map(({type,value},i)=>type==="dayPeriod"
             ? <span key={i} className="text-[11px] tracking-[.08em] opacity-85">{value}</span>:value)}
       </time>
       {showDate && <span className="opacity-85 before:mr-2 before:inline-block before:size-[3px] before:rounded-full before:bg-current before:align-middle before:opacity-60">
-        {now.toLocaleDateString(undefined,{weekday:"long", month:"long", day:"numeric"})}
+        {now.toLocaleDateString(resolveLocale(language),{weekday:"long", month:"long", day:"numeric"})}
       </span>}
     </div>}
   </div>;
@@ -57,8 +59,9 @@ type Props = {
 };
 
 export default function Screen({ focus, openTime, openTasks, taskCounts, isPrivate, blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
+  const t=useTranslate();
   const background = wallpaperStyle({wallpaperMode,wallpaperColor,wallpaperImage});
-  const { overview } = useTimeOverview(null, 1, !isPrivate && preferences.focus.showOnNewTab, focus.session);
+  const { overview } = useTimeOverview(null, 1, !isPrivate && (preferences.timeEnabled && preferences.focus.showOnNewTab), focus.session);
   const focusMs = overview?.todayFocusMs ?? 0;
   const goal = preferences.focus.goalMinutes * 60_000;
   const figure = "home-figure flex h-[34px] items-center gap-[7px] whitespace-nowrap rounded-full bg-current/[.05] px-3.5 text-[12.5px]";
@@ -78,7 +81,7 @@ export default function Screen({ focus, openTime, openTasks, taskCounts, isPriva
           if (typeof input === "string" && input.trim()) onNavigate(input);
         }} className="engine-picker relative z-10 mx-auto flex h-12 w-full max-w-xl items-center gap-3 rounded-2xl bg-white/90 px-4 transition-colors focus-within:bg-white dark:bg-white/10 dark:focus-within:bg-white/15">
           {picker}
-          <AddressInput sources={sources} inputRef={inputRef} placeholder="Search or enter a website" onNavigate={onNavigate}/>
+          <AddressInput sources={sources} inputRef={inputRef} placeholder={t("Search or enter a website")} onNavigate={onNavigate}/>
           <kbd className="rounded border border-zinc-200 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:border-white/10">↵</kbd>
         </form>
 
@@ -96,15 +99,15 @@ export default function Screen({ focus, openTime, openTasks, taskCounts, isPriva
         )}
         {isPrivate?<footer className="row-start-4 mx-auto mt-6 max-w-md text-xs leading-5 wallpaper-ink">
           Site data from this private window is cleared when you close it.
-        </footer>:(preferences.focus.showOnNewTab || preferences.showBlockedCount || showTasks) && (
+        </footer>:((preferences.timeEnabled && preferences.focus.showOnNewTab) || preferences.showBlockedCount || showTasks) && (
           <footer className="row-start-4 mx-auto mt-6 flex flex-wrap items-center justify-center gap-2 font-medium wallpaper-ink">
             {preferences.showBlockedCount && <div title="Requests blocked today across all spaces" className={figure}>
               <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6"/></svg>
-              <span className="figure-label">Ads &amp; trackers blocked</span> <strong className="tabular-nums">{blocked.toLocaleString()}</strong>
+              <span className="figure-label">{t("Ads & trackers blocked")}</span> <strong className="tabular-nums">{blocked.toLocaleString()}</strong>
             </div>}
-            {preferences.focus.showOnNewTab && <button type="button" className={figure + " transition-colors hover:bg-current/10"} onClick={openTime}>
+            {(preferences.timeEnabled && preferences.focus.showOnNewTab) && <button type="button" className={figure + " transition-colors hover:bg-current/10"} onClick={openTime}>
               <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>
-              <span className="figure-label">Focused</span> <strong className="tabular-nums">{formatTime(focusMs)}</strong>
+              <span className="figure-label">{t("Focused")}</span> <strong className="tabular-nums">{formatTime(focusMs)}</strong>
               <span className="ml-0.5 h-[3px] w-7 overflow-hidden rounded-full bg-current/20" role="meter" aria-label="Daily focus goal"
                 aria-valuemin={0} aria-valuemax={preferences.focus.goalMinutes} aria-valuenow={Math.min(preferences.focus.goalMinutes, Math.floor(focusMs / 60_000))}
                 aria-valuetext={`${formatTime(focusMs)} of ${formatTime(goal)}`}>
@@ -113,8 +116,8 @@ export default function Screen({ focus, openTime, openTasks, taskCounts, isPriva
             </button>}
             {showTasks && <button type="button" className={figure + " transition-colors hover:bg-current/10"} onClick={openTasks}>
               <TasksIcon className="size-3.5" />
-              <span className="figure-label">Due today</span> <strong className="tabular-nums">{taskCounts.today}</strong>
-              <span className="figure-label opacity-75">{taskCounts.overdue ? `${taskCounts.overdue} overdue` : "Nothing overdue"}</span>
+              <span className="figure-label">{t("Due today")}</span> <strong className="tabular-nums">{taskCounts.today}</strong>
+              <span className="figure-label opacity-75">{taskCounts.overdue ? `${taskCounts.overdue} overdue` : t("Nothing overdue")}</span>
             </button>}
           </footer>
         )}

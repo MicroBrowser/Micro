@@ -45,9 +45,15 @@ To build the desktop application, run `pnpm tauri build` from the repository roo
 
 Use **Arrange split view** again to stack the pages, swap positions or unsplit them. Dragging a split pair moves both tabs together.
 
+### Customize Micro
+
+Choose **Settings > General > Languages** to follow the system language or select English or Spanish. Untranslated controls use English. This preference does not change the language requested by websites.
+
+Use **Settings > Features** to hide Notes, Tasks or Time and Focus without deleting saved data. Disabling Time and Focus ends the current session and pauses tracking. Manage blocking, site preferences and browsing data under **Privacy & security**.
+
 ### Move to Micro
 
-On Windows, close your previous browser and open **Settings > General > Bring your browser with you**. Choose a detected profile, select bookmarks or recent history, then click **Import**. Micro checks standard local profile folders for Brave, Chrome, Chromium, Edge, Firefox, LibreWolf, Vivaldi and Zen. For other browsers or custom profile locations, export bookmarks as HTML and choose **Bookmarks HTML**.
+On Windows, close your previous browser and open **Settings > General > Bring your browser with you**. Choose a detected profile, select bookmarks or recent history, then click **Import**. Micro checks standard local profile folders for Brave, Chrome, Chromium, Edge, Firefox, LibreWolf, Opera, Opera GX, Vivaldi and Zen. For other browsers or custom profile locations, export bookmarks as HTML and choose **Bookmarks HTML**.
 
 Micro keeps existing bookmarks, flattens folders and skips duplicate or unsupported links. History has a total capacity of 250 unique addresses. Import fills free slots with recent addresses and leaves existing entries intact. Passwords, cookies and sign-ins stay in your previous browser.
 

@@ -1,3 +1,4 @@
+import { resolveLocale } from "./locale";
 import { migrationProfiles, importProfile, exportDataFile, type MigrationProfile } from "../browser/api";
 import { mergeBookmarks, readBookmarks, bookmarkHTML, historyCSV } from "../browser/migration";
 import {useNotices} from "./components/Notices";
@@ -104,7 +105,11 @@ export function useBrowser() {
 
   const [capturedTaskPage, setCapturedTaskPage] = useState<{ title: string; url: string } | null>(null);
   const [taskStartScope, setTaskStartScope] = useState<"inbox" | "today">("inbox");
-  const { trackTime, retentionDays } = settings.focus;
+  const { retentionDays } = settings.focus;
+  const trackTime = settings.timeEnabled && settings.focus.trackTime;
+  useEffect(() => {
+    if (!settings.timeEnabled && focus.session) void focus.act({kind:"stop"});
+  }, [settings.timeEnabled, focus.session, focus.act]);
   useEffect(() => {
     void configureBrowsingTime(trackTime, retentionDays).catch(console.error);
   }, [trackTime, retentionDays]);
@@ -417,7 +422,7 @@ export function useBrowser() {
   }, [settings.bookmarks, settings.bookmarkBar, vertical]);
 
   useEffect(()=>{
-    document.documentElement.lang = settings.language==="system" && /^en(-|$)/i.test(navigator.language) ? navigator.language : "en";
+    document.documentElement.lang = resolveLocale(settings.language);
   },[settings.language]);
   async function bringData(source:MigrationProfile|undefined,bookmarks:boolean,history:boolean,file?:File) {
     if (isPrivate) throw Error("Import is unavailable in private browsing.");
@@ -617,8 +622,8 @@ export function useBrowser() {
       if(isPrivate&&["settings","bookmark","bookmarkAll","bookmarks","downloads","downloadPanel","history","keepAwake"].includes(action))return;
       switch (action) {
         case "notes": return toggleNotes();
-        case "tasks": if (!isPrivate) { closeNotes(); openTasks(); } return;
-        case "time": if (!isPrivate) { closeNotes(); openLibrary("time"); } return;
+        case "tasks": if (!isPrivate && settings.tasksEnabled) { closeNotes(); openTasks(); } return;
+        case "time": if (!isPrivate && settings.timeEnabled) { closeNotes(); openLibrary("time"); } return;
         case "newNote":
           if (!isPrivate && settings.notesEnabled) {
             requestNote(true);

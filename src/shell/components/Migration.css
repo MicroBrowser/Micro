@@ -19,3 +19,45 @@
 .browser-choices button { padding:7px 12px; border-radius:14px; box-shadow:inset 0 0 0 1px #8883; background:transparent; }
 .browser-choices button[aria-pressed=true] { box-shadow:inset 0 0 0 1.5px currentColor; background:#8882; }
 .general-card p { font-size:13px; overflow-wrap:anywhere; }
+
+.settings-root { container: settings / inline-size; }
+.settings-frame { isolation:isolate; }
+.settings-nav { position:sticky; top:0; align-self:flex-start; max-height:100vh; overflow:auto; width:240px; }
+.settings-body { margin-left:0; }
+.settings-content { max-width: 890px; }
+.settings-content > h2 { font-size:28px; }
+.settings-card { padding:1px 19px; background:white; border-radius:18px; box-shadow:0 0 0 1px #8882; }
+.dark .settings-card { background:#242427; }
+.settings-card > :last-child { border-bottom:0; }
+.settings-card :is(input,select) { max-width:100%; }
+.settings-groups > .general-heading:first-child { margin-top:32px; }
+.search-shortcuts > div { min-height:50px; padding:7px 0; flex-wrap:wrap; gap:10px; }
+.search-shortcuts input:not([type=checkbox]) { border:0; background:#8882; padding:6px 12px; }
+.settings-compact, .settings-shade { display:none; }
+.general-card .browser-choices button { display:inline-flex; align-items:center; gap:8px; min-height:36px; }
+.browser-choices img { width:20px; height:20px; object-fit:contain; }
+.general-card .browser-choices button[aria-pressed=true] { background:#8882; }
+.general-card .browser-choices button.secondary { background:none; box-shadow:none; padding-inline:5px; color:inherit; opacity:.76; }
+.general-card .browser-choices button.secondary:hover { opacity:1; text-decoration:underline; }
+@container settings (width < 810px) {
+  .settings-root .settings-nav { display:none; }
+  .settings-frame[data-drawer] .settings-nav {
+    display:flex; position:absolute; left:6px; top:6px; bottom:6px; max-width:calc(100% - 16px);
+    z-index:4; background:#efeff1; border-radius:16px; box-shadow:0 12px 36px #0002;
+  }
+  .dark .settings-frame[data-drawer] .settings-nav { background:#242428; }
+  .settings-shade { display:block; position:absolute; inset:0; background:#0003; z-index:3; }
+  .settings-compact { position:sticky; top:0; display:flex; justify-content:space-between; padding:8px; background:inherit; z-index:2; border-radius:inherit; }
+  .settings-compact button { width:32px; height:32px; display:grid; place-items:center; border-radius:9px; font-size:22px; }
+  .settings-compact button:hover { background:#8882; }
+  .settings-body { margin:6px; }
+  .settings-content { padding-top:6px; }
+}
+@container (max-width: 510px) {
+  .search-shortcuts small { display:none; }
+  .settings-card, .general-card > :is(div,label,p) { padding-inline:13px; }
+  .settings-card > label { gap:8px; }
+  .settings-card > label > span, .general-card > label > span { flex:1 1 120px; }
+  .settings-content { padding-inline:14px; }
+  .settings-card button, .settings-card select { max-width:100%; }
+}

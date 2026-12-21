@@ -1,3 +1,5 @@
+import ToolMenu from "./components/ToolMenu";
+import NoteSurface from "./components/NoteSurface";
 import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
 import "./components/SearchOverlay.css";
 import AddressInput,{ displayUrl } from "./components/AddressInput";
@@ -7,7 +9,7 @@ import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/Window
 import SidebarGrip from "./components/SidebarGrip";
 import Peek from "./components/Peek";
 import {Notices} from "./components/Notices";
-import Library, {HistoryButton} from "./components/Library";
+import Library from "./components/Library";
 import BookmarkButton from "./components/BookmarkButton";
 import PrivateBar from "./components/PrivateBar";
 import SpaceBar from "./components/SpaceBar";
@@ -28,11 +30,10 @@ import {
   ReloadIcon,
   StopIcon,
   SearchIcon,
-  SettingsIcon,
-  TasksIcon,
 } from "./components/Icons";
 import { useBrowser } from "./useBrowser";
 
+const NotesPage = lazy(() => import("./components/NotesPage"));
 const TasksPage = lazy(() => import("./components/TasksPage"));
 
 export default function App() {
@@ -63,9 +64,10 @@ export default function App() {
   const { vertical, autoHide, sidebarHidden, sidebar, caption, settingsOpen } = browser;
   const library=/^micro:\/\/(history|bookmarks|downloads)$/.test(active.url);
   const timePage = active.url === "micro://time";
+  const notesPage = active.url === "micro://notes";
   const tasksPage = active.url === "micro://tasks";
   const taskCounts = dueSummary(browser.tasks.store.tasks, browser.tasks.today);
-  const page = Boolean(active.url) && !settingsOpen && !library && !timePage && !tasksPage;
+  const page = Boolean(active.url) && !settingsOpen && !library && !timePage && !notesPage && !tasksPage;
   const button = "grid size-8 shrink-0 place-items-center rounded-lg text-zinc-600 hover:bg-black/5 disabled:opacity-35 dark:text-zinc-300 dark:hover:bg-white/10";
   function contextMenu(event: MouseEvent) {
     if ((event.target as HTMLElement).closest("input")) return;
@@ -87,7 +89,7 @@ export default function App() {
   const picker = (
     <button type="button" aria-haspopup="menu" aria-label={"Search engine: " + (settings.provider?.enabled?settings.provider.name:SEARCH_LABEL[settings.searchEngine])}
       title={"Change search engine (" + (settings.provider?.enabled?settings.provider.name:SEARCH_LABEL[settings.searchEngine]) + ")"}
-      className="flex shrink-0 items-center gap-1 rounded-md p-1 hover:bg-black/10 dark:hover:bg-white/10"
+      className="engine-toggle shrink-0 rounded-md hover:bg-black/10 dark:hover:bg-white/10"
       onClick={event => browser.openEngineMenu(event.currentTarget)}>
       <SearchIcon className="engine-rest size-4 opacity-70" />
       <img alt="" className="engine-choice size-4" src={settings.provider?.enabled?"/micro-icon.png":"/" + settings.searchEngine + ".png"} />
@@ -111,14 +113,12 @@ export default function App() {
   );
   const tools = active.private ? null : (
     <>
-      <HistoryButton browser={browser} className={button}/>
-      <BookmarkButton browser={browser}/>
-      <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label="Find in page" className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
-      <HistoryButton browser={browser} className={button} kind="downloads"/>
-      {settings.tasksEnabled && <button title="Tasks" aria-label="Tasks" className={button} onClick={() => browser.openTasks()}>
-        <TasksIcon className="size-4" />
-      </button>}
-      <button title="Settings" aria-label="Settings" className={button} onClick={browser.openSettings}><SettingsIcon className="size-4" /></button>
+      {vertical && <ToolMenu browser={browser}/>}
+      <div className="ml-auto flex items-center gap-1">
+        <BookmarkButton browser={browser}/>
+        <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label="Find in page" className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
+      </div>
+      {!vertical && <ToolMenu browser={browser}/>}
     </>
   );
   const bookmarks = browser.bookmarks.map((item) => (
@@ -126,7 +126,7 @@ export default function App() {
       className="max-w-36 shrink-0 truncate rounded-md px-2 py-1 text-xs hover:bg-black/5 dark:hover:bg-white/10">{item.title}</button>
   ));
   const findBar = (
-          <div className={"flex min-w-0 flex-1 items-center gap-2 px-2" + (vertical ? " pr-36" : "")}>
+          <div className={"ml-auto flex min-w-0 max-w-lg flex-1 items-center gap-2 px-2" + (vertical ? " pr-36" : "")}>
             <SearchIcon className="size-4 shrink-0 text-zinc-500" />
             <input
               ref={browser.findRef}
@@ -187,15 +187,15 @@ export default function App() {
           {!active.private&&settings.sidebarBookmarks&&bookmarks.length>0&&<nav aria-label="Saved bookmarks" className="mx-2 mb-1 flex max-h-28 shrink-0 flex-col overflow-auto border-b border-zinc-500/15 pb-1 [&_button]:text-left">{bookmarks}</nav>}
           {spaces}{tabList}
           <footer className="mt-auto flex shrink-0 flex-col">{sessionBar}
-          {!active.private&&<div className="relative mx-2 flex shrink-0 flex-wrap items-center justify-between gap-0.5 border-t border-black/10 py-1.5 dark:border-white/10">
+          {!active.private&&<div className="sidebar-tools relative mx-2 flex shrink-0 items-center justify-between gap-0.5 border-t border-black/10 py-1.5 dark:border-white/10">
             {tools}
           </div>}</footer>
           {!autoHide && <SidebarGrip width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
           </div>
         </aside>
       )}
-      <div className={vertical && !settingsOpen ? "relative flex min-w-0 flex-1 flex-col pb-2 pr-2" : "flex min-w-0 flex-1 flex-col"}>
-        <header ref={browser.headerRef} onContextMenu={settingsOpen?undefined:contextMenu} data-tauri-drag-region
+      <div className={vertical && !settingsOpen ? "relative flex min-w-0 flex-1 flex-col pb-2 pr-2" : "relative flex min-w-0 flex-1 flex-col"}>
+        <header data-tab-strip={!vertical && !settingsOpen || undefined} ref={browser.headerRef} onContextMenu={settingsOpen?undefined:contextMenu} data-tauri-drag-region
           onPointerEnter={caption.onPointerEnter} onPointerLeave={caption.onPointerLeave}
           onPointerDown={caption.onPointerDown} onFocus={caption.onPointerEnter}
           onBlur={(event) => { if (!event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
@@ -231,27 +231,43 @@ export default function App() {
         </div>
         </header>
         {!vertical && !settingsOpen && <>
-          <div className="relative flex h-10 shrink-0 items-center gap-1 px-2" onContextMenu={contextMenu}>
-            {browser.findOpen ? findBar : <>{navigation}{browser.searchOpen
+          <div className="horizontal-toolbar relative flex h-10 shrink-0 items-center gap-1 px-2" onContextMenu={contextMenu}>
+            {browser.findOpen ? findBar : <>
+              <div className="flex flex-1 items-center gap-1">{navigation}</div>
+              <div className="horizontal-address flex min-w-0">{browser.searchOpen
               ? <div className="min-w-0 flex-1 truncate rounded-lg bg-black/5 px-3 py-2 text-[13px] dark:bg-white/10">{displayUrl(active.url)}</div>
-              : address}{tools}</>}
+              : address}</div>
+              <div className="relative flex flex-1 items-center justify-end gap-1">{tools}</div>
+            </>}
           </div>
           {!active.private && settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
         </>}
         <main className="relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg bg-white dark:bg-[#151517]"
           style={{
-            marginBottom: browser.slidePage ? 8 - browser.headerHeight : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
+            marginLeft: browser.notesWidth + (!vertical && !settingsOpen ? 8 : 0),
+            marginRight: !vertical && !settingsOpen ? 8 : 0,
+            outline: !vertical && !settingsOpen ? "1px solid #8884" : undefined,
+            marginBottom: browser.slidePage ? 8 - browser.headerHeight : !vertical && !settingsOpen ? 8 : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
             ...(browser.split && {
               [browser.split.orientation === "stacked" ? "gridTemplateRows" : "gridTemplateColumns"]:
                 browser.split.ratio + "fr " + (1 - browser.split.ratio) + "fr",
             }),
           }}>
-          {settingsOpen && <Settings focus={browser.focus} openTasks={() => browser.openTasks()} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
+          {settingsOpen && <Settings focus={browser.focus} openNotes={browser.openNotes} openTasks={() => browser.openTasks()} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
           {library && <Library browser={browser} key={active.id}/>}
           {timePage && <TimePage focus={browser.focus} settings={settings.focus} isPrivate={!!active.private}
             openSettings={browser.openTimeSettings} updateFocus={patch => browser.setSettings(current => ({
               ...current, focus: { ...current.focus, ...patch },
             }))} />}
+          {notesPage && (settings.notesEnabled && !active.private
+            ? <Suspense fallback={<p role="status" className="p-5 text-sm opacity-65">Loading notes...</p>}>
+                <NotesPage requestNew={browser.newNote} consumed={() => browser.requestNote(false)} shortcut={settings.shortcuts.newNote}
+                  source={null} close={() => browser.closeTab(active.id)} openLink={browser.openBookmark} />
+              </Suspense>
+            : <div className="grid h-full place-content-center justify-items-center gap-3 text-sm">
+                <p>{active.private ? "Notes are unavailable in private browsing." : "Notes are turned off."}</p>
+                {!active.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
+              </div>)}
           {tasksPage && (settings.tasksEnabled && !active.private
             ? <Suspense fallback={<p role="status" className="p-5 text-sm opacity-65">Loading tasks…</p>}>
                 <TasksPage key={browser.taskStartScope} startScope={browser.taskStartScope} workspace={browser.tasks}
@@ -261,7 +277,7 @@ export default function App() {
                 <p>{active.private ? "Tasks are unavailable in private browsing." : "Tasks are turned off."}</p>
                 {!active.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
               </div>)}
-          {!settingsOpen && !library && !timePage && !tasksPage && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
+          {!settingsOpen && !library && !timePage && !notesPage && !tasksPage && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
             const tab = browser.tabs.find(item => item.id === id);
             return <div key={id} data-leaving-home={!tab?.url && browser.loadingTabs[id] || undefined} className="min-h-0 min-w-0 overflow-hidden rounded-lg"
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
@@ -298,6 +314,14 @@ export default function App() {
             <div><span>{browser.dropEdge==="center"?"Move to an edge to split":"Split "+browser.dropEdge}</span></div>
           </div>}
         </main>
+        {browser.notesView && <NoteSurface browser={browser} pageId={active.id}>
+          <Suspense fallback={<p role="status">Loading notes...</p>}>
+            <NotesPage source={page ? { title: active.title, url: active.url } : null} close={browser.closeNotes}
+              mode={browser.notesView} setMode={browser.setNoteMode} canDock={browser.canDock}
+              requestNew={browser.newNote} consumed={() => browser.requestNote(false)}
+              shortcut={settings.shortcuts.newNote} openLink={browser.openBookmark} />
+          </Suspense>
+        </NoteSurface>}
         {browser.searchOpen && (
           <div className="search-shade"
             onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}

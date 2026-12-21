@@ -45,13 +45,19 @@ To build the desktop application, run `pnpm tauri build` from the repository roo
 
 Use **Arrange split view** again to stack the pages, swap positions or unsplit them. Dragging a split pair moves both tabs together.
 
+### Notes
+
+Open **Notes** from the browser menu (**Ctrl+Shift+E**) or press **Ctrl+Alt+N** to start writing. Notes opens on the left with the active tab on the right. Switch to **Floating preview** to write across tabs in a movable, resizable panel or **Full view** to cover the current page without navigating away. Choose your default in **Settings > Notes**. Narrow windows use preview when there is no room to dock. Right-click the sidebar footer for the browser menu.
+
+Type `/` for formatting or `[[` to link another note by title. **New note from page** captures the page title and URL. Use **Show Notes folder** to find the local Markdown files. Micro edits UTF-8 notes up to 1 MiB each. Recently Deleted keeps notes for 30 days and removes expired files when Notes opens. Private windows cannot access Notes.
+
 ### Customize Micro
 
 Choose a light, dark or system theme, set the default zoom, and customize the greeting, clock, wallpaper and edge texture. Search settings let you choose a default engine and add site shortcuts. Use **Settings → Privacy** to clear browsing data or remove data for one site.
 
 ### Windows page tools
 
-Press `Ctrl+Shift+E` to save a JPEG of the visible page to Downloads. Pinned tabs show unread counts when the title starts with a number in parentheses or square brackets.
+Press `Ctrl+Alt+E` to save a JPEG of the visible page to Downloads. Pinned tabs show unread counts when the title starts with a number in parentheses or square brackets.
 
 Under **Settings → Search**, enter a custom HTTPS search URL with `{query}` where the search text belongs. Address completions come from open tabs, history and bookmarks.
 
@@ -92,7 +98,7 @@ Use `Ctrl+Shift+N` or `micro.exe --private-window`. Every tab opened in that win
 | Open downloads | `Ctrl+J` |
 | Toggle recent downloads | `Ctrl+Shift+J` |
 | Open a private window | `Ctrl+Shift+N` |
-| Capture the visible page | `Ctrl+Shift+E` |
+| Capture the visible page | `Ctrl+Alt+E` |
 | Float or return a video | `Ctrl+Shift+P` |
 | Toggle a sleep exception for the current site | `Ctrl+Alt+K` |
 | Open Web Inspector for the focused page | `Ctrl+Shift+I` |
@@ -140,4 +146,4 @@ Before opening a pull request, read the [architecture guide](docs/ARCHITECTURE.m
 
 Micro source code is licensed under the [Mozilla Public License 2.0](LICENSE). Third-party dependencies and assets retain their own licenses.
 
-The default new-tab [landscape](https://images.unsplash.com/photo-1470770841072-f978cf4d019e) is bundled under the [Unsplash License](https://unsplash.com/license).
+New tabs follow the browser theme by default. The optional [landscape](https://images.unsplash.com/photo-1470770841072-f978cf4d019e) is bundled under the [Unsplash License](https://unsplash.com/license).

@@ -40,11 +40,13 @@ export type BrowserState = {
 
 export type SearchEngine = "duckduckgo" | "google" | "bing" | "brave" | "startpage";
 export type Theme = "light" | "dark" | "system";
-export type WallpaperMode = "color" | "image" | "landscape";
+export type WallpaperMode = "theme" | "color" | "image" | "landscape";
 
 export type BrowserSettings = {
   focus: import("./focus").FocusSettings;
   showBlockedCount: boolean;
+  notesView: "side" | "preview" | "full";
+  notesEnabled: boolean;
   tasksEnabled: boolean;
   showDueToday: boolean;
   tabLayout: "horizontal" | "expanded" | "compact";
@@ -101,6 +103,8 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
     goalMinutes: 120, trackTime: true, retentionDays: 90,
   },
   showBlockedCount: true,
+  notesView: "side",
+  notesEnabled: true,
   tasksEnabled: true,
   showDueToday: true,
   tabLayout: "expanded",
@@ -128,7 +132,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   theme: "system",
   focusAddressOnNewTab: true,
   openLinksInNewTab: true,
-  wallpaperMode: "landscape",
+  wallpaperMode: "theme",
   wallpaperColor: "#111113",
   wallpaperImage: "",
   bookmarks: [],

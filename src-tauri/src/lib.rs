@@ -179,6 +179,11 @@ fn recent_visits(
 }
 
 #[tauri::command]
+fn tool_bounds(window: tauri::Window, menu: bool, rect: Option<[u32; 4]>) -> Result<(), String> {
+    engine::layout::set_tool_bounds(&window, menu, rect)
+}
+
+#[tauri::command]
 fn notice_bounds(window: tauri::Window, rect: Option<[u32; 4]>) -> Result<(), String> {
     engine::layout::set_notice_bounds(&window, rect)
 }
@@ -195,8 +200,16 @@ fn set_insets(
     top: u32,
     overlay: u32,
     controls: bool,
+    panel: Option<u32>,
 ) -> Result<(), String> {
-    engine::layout::set_insets(&window, left, top, overlay, controls)
+    engine::layout::set_insets(
+        &window,
+        left,
+        top,
+        overlay,
+        controls,
+        panel.unwrap_or_default(),
+    )
 }
 
 #[tauri::command]
@@ -205,6 +218,16 @@ async fn organize_tabs(
     action: engine::Organization,
 ) -> Result<BrowserState, String> {
     engine::organize(&app, action)
+}
+
+#[tauri::command]
+async fn notes(
+    app: tauri::AppHandle,
+    action: engine::notes::Action,
+) -> Result<Vec<engine::notes::Note>, String> {
+    tauri::async_runtime::spawn_blocking(move || engine::notes::run(&app, action))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -437,6 +460,7 @@ pub fn run() {
     };
     builder
         .manage(engine::notifications::Policy::default())
+        .manage(engine::layout::ToolBounds::default())
         .manage(engine::layout::NoticeBounds::default())
         .manage(engine::video::Player::default())
         .manage(engine::sleep::Activity::default())
@@ -462,6 +486,9 @@ pub fn run() {
                 app_data_dir.join("browsing-time.json"),
             ));
             engine::browsing_time::schedule(app.handle().clone());
+            app.manage(engine::notes::Notes(std::sync::Mutex::new(
+                app_data_dir.join("Notes"),
+            )));
             app.manage(engine::media::Icons::open(app_data_dir.join("icons.json")));
             app.manage(engine::blocker::Blocker::open(
                 app_data_dir.join("blocker.json"),
@@ -562,11 +589,13 @@ pub fn run() {
             organize_tabs,
             get_browser_state,
             focus_status,
+            notes,
             browsing_time,
             configure_browsing_time,
             change_focus,
             recent_visits,
             forget_visits,
+            tool_bounds,
             notice_bounds,
             suggestion_bounds,
             set_insets,

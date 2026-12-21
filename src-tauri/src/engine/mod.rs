@@ -13,6 +13,7 @@ pub mod focus;
 pub mod launch;
 pub mod layout;
 pub mod media;
+pub mod notes;
 pub mod notifications;
 mod payloads;
 pub mod peek;

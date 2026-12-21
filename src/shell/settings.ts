@@ -29,6 +29,8 @@ export function loadSettings(): BrowserSettings {
         retentionDays: [30, 90, 365].includes(parsed.focus?.retentionDays) ? parsed.focus.retentionDays : 90,
       },
       showBlockedCount: parsed.showBlockedCount !== false,
+      notesView: parsed.notesView === "preview" || parsed.notesView === "full" ? parsed.notesView : "side",
+      notesEnabled: parsed.notesEnabled !== false,
       tasksEnabled: parsed.tasksEnabled !== false,
       showDueToday: parsed.showDueToday !== false,
       tabLayout: parsed.tabLayout === "horizontal" || parsed.tabLayout === "compact"
@@ -52,7 +54,7 @@ export function loadSettings(): BrowserSettings {
       provider:readProvider(parsed.provider),
       searchSites: readSites(parsed.searchSites),
       searchAliases: { ...DEFAULT_SETTINGS.searchAliases, ...parsed.searchAliases },
-      shortcuts: loadShortcuts(parsed.shortcuts),
+      shortcuts: loadShortcuts(parsed.shortcuts, parsed.shortcutVersion !== 2),
       zoom: zoomLevels.includes(parsed.zoom) ? parsed.zoom : 100,
       strictTracking:parsed.strictTracking===true,
       autoFloat:parsed.autoFloat!==false,
@@ -82,7 +84,8 @@ export function loadSettings(): BrowserSettings {
         typeof parsed.openLinksInNewTab === "boolean"
           ? parsed.openLinksInNewTab
           : DEFAULT_SETTINGS.openLinksInNewTab,
-      wallpaperMode: parsed.wallpaperMode === "color" || parsed.wallpaperMode === "image" ? parsed.wallpaperMode : "landscape",
+      wallpaperMode: parsed.wallpaperMode === "color" || parsed.wallpaperMode === "image" ? parsed.wallpaperMode
+        : parsed.wallpaperMode === "landscape" && parsed.wallpaperVersion === 2 ? "landscape" : "theme",
       wallpaperColor: /^#[0-9a-f]{6}$/i.test(parsed.wallpaperColor)
         ? parsed.wallpaperColor
         : DEFAULT_SETTINGS.wallpaperColor,
@@ -105,5 +108,5 @@ export function loadSettings(): BrowserSettings {
 }
 
 export function saveSettings(settings: BrowserSettings): void {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify({...settings,textureVersion:2,nativeIcons:settings.siteIcons}));
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify({...settings,wallpaperVersion:2,shortcutVersion:2,textureVersion:2,nativeIcons:settings.siteIcons}));
 }

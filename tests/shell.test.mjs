@@ -164,7 +164,10 @@ test("bookmark toggle stays separate from the saved list in both layouts",()=>{
 test("default wallpaper is local, texture-only and preserves custom backgrounds",async()=>{
  const {wallpaperStyle}=await vite.ssrLoadModule("/src/shell/components/Wallpaper.tsx");
  const screen=home({});
- assert.match(screen,/horizon.svg/);
+ assert.equal(DEFAULT_SETTINGS.wallpaperMode, "theme");
+ assert.match(screen,/var\(--home-paper\)/);
+ assert.doesNotMatch(screen,/horizon.svg|focus-within:ring|shadow-2xl/);
+ assert.match(wallpaperStyle({wallpaperMode:"landscape"}).backgroundImage,/horizon.svg/);
  assert.doesNotMatch(screen,/backdrop-blur/);
  assert.equal(wallpaperStyle({wallpaperMode:"color",wallpaperColor:"#fedcba"}).backgroundColor,"#fedcba");
  assert.match(wallpaperStyle({wallpaperMode:"image",wallpaperImage:"custom.png"}).backgroundImage,/custom.png/);

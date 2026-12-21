@@ -206,13 +206,19 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
               <div className="settings-groups">
               {category==="Profiles"&&<Profiles profile={profile} switchId={request.switchId}/>}
               {category==="Notifications"&&<>
+                <h3 className="general-heading">{t("Website notifications")}</h3>
+                <div className="settings-card">
                 <label className={row}><span>{t("Block website notifications")}
                   <small className="mt-1 block max-w-sm opacity-70">{t("Silence websites and new requests. Your individual site permissions stay saved.")}</small></span>
                   <Toggle checked={settings.blockNotifications} onChange={e=>update({blockNotifications:e.target.checked})}/>
                 </label>
                 <p className="py-3 text-xs opacity-75">{t("For a single website, open site controls in the address bar and choose Ask, Allow or Block under Notifications.")}</p>
+                </div>
+                <h3 className="general-heading">{t("Browser notifications")}</h3>
+                <div className="settings-card">
                 {([["pinBadges","Unread counts on pinned tabs"],["downloadAlerts","Download completion and failure alerts"],["bookmarkAlerts","Bookmark confirmations with Undo"],["privacyFeedback","Protection and permission confirmations"]] as const).map(([key,label])=>
                   <label key={key} className={row}>{t(label)}<Toggle checked={settings[key]} onChange={e=>update({[key]:e.target.checked})}/></label>)}
+                </div>
               </>}
               {category==="About"&&<section className="py-6">
                 <div className="flex items-center gap-4"><img src="/micro-icon.png" alt="" className="size-12 rounded-xl"/>
@@ -223,6 +229,11 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                   <div className={row}><dt>{t("License")}</dt><dd>MPL-2.0</dd></div>
                 </dl>
                 <button className="mt-4 text-sm text-indigo-600 hover:underline dark:text-indigo-300" onClick={()=>onNavigate("https://github.com/MicroBrowser/Micro")}>{t("View source on GitHub ↗")}</button>
+                <h3 className="general-heading">{t("Project resources")}</h3>
+                <div className="settings-card">
+                  <button className={row+" w-full"} onClick={()=>onNavigate("https://github.com/MicroBrowser/Micro/releases")}>{t("Release notes")} <span aria-hidden>↗</span></button>
+                  <button className={row+" w-full"} onClick={()=>onNavigate("https://github.com/MicroBrowser/Micro/issues")}>{t("Report an issue")} <span aria-hidden>↗</span></button>
+                </div>
               </section>}
               {category === "General" && <>
                 <Startup settings={settings} update={update} login={profile.loginStart}/>
@@ -246,7 +257,9 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <h3 className="general-heading">{t("Search engine")}</h3>
                 <div className="settings-card">
                 <div className={row}>
-                  <span id="default-engine">{t("Default search engine")}</span>
+                  <span id="default-engine">{t("Default search engine")}
+                    <small className="mt-1 block opacity-70">{t("Used for searches from the address bar and new tabs.")}</small>
+                  </span>
                   <button type="button" aria-labelledby="default-engine engine-name" aria-haspopup="menu"
                     className={field+" flex items-center gap-2 hover:border-zinc-400"}
                     onClick={event=>profile.openEngineMenu(event.currentTarget)}>
@@ -260,6 +273,8 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <SearchSites sites={settings.searchSites} save={searchSites=>update({searchSites})}/>
               </>}
               {category === "Appearance" && <>
+                <h3 className="general-heading">{t("Browser appearance")}</h3>
+                <div className="settings-card">
                 <label className={row}>{t("Darken light websites in dark mode")}
                   <Toggle checked={settings.darkenPages} onChange={e=>update({darkenPages:e.target.checked})}/>
                 </label>
@@ -276,6 +291,9 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                       </button>)}
                   </div>
                 </fieldset>
+                </div>
+                <h3 className="general-heading">{t("Web pages")}</h3>
+                <div className="settings-card">
                 <label className={row}>{t("Default page zoom")}
                   <select className={field} value={settings.zoom} onChange={event => update({zoom: Number(event.target.value)})}>
                     {zoomLevels.map(zoom => <option key={zoom} value={zoom}>{zoom}%</option>)}
@@ -287,13 +305,41 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                   </select>
                 </label>
 
+                </div>
               </>}
               {category === "New tab" && <>
+                <h3 className="general-heading">{t("Background")}</h3>
+                <div className="settings-card">
+                <label className={row}>{t("New tab background")}
+                  <select className={field} value={settings.wallpaperMode} onChange={(e) => update({wallpaperMode: e.target.value as BrowserSettings["wallpaperMode"]})}>
+                    <option value="theme">{t("Match browser theme")}</option><option value="color">{t("Solid color")}</option><option value="image">{t("Custom image")}</option>
+                  </select>
+                </label>
+                {settings.wallpaperMode === "color" ? <label className={row}>{t("Background color")}
+                  <input type="color" value={settings.wallpaperColor} onChange={(e) => update({wallpaperColor: e.target.value})} />
+                </label> : <>
+                  {settings.wallpaperMode === "image" && <div className={row}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      {settings.wallpaperImage && <img className="h-10 w-16 rounded-lg object-cover" src={settings.wallpaperImage} alt="" />}
+                      <span>{t("Custom image")}</span>
+                    </div>
+                    <button type="button" className="rounded-lg bg-black/5 px-3 py-1.5 font-medium hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15"
+                      onClick={() => wallpaperInput.current?.click()}>
+                      {t(settings.wallpaperImage ? "Change wallpaper" : "Choose wallpaper")}
+                    </button>
+                    <input ref={wallpaperInput} type="file" accept="image/*" hidden
+                      onChange={e => { void selectWallpaper(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                  </div>}
+                  {wallpaperError && <p role="alert">{wallpaperError}</p>}
+                </>}
+                {settings.wallpaperMode !== "color" && <TexturePicker settings={settings} update={update}/>}
+                </div>
+                <h3 className="general-heading">{t("Content")}</h3>
+                <div className="settings-card">
                 <label className={row}>{t("Focus the address bar on new tabs")}
                   <Toggle checked={settings.focusAddressOnNewTab} onChange={(e) => update({focusAddressOnNewTab: e.target.checked})} />
                 </label>
 
-                <h3 className="text-sm font-semibold">{t("Content")}</h3>
                 {([["wordmark","Show wordmark","Display the Micro wordmark above search."],["greeting","Show greeting","Welcome you by time of day."],["showTime","Show the time","Display the clock and optional date."]] as const).map(([key,title,help])=>
                   <label key={key} className={row}><span>{t(title)}<small className="block opacity-65">{t(help)}</small></span>
                     <Toggle checked={settings[key]} onChange={e=>update({[key]:e.target.checked})}/></label>)}
@@ -318,29 +364,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <label className={row}>{t("Show bookmarks on new tabs")}
                   <Toggle checked={settings.showFavorites} onChange={e => update({showFavorites: e.target.checked})} />
                 </label>
-                <label className={row}>{t("New tab background")}
-                  <select className={field} value={settings.wallpaperMode} onChange={(e) => update({wallpaperMode: e.target.value as BrowserSettings["wallpaperMode"]})}>
-                    <option value="theme">{t("Match browser theme")}</option><option value="color">{t("Solid color")}</option><option value="image">{t("Custom image")}</option>
-                  </select>
-                </label>
-                {settings.wallpaperMode === "color" ? <label className={row}>{t("Background color")}
-                  <input type="color" value={settings.wallpaperColor} onChange={(e) => update({wallpaperColor: e.target.value})} />
-                </label> : <>
-                  {settings.wallpaperMode === "image" && <div className={row}>
-                    <div className="flex min-w-0 items-center gap-3">
-                      {settings.wallpaperImage && <img className="h-10 w-16 rounded-lg object-cover" src={settings.wallpaperImage} alt="" />}
-                      <span>{t("Custom image")}</span>
-                    </div>
-                    <button type="button" className="rounded-lg bg-black/5 px-3 py-1.5 font-medium hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15"
-                      onClick={() => wallpaperInput.current?.click()}>
-                      {t(settings.wallpaperImage ? "Change wallpaper" : "Choose wallpaper")}
-                    </button>
-                    <input ref={wallpaperInput} type="file" accept="image/*" hidden
-                      onChange={e => { void selectWallpaper(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-                  </div>}
-                  {wallpaperError && <p role="alert">{wallpaperError}</p>}
-                </>}
-                {settings.wallpaperMode !== "color" && <TexturePicker settings={settings} update={update}/>}
+                </div>
               </>}
               {category === "Tabs" && <>
                 <label className={row}>{t("Float playing videos when switching tabs")}
@@ -364,14 +388,19 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
 
               </>}
               {category === "Time and Focus" && <FocusPreferences focus={focus} settings={settings.focus} onChange={focus => update({ focus })} />}
-              {category === "New tab" && <label className={row}>
+              {category === "New tab" && <>
+                <h3 className="general-heading">{t("New tab footer")}</h3>
+                <div className="settings-card">
+              <label className={row}>
                 <span>{t("Show ads and trackers blocked")} <span className="mt-1 block text-xs opacity-70">{t("Display today’s count at the bottom of the new tab.")}</span></span>
                 <Toggle checked={settings.showBlockedCount} onChange={event => update({ showBlockedCount: event.target.checked })} />
-              </label>}
-              {category === "New tab" && settings.timeEnabled && <label className={row}>
+              </label>
+              {settings.timeEnabled && <label className={row}>
                 <span>{t("Show focused time")} <span className="mt-1 block text-xs opacity-70">{t("Display today’s focus time and daily goal progress.")}</span></span>
                 <Toggle checked={settings.focus.showOnNewTab} onChange={event => update({ focus: { ...settings.focus, showOnNewTab: event.target.checked } })} />
               </label>}
+                </div>
+              </>}
               {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
               {category === "Features" && <>
                 <h3 className="general-heading">{t("Notes")}</h3>
@@ -428,6 +457,8 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <div className="settings-card"><Privacy profile={profile} /></div>
               </>}
               {category === "Shortcuts" && <>
+                <h3 className="general-heading">{t("Keyboard shortcuts")}</h3>
+                <div className="settings-card">
                 {actionNames.filter(id=>id==="time"?settings.timeEnabled:id==="tasks"?settings.tasksEnabled:id==="notes"||id==="newNote"?settings.notesEnabled:true).map(id => <div key={id} className={row}>
                   <span className="flex items-center gap-2">{id in paths && <ToolIcon name={id as keyof typeof paths} />}{t(actions[id][0])}</span>
                   <div className="ml-auto flex items-center gap-2">
@@ -464,6 +495,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                   {recording === id && error && <span role="alert" className="w-full text-xs text-red-500">{error}</span>}
                 </div>)}
                 <button className={field + " my-4"} onClick={() => update({ shortcuts: defaults })}>{t("Restore default shortcuts")}</button>
+                </div>
               </>}
               </div>
             </section>

@@ -99,9 +99,13 @@
   [data-selected] > .notes-layout .notes-list, .notes-page:not([data-selected]) > .notes-layout .notes-stage { display: none; }
 }
 
-.note-views { display: flex; align-items: center; gap: 1px; }
+.note-views { position: relative; }
+.note-views summary::-webkit-details-marker { display: none; }
+.notes-page .note-views summary { gap: 3px; }
+.note-views summary svg:last-child { width: 12px; height: 12px; }
+.note-views .note-popup svg { flex-shrink: 0; }
+.note-views .note-popup span { flex: 1; }
 .notes-compact-actions, .notes-page .note-compact-close { display: none; }
-.notes-page .note-views button { min-width: 25px; min-height: 26px; padding: 5px; }
 .notes-page .note-suggest { padding: 6px; border-radius: 18px; }
 .notes-page .note-popup button { min-height: 33px; gap: 10px; text-align: left; }
 .note-style-icon { display: grid; place-items: center; width: 18px; font-size: 14px; font-weight: 550; }
@@ -113,7 +117,7 @@
   .notes-page .note-notice { width: calc(100% - 22px); bottom: 10px; }
 }
 @container notes (width < 460px) {
-  .notes-layout { padding: 4px; }
+  :where(.notes-page:not(.note-surface[data-mode=side] .notes-page)) .notes-layout { padding: 4px; }
   .notes-list header { padding: 10px 9px; flex-wrap: wrap; }
   .notes-list header h1 { font-size: 16px; }
   .note-scroll article { padding: 10px 14px 72px; }

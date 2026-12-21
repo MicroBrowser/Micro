@@ -48,9 +48,12 @@
   z-index: 12;
   background: #ececef;
   border-radius: 12px;
+  outline: 1px solid #80808030;
+  outline-offset: -1px;
 }
 .dark .note-surface { background: #19191b; }
-.note-surface[data-mode=full] { left: 0; width: auto; }
+.note-surface[data-mode=full] { width: auto; }
+.note-surface[data-mode=side] { width: 340px; }
 
 .note-surface[data-mode=preview] .notes-layout { padding: 4px; }
 

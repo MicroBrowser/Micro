@@ -432,8 +432,8 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                     <select className="rounded-lg bg-zinc-500/10 px-3 py-2" value={settings.notesView}
                       onChange={event => update({ notesView: event.target.value as BrowserSettings["notesView"] })}>
                       <option value="side">{t("Left panel")}</option>
-                      <option value="preview">{t("Preview")}</option>
                       <option value="full">{t("Full view")}</option>
+                      <option value="preview">{t("Floating preview")}</option>
                     </select>
                   </label>}
                 </div>

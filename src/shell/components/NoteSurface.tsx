@@ -21,7 +21,7 @@ function adjust(box: Box, edge: string, dx: number, dy: number, area: Box): Box 
 export default function NoteSurface({ browser, children, pageId }: {
   browser: ReturnType<typeof useBrowser>; children: ReactNode; pageId: number | string;
 }) {
-  const { notesView, vertical, settingsOpen, headerHeight, sidebarWidth } = browser;
+  const { notesView, vertical, settingsOpen, headerHeight, sidebarWidth, slidePage } = browser;
   const floating = notesView === "preview";
   const ref = useToolRect<HTMLElement>(false, !browser.notesWidth,
     [notesView, headerHeight, sidebarWidth, pageId, vertical].join(":"));
@@ -38,7 +38,8 @@ export default function NoteSurface({ browser, children, pageId }: {
     return () => observer.disconnect();
   }, [floating]);
   const top = settingsOpen ? 40 : headerHeight;
-  const gap = vertical && !settingsOpen ? 8 : 0;
+  const gap = settingsOpen ? 0 : 8;
+  const bottom = slidePage ? gap * 2 - headerHeight : gap;
   const area = { left: 8, top: top + 8, width: Math.max(0, size.width - 16), height: Math.max(0, size.height - top - 16) };
   const width = Math.min(area.width, saved?.width ?? 410);
   const height = Math.min(area.height, saved?.height ?? 640);
@@ -52,7 +53,7 @@ export default function NoteSurface({ browser, children, pageId }: {
   function stop() { drag.current = undefined; }
 
   return <aside aria-label="Notes panel" ref={ref} className="note-surface" data-mode={notesView}
-    style={floating ? normal : { top, left: 0, bottom: gap, right: browser.notesWidth ? undefined : gap }}
+    style={floating ? normal : { top, left: vertical ? 0 : gap, bottom, right: browser.notesWidth ? undefined : gap }}
     onPointerDown={event => {
       const target = event.target as Element;
       if (floating && target.closest("header") && !target.closest("a, input, summary, [role=button]")) start(event);

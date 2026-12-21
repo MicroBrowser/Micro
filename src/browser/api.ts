@@ -24,6 +24,8 @@ export async function closeTab(id: number): Promise<BrowserState> {
   return invoke("close_tab", { id });
 }
 
+export const reopenTab = () => invoke<BrowserState>("reopen_tab");
+
 export async function activateTab(id: number): Promise<BrowserState> {
   return invoke("activate_tab", { id });
 }
@@ -102,6 +104,16 @@ export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean
 }
 
 // Native menus stay above child webviews even when both split panes are visible.
+type BrowserMenuItem = { text: string; enabled?: boolean; action: () => void };
+
+export async function showBrowserMenu(x: number, y: number, groups: BrowserMenuItem[][]) {
+  const items = groups.flatMap((group, index) =>
+    index ? [{ item: "Separator" as const }, ...group] : group);
+  const menu = await Menu.new({ items });
+  try { await menu.popup(new LogicalPosition(x, y)); }
+  finally { await menu.close(); }
+}
+
 export async function showBookmarkMenu(x:number,y:number,remove:()=>void) {
   const menu=await Menu.new({items:[{text:"Remove bookmark",action:remove}]});
   try { await menu.popup(new LogicalPosition(x,y)); }

@@ -58,8 +58,26 @@ test("search settings put the default engine before shortcuts and custom setup",
   const html=renderToStaticMarkup(createElement(Settings,{
     request:{page:"Search"},profile:{},settings:DEFAULT_SETTINGS,
   }));
-  assert.match(html,/New tab<\/button>[\s\S]*Search<\/button>[\s\S]*Time and Focus<\/button>/);
+  assert.match(html,/New tab<\/button>[\s\S]*Search<\/button>[\s\S]*Privacy &amp; security<\/button>[\s\S]*Performance<\/button>[\s\S]*Time and Focus<\/button>[\s\S]*Features<\/button>[\s\S]*About<\/button>/);
+  assert.doesNotMatch(html,/Separate keywords with spaces/);
   assert.match(html,/Default search engine[\s\S]*Search shortcuts[\s\S]*Custom search engine/);
+});
+
+test("new tab settings expose the same Tasks footer preference as Features", () => {
+  const settings = { ...DEFAULT_SETTINGS, tasksEnabled: true, showDueToday: false };
+  const render = (page, overrides = {}) => renderToStaticMarkup(createElement(Settings, {
+    request: { page }, profile: {}, settings: { ...settings, ...overrides },
+  }));
+  assert.match(render("New tab"), /New tab footer[\s\S]*Show ads and trackers blocked[\s\S]*Show focused time[\s\S]*Show tasks due today/);
+  assert.match(render("Features"), /Show tasks due today/);
+  assert.doesNotMatch(render("New tab", { tasksEnabled: false }), /Show tasks due today/);
+
+  const screen = showDueToday => renderToStaticMarkup(createElement(Screen, {
+    focus: idleFocus, preferences: { ...settings, showDueToday },
+    taskCounts: { today: 1, overdue: 0 }, sources: { tabs: [], bookmarks: [] }, bookmarks: [],
+  }));
+  assert.match(screen(true), /Due today/);
+  assert.doesNotMatch(screen(false), /Due today/);
 });
 
 test("resting addresses retain local ports, paths and internal schemes",()=>{

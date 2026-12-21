@@ -351,6 +351,11 @@ async fn close_tab(app: AppHandle, id: u32) -> Result<BrowserState, String> {
 }
 
 #[tauri::command]
+async fn reopen_tab(app: AppHandle) -> Result<BrowserState, String> {
+    engine::reopen(&app)
+}
+
+#[tauri::command]
 async fn activate_tab(app: AppHandle, id: u32) -> Result<BrowserState, String> {
     engine::activate(&app, id)
 }
@@ -726,6 +731,7 @@ pub fn run() {
             private_window,
             private_tab,
             close_tab,
+            reopen_tab,
             activate_tab,
             split_tabs,
             unsplit_tabs,

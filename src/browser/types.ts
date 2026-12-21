@@ -21,6 +21,7 @@ export type Tab = {
 };
 
 export type BrowserState = {
+  canReopen: boolean;
   privateCount:number;
   canReturn:boolean;
   groups:Collection[];

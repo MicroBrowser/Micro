@@ -40,6 +40,14 @@ fn safe(url: &str) -> bool {
 }
 
 impl Journey {
+    pub(super) fn without_webview(self) -> Self {
+        Self {
+            urls: self.urls,
+            at: self.at,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn valid(&self, url: &str) -> bool {
         self.urls.get(self.at).is_some_and(|u| u == url) && self.urls.iter().all(|u| safe(u))
     }

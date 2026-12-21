@@ -35,11 +35,11 @@ const descriptions = {
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
   "New tab": "Clock, greeting, wordmark, wallpaper, edge dithering and bookmarks.",
   Search: "Default search engine and search shortcuts.",
-  "Time and Focus": "Set session length, breaks, daily goals, blocked sites and website time retention.",
   Privacy: "Manage ad and tracker protection, site settings and browsing data.",
   Performance: "Keep the browser responsive with automatic tab sleep and site exceptions.",
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
   Notifications:"Website notifications, download alerts, bookmarks, protection confirmations and unread badges.",
+  "Time and Focus": "Set session length, breaks, daily goals, blocked sites and website time retention.",
   Features:"Manage Notes, Tasks and Time and Focus. Turning a tool off keeps its data.",
   About:"Micro version, browser engine and open source license.",
 };
@@ -150,6 +150,13 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
       return details.includes(search) ? [{name, rank: 3}] : [];
     }).sort((a,b)=>a.rank-b.rank).map(({name})=>name);
 
+    const tasksOnNewTab = settings.tasksEnabled && (
+      <label className={row}>
+        <span>{t("Show tasks due today")} <span className="mt-1 block text-xs opacity-70">{t("Show due and overdue tasks in the new-tab footer.")}</span></span>
+        <Toggle checked={settings.showDueToday} onChange={event => update({ showDueToday: event.target.checked })} />
+      </label>
+    );
+
     return (
       <div ref={scroller} onKeyDown={event=>{if(event.key==="Escape")setDrawer(false)}} className="settings-root @container h-full min-w-0 overflow-auto rounded-xl">
         <div className="settings-frame flex min-h-full" data-drawer={drawer||undefined}>
@@ -170,7 +177,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
             {!matches.length && <p className="px-2 text-sm opacity-70">{t("No matching settings")}</p>}
             {matches.map(name => (
                 <Fragment key={name}>
-                {name==="Features"&&<hr className="my-2 w-full border-black/10 dark:border-white/10"/>}
+                {!search && (name === "Privacy" || name === (settings.timeEnabled ? "Time and Focus" : "Features") || name === "About") && <hr className="my-2 w-full border-black/10 dark:border-white/10"/>}
                 <button aria-current={category === name ? "page" : undefined}
                   onClick={() => {
                     setDrawer(false);setCategory(name);
@@ -410,6 +417,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <span>{t("Show focused time")} <span className="mt-1 block text-xs opacity-70">{t("Display today’s focus time and daily goal progress.")}</span></span>
                 <Toggle checked={settings.focus.showOnNewTab} onChange={event => update({ focus: { ...settings.focus, showOnNewTab: event.target.checked } })} />
               </label>}
+              {tasksOnNewTab}
                 </div>
               </>}
               {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
@@ -435,10 +443,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                     <Toggle checked={settings.tasksEnabled} onChange={event=>update({tasksEnabled:event.target.checked})}/>
                   </label>
                   {settings.tasksEnabled && <>
-                    <label className={row}>
-                      <span>{t("Show tasks due today")} <span className="mt-1 block text-xs opacity-70">{t("Show due and overdue tasks in the new-tab footer.")}</span></span>
-                      <Toggle checked={settings.showDueToday} onChange={event => update({ showDueToday: event.target.checked })} />
-                    </label>
+                    {tasksOnNewTab}
                     <button className={row+" w-full"} onClick={openTasks}>{t("Open Tasks")} <span aria-hidden>&rsaquo;</span></button>
                   </>}
                 </div>

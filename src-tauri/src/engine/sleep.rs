@@ -370,6 +370,7 @@ mod tests {
             parked: vec![],
             private_count: 0,
             can_return: false,
+            can_reopen: false,
             groups: vec![],
             spaces: vec![],
             tabs: (1..=5)

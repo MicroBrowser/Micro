@@ -124,6 +124,15 @@ test("both keyboard paths support zoom keys and every discrete step",()=>{
   }
 });
 
+test("new browser menu shortcuts preserve existing custom bindings", () => {
+  assert.deepEqual(dispatch({key: "t", shiftKey: true}).sent, ["reopenTab"]);
+  assert.deepEqual(dispatch({key: "c", shiftKey: true}).sent, ["copyLink"]);
+  const updated = loadShortcuts({tasks: "Ctrl+Shift+T", notes: "Ctrl+Shift+C"});
+  assert.equal(updated.tasks, "Ctrl+Shift+T");
+  assert.equal(updated.notes, "Ctrl+Shift+C");
+  assert.equal(new Set(Object.values(updated)).size, Object.keys(defaults).length);
+});
+
 test("the old Notes and capture defaults migrate only once", () => {
   const old = { ...defaults, capture: "Ctrl+Shift+E", notes: "Ctrl+Alt+E", tasks: "Ctrl+Alt+Y" };
   assert.deepEqual(loadShortcuts(old, true), { ...defaults, tasks: old.tasks });

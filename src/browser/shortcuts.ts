@@ -10,6 +10,7 @@ export const actions = {
   newNote: ["New note", "Ctrl+Alt+N"],
   newTab: ["New tab", "Ctrl+T"],
   close: ["Close tab", "Ctrl+W"],
+  reopenTab: ["Reopen closed tab", "Ctrl+Shift+T"],
   next: ["Next tab", "Ctrl+Tab"],
   previous: ["Previous tab", "Ctrl+Shift+Tab"],
   address: ["Address bar", "Ctrl+L"],
@@ -23,6 +24,7 @@ export const actions = {
   back: ["Back", "Alt+ArrowLeft"],
   forward: ["Forward", "Alt+ArrowRight"],
   bookmark: ["Bookmark page", "Ctrl+D"],
+  copyLink: ["Copy page link", "Ctrl+Shift+C"],
   bookmarks:["Bookmarks manager","Ctrl+Shift+O"],
   bookmarkAll:["Bookmark all tabs","Ctrl+Shift+D"],
   history:["History","Ctrl+H"],
@@ -48,6 +50,19 @@ export function loadShortcuts(raw?: Partial<Shortcuts>, legacy = false): Shortcu
   for (const id of actionNames) {
     const value = raw?.[id];
     if (typeof value === "string" && /^(Ctrl\+(Alt\+)?|Alt\+)(Shift\+)?([A-Z0-9,+-]|Tab|Home|ArrowLeft|ArrowRight)$/.test(value)) result[id] = value;
+  }
+  // Give older custom bindings precedence over newly introduced defaults.
+  const used = new Set(actionNames.filter(id => id !== "reopenTab" && id !== "copyLink").map(id => result[id]));
+  for (const id of ["reopenTab", "copyLink"] as const) {
+    if (!raw?.[id] && used.has(result[id])) {
+      for (const key of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+        const candidate = "Ctrl+Alt+Shift+" + key;
+        if (used.has(candidate)) continue;
+        result[id] = candidate;
+        break;
+      }
+    }
+    used.add(result[id]);
   }
   return new Set(Object.values(result)).size === actionNames.length ? result : defaults;
 }

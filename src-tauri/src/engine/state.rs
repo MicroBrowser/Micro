@@ -43,6 +43,7 @@ impl TabState {
 pub struct BrowserState {
     pub private_count: usize,
     pub can_return: bool,
+    pub can_reopen: bool,
     #[serde(skip)]
     pub parked: Vec<u32>,
     pub spaces: Vec<Collection>,
@@ -73,6 +74,15 @@ pub enum SplitOrientation {
     Stacked,
 }
 
+#[derive(Clone)]
+struct ClosedTab {
+    tab: TabState,
+    index: usize,
+    journey: Option<journey::Journey>,
+}
+
+const RECENTLY_CLOSED_LIMIT: usize = 16;
+
 #[derive(Clone, Serialize, Deserialize)]
 struct BrowserInner {
     #[serde(skip)]
@@ -82,6 +92,8 @@ struct BrowserInner {
     // A chain of foreground opens, not a global most-recently-used list.
     #[serde(skip)]
     openers: Vec<u32>,
+    #[serde(skip)]
+    recently_closed: Vec<ClosedTab>,
     #[serde(default)]
     journeys: std::collections::HashMap<u32, journey::Journey>,
     #[serde(default = "default_spaces")]
@@ -155,6 +167,7 @@ impl BrowserInner {
             spaces: default_spaces(),
             groups: vec![],
             openers: Vec::new(),
+            recently_closed: Vec::new(),
             journeys: Default::default(),
             next_id: 2,
             tabs: vec![TabState::new(1)],
@@ -187,6 +200,7 @@ impl BrowserInner {
                 .filter(|s| s.private_window)
                 .map_or(0, |s| s.tabs.len()),
             can_return: self.private_window && self.aside.is_some(),
+            can_reopen: !self.recently_closed.is_empty(),
             parked: self
                 .aside
                 .iter()
@@ -223,6 +237,48 @@ impl BrowserInner {
         id
     }
 
+    fn insert_restored_tab(&mut self, mut entry: ClosedTab) -> u32 {
+        let id = self.next_id;
+        self.next_id += 1;
+        entry.tab.id = id;
+        entry.tab.audible = false;
+        if !self.spaces.iter().any(|space| space.id == entry.tab.space) {
+            entry.tab.space = self.space();
+            entry.tab.group = None;
+        }
+        entry.tab.group = entry
+            .tab
+            .group
+            .filter(|id| self.groups.iter().any(|g| g.id == *id));
+        self.tabs
+            .insert(entry.index.min(self.tabs.len()), entry.tab);
+        if let Some(journey) = entry.journey {
+            self.journeys.insert(id, journey.without_webview());
+        }
+        self.openers.push(self.active_id);
+        self.active_id = id;
+        self.split = None;
+        id
+    }
+
+    fn duplicate_tab(&mut self, id: u32) -> Option<u32> {
+        let index = self.tabs.iter().position(|tab| tab.id == id)?;
+        let tab = self.tabs[index].clone();
+        if !duplicable_url(&tab.url) {
+            return None;
+        }
+        Some(self.insert_restored_tab(ClosedTab {
+            tab,
+            index: index + 1,
+            journey: self.journeys.get(&id).cloned(),
+        }))
+    }
+
+    fn reopen_tab(&mut self) -> Option<u32> {
+        let entry = self.recently_closed.pop()?;
+        Some(self.insert_restored_tab(entry))
+    }
+
     fn close_tab(&mut self, id: u32) {
         let Some(index) = self.tabs.iter().position(|tab| tab.id == id) else {
             return;
@@ -240,7 +296,19 @@ impl BrowserInner {
         if partner.is_some() {
             self.split = None;
         }
-        let space = self.tabs.remove(index).space;
+        let tab = self.tabs.remove(index);
+        let space = tab.space;
+        let journey = self.journeys.remove(&id);
+        if duplicable_url(&tab.url) {
+            if self.recently_closed.len() == RECENTLY_CLOSED_LIMIT {
+                self.recently_closed.remove(0);
+            }
+            self.recently_closed.push(ClosedTab {
+                tab,
+                index,
+                journey,
+            });
+        }
         self.openers.retain(|&opener| opener != id);
         if was_active {
             let next = partner
@@ -583,6 +651,18 @@ pub fn set_split_orientation(
     with_browser_store(app, |store| store.set_split_orientation(orientation))
 }
 
+pub(super) fn duplicable_url(url: &str) -> bool {
+    url.is_empty() || url.starts_with("https://") || url.starts_with("http://")
+}
+
+pub fn duplicate_tab(app: &AppHandle, id: u32) -> Result<Option<u32>, String> {
+    with_browser_store(app, |store| store.duplicate_tab(id))
+}
+
+pub fn reopen_tab(app: &AppHandle) -> Result<Option<u32>, String> {
+    with_browser_store(app, BrowserInner::reopen_tab)
+}
+
 pub fn close_tab(app: &AppHandle, id: u32) -> Result<(), String> {
     with_browser_store(app, |store| store.close_tab(id))
 }
@@ -625,6 +705,49 @@ pub fn tabs(app: &AppHandle) -> Result<Vec<TabState>, String> {
 
 #[cfg(test)]
 mod session_tests {
+    #[test]
+    fn duplicate_and_reopen_keep_a_distinct_tab_in_order() {
+        let mut store = BrowserInner::initial();
+        let source = store.add_tab("Docs".into(), "https://example.com/".into());
+        let tail = store.add_tab("Other".into(), "https://example.org/".into());
+        let duplicate = store.duplicate_tab(source).unwrap();
+        assert_ne!(source, duplicate);
+        assert_eq!(store.active_id, duplicate);
+        assert_eq!(store.tabs[2].url, store.tabs[1].url);
+        assert_eq!(store.tabs[3].id, tail);
+
+        store.close_tab(duplicate);
+        assert!(store.snapshot().can_reopen);
+        let reopened = store.reopen_tab().unwrap();
+        assert_ne!(reopened, duplicate);
+        assert_eq!(store.tabs[2].id, reopened);
+        assert_eq!(store.tabs[2].title, "Docs");
+        assert!(!store.snapshot().can_reopen);
+    }
+
+    #[test]
+    fn recently_closed_tabs_stay_in_their_browsing_session() {
+        let mut store = BrowserInner::initial();
+        let regular = store.add_tab("Regular".into(), "https://example.com/".into());
+        store.close_tab(regular);
+        store.switch_session(false).unwrap();
+        assert!(store.reopen_tab().is_none());
+        let private = store.add_tab("Private".into(), "https://example.org/".into());
+        store.close_tab(private);
+        store.switch_session(true).unwrap();
+        let reopened = store.reopen_tab().unwrap();
+        assert_eq!(
+            store
+                .tabs
+                .iter()
+                .find(|tab| tab.id == reopened)
+                .unwrap()
+                .title,
+            "Regular"
+        );
+        assert!(store.reopen_tab().is_none());
+    }
+
     #[test]
     fn switching_preserves_regular_tabs_and_isolates_private_data() {
         let mut s = BrowserInner::initial();

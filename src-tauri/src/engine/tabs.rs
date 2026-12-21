@@ -147,6 +147,13 @@ pub fn open_url(
     finish(app)
 }
 
+pub fn reopen(app: &AppHandle) -> Result<BrowserState, String> {
+    match state::reopen_tab(app)? {
+        Some(id) => activate(app, id),
+        None => state::snapshot(app),
+    }
+}
+
 pub fn close(app: &AppHandle, id: u32) -> Result<BrowserState, String> {
     let current = state::snapshot(app)?;
     if current.can_return && current.tabs.len() == 1 && current.active_id == id {
@@ -414,6 +421,27 @@ pub fn show_split_menu(
         .item(&pin)
         .item(&group)
         .separator();
+    if let [tab] = targets.as_slice() {
+        let owner = app.clone();
+        let id = tab.id;
+        let duplicate = MenuItemBuilder::new("Duplicate tab")
+            .enabled(state::duplicable_url(&tab.url))
+            .handler(move |_, _| {
+                let owner = owner.clone();
+                tauri::async_runtime::spawn(async move {
+                    match state::duplicate_tab(&owner, id)
+                        .and_then(|id| id.map(|id| activate(&owner, id)).transpose())
+                    {
+                        Ok(_) => {}
+                        Err(error) => eprintln!("duplicate tab: {error}"),
+                    }
+                });
+            })
+            .build(app)
+            .map_err(|e| e.to_string())?;
+        handles.push(duplicate.kind());
+        builder = builder.item(&duplicate).separator();
+    }
     if targets.len() > 1 {
         let count = targets.len();
         let ids: Vec<_> = targets.iter().map(|t| t.id).collect();

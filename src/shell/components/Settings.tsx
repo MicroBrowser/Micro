@@ -22,7 +22,7 @@ type Props = {
   focus: FocusControls;
   openTasks?: () => void;
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "space"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData">;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "refreshProfiles"|"space"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData"|"exportBackup"|"restoreBackup">;
   request: {page:"General"|"Privacy"|"Time and Focus"|"Profiles"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;

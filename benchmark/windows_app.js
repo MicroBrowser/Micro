@@ -338,6 +338,68 @@
       const {tabs} = await state();
       return tabs.some(t => t.id === verify.id) && !tabs.some(t => t.id === fresh.id);
     });
+    await site("left",true);
+    await until("seed source cookies before backup",async()=>active(await state()).title==="left-fresh");
+    await site("verify",true);
+    await until("verify seeded cookies",async()=>active(await state()).title==="verify-returning");
+    document.querySelector('button[aria-label="Settings"]').click();
+    const panel=await until("transfer settings",()=>document.querySelector(".settings-body"));
+    find(".settings-category","Appearance").click();
+    const size=await until("font size control",()=>panel.querySelector('[aria-label="Font size"]'));
+    size.value="16";
+    size.dispatchEvent(new Event("change",{bubbles:true}));
+    await until("larger UI",()=>getComputedStyle(panel.querySelector("label")).fontSize==="16px");
+    find(".settings-category","General").click();
+    const area=await until("browser data",()=>panel.querySelector('[aria-label="Browser data"]'));
+    await until("profile roster ready",()=>area.querySelector('[aria-label="Profiles to back up"]').options.length===3);
+    async function importFile(label,name,contents,expected){
+      find(".browser-choices button",label).click();
+      await frame();
+      const input=await until("choose file",()=>area.querySelector(name.endsWith(".micro")?
+        'input[aria-label="Micro backup"]':'input[aria-label="Bookmarks HTML or history CSV"]'));
+      const files=new DataTransfer();
+      files.items.add(new File([contents],name));
+      input.files=files.files;
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+      await frame();
+      const go=area.querySelector("button.primary");
+      await until(name+" ready",()=>{
+        const error=area.querySelector('[role=status]');
+        if(error && !error.textContent.includes("Working"))throw Error(error.textContent);
+        return !go.disabled;
+      });
+      if(name.endsWith(".micro")){
+        const picker=area.querySelector("label select");
+        assert(picker.options.length===3,"Expected two profiles in backup");
+        picker.value="1";
+        picker.dispatchEvent(new Event("change",{bubbles:true}));
+        await frame();
+      }
+      go.click();
+      await until(expected,()=>area.textContent.includes(expected));
+    }
+    await importFile("HTML or CSV","visits.csv","date,title,url\n2024-01-01,Imported,https://csv.invalid/","History addresses added: 1");
+    await importFile("HTML or CSV","bookmarks.html",'<a href="https://book.invalid/">Saved</a>',"Bookmarks added: 1");
+    const transfer=action=>invoke("transfer_data",{owner:"personal",action});
+    const text=await transfer({kind:"export",id:null});
+    assert(text.includes("csv.invalid") && text.includes("book.invalid"),"Imported data missing from backup");
+    await importFile("Micro","profiles.micro",text,"Restored as new profiles: Work (2)");
+    const after=await roster({kind:"list"});
+    assert(after.active==="personal" && after.profiles.length===3,"Single restore changed other profiles");
+    const names=await transfer({kind:"restore",text,selection:null});
+    assert(names.length===2 && (await roster({kind:"list"})).profiles.length===5,"Failed to restore all");
+    const restored=JSON.parse(await transfer({kind:"export",id:after.profiles[2].id}));
+    assert(restored.profiles.length===1 && !JSON.stringify(restored).includes("book.invalid"),"Profile backup was not isolated");
+    const copy=(await roster({kind:"list"})).profiles.find(p=>p.name==="Personal (2)");
+    await roster({kind:"switch",id:copy.id,preferences:{}});
+    await until("switched to restored profile",async()=>(await invoke("shell_profile")).id===copy.id);
+    const data=(await invoke("shell_profile")).data;
+    assert(JSON.parse(data.settings).fontSize===16 && data.settings.includes("book.invalid"),"Restored settings or bookmarks missing");
+    assert(data.tasks.includes("personal-task"),"Restored tasks missing");
+    assert((await state()).tabs.some(t=>t.url==="https://sleeping.invalid/" && t.pinned),"Restored pinned tab missing");
+    assert((await invoke("recent_visits")).some(v=>v.url==="https://csv.invalid/"),"Restored history missing");
+    await site("verify",true);
+    await until("restored profile has fresh cookies",async()=>active(await state()).title==="verify-fresh");
     await request("pass");
   }
 

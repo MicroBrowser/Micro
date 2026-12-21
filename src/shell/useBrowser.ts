@@ -1,9 +1,9 @@
 import {useSiteIcons} from "./useSiteIcons";
-import { shellStorage } from "../browser/profiles";
+import { shellStorage, transfer } from "../browser/profiles";
 import {loginStart} from "../browser/api";
 import { resolveLocale } from "./locale";
 import { migrationProfiles, importProfile, exportDataFile, type MigrationProfile } from "../browser/api";
-import { mergeBookmarks, readBookmarks, bookmarkHTML, historyCSV } from "../browser/migration";
+import { mergeBookmarks, readBookmarks, bookmarkHTML, historyCSV, parseHistory } from "../browser/migration";
 import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -402,6 +402,12 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   },[settings.language]);
   async function bringData(source:MigrationProfile|undefined,bookmarks:boolean,history:boolean,file?:File) {
     if (isPrivate) throw Error("Import is unavailable in private browsing.");
+    if(!source && file?.name.toLowerCase().endsWith(".csv")){
+      if(!storage || file.size>32*1024*1024)throw Error("Choose a CSV under 32 MB in a regular profile.");
+      const {rows,total}=parseHistory(await file.text());
+      const added=await transfer(storage.id,{kind:"history",rows});
+      return "History addresses added: "+added+". Rows skipped or combined: "+(total-added)+".";
+    }
     const data = source ? await importProfile(source.id, bookmarks && source.bookmarks, history && source.history)
       : {bookmarks: file ? await readBookmarks(file) : [], history:0, skipped:0};
     const current = preferences.current;
@@ -414,6 +420,17 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       setSettings(next);
     }
     return "Bookmarks added: "+added+". History entries added: "+data.history+". Skipped: "+(data.skipped+data.bookmarks.length-added)+".";
+  }
+  async function exportBackup(id:string|null){
+    if(isPrivate||!storage)throw Error("Open a regular profile first.");
+    const content=await transfer(storage.id,{kind:"export",id});
+    return await exportDataFile("backup",content)?"Micro backup saved.":"";
+  }
+  async function restoreBackup(text:string,selection:number|null){
+    if(isPrivate||!storage)throw Error("Open a regular profile first.");
+    const names=await transfer(storage.id,{kind:"restore",text,selection});
+    await profileControls.refreshProfiles();
+    return "Restored as new profiles: "+names.join(", ")+". Open the profile menu to switch.";
   }
   async function exportData(kind:"bookmarks"|"history") {
     if (isPrivate) throw Error("Export is unavailable in private browsing.");
@@ -788,7 +805,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         }catch(error){console.error(error);}
       }
     },
-    loginStart,migrationProfiles,bringData,exportData,isDefaultBrowser,defaultBrowser,appVersion,openLibrary,openPrivacy,openTimeSettings,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
+    loginStart,migrationProfiles,bringData,exportData,exportBackup,restoreBackup,isDefaultBrowser,defaultBrowser,appVersion,openLibrary,openPrivacy,openTimeSettings,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
     suggestions: { recentVisits:isPrivate?async()=>[]:recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:isPrivate?[]:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,

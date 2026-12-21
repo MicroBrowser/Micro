@@ -68,6 +68,23 @@ async fn import_profile(
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
+async fn transfer_data(
+    webview: tauri::Webview,
+    app: AppHandle,
+    owner: String,
+    action: engine::profiles::backup::Transfer,
+) -> Result<serde_json::Value, String> {
+    if webview.label() != "main" {
+        return Err("Unavailable".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        engine::profiles::backup::transfer(&app, owner, action)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn export_data(
     webview: tauri::Webview,
     kind: String,
@@ -737,6 +754,7 @@ pub fn run() {
                 migration_profiles,
                 import_profile,
                 export_data,
+                transfer_data,
                 recent_visits,
                 forget_visits,
                 tool_bounds,

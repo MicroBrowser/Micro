@@ -190,6 +190,6 @@ export type MigrationProfile = {id:string;browser:string;name:string;bookmarks:b
 export const migrationProfiles = () => invoke<MigrationProfile[]>("migration_profiles");
 export const importProfile = (id:string,bookmarks:boolean,history:boolean) =>
   invoke<{bookmarks:import("./types").Bookmark[];history:number;skipped:number}>("import_profile",{id,bookmarks,history});
-export const exportDataFile = (kind:"history"|"bookmarks",content:string) => invoke<boolean>("export_data",{kind,content});
+export const exportDataFile = (kind:"history"|"bookmarks"|"backup",content:string) => invoke<boolean>("export_data",{kind,content});
 
 export const loginStart = (enabled?:boolean) => invoke<boolean>("login_start",{enabled});

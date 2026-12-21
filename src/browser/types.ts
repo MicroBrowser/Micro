@@ -40,7 +40,7 @@ export type BrowserState = {
 
 export type SearchEngine = "duckduckgo" | "google" | "bing" | "brave" | "startpage";
 export type Theme = "light" | "dark" | "system";
-export type WallpaperMode = "theme" | "color" | "image" | "landscape";
+export type WallpaperMode = "theme" | "color" | "image";
 
 export type BrowserSettings = {
   focus: import("./focus").FocusSettings;

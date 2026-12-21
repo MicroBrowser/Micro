@@ -6,8 +6,8 @@ type Texture = Pick<BrowserSettings,"edgeTexture"|"edgeStrength">;
 export function wallpaperStyle({wallpaperMode, wallpaperImage, wallpaperColor}: Background) {
   if (!wallpaperMode || wallpaperMode === "theme") return { backgroundColor: "var(--home-paper)" };
   if (wallpaperMode === "color") return {backgroundColor:wallpaperColor};
-  const source = wallpaperMode === "image" && wallpaperImage || "/horizon.svg";
-  return {backgroundImage:"url("+JSON.stringify(source)+")"};
+  return wallpaperImage ? {backgroundImage:"url("+JSON.stringify(wallpaperImage)+")"}
+    : {backgroundColor:"var(--home-paper)"};
 }
 
 // One reusable ordered threshold tile. CSS blends the original wallpaper

@@ -69,7 +69,7 @@ export default function Screen({ focus, openTime, openTasks, taskCounts, isPriva
 
   return (
     <div data-paper={wallpaperMode ?? "theme"} className="micro-home relative grid size-full min-w-0 place-items-center overflow-auto bg-cover bg-center" style={background}>
-      <WallpaperShade edgeTexture={preferences.edgeTexture} edgeStrength={preferences.edgeStrength}/>
+      {wallpaperMode !== "color" && <WallpaperShade edgeTexture={preferences.edgeTexture} edgeStrength={preferences.edgeStrength}/>}
       <section className="relative z-10 grid has-[form_input[aria-expanded=true]]:[&_footer]:invisible min-h-full min-w-0 w-full max-w-[45rem] p-6 grid-rows-[1fr_auto_1fr_auto] text-center">
         <div className="self-end pb-7">
           <Clock {...preferences} />

@@ -88,8 +88,7 @@ export function loadSettings(): BrowserSettings {
         typeof parsed.openLinksInNewTab === "boolean"
           ? parsed.openLinksInNewTab
           : DEFAULT_SETTINGS.openLinksInNewTab,
-      wallpaperMode: parsed.wallpaperMode === "color" || parsed.wallpaperMode === "image" ? parsed.wallpaperMode
-        : parsed.wallpaperMode === "landscape" && parsed.wallpaperVersion === 2 ? "landscape" : "theme",
+      wallpaperMode: parsed.wallpaperMode === "color" || parsed.wallpaperMode === "image" ? parsed.wallpaperMode : "theme",
       wallpaperColor: /^#[0-9a-f]{6}$/i.test(parsed.wallpaperColor)
         ? parsed.wallpaperColor
         : DEFAULT_SETTINGS.wallpaperColor,

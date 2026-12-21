@@ -110,6 +110,7 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
       }catch(error){setRegistration(String(error))}finally{setPending(false)}
     };
     const update = (patch: Partial<BrowserSettings>) => onChange({ ...settings, ...patch });
+    const wallpaperInput = useRef<HTMLInputElement>(null);
     const [wallpaperError, setWallpaperError] = useState("");
 
     async function selectWallpaper(file?: File) {
@@ -324,18 +325,27 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
                 </label>
                 <label className={row}>{t("New tab background")}
                   <select className={field} value={settings.wallpaperMode} onChange={(e) => update({wallpaperMode: e.target.value as BrowserSettings["wallpaperMode"]})}>
-                    <option value="theme">{t("Match browser theme")}</option><option value="landscape">{t("Alpine lake")}</option><option value="color">{t("Solid color")}</option><option value="image">{t("Custom image")}</option>
+                    <option value="theme">{t("Match browser theme")}</option><option value="color">{t("Solid color")}</option><option value="image">{t("Custom image")}</option>
                   </select>
                 </label>
                 {settings.wallpaperMode === "color" ? <label className={row}>{t("Background color")}
                   <input type="color" value={settings.wallpaperColor} onChange={(e) => update({wallpaperColor: e.target.value})} />
                 </label> : <>
-                  {settings.wallpaperMode === "image" && <label className={row}>{t("Choose wallpaper")}
-                    <input className="max-w-full" type="file" accept="image/*" onChange={(e) => void selectWallpaper(e.target.files?.[0])} />
-                  </label>}
+                  {settings.wallpaperMode === "image" && <div className={row}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      {settings.wallpaperImage && <img className="h-10 w-16 rounded-lg object-cover" src={settings.wallpaperImage} alt="" />}
+                      <span>{t("Custom image")}</span>
+                    </div>
+                    <button type="button" className="rounded-lg bg-black/5 px-3 py-1.5 font-medium hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15"
+                      onClick={() => wallpaperInput.current?.click()}>
+                      {t(settings.wallpaperImage ? "Change wallpaper" : "Choose wallpaper")}
+                    </button>
+                    <input ref={wallpaperInput} type="file" accept="image/*" hidden
+                      onChange={e => { void selectWallpaper(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                  </div>}
                   {wallpaperError && <p role="alert">{wallpaperError}</p>}
                 </>}
-                <TexturePicker settings={settings} update={update}/>
+                {settings.wallpaperMode !== "color" && <TexturePicker settings={settings} update={update}/>}
               </>}
               {category === "Tabs" && <>
                 <label className={row}>{t("Show site icons")}<Toggle checked={settings.siteIcons} onChange={e=>update({siteIcons:e.target.checked})}/></label>

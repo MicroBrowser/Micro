@@ -167,7 +167,7 @@ test("default wallpaper is local, texture-only and preserves custom backgrounds"
  assert.equal(DEFAULT_SETTINGS.wallpaperMode, "theme");
  assert.match(screen,/var\(--home-paper\)/);
  assert.doesNotMatch(screen,/horizon.svg|focus-within:ring|shadow-2xl/);
- assert.match(wallpaperStyle({wallpaperMode:"landscape"}).backgroundImage,/horizon.svg/);
+ assert.equal(wallpaperStyle({wallpaperMode:"image"}).backgroundColor,"var(--home-paper)");
  assert.doesNotMatch(screen,/backdrop-blur/);
  assert.equal(wallpaperStyle({wallpaperMode:"color",wallpaperColor:"#fedcba"}).backgroundColor,"#fedcba");
  assert.match(wallpaperStyle({wallpaperMode:"image",wallpaperImage:"custom.png"}).backgroundImage,/custom.png/);
@@ -210,13 +210,14 @@ test("split drops choose the nearest edge and cancel in the middle or outside",a
  assert.deepEqual([[0,.5],[1,.5],[.5,.1],[.5,.9],[.5,.5],[2,.4]].map(([x,y])=>splitEdge(x,y)),["left","right","top","bottom","center",null]);
 });
 
-test("wallpaper edges use the same static effect for color and images",()=>{
-  for(const wallpaperMode of ["image","color","landscape"]){
+test("wallpaper edges use texture on themes and images, and keep solid colors flat",()=>{
+  for(const wallpaperMode of ["image","color","theme"]){
     const html=renderToStaticMarkup(createElement(Screen,{
       focus:idleFocus,preferences:DEFAULT_SETTINGS,sources:{tabs:[],bookmarks:[]},bookmarks:[],
       wallpaperMode,wallpaperColor:"#abc",wallpaperImage:"test.png",
     }));
-    assert.match(html,/wallpaper-shade pointer-events-none/);
+    if(wallpaperMode==="color") assert.doesNotMatch(html,/wallpaper-shade|edge-dither/);
+    else assert.match(html,/wallpaper-shade pointer-events-none/);
   }
 });
 

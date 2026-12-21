@@ -219,6 +219,7 @@ mod tests {
             (0x09, true, false, true, "Ctrl+Shift+Tab"),
             (0x24, false, true, false, "Alt+Home"),
             (0x25, false, true, false, "Alt+ArrowLeft"),
+            (0x27, false, true, false, "Alt+ArrowRight"),
             (0xbb, true, false, true, "Ctrl++"),
             (0x6d, true, false, false, "Ctrl+-"),
             (0xbc, true, false, false, "Ctrl+,"),

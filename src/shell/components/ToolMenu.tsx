@@ -61,7 +61,7 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
     <button ref={trigger} aria-label={t("Browser menu")} title={t("Browser menu")} aria-haspopup="menu" aria-expanded={open}
       className="tool-launch" onClick={() => setOpen(!open)} onContextMenu={event => {
         event.stopPropagation(); event.preventDefault(); setOpen(true);
-      }}>{identity && (identity.id!=="personal"||roster!.profiles.length>1||identity.name!=="Personal"||identity.color!==0)?<Avatar profile={identity}/>:<Icon name="profile" />}</button>
+      }}>{identity && (identity.id!=="personal"||roster!.profiles.length>1||identity.name!=="Personal"||identity.color!==0||identity.avatar)?<Avatar profile={identity}/>:<Icon name="profile" />}</button>
     {!open && browser.panel?.kind === "downloads" && <RecentItems browser={browser} kind="downloads" />}
     {open && <div ref={menu} role="menu" aria-label="Browser tools" className="tool-menu" popover="auto"
       onPointerLeave={() => { cancel(); setRecent(null); }}

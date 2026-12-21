@@ -9,18 +9,49 @@ use std::{
 use tauri::{AppHandle, Manager};
 use uuid::Uuid;
 
+const AVATAR_ICONS: &[&str] = &["person", "briefcase", "book", "globe", "leaf", "star"];
+
 const ORIGINAL: &str = "personal";
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Avatar {
+    Icon { name: String },
+    Photo { image: String },
+}
+
+impl Avatar {
+    fn valid(&self) -> bool {
+        match self {
+            Self::Icon { name } => AVATAR_ICONS.contains(&name.as_str()),
+            Self::Photo { image } => {
+                use base64::{Engine, engine::general_purpose::STANDARD};
+                image.len() <= 32_768
+                    && image
+                        .strip_prefix("data:image/jpeg;base64,")
+                        .and_then(|data| STANDARD.decode(data).ok())
+                        .is_some_and(|bytes| {
+                            bytes.starts_with(&[0xff, 0xd8]) && bytes.ends_with(&[0xff, 0xd9])
+                        })
+            }
+        }
+    }
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Profile {
     id: String,
     name: String,
     color: u8,
+    #[serde(default)]
+    avatar: Option<Avatar>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Roster {
     pub active: String,
+    #[serde(default)]
+    startup: Option<String>,
     profiles: Vec<Profile>,
     #[serde(default)]
     pub preferences: Option<serde_json::Value>,
@@ -32,10 +63,12 @@ impl Default for Roster {
     fn default() -> Self {
         Self {
             active: ORIGINAL.into(),
+            startup: None,
             profiles: vec![Profile {
                 id: ORIGINAL.into(),
                 name: "Personal".into(),
                 color: 0,
+                avatar: None,
             }],
             preferences: None,
             resume: false,
@@ -50,11 +83,19 @@ pub enum Action {
     Create {
         name: String,
         color: u8,
+        #[serde(default)]
+        avatar: Option<Avatar>,
     },
     Edit {
         id: String,
         name: String,
         color: u8,
+        #[serde(default)]
+        avatar: Option<Avatar>,
+    },
+    #[serde(rename = "setStartup")]
+    SetStartup {
+        id: Option<String>,
     },
     Delete {
         id: String,
@@ -84,11 +125,18 @@ fn read(path: &Path) -> Result<Roster, String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Roster::default()),
         Err(e) => return Err(e.to_string()),
     };
-    let roster: Roster = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    let mut roster: Roster = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
     if !roster.profiles.iter().any(|p| p.id == roster.active)
         || roster.profiles.iter().any(|p| !valid_id(&p.id))
     {
         return Err("Invalid profile registry".into());
+    }
+    if roster
+        .startup
+        .as_ref()
+        .is_some_and(|id| !roster.profiles.iter().any(|profile| &profile.id == id))
+    {
+        roster.startup = None;
     }
     Ok(roster)
 }
@@ -108,6 +156,14 @@ impl Profiles {
         fs::create_dir_all(&original).map_err(|e| e.to_string())?;
         let registry = original.join("profiles.json");
         let mut roster = read(&registry)?;
+        let resume = std::mem::take(&mut roster.resume);
+        let mut persist = resume;
+        if !resume {
+            if let Some(startup) = &roster.startup {
+                persist = roster.active != *startup;
+                roster.active.clone_from(startup);
+            }
+        }
         let root = local.join("MicroProfiles");
         let (data, web) = if roster.active == ORIGINAL {
             (original, local)
@@ -118,8 +174,7 @@ impl Profiles {
         if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_some() && roster.active != ORIGINAL {
             return Err("A WebView2 directory override prevents profile isolation.".into());
         }
-        let resume = std::mem::take(&mut roster.resume);
-        if resume {
+        if persist {
             save(&registry, &roster)?;
         }
         Ok(Self {
@@ -143,8 +198,26 @@ impl Profiles {
                 next.resume = self.resume;
                 return Ok(next);
             }
-            Action::Create { name, color } => next.upsert(None, name, color)?,
-            Action::Edit { id, name, color } => next.upsert(Some(id), name, color)?,
+            Action::Create {
+                name,
+                color,
+                avatar,
+            } => next.upsert(None, name, color, avatar)?,
+            Action::Edit {
+                id,
+                name,
+                color,
+                avatar,
+            } => next.upsert(Some(id), name, color, avatar)?,
+            Action::SetStartup { id } => {
+                if id
+                    .as_ref()
+                    .is_some_and(|id| !next.profiles.iter().any(|p| &p.id == id))
+                {
+                    return Err("Choose an existing profile.".into());
+                }
+                next.startup = id;
+            }
             Action::Switch { id, preferences } => {
                 if id == current.active || !next.profiles.iter().any(|p| p.id == id) {
                     return Err("Choose a different profile.".into());
@@ -190,6 +263,9 @@ impl Profiles {
                         .map_err(|_| "Close windows using this profile and retry deletion.")?;
                 }
                 next.profiles.retain(|p| p.id != id);
+                if next.startup.as_ref() == Some(&id) {
+                    next.startup = None;
+                }
             }
         }
         save(&self.registry, &next)?;
@@ -199,7 +275,16 @@ impl Profiles {
 }
 
 impl Roster {
-    fn upsert(&mut self, id: Option<String>, name: String, color: u8) -> Result<(), String> {
+    fn upsert(
+        &mut self,
+        id: Option<String>,
+        name: String,
+        color: u8,
+        avatar: Option<Avatar>,
+    ) -> Result<(), String> {
+        if avatar.as_ref().is_some_and(|avatar| !avatar.valid()) {
+            return Err("Choose a supported profile icon or a small JPEG photo.".into());
+        }
         let name = name.trim();
         if name.is_empty()
             || name.chars().count() > 40
@@ -223,11 +308,13 @@ impl Roster {
                 .ok_or("Unknown profile")?;
             profile.name = name.into();
             profile.color = color;
+            profile.avatar = avatar;
         } else {
             self.profiles.push(Profile {
                 id: Uuid::new_v4().to_string(),
                 name: name.into(),
                 color,
+                avatar,
             });
         }
         Ok(())
@@ -296,6 +383,7 @@ mod tests {
         let create = |name: &str| Action::Create {
             name: name.into(),
             color: 2,
+            avatar: None,
         };
         let id = p.apply(create("Work")).unwrap().profiles[1].id.clone();
         assert!(!p.root.exists());
@@ -307,11 +395,26 @@ mod tests {
             id: id.clone(),
             name: "Office".into(),
             color: 3,
+            avatar: Some(Avatar::Icon {
+                name: "briefcase".into(),
+            }),
         })
         .unwrap();
+        p.apply(Action::SetStartup {
+            id: Some(id.clone()),
+        })
+        .unwrap();
+        let opened = Profiles::open(tmp.path().join("data"), tmp.path().join("local")).unwrap();
+        let roster = opened.apply(Action::List).unwrap();
+        assert_eq!(roster.active, id);
+        assert!(matches!(
+            roster.profiles[1].avatar,
+            Some(Avatar::Icon { .. })
+        ));
         fs::create_dir_all(p.root.join(&id)).unwrap();
         p.apply(Action::Delete { id: id.clone() }).unwrap();
         assert!(!p.root.join(id).exists());
+        assert!(p.apply(Action::List).unwrap().startup.is_none());
         assert!(p.data.exists());
     }
 }

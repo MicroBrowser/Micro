@@ -1,7 +1,7 @@
-import {useState} from "react";
-import type {Change,Identity} from "../../browser/profiles";
+import {useRef,useState} from "react";
+import {avatarIcons,type AvatarChoice,type Change,type Identity} from "../../browser/profiles";
 import type {useProfiles} from "../useProfiles";
-import {Avatar,colors} from "./Avatar";
+import {Avatar,AvatarIcon,colors} from "./Avatar";
 import "./Profiles.css";
 
 type Mode = "edit"|"switch"|"delete"|"create";
@@ -11,6 +11,8 @@ export default function Profiles({profile,switchId}:{profile:ReturnType<typeof u
   const [mode,setMode]=useState<Mode|undefined>(switchId?"switch":undefined);
   const [name,setName]=useState("");
   const [color,setColor]=useState(1);
+  const [avatar,setAvatar]=useState<AvatarChoice|null>(null);
+  const photoInput=useRef<HTMLInputElement>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   if(!roster)return <p role="status">{profileError||"Loading profiles…"}</p>;
@@ -19,13 +21,41 @@ export default function Profiles({profile,switchId}:{profile:ReturnType<typeof u
     setError("");setMode(next);setTarget(p?.id);
     setName(next==="edit"?p!.name:"");
     setColor(p?.color??1);
+    setAvatar(next==="edit"?p?.avatar??null:null);
+  }
+  async function choosePhoto(file?:File){
+    if(!file)return;
+    setBusy(true);setError("");
+    const source=URL.createObjectURL(file);
+    try{
+      const image=new Image();
+      image.src=source;
+      await image.decode();
+      const size=Math.min(image.naturalWidth,image.naturalHeight);
+      const canvas=document.createElement("canvas");
+      canvas.width=128;
+      canvas.height=128;
+      const context=canvas.getContext("2d");
+      if(!context || !size) throw new Error("Image unavailable");
+      context.fillStyle="#fff";
+      context.fillRect(0,0,128,128);
+      context.drawImage(image,(image.naturalWidth-size)/2,(image.naturalHeight-size)/2,size,size,0,0,128,128);
+      const thumbnail=canvas.toDataURL("image/jpeg",0.8);
+      if(thumbnail.length>32768) throw new Error("Photo exceeds thumbnail size");
+      setAvatar({kind:"photo",image:thumbnail});
+    }catch{
+      setError("Choose a photo Micro can open.");
+    }finally{
+      URL.revokeObjectURL(source);
+      setBusy(false);
+    }
   }
   async function submit(action:Change){
     setBusy(true);setError("");
     try{
       await changeProfile(action);
       if(action.kind==="switch")return;
-      show();
+      if(action.kind!=="setStartup")show();
     }catch(e){setError(String(e))}
     setBusy(false);
   }
@@ -34,15 +64,33 @@ export default function Profiles({profile,switchId}:{profile:ReturnType<typeof u
   const buttons={create:"Create profile",edit:"Save",delete:"Delete profile",switch:"Restart and switch"};
   return <section className="profiles">
     <div className="profile-heading"><h3>On this device</h3>
-      <button disabled={!!mode} onClick={()=>show("create")}>+ Add profile</button></div>
+      <button disabled={!!mode||busy} onClick={()=>show("create")}>+ Add profile</button></div>
     {mode&&<form className="profile-editor" onKeyDown={e=>{if(e.key==="Escape"&&!busy){e.stopPropagation();show()}}}
       onSubmit={e=>{
         e.preventDefault();
         if(!valid||busy)return;
-        void submit(mode==="create"?{kind:mode,name,color}:mode==="edit"?{kind:mode,id:target!,name,color}:{kind:mode,id:target!});
+        void submit(mode==="create"?{kind:mode,name,color,avatar}:mode==="edit"?{kind:mode,id:target!,name,color,avatar}:{kind:mode,id:target!});
       }}>
       {editing?<><label>Profile name
         <input autoFocus required maxLength={40} value={name} placeholder="Work" onChange={e=>setName(e.target.value)}/></label>
+        <fieldset disabled={busy} className="profile-avatar-editor">
+          <legend>Profile avatar</legend>
+          <div className="profile-avatar-picker">
+            <Avatar profile={{id:target??"",name:name.trim()||"Profile",color,avatar}}/>
+            <div className="profile-avatar-choices">
+              <button type="button" aria-pressed={!avatar} onClick={()=>setAvatar(null)}>Initial</button>
+              {avatarIcons.map(icon=><button type="button" key={icon} aria-label={icon} title={icon}
+                aria-pressed={avatar?.kind==="icon"&&avatar.name===icon} onClick={()=>setAvatar({kind:"icon",name:icon})}>
+                <AvatarIcon name={icon}/>
+              </button>)}
+              <button type="button" aria-pressed={avatar?.kind==="photo"} onClick={()=>photoInput.current?.click()}>
+                {avatar?.kind==="photo"?"Change photo":"Upload photo"}
+              </button>
+              <input ref={photoInput} type="file" accept="image/*" hidden
+                onChange={event=>{void choosePhoto(event.target.files?.[0]);event.currentTarget.value="";}}/>
+            </div>
+          </div>
+        </fieldset>
         <div className="profile-colors" role="group" aria-label="Profile color">{colors.map((background,index)=>
           <button key={background} type="button" aria-label={["Slate","Blue","Purple","Pink","Orange","Gold","Green","Teal"][index]}
             aria-pressed={color===index} style={{background}} onClick={()=>setColor(index)}>{color===index?"✓":""}</button>)}</div></>:
@@ -62,6 +110,15 @@ export default function Profiles({profile,switchId}:{profile:ReturnType<typeof u
         <button disabled={!!mode} onClick={()=>show("edit",p)}>Edit</button>
         {p.id!==roster.active&&p.id!=="personal"&&<button disabled={!!mode} className="remove" onClick={()=>show("delete",p)}>Delete</button>}
       </div>)}</div>
+    <label className="profile-startup">
+      <span><strong>Profile on startup</strong><small>Choose which profile opens when you launch Micro.</small></span>
+      <select value={roster.startup??""} disabled={busy||!!mode}
+        onChange={event=>void submit({kind:"setStartup",id:event.target.value||null})}>
+        <option value="">Last used profile</option>
+        {roster.profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+    </label>
+    {error&&!mode&&<p role="alert">{error}</p>}
     <p>Spaces organize tabs inside a profile. Language, keyboard shortcuts and performance preferences apply across profiles. Sites you keep awake stay specific to this profile.</p>
   </section>;
 }

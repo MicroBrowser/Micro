@@ -33,3 +33,13 @@
 .profiles .profile-colors button { border-radius:50%; padding:0; width:26px; height:26px; color:white }
 .profiles button:is(.confirm,.danger):hover:enabled { filter:brightness(.9); background-color:light-dark(#343438,#ddd) }
 .profiles button.danger:hover:enabled { background-color:#971616 }
+
+.profile-avatar-editor { margin-block: 16px; }
+.profile-avatar-editor legend { margin-bottom: 8px; font-weight: 500; }
+.profile-avatar-picker,.profile-avatar-choices { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+.profiles .profile-avatar-picker > .profile-avatar { width:46px; height:46px; font-size:18px }
+.profile-avatar-choices button { display:grid; place-items:center; min-height:32px; min-width:32px }
+.profiles .profile-avatar-choices button[aria-pressed=true] { background:#8884; box-shadow:inset 0 0 0 1px #8888 }
+.profile-startup { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:14px 16px }
+.profile-startup small { display:block; margin-top:4px; opacity:.7 }
+.profile-startup select { max-width:100%; border-radius:10px; background:#8882; padding:6px 10px }

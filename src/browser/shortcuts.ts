@@ -3,7 +3,7 @@ export const actions = {
   inspect:["Web Inspector","Ctrl+Shift+I"],
   keepAwake:["Keep this site awake","Ctrl+Alt+K"],
   floatVideo:["Float video","Ctrl+Shift+P"],
-  privateWindow:["Toggle private window","Ctrl+Shift+N"],
+  privateWindow:["Toggle private browsing","Ctrl+Shift+N"],
   notes: ["Notes", "Ctrl+Shift+E"],
   tasks: ["Tasks", "Ctrl+Shift+K"],
   time: ["Time", "Ctrl+Shift+F"],

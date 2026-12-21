@@ -120,11 +120,11 @@ export default function App() {
       {vertical && <ToolMenu browser={browser}/>}
       <div className="ml-auto flex items-center gap-1">
         <BookmarkButton browser={browser}/>
+        {!vertical && <ToolMenu browser={browser}/>}
+        <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label={t("Find in page")} className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
         <button className={button} title={t("Settings")+" ("+settings.shortcuts.settings+")"} aria-label={t("Settings")}
           onClick={()=>{browser.closeNotes();browser.openSettings()}}><SettingsIcon className="size-4"/></button>
-        <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label={t("Find in page")} className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
       </div>
-      {!vertical && <ToolMenu browser={browser}/>}
     </>
   );
   const bookmarks = browser.bookmarks.map((item) => (

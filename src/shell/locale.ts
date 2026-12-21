@@ -257,7 +257,7 @@ const spanish: Record<string,string> = {
   "Web Inspector": "Inspector web",
   "Keep this site awake": "Mantener activo este sitio",
   "Float video": "Vídeo flotante",
-  "Toggle private window": "Alternar ventana privada",
+  "Toggle private browsing": "Alternar navegación privada",
   "New note": "Nueva nota",
   "Close tab": "Cerrar pestaña",
   "Next tab": "Pestaña siguiente",

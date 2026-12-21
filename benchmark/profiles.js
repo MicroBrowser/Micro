@@ -32,9 +32,32 @@
  await report('initial');
  for(let i=2;i<=21;i++) roster=await profiles({kind:'create',name:'Work '+i,color:i%8});
  await report('dormant');
- await menu();await click(".profile-heading button");await type("Work");await click(".profile-editor .confirm");
+ await menu();await click(".profile-heading button");await type("Work");
+ await click('.profile-avatar-choices button[aria-label="briefcase"]');
+ await click(".profile-editor .confirm");
+ check((await profiles({kind:'list'})).profiles.at(-1).avatar.name==="briefcase","saved icon");
  await click(".profile-row:last-child button:last-of-type.remove");await click(".profile-editor footer button:first-child");
- await click(".profile-row:last-child button:nth-of-type(2)");await type("Business");await click(".profile-editor .confirm");
+ await click(".profile-row:last-child button:nth-of-type(2)");await type("Business");
+ const canvas=document.createElement("canvas");
+ canvas.width=200;canvas.height=120;
+ const context=canvas.getContext("2d");
+ context.fillStyle="#38a";context.fillRect(0,0,200,120);
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve));
+ const transfer=new DataTransfer();
+ transfer.items.add(new File([blob],"portrait.png",{type:"image/png"}));
+ const photo=el('.profile-avatar-choices input[type="file"]');
+ photo.files=transfer.files;
+ photo.dispatchEvent(new Event("change",{bubbles:true}));
+ for(let i=0;i<30&&!el(".profile-avatar-picker img");i++)await wait(100);
+ check(el(".profile-avatar-picker img"),"photo preview");
+ await click(".profile-editor .confirm");
+ const saved=(await profiles({kind:"list"})).profiles.at(-1);
+ check(saved.avatar.image.startsWith("data:image/jpeg;base64,"),"saved photo");
+ const startup=el(".profile-startup select");
+ startup.value=saved.id;
+ startup.dispatchEvent(new Event("change",{bubbles:true}));
+ for(let i=0;i<30&&(await profiles({kind:"list"})).startup!==saved.id;i++)await wait(100);
+ check((await profiles({kind:"list"})).startup===saved.id,"saved startup profile");
  check(el(".profile-row:last-child strong").textContent==="Business","rename");
  await click('[aria-label="Close settings"]');
 
@@ -53,7 +76,9 @@
  await click(".profile-row:last-child .remove");
  check(el(".profile-editor .danger").disabled,"confirmation required");
  await type("Business");await click(".profile-editor .danger");
- check(!(await profiles({kind:"list"})).profiles.some(p=>p.name==="Business"),"delete");
+ const deleted=await profiles({kind:"list"});
+ check(!deleted.profiles.some(p=>p.name==="Business"),"delete");
+ check(deleted.startup===null,"deleted startup profile falls back to last used");
  await report('pass');return;
  }
  await report('switch');

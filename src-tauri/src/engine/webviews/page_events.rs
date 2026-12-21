@@ -24,6 +24,7 @@ fn chord(key: u32, ctrl: bool, alt: bool, shift: bool, alt_gr: bool) -> Option<S
     let key = match key {
         0x30..=0x39 | 0x41..=0x5a => char::from_u32(key)?.to_string(),
         0x09 => "Tab".into(),
+        0x24 => "Home".into(),
         0x25 => "ArrowLeft".into(),
         0x27 => "ArrowRight".into(),
         0xbc => ",".into(),
@@ -216,6 +217,7 @@ mod tests {
             (0x54, true, false, false, "Ctrl+T"),
             (0x4e, true, false, true, "Ctrl+Shift+N"),
             (0x09, true, false, true, "Ctrl+Shift+Tab"),
+            (0x24, false, true, false, "Alt+Home"),
             (0x25, false, true, false, "Alt+ArrowLeft"),
             (0xbb, true, false, true, "Ctrl++"),
             (0x6d, true, false, false, "Ctrl+-"),

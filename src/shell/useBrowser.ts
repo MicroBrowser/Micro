@@ -1,3 +1,4 @@
+import {loginStart} from "../browser/api";
 import { resolveLocale } from "./locale";
 import { migrationProfiles, importProfile, exportDataFile, type MigrationProfile } from "../browser/api";
 import { mergeBookmarks, readBookmarks, bookmarkHTML, historyCSV } from "../browser/migration";
@@ -653,6 +654,11 @@ export function useBrowser() {
           return;
         }
         case "privateWindow":return isPrivate&&!browserState.canReturn?addTab():switchSession();
+        case "home": {
+          const url=preferences.current.homePage;
+          if(!url) return addTab();
+          return openUrl(url,dark,false).then(applyState).catch(e=>notify(String(e)));
+        }
         case "newTab": return addTab();
         case "close": return closeTabAt(activeId);
         case "address": return focusSearch();
@@ -777,7 +783,7 @@ export function useBrowser() {
         }catch(error){console.error(error);}
       }
     },
-    migrationProfiles,bringData,exportData,isDefaultBrowser,defaultBrowser,appVersion,openLibrary,openPrivacy,openTimeSettings,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
+    loginStart,migrationProfiles,bringData,exportData,isDefaultBrowser,defaultBrowser,appVersion,openLibrary,openPrivacy,openTimeSettings,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
     suggestions: { recentVisits:isPrivate?async()=>[]:recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:isPrivate?[]:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,

@@ -382,11 +382,32 @@ test("features are grouped above About and disabled tools leave settings navigat
 test("interface language follows the operating system unless explicitly selected",async()=>{
   const {resolveLocale, Locale}=await vite.ssrLoadModule("/src/shell/locale.ts");
   assert.equal(resolveLocale("system","es-MX"),"es");
-  assert.equal(resolveLocale("system","de-DE"),"en");
+  assert.equal(resolveLocale("system","de-DE"),"de");
+  assert.equal(resolveLocale("system","am-ET"),"am");
+  assert.equal(resolveLocale("system","zh-Hant-HK"),"zh-TW");
+  assert.equal(resolveLocale("system","pt-PT"),"pt-BR");
+  assert.equal(resolveLocale("system","nl-NL"),"en");
   assert.equal(resolveLocale("en","es-ES"),"en");
   const html=renderToStaticMarkup(createElement(Locale.Provider,{value:"es"},createElement(Settings,{
     request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,language:"es"},
   })));
   assert.match(html,/Funciones/);
   assert.match(html,/Herramientas/);
+});
+
+test("language menu defaults to English and all 14 languages translate core controls",async()=>{
+  const {languageNames,readLanguage,validHome}=await vite.ssrLoadModule("/src/browser/languages.ts");
+  const {translator}=await vite.ssrLoadModule("/src/shell/locale.ts");
+  assert.equal(DEFAULT_SETTINGS.language,"en");
+  assert.equal(readLanguage(undefined),"en");
+  assert.equal(readLanguage("toString"),"en");
+  assert.equal(Object.keys(languageNames).length,14);
+  for (const code of Object.keys(languageNames)) {
+    assert.equal(readLanguage(code),code);
+    if(code!=="en")assert.notEqual(translator(code)("Settings"),"Settings",code);
+  }
+  assert.equal(validHome(""),"");
+  assert.equal(validHome("https://example.org"),"https://example.org/");
+  for(const bad of ["javascript:test","http://micro.internal","https://a:b@test.com","file:///test","garbage"])
+    assert.equal(validHome(bad),null);
 });

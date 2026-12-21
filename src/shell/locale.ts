@@ -1,11 +1,16 @@
 import {createContext, useContext} from "react";
-import type {BrowserSettings} from "../browser/types";
-
-export function resolveLocale(language: BrowserSettings["language"], system=navigator.language) {
-  return language==="es" || (language==="system" && /^es(-|$)/i.test(system)) ? "es" : "en";
-}
+import {translations} from "./translations";
+import type {Language} from "../browser/languages";
+export {resolveLocale} from "../browser/languages";
 
 const spanish: Record<string,string> = {
+  "Open Micro at login":"Abrir Micro al iniciar sesi\u00f3n",
+  "Start when you sign in to Windows.":"Iniciar al entrar en Windows.",
+  "Home page":"P\u00e1gina de inicio",
+  "Leave empty for a new tab.":"Deja el campo vac\u00edo para abrir una nueva pesta\u00f1a.",
+  "Choose what opens when Micro starts.":"Elige lo que se abre al iniciar Micro.",
+  "Enter an HTTP or HTTPS address.":"Introduce una direcci\u00f3n HTTP o HTTPS.",
+
   "Settings": "Configuración",
   "Settings categories": "Categorías de configuración",
   "Close settings": "Cerrar configuración",
@@ -279,11 +284,11 @@ const spanish: Record<string,string> = {
 };
 
 const english = (text:string) => text;
-const translateSpanish = (text:string) => spanish[text] ?? text;
-
-export const Locale = createContext<"es"|"en">("en");
-export function translator(locale: "es"|"en") {
-  return locale === "es" ? translateSpanish : english;
+export const Locale = createContext<Language>("en");
+export function translator(locale: Language) {
+  if (locale==="en") return english;
+  const dictionary = locale==="es" ? spanish : translations[locale];
+  return (text:string) => dictionary?.[text] ?? text;
 }
 export function useTranslate() {
   return translator(useContext(Locale));

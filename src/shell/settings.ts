@@ -1,3 +1,4 @@
+import {readLanguage,validHome} from "../browser/languages";
 import { readProvider, readSites } from "../browser/search";
 import { loadShortcuts, zoomLevels } from "../browser/shortcuts";
 import type { BrowserSettings, SearchEngine, Theme } from "../browser/types";
@@ -76,7 +77,8 @@ export function loadSettings(): BrowserSettings {
       pinBadges:parsed.pinBadges!==false,
       privacyFeedback:parsed.privacyFeedback!==false,
       tintSpaces:parsed.tintSpaces!==false,
-      language: parsed.language==="es" ? "es" : parsed.language==="en" ? "en" : "system",
+      language: readLanguage(parsed.language),
+      homePage: typeof parsed.homePage==="string" ? validHome(parsed.homePage) ?? "" : "",
       theme: themes.includes(parsed.theme) ? (parsed.theme as Theme) : DEFAULT_SETTINGS.theme,
       focusAddressOnNewTab:
         typeof parsed.focusAddressOnNewTab === "boolean"

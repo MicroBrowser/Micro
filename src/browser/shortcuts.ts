@@ -19,6 +19,7 @@ export const actions = {
   zoomReset: ["Reset zoom", "Ctrl+0"],
   reload: ["Reload", "Ctrl+R"],
   hardReload: ["Reload without cache", "Ctrl+Shift+R"],
+  home: ["Home page","Alt+Home"],
   back: ["Back", "Alt+ArrowLeft"],
   forward: ["Forward", "Alt+ArrowRight"],
   bookmark: ["Bookmark page", "Ctrl+D"],
@@ -46,7 +47,7 @@ export function loadShortcuts(raw?: Partial<Shortcuts>, legacy = false): Shortcu
   }
   for (const id of actionNames) {
     const value = raw?.[id];
-    if (typeof value === "string" && /^(Ctrl\+(Alt\+)?|Alt\+)(Shift\+)?([A-Z0-9,+-]|Tab|ArrowLeft|ArrowRight)$/.test(value)) result[id] = value;
+    if (typeof value === "string" && /^(Ctrl\+(Alt\+)?|Alt\+)(Shift\+)?([A-Z0-9,+-]|Tab|Home|ArrowLeft|ArrowRight)$/.test(value)) result[id] = value;
   }
   return new Set(Object.values(result)).size === actionNames.length ? result : defaults;
 }

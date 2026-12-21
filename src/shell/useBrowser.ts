@@ -19,6 +19,8 @@ import {
 } from "../browser/api";
 import { listenBrowserEvents } from "../browser/events";
 import { stepZoom, actionNames, chord, type Action } from "../browser/shortcuts";
+import { useFocus } from "./useFocus";
+import { configureBrowsingTime } from "../browser/focus";
 import { ENGINE } from "../browser/types";
 import { resolveInput } from "../browser/url";
 import type { BrowserSettings, BrowserState, Tab } from "../browser/types";
@@ -58,6 +60,7 @@ function useEdgeReveal() {
 export function useBrowser() {
   const notices=useNotices(noticeBounds);
   const {notify}=notices;
+  const focus = useFocus(notify);
   const [preview,setPreview]=useState<string|null>(null);
   const [previewLocation,setPreviewLocation]=useState("");
 
@@ -93,6 +96,10 @@ export function useBrowser() {
     return ()=>{current=false};
   },[isPrivate]);
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
+  const { trackTime, retentionDays } = settings.focus;
+  useEffect(() => {
+    void configureBrowsingTime(trackTime, retentionDays).catch(console.error);
+  }, [trackTime, retentionDays]);
   const preferences=useRef(settings);
   useLayoutEffect(()=>{preferences.current=settings},[settings]);
   const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 720px)").matches);
@@ -168,8 +175,9 @@ export function useBrowser() {
     : Boolean(active.url);
   const [blocked,setBlocked]=useState(0);
   const newTabVisible=!active.url || !!split && tabs.some(t=>!t.url&&(t.id===split.firstId||t.id===split.secondId));
+  const showBlockedCount = settings.showBlockedCount && newTabVisible;
   useEffect(()=>{
-    if(!newTabVisible)return;
+    if(!showBlockedCount)return;
     let generation=0;
     let midnight:number;
     const refresh=()=>{
@@ -194,7 +202,7 @@ export function useBrowser() {
       document.removeEventListener("visibilitychange",refresh);
       window.removeEventListener("focus",refresh);
     };
-  },[newTabVisible,activeId,loadingTabs]);
+  },[showBlockedCount,activeId,loadingTabs]);
   const headerRef=useRef<HTMLElement>(null);
   const slidePage = vertical && !active.url.startsWith("micro://") && !findOpen && hasPage;
   const headerHeight = !vertical ? (!isPrivate && settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 8;
@@ -391,18 +399,19 @@ export function useBrowser() {
   }, [settings.bookmarks, settings.bookmarkBar, vertical]);
 
   const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
-  const [settingsRequest, setSettingsRequest] = useState<{page:"Downloads"|"General"|"Privacy"}>({page:"General"});
+  const [settingsRequest, setSettingsRequest] = useState<{page:"Downloads"|"General"|"Privacy"|"Time and Focus"}>({page:"General"});
   const openSettings = useCallback(() => {
     setSettingsRequest({page:"General"});
     openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
   }, [dark, applyState]);
 
-  const openLibrary=(page:"downloads"|"history"|"bookmarks")=>{
+  const openLibrary=(page:"downloads"|"history"|"bookmarks"|"time")=>{
     setPanel(null);
     openUrl("micro://"+page,dark,true).then(applyState).catch(console.error);
   };
   const openDownloads=()=>openLibrary("downloads");
   const openPrivacy=()=>{openSettings();setSettingsRequest({page:"Privacy"});};
+  const openTimeSettings=()=>{openSettings();setSettingsRequest({page:"Time and Focus"});};
   const savePages=(selection: Tab[])=>{
     if(latest.current.tabs[0]?.private)return;
     setPanel(null);
@@ -437,7 +446,9 @@ export function useBrowser() {
         if(url.startsWith("micro:"))setLoadingTabs(current=>({...current,[targetId]:false}));
       }).catch(error=>{
         setLoadingTabs(current=>({...current,[targetId]:false}));
-        notify(String(error).startsWith("All 64")?String(error):"Could not open this address. Check the URL and try again.");
+        const message = String(error);
+        notify(message.startsWith("All 64") || message === "This site is blocked during Focus."
+          ? message : "Could not open this address. Check the URL and try again.");
       });
     },
     [activeId, applyState, dark,notify, settings.searchEngine, settings.searchAliases, settings.searchSites,settings.provider],
@@ -510,8 +521,8 @@ export function useBrowser() {
     setPanel(null);
     const target=bookmarkTarget(latest.current,url);
     if(target.kind==="focus")return selectTab(target.id);
-    openUrl(url,dark,target.newTab).then(applyState).catch(console.error);
-  }, [selectTab, applyState, dark]);
+    openUrl(url,dark,target.newTab).then(applyState).catch(error=>notify(String(error)));
+  }, [selectTab, applyState, dark, notify]);
 
   useEffect(() => {
     setEditing(false);
@@ -679,7 +690,7 @@ export function useBrowser() {
 
   return {
     switchSession,privateCount:browserState.privateCount,canReturn:browserState.canReturn,
-    icons,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
+    focus,icons,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       preview:setDropEdge,
       eligible:(id:number)=>!split && id!==activeId && !active.url.startsWith("micro://") &&
@@ -693,7 +704,7 @@ export function useBrowser() {
         }catch(error){console.error(error);}
       }
     },
-    isDefaultBrowser,defaultBrowser,appVersion,openLibrary,openPrivacy,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
+    isDefaultBrowser,defaultBrowser,appVersion,openLibrary,openPrivacy,openTimeSettings,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
     suggestions: { recentVisits:isPrivate?async()=>[]:recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:isPrivate?[]:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,

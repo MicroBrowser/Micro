@@ -493,6 +493,7 @@ pub fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
 }
 
 pub fn emit(app: &AppHandle, state: &BrowserState) {
+    super::browsing_time::observe(app, state);
     let _ = app.emit("browser-state", state);
 }
 

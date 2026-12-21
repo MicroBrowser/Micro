@@ -8,6 +8,7 @@ use super::{BrowserState, SplitOrientation, state, url::title_for, webviews};
 fn internal(url: &str) -> Option<&'static str> {
     match url.trim_end_matches('/') {
         "micro://settings" => Some("Settings"),
+        "micro://time" => Some("Time and Focus"),
         "micro://downloads" => Some("Downloads"),
         "micro://history" => Some("History"),
         "micro://bookmarks" => Some("Bookmarks"),
@@ -103,6 +104,9 @@ pub fn navigate(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<Bro
     if parsed.scheme() == "micro" {
         return Err("Unknown browser page".into());
     }
+    if super::focus::blocked(app, &parsed) {
+        return Err(super::focus::BLOCKED.into());
+    }
     let title = title_for(&url);
     state::set_url(app, id, url.clone(), title)?;
     webviews::load_page(app, id, url, dark)?;
@@ -126,6 +130,9 @@ pub fn open_url(
     let parsed = tauri::Url::parse(&url).map_err(|_| "Invalid address")?;
     if parsed.scheme() == "micro" {
         return Err("Unknown browser page".into());
+    }
+    if super::focus::blocked(app, &parsed) {
+        return Err(super::focus::BLOCKED.into());
     }
     let title = title_for(&url);
     let id = state::add_tab(app, title, url.clone())?;

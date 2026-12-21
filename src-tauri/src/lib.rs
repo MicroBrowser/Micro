@@ -208,6 +208,34 @@ async fn organize_tabs(
 }
 
 #[tauri::command]
+async fn configure_browsing_time(
+    app: AppHandle,
+    track: bool,
+    retention: i64,
+) -> Result<(), String> {
+    engine::browsing_time::configure(&app, track, retention)
+}
+
+#[tauri::command]
+async fn browsing_time(
+    app: AppHandle,
+    end: Option<i64>,
+    days: i64,
+) -> Result<engine::browsing_time::Overview, String> {
+    engine::browsing_time::overview(&app, end, days)
+}
+
+#[tauri::command]
+fn focus_status(app: AppHandle) -> Result<Option<engine::focus::Snapshot>, String> {
+    engine::focus::status(&app)
+}
+
+#[tauri::command]
+async fn change_focus(app: AppHandle, action: engine::focus::Action) -> Result<(), String> {
+    engine::focus::change(app, action).await
+}
+
+#[tauri::command]
 fn get_browser_state(app: AppHandle) -> Result<BrowserState, String> {
     engine::snapshot(&app)
 }
@@ -412,6 +440,7 @@ pub fn run() {
         .manage(engine::layout::NoticeBounds::default())
         .manage(engine::video::Player::default())
         .manage(engine::sleep::Activity::default())
+        .manage(engine::focus::Focus::default())
         .manage(engine::profile::Sites::default())
         .manage(engine::search::Search::default())
         .manage(engine::PagePreferences::default())
@@ -429,6 +458,10 @@ pub fn run() {
                 _ => engine::launch::directory(app.handle()).map_err(io_error)?,
             };
             fs::create_dir_all(&app_data_dir).map_err(io_error)?;
+            app.manage(engine::browsing_time::BrowsingTime::open(
+                app_data_dir.join("browsing-time.json"),
+            ));
+            engine::browsing_time::schedule(app.handle().clone());
             app.manage(engine::media::Icons::open(app_data_dir.join("icons.json")));
             app.manage(engine::blocker::Blocker::open(
                 app_data_dir.join("blocker.json"),
@@ -498,6 +531,9 @@ pub fn run() {
             if window.label() != "main" {
                 return;
             }
+            if let WindowEvent::Focused(active) = event {
+                engine::browsing_time::foreground(window.app_handle(), *active);
+            }
             if matches!(event, WindowEvent::Destroyed) {
                 if let Some(player) = window.get_window("player") {
                     let _ = player.destroy();
@@ -510,6 +546,10 @@ pub fn run() {
                 if let Some(blocker) = window.try_state::<engine::blocker::Blocker>() {
                     blocker.flush();
                 }
+                engine::focus::checkpoint(window.app_handle());
+                if let Some(time) = window.try_state::<engine::browsing_time::BrowsingTime>() {
+                    time.flush();
+                }
             }
             if matches!(event, WindowEvent::Resized(_)) {
                 let app = window.app_handle();
@@ -521,6 +561,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             organize_tabs,
             get_browser_state,
+            focus_status,
+            browsing_time,
+            configure_browsing_time,
+            change_focus,
             recent_visits,
             forget_visits,
             notice_bounds,

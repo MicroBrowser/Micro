@@ -19,6 +19,16 @@ export function loadSettings(): BrowserSettings {
     const oldTexture = !parsed.textureVersion && parsed.edgeTexture==="bold" && parsed.edgeStrength===65;
     const themes: Theme[] = ["light", "dark", "system"];
     return {
+      focus: {
+        showOnNewTab: parsed.focus?.showOnNewTab !== false,
+        minutes: [25, 50, 90].includes(parsed.focus?.minutes) ? parsed.focus.minutes : 25,
+        repeat: parsed.focus?.repeat === true,
+        sites: typeof parsed.focus?.sites === "string" ? parsed.focus.sites : "",
+        goalMinutes: [30, 60, 120, 180, 240, 360].includes(parsed.focus?.goalMinutes) ? parsed.focus.goalMinutes : 120,
+        trackTime: parsed.focus?.trackTime !== false,
+        retentionDays: [30, 90, 365].includes(parsed.focus?.retentionDays) ? parsed.focus.retentionDays : 90,
+      },
+      showBlockedCount: parsed.showBlockedCount !== false,
       tabLayout: parsed.tabLayout === "horizontal" || parsed.tabLayout === "compact"
         ? parsed.tabLayout : DEFAULT_SETTINGS.tabLayout,
       sleep: {

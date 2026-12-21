@@ -238,6 +238,7 @@ fn load_page_with_activation(
     let restored = std::sync::atomic::AtomicBool::new(!activate);
     let app_nav = app.clone();
     let app_keys = app.clone();
+    let focus_owner = app.clone();
     let app_title = app.clone();
     let app_new_tab = app.clone();
     let token = uuid::Uuid::new_v4().to_string();
@@ -295,6 +296,10 @@ fn load_page_with_activation(
                 return false;
             }
             if url.host_str() != Some(INTERNAL_HOST) {
+                if super::focus::blocked(&focus_owner, url) {
+                    let _ = focus_owner.emit("focus-blocked", ());
+                    return false;
+                }
                 return true;
             }
             #[cfg(not(windows))]
@@ -537,7 +542,11 @@ pub fn activate(app: &AppHandle, id: u32) -> Result<(), String> {
     super::video::restore(app, id)?;
     state::activate_tab(app, id)?;
     sync_visible(app)?;
-    if app.get_webview(&tab_label(id)).is_some() {
+    let blocked = state::tabs(app)?.iter().any(|tab| {
+        tab.id == id
+            && tauri::Url::parse(&tab.url).is_ok_and(|url| super::focus::blocked(app, &url))
+    });
+    if !blocked && app.get_webview(&tab_label(id)).is_some() {
         if let Some(webview) = app.get_webview(&tab_label(id)) {
             webview.set_focus().map_err(|e| e.to_string())?;
         }
@@ -553,6 +562,12 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
         || vec![state.active_id],
         |split| vec![split.first_id, split.second_id],
     );
+    visible.retain(|id| {
+        !state.tabs.iter().any(|tab| {
+            tab.id == *id
+                && tauri::Url::parse(&tab.url).is_ok_and(|url| super::focus::blocked(app, &url))
+        })
+    });
     let player = super::video::current(app);
     if let Some(id) = player {
         visible.push(id);

@@ -124,6 +124,9 @@ pub fn control(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
     }
     let auto = action == "auto";
     let view = page(app, id)?;
+    if view.url().is_ok_and(|url| super::focus::blocked(app, &url)) {
+        return Err(super::focus::BLOCKED.into());
+    }
     #[cfg(windows)]
     {
         eligible(&view, auto)?;

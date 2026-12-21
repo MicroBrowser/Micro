@@ -355,6 +355,56 @@ mod suite {
         }
         engine::navigate(app, 1, format!("{base}/second"), false)?;
         loaded(app, 1, "/second")?;
+        engine::browsing_time::configure(app, true, 90)?;
+        engine::browsing_time::foreground(app, true);
+        sleep(Duration::from_millis(120));
+        engine::browsing_time::foreground(app, false);
+        let time_snapshot = || -> Result<serde_json::Value, String> {
+            serde_json::to_value(engine::browsing_time::overview(app, None, 1)?)
+                .map_err(|error| error.to_string())
+        };
+        let recorded = time_snapshot()?["days"][0]["sites"]["127.0.0.1"]
+            .as_u64()
+            .unwrap_or_default();
+        sleep(Duration::from_millis(100));
+        if recorded < 90 || time_snapshot()?["days"][0]["sites"]["127.0.0.1"] != recorded {
+            return Err("Website time did not follow foreground attention".into());
+        }
+        let focus =
+            |action| tauri::async_runtime::block_on(engine::focus::change(app.clone(), action));
+        focus(engine::focus::Action::Start {
+            minutes: 25,
+            repeat: false,
+            sites: vec!["127.0.0.1".into()],
+        })?;
+        wait("Focus hides an open site", || visible(app, 1) == Ok(false))?;
+        if engine::navigate(app, 1, format!("{base}/distracting"), false).is_ok() {
+            return Err("Focus allowed navigation from the address bar".into());
+        }
+        page(app, 1)?
+            .navigate(
+                format!("{base}/distracting")
+                    .parse()
+                    .map_err(|_| "Invalid fixture URL")?,
+            )
+            .map_err(|e| e.to_string())?;
+        sleep(Duration::from_millis(250));
+        if !probe(app, 1).is_some_and(|view| view[0] == "/second") {
+            return Err("Focus allowed a native navigation".into());
+        }
+        focus(engine::focus::Action::Stop)?;
+        if time_snapshot()?["todayFocusMs"]
+            .as_u64()
+            .unwrap_or_default()
+            < 100
+        {
+            return Err("Focus elapsed time was not recorded".into());
+        }
+        app.state::<engine::browsing_time::BrowsingTime>().flush();
+        wait("Focus restores the original page", || {
+            visible(app, 1) == Ok(true)
+        })?;
+        sample(app, "focusSession", start);
         verify_bridge(app, 1)?;
         let before = probe(app, 1).ok_or("No second document")?;
         engine::activate(app, 2)?;
@@ -488,6 +538,10 @@ mod suite {
             .manage(engine::video::Player::default())
             .manage(engine::media::Icons::open(root.join("icons.json")))
             .manage(engine::sleep::Activity::default())
+            .manage(engine::focus::Focus::default())
+            .manage(engine::browsing_time::BrowsingTime::open(
+                root.join("browsing-time.json"),
+            ))
             .manage(engine::profile::Sites::default())
             .manage(engine::search::Search::default())
             .manage(engine::PagePreferences::default())

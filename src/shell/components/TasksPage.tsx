@@ -2,13 +2,21 @@ import { ListActions, TaskPriority, TaskListChoice } from "./TaskMenu";
 import TaskDate from "./TaskDate";
 import "./TasksPage.css";
 import { Favicon } from "./Tabs";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { inInbox, type TaskPlacement, localDay, newTask, selectTasks, taskLink, type Priority, type Scope, type Status, type Task } from "../../browser/tasks";
 import type { useTasks } from "../useTasks";
 import { FolderIcon, SearchIcon, TasksIcon } from "./Icons";
 
 const labels: Record<Scope, string> = {
   inbox: "Inbox", today: "Today", upcoming: "Upcoming", all: "All tasks", completed: "Completed", trash: "Trash",
+};
+const empty: Record<Scope, [string, string]> = {
+  inbox: ["A clear mind starts here", "Capture a thought. Give it a home when you're ready."],
+  today: ["Nothing due today", "Tasks due today and overdue tasks appear here."],
+  upcoming: ["Nothing scheduled ahead", "Choose a future date to see a task here."],
+  all: ["A little room to think", "Add a task when something needs your attention."],
+  completed: ["Nothing completed yet", "Check off a task to see it here. You can reopen it anytime."],
+  trash: ["Nothing deleted", "Deleted tasks appear here until you restore or permanently delete them."],
 };
 const statuses: Record<Status, string> = { todo: "To do", doing: "In progress", blocked: "Blocked", done: "Done" };
 const priorities: Record<Priority, string> = { none: "None", low: "Low", medium: "Medium", high: "High" };
@@ -138,6 +146,21 @@ export default function TasksPage({ startScope, workspace, captured, close, open
   const [listDraft, setListDraft] = useState<{ id: string | null; title: string } | null>(null);
   const selectedTask = store.tasks.find(task => task.id === selected && !task.trashed);
   const currentList = store.lists.find(entry => entry.id === list);
+  const confirmTrash = useRef<HTMLDialogElement>(null);
+  const [deleteIds, setDeleteIds] = useState<string[]>([]);
+  function requestDelete(tasks: Task[]) {
+    setDeleteIds(tasks.map(task => task.id));
+    confirmTrash.current?.showModal();
+  }
+
+  function deleteForever() {
+    const ids = new Set(deleteIds);
+    if (update(data => ({
+      ...data,
+      tasks: data.tasks.filter(task => !task.trashed || !ids.has(task.id)),
+    }))) confirmTrash.current?.close();
+  }
+
   const [dragging, setDragging] = useState<string | null>(null);
   const [target, setTarget] = useState<Status | null>(null);
   const counts = { inbox: 0, today: 0, upcoming: 0, all: 0 };
@@ -244,6 +267,8 @@ export default function TasksPage({ startScope, workspace, captured, close, open
         title={task.link} aria-label={`Open link for ${task.title}`} onClick={() => openLink(task.link)}>
         <Favicon url={task.link} />
       </button>}
+      {task.trashed && <button className={button + " text-red-600 dark:text-red-400"} type="button"
+        aria-label={`Delete ${task.title} permanently`} onClick={() => requestDelete([task])}>Delete permanently</button>}
       {task.trashed && <button className={button} type="button" onClick={() => changeTask(task.id, { trashed: false })}>Restore</button>}
     </li>;
   }
@@ -259,6 +284,15 @@ export default function TasksPage({ startScope, workspace, captured, close, open
   }
 
   return <div className="tasks-page">
+    <dialog ref={confirmTrash} className="m-auto max-w-sm rounded-2xl bg-white p-5 text-zinc-900 shadow-lg backdrop:bg-black/30 dark:bg-zinc-800 dark:text-zinc-100"
+      aria-labelledby="task-delete-title">
+      <h2 className="font-semibold" id="task-delete-title">Delete {deleteIds.length === 1 ? "this task" : `these ${deleteIds.length} tasks`} permanently?</h2>
+      <p className="mt-2 text-sm opacity-75">The tasks and their subtasks cannot be restored.</p>
+      <div className="mt-5 flex justify-end gap-2">
+        <button className={button} onClick={() => confirmTrash.current?.close()}>Cancel</button>
+        <button className={button + " text-red-600 dark:text-red-300"} onClick={deleteForever}>Delete permanently</button>
+      </div>
+    </dialog>
     <div className="tasks-shell">
       <nav aria-label="Task views">
         <header className="flex items-center justify-between pb-4 pl-2">
@@ -332,6 +366,8 @@ export default function TasksPage({ startScope, workspace, captured, close, open
                   <input className="h-8 w-36 min-w-0 bg-transparent text-sm outline-none" type="search" aria-label="Search tasks"
                     value={query} onChange={event => setQuery(event.target.value)} placeholder="Search tasks" />
                 </label>
+                {scope === "trash" && rows.length > 0 && !query.trim() &&
+                  <button className={button + " text-red-600 dark:text-red-400"} onClick={() => requestDelete(rows)}>Empty Trash</button>}
                 {(scope === "all" || list) && !query.trim() && <div role="group" aria-label="Task layout" className="rounded-lg bg-zinc-500/10 p-0.5">
                   <button className={button + " aria-pressed:bg-white dark:aria-pressed:bg-zinc-700"} aria-pressed={!board} onClick={() => setBoard(false)}>List</button>
                   <button className={button + " aria-pressed:bg-white dark:aria-pressed:bg-zinc-700"} aria-pressed={board} onClick={() => setBoard(true)}>Board</button>
@@ -386,14 +422,11 @@ export default function TasksPage({ startScope, workspace, captured, close, open
                 <ul>{rows.filter(task => task.status === status).map(taskRow)}</ul>
               </section>)}
             </div> : rows.length ? <ul className="divide-y divide-zinc-500/10">{rows.map(taskRow)}</ul>
-              : !query.trim() && (scope === "inbox" || scope === "all") ? <div className="task-empty">
+              : <div className="task-empty">
                 <TasksIcon className="size-11" />
-                <h3>{scope === "inbox" ? "A clear mind starts here" : "A little room to think"}</h3>
-                <p>{scope === "inbox" ? "Capture a thought. Give it a home when you\u2019re ready." : "Add a task when something needs your attention."}</p>
-              </div>
-              : <p className="py-8 text-center text-sm text-zinc-600 dark:text-zinc-400">
-                {query.trim() ? "No matching tasks." : scope === "today" ? "Nothing due today." : scope === "trash" ? "Trash is empty." : "No tasks here yet."}
-              </p>}
+                <h3>{query.trim() ? "No matching tasks" : currentList ? "This list is empty" : empty[scope][0]}</h3>
+                <p>{query.trim() ? "Try a different search." : currentList ? "Add a task to get started." : empty[scope][1]}</p>
+              </div>}
           </section>
         </div>
         {selectedTask && <TaskEditor key={selectedTask.id} task={selectedTask} lists={store.lists} onClose={() => setSelected(null)}

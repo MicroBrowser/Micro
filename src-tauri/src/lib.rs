@@ -594,9 +594,15 @@ pub fn run() {
             if !app.manage(browser_store) {
                 return Err(io::Error::other("browser store already initialized").into());
             }
-            tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
-                .data_directory(engine::profiles::web_directory(app.handle()).map_err(io_error)?)
-                .build()?;
+            let storage = engine::profiles::active_web(app.handle()).map_err(io_error)?;
+            let window =
+                tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                    .data_directory(storage.directory);
+            let window = match storage.identifier {
+                Some(id) => window.profile_identifier(id),
+                None => window,
+            };
+            window.build()?;
             if benchmark_url.is_none() {
                 engine::restore(app.handle()).map_err(io_error)?;
                 if let Some(url) = initial_link {

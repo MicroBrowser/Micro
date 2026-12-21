@@ -111,8 +111,59 @@ pub struct Profiles {
     root: PathBuf,
     state: Mutex<Roster>,
     pub data: PathBuf,
-    pub web: PathBuf,
+    web: WebStorage,
     pub resume: bool,
+}
+
+#[derive(Clone)]
+pub struct WebStorage {
+    pub directory: PathBuf,
+    pub identifier: Option<[u8; 16]>,
+}
+
+fn web_storage(local: &Path, id: &str) -> Result<WebStorage, String> {
+    if id == ORIGINAL {
+        return Ok(WebStorage {
+            directory: local.into(),
+            identifier: None,
+        });
+    }
+    let profile = Uuid::parse_str(id).map_err(|_| "Invalid profile identifier")?;
+    if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_some() {
+        return Err("A WebView2 directory override prevents profile isolation.".into());
+    }
+    let legacy = local.join("MicroProfiles").join(id).join("webview");
+    // Preserve old WebView2 environments intact. The runtime API creates named
+    // profiles but has no full-data import between environments.
+    if !cfg!(windows) || legacy.try_exists().map_err(|e| e.to_string())? {
+        return Ok(WebStorage {
+            directory: legacy,
+            identifier: None,
+        });
+    }
+    Ok(WebStorage {
+        directory: local.into(),
+        identifier: Some(*profile.as_bytes()),
+    })
+}
+
+impl WebStorage {
+    #[cfg(windows)]
+    fn verify_runtime(&self) -> Result<(), String> {
+        if self.identifier.is_some() {
+            let version = tauri::webview_version().map_err(|e| e.to_string())?;
+            if version
+                .split('.')
+                .next()
+                .and_then(|v| v.parse::<u32>().ok())
+                .unwrap_or(0)
+                < 101
+            {
+                return Err("Update Microsoft Edge WebView2 before opening this profile.".into());
+            }
+        }
+        Ok(())
+    }
 }
 
 fn valid_id(id: &str) -> bool {
@@ -165,15 +216,14 @@ impl Profiles {
             }
         }
         let root = local.join("MicroProfiles");
-        let (data, web) = if roster.active == ORIGINAL {
-            (original, local)
+        let web = web_storage(&local, &roster.active)?;
+        #[cfg(windows)]
+        web.verify_runtime()?;
+        let data = if roster.active == ORIGINAL {
+            original
         } else {
-            let dir = root.join(&roster.active);
-            (dir.join("data"), dir.join("webview"))
+            root.join(&roster.active).join("data")
         };
-        if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_some() && roster.active != ORIGINAL {
-            return Err("A WebView2 directory override prevents profile isolation.".into());
-        }
         if persist {
             save(&registry, &roster)?;
         }
@@ -187,7 +237,11 @@ impl Profiles {
         })
     }
 
-    fn apply(&self, action: Action) -> Result<Roster, String> {
+    fn apply(
+        &self,
+        action: Action,
+        remove_native: impl FnOnce([u8; 16]) -> Result<(), String>,
+    ) -> Result<Roster, String> {
         let mut current = self.state.lock().map_err(|e| e.to_string())?;
         if current.resume {
             return Err("Profile switch in progress".into());
@@ -216,6 +270,11 @@ impl Profiles {
                 {
                     return Err("Choose an existing profile.".into());
                 }
+                #[cfg(windows)]
+                if let Some(id) = &id {
+                    web_storage(self.root.parent().ok_or("Missing profile root")?, id)?
+                        .verify_runtime()?;
+                }
                 next.startup = id;
             }
             Action::Switch { id, preferences } => {
@@ -225,6 +284,9 @@ impl Profiles {
                 if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_some() {
                     return Err("A WebView2 directory override prevents profile switching.".into());
                 }
+                #[cfg(windows)]
+                web_storage(self.root.parent().ok_or("Missing profile root")?, &id)?
+                    .verify_runtime()?;
                 next.active = id;
                 next.resume = true;
                 // Only browser-wide options can cross the profile boundary.
@@ -249,6 +311,10 @@ impl Profiles {
                     || !next.profiles.iter().any(|p| p.id == id)
                 {
                     return Err("Switch away from this profile before deleting it. The original profile is protected.".into());
+                }
+                let local = self.root.parent().ok_or("Missing profile root")?;
+                if let Some(identifier) = web_storage(local, &id)?.identifier {
+                    remove_native(identifier)?;
                 }
                 let dir = self.root.join(&id);
                 if dir.try_exists().map_err(|e| e.to_string())? {
@@ -321,14 +387,87 @@ impl Roster {
     }
 }
 
-pub fn web_directory(app: &AppHandle) -> Result<PathBuf, String> {
+pub fn active_web(app: &AppHandle) -> Result<WebStorage, String> {
     if let Some(profiles) = app.try_state::<Profiles>() {
         return Ok(profiles.web.clone());
     }
     if let Some(private) = app.try_state::<super::launch::PrivateDirectory>() {
-        return Ok(private.0.join("webview"));
+        return Ok(WebStorage {
+            directory: private.0.join("webview"),
+            identifier: None,
+        });
     }
-    app.path().app_local_data_dir().map_err(|e| e.to_string())
+    Ok(WebStorage {
+        directory: app.path().app_local_data_dir().map_err(|e| e.to_string())?,
+        identifier: None,
+    })
+}
+
+#[cfg(windows)]
+fn delete_native_profile(
+    app: &AppHandle,
+    directory: &Path,
+    identifier: [u8; 16],
+) -> Result<(), String> {
+    use webview2_com::{
+        Microsoft::Web::WebView2::Win32::{ICoreWebView2_13, ICoreWebView2Profile8},
+        take_pwstr,
+    };
+    use windows_core::Interface;
+
+    // The shared runtime can keep profile files open after the last view closes.
+    // Ask WebView2 to delete its own profile when the browser process releases it.
+    let uuid = Uuid::from_bytes(identifier).simple().to_string();
+    let webview = tauri::WebviewWindowBuilder::new(
+        app,
+        format!("delete-profile-{uuid}"),
+        tauri::WebviewUrl::External("about:blank".parse().unwrap()),
+    )
+    .visible(false)
+    .focused(false)
+    .data_directory(directory.to_path_buf())
+    .profile_identifier(identifier)
+    .additional_browser_args(super::WEBVIEW_ARGS)
+    .on_navigation(|url| url.as_str() == "about:blank")
+    .build()
+    .map_err(|error| error.to_string())?;
+
+    let (send, receive) = std::sync::mpsc::sync_channel(1);
+    let operation = webview.with_webview(move |native| {
+        let result = (|| -> Result<(), String> {
+            let profile = unsafe {
+                native
+                    .controller()
+                    .CoreWebView2()
+                    .and_then(|core| core.cast::<ICoreWebView2_13>())
+                    .and_then(|core| core.Profile())
+            }
+            .map_err(|error| error.to_string())?;
+            let mut name = windows_core::PWSTR::null();
+            unsafe { profile.ProfileName(&mut name) }.map_err(|error| error.to_string())?;
+            if take_pwstr(name) != uuid {
+                return Err(
+                    "WebView2 opened an unexpected profile. No browsing data was deleted."
+                        .to_string(),
+                );
+            }
+            unsafe {
+                profile
+                    .cast::<ICoreWebView2Profile8>()
+                    .and_then(|profile| profile.Delete())
+            }
+            .map_err(|error| error.to_string())?;
+            Ok(())
+        })();
+        let _ = send.send(result);
+    });
+    let result = operation.map_err(|error| error.to_string()).and_then(|()| {
+        receive
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .map_err(|error| error.to_string())?
+    });
+    let _ = webview.destroy();
+    result
 }
 
 pub fn manage(app: &AppHandle, action: Action) -> Result<Roster, String> {
@@ -339,7 +478,18 @@ pub fn manage(app: &AppHandle, action: Action) -> Result<Roster, String> {
     if switching && super::downloads::busy(app) {
         return Err("Wait for downloads to finish before switching.".into());
     }
-    let roster = profiles.apply(action)?;
+    let roster = profiles.apply(action, |id| {
+        let removal = tauri::async_runtime::block_on(app.remove_profile(id));
+        #[cfg(windows)]
+        if removal.is_err() {
+            return delete_native_profile(
+                app,
+                profiles.root.parent().ok_or("Missing profile root")?,
+                id,
+            );
+        }
+        removal.map_err(|error| error.to_string())
+    })?;
     if switching {
         // The switch dialog lives in a temporary Settings tab. Save the
         // underlying page as active without waking it just before exit.
@@ -361,16 +511,15 @@ pub fn manage(app: &AppHandle, action: Action) -> Result<Roster, String> {
 }
 
 #[cfg(windows)]
-pub fn external_web(app: &AppHandle) -> Result<PathBuf, String> {
+pub fn external_web(app: &AppHandle) -> Result<WebStorage, String> {
     let active = read(&super::launch::directory(app)?.join("profiles.json"))?.active;
-    let local = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
-    if active == ORIGINAL {
-        Ok(local)
-    } else if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_some() {
-        Err("WebView2 directory override".into())
-    } else {
-        Ok(local.join("MicroProfiles").join(active).join("webview"))
-    }
+    let local = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|error| error.to_string())?;
+    let storage = web_storage(&local, &active)?;
+    storage.verify_runtime()?;
+    Ok(storage)
 }
 
 #[cfg(test)]
@@ -380,18 +529,26 @@ mod tests {
     fn lazy_and_protected() {
         let tmp = tempfile::tempdir().unwrap();
         let p = Profiles::open(tmp.path().join("data"), tmp.path().join("local")).unwrap();
+        let apply = |action| p.apply(action, |_| Ok(()));
         let create = |name: &str| Action::Create {
             name: name.into(),
             color: 2,
             avatar: None,
         };
-        let id = p.apply(create("Work")).unwrap().profiles[1].id.clone();
+        let id = apply(create("Work")).unwrap().profiles[1].id.clone();
         assert!(!p.root.exists());
-        assert!(p.apply(create(" work ")).is_err());
+        let storage = web_storage(p.root.parent().unwrap(), &id).unwrap();
+        assert_eq!(storage.identifier.is_some(), cfg!(windows));
+        let legacy = p.root.join(&id).join("webview");
+        fs::create_dir_all(&legacy).unwrap();
+        let preserved = web_storage(p.root.parent().unwrap(), &id).unwrap();
+        assert_eq!(preserved.directory, legacy);
+        assert!(preserved.identifier.is_none());
+        assert!(apply(create(" work ")).is_err());
         for key in ["personal", "../data", "unknown"] {
-            assert!(p.apply(Action::Delete { id: key.into() }).is_err());
+            assert!(apply(Action::Delete { id: key.into() }).is_err());
         }
-        p.apply(Action::Edit {
+        apply(Action::Edit {
             id: id.clone(),
             name: "Office".into(),
             color: 3,
@@ -400,21 +557,21 @@ mod tests {
             }),
         })
         .unwrap();
-        p.apply(Action::SetStartup {
+        apply(Action::SetStartup {
             id: Some(id.clone()),
         })
         .unwrap();
         let opened = Profiles::open(tmp.path().join("data"), tmp.path().join("local")).unwrap();
-        let roster = opened.apply(Action::List).unwrap();
+        let roster = opened.apply(Action::List, |_| Ok(())).unwrap();
         assert_eq!(roster.active, id);
         assert!(matches!(
             roster.profiles[1].avatar,
             Some(Avatar::Icon { .. })
         ));
         fs::create_dir_all(p.root.join(&id)).unwrap();
-        p.apply(Action::Delete { id: id.clone() }).unwrap();
+        apply(Action::Delete { id: id.clone() }).unwrap();
         assert!(!p.root.join(id).exists());
-        assert!(p.apply(Action::List).unwrap().startup.is_none());
+        assert!(apply(Action::List).unwrap().startup.is_none());
         assert!(p.data.exists());
     }
 }

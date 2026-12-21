@@ -286,8 +286,9 @@ fn load_page_with_activation(
     let private = state::private(app, id);
     let verified = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(!private));
     let allowed = verified.clone();
+    let storage = super::profiles::active_web(app)?;
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(initial))
-        .data_directory(super::profiles::web_directory(app)?)
+        .data_directory(storage.directory)
         .incognito(private)
         .initialization_script(super::sleep::TRACK_INPUT)
         .background_color(background)
@@ -374,7 +375,11 @@ fn load_page_with_activation(
             NewWindowResponse::Deny
         });
 
-    let builder = builder.initialization_script(&script);
+    let builder = match storage.identifier {
+        Some(id) => builder.profile_identifier(id),
+        None => builder,
+    }
+    .initialization_script(&script);
     #[cfg(windows)]
     // Micro owns the configurable inspector shortcut, including in debug builds.
     let builder = builder

@@ -3,6 +3,7 @@ import contextlib
 import json, os, subprocess, tempfile, http.server, threading, queue, pathlib, time, statistics
 P = pathlib.Path
 results = queue.Queue()
+profile_root = None
 stage = "start"
 def processes():
     cmd = """
@@ -44,7 +45,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         print(stage,data,flush=True)
         if data in ['initial','dormant']: sample(data)
-        if data=='switch': stage='work' if stage=='start' else 'return'
+        if data=="switch":
+            if stage=="work":
+                registry=json.loads((profile_root/"profiles.json").read_text())
+                name=registry["active"].replace("-","")
+                assert (profile_root/"webview/EBWebView"/f"WV2Profile_{name}").is_dir()
+                assert not (profile_root/"webview/MicroProfiles"/registry["active"]/"webview").exists()
+            stage="work" if stage=="start" else "return"
         self.send_response(200)
         self.end_headers()
         self.wfile.write(stage.encode())
@@ -82,11 +89,12 @@ def build(root):
 
 
 def run(root):
-    global stage
+    global stage, profile_root
     stage='start'
     os.environ['FIXTURE_EXE']=str((root/'ui_check.exe').resolve())
     os.environ.pop('WEBVIEW2_USER_DATA_FOLDER',None)
-    tmp=str(root/'profile')
+    profile_root=root/'profile'
+    tmp=str(profile_root)
     P(tmp).mkdir()
     env=dict(os.environ,APPDATA=tmp,LOCALAPPDATA=tmp,UI_PROFILE=tmp)
     with http.server.ThreadingHTTPServer(('127.0.0.1',17843),Handler) as server:

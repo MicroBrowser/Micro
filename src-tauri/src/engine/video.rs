@@ -130,12 +130,13 @@ pub fn control(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
         eligible(&view, auto)?;
+        let storage = super::profiles::active_web(app)?;
         let player = tauri::WebviewWindowBuilder::new(
             app,
             "player",
             tauri::WebviewUrl::App("index.html#player".into()),
         )
-        .data_directory(super::profiles::web_directory(app)?)
+        .data_directory(storage.directory)
         .incognito(super::state::private(app, id))
         .additional_browser_args(super::WEBVIEW_ARGS)
         .title("Micro · Floating video")
@@ -143,7 +144,11 @@ pub fn control(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
         .visible(false)
         .focused(false)
         .inner_size(432., 307.)
-        .min_inner_size(292., 210.)
+        .min_inner_size(292., 210.);
+        let player = match storage.identifier {
+            Some(id) => player.profile_identifier(id),
+            None => player,
+        }
         .build()
         .map_err(|e| e.to_string())?;
         let window = app.get_window("player").ok_or("Missing player")?;

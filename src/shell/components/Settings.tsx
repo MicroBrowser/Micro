@@ -34,7 +34,7 @@ const descriptions = {
   Profiles: "Keep sign-ins, tabs, bookmarks, history, notes and tasks separate on this device.",
   Appearance: "Browser font, theme and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
-  "New tab": "Clock, greeting, logo, wallpaper, edge dithering and favorites.",
+  "New tab": "Clock, greeting, logo, wallpaper, edge dithering and bookmarks.",
   "Time and Focus": "Set session length, breaks, daily goals, blocked sites and website time retention.",
   Notes: "Write and manage local Markdown notes.",
   Tasks: "Manage the Tasks feature and its new-tab summary.",
@@ -233,9 +233,6 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
                 <Startup settings={settings} update={update} login={profile.loginStart}/>
                 <h3 className="general-heading">{t("Tabs")}</h3>
                 <div className="settings-card">
-                <label className={row}>{t("Float playing videos when switching tabs")}
-                  <Toggle checked={settings.autoFloat} onChange={e=>update({autoFloat:e.target.checked})}/>
-                </label>
                 <label className={row}>{t("Focus the address bar on new tabs")}
                   <Toggle checked={settings.focusAddressOnNewTab} onChange={(e) => update({focusAddressOnNewTab: e.target.checked})} />
                 </label>
@@ -320,7 +317,7 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
                 </label>
                 <label className={row}>{t("Show date")}<Toggle checked={settings.showDate} onChange={e=>update({showDate:e.target.checked})}/></label>
                 </>}
-                <label className={row}>{t("Show favorites on new tabs")}
+                <label className={row}>{t("Show bookmarks on new tabs")}
                   <Toggle checked={settings.showFavorites} onChange={e => update({showFavorites: e.target.checked})} />
                 </label>
                 <label className={row}>{t("New tab background")}
@@ -348,6 +345,9 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
                 {settings.wallpaperMode !== "color" && <TexturePicker settings={settings} update={update}/>}
               </>}
               {category === "Tabs" && <>
+                <label className={row}>{t("Float playing videos when switching tabs")}
+                  <Toggle checked={settings.autoFloat} onChange={e=>update({autoFloat:e.target.checked})}/>
+                </label>
                 <label className={row}>{t("Show site icons")}<Toggle checked={settings.siteIcons} onChange={e=>update({siteIcons:e.target.checked})}/></label>
                 <label className={row}>{t("Tab layout")}
                   <select className={field} value={settings.tabLayout} onChange={(e) => update({tabLayout: e.target.value as BrowserSettings["tabLayout"]})}>

@@ -77,7 +77,7 @@
  check(el(".profile-editor .danger").disabled,"confirmation required");
  await type("Business");await click(".profile-editor .danger");
  const deleted=await profiles({kind:"list"});
- check(!deleted.profiles.some(p=>p.name==="Business"),"delete");
+ check(!deleted.profiles.some(p=>p.name==="Business"),"delete: "+document.querySelector(".profile-editor [role=alert]")?.textContent);
  check(deleted.startup===null,"deleted startup profile falls back to last used");
  await report('pass');return;
  }

@@ -78,7 +78,10 @@ export default function Profiles({profile,switchId}:{profile:ReturnType<typeof u
           <div className="profile-avatar-picker">
             <Avatar profile={{id:target??"",name:name.trim()||"Profile",color,avatar}}/>
             <div className="profile-avatar-choices">
-              <button type="button" aria-pressed={!avatar} onClick={()=>setAvatar(null)}>Initial</button>
+              <button type="button" aria-label="Use initials" title="Use initials" aria-pressed={!avatar}
+                className="profile-initial-choice" onClick={()=>setAvatar(null)}>
+                <Avatar profile={{id:"",name:name.trim()||"Profile",color}}/>
+              </button>
               {avatarIcons.map(icon=><button type="button" key={icon} aria-label={icon} title={icon}
                 aria-pressed={avatar?.kind==="icon"&&avatar.name===icon} onClick={()=>setAvatar({kind:"icon",name:icon})}>
                 <AvatarIcon name={icon}/>

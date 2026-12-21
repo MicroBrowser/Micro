@@ -19,10 +19,15 @@ pub fn run(mut context: tauri::Context<tauri::Wry>, raw: &str) {
     tauri::Builder::default()
         .setup(move |app| {
             let title = format!("Micro · {}", url.origin().ascii_serialization());
-            WebviewWindowBuilder::new(app, "external", WebviewUrl::External(url))
-                .data_directory(
-                    super::profiles::external_web(app.handle()).map_err(std::io::Error::other)?,
-                )
+            let storage =
+                super::profiles::external_web(app.handle()).map_err(std::io::Error::other)?;
+            let builder = WebviewWindowBuilder::new(app, "external", WebviewUrl::External(url))
+                .data_directory(storage.directory);
+            let builder = match storage.identifier {
+                Some(id) => builder.profile_identifier(id),
+                None => builder,
+            };
+            builder
                 .additional_browser_args(super::WEBVIEW_ARGS)
                 .title(title)
                 .inner_size(580., 700.)

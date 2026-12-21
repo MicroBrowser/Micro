@@ -1,5 +1,14 @@
 type Props = { className?: string };
 
+export function TasksIcon({ className }: Props) {
+    return (
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+            strokeLinecap="round" strokeLinejoin="round" className={className}>
+            <path d="m3 6 1.5 1.5L7 5m-4 7 1.5 1.5L7 11m-4 7 1.5 1.5L7 17M11 6h10m-10 6h10m-10 6h10" />
+        </svg>
+    );
+}
+
 export function FolderIcon({open,className}: Props & {open:boolean}) {
     return (
         <svg aria-hidden="true" data-folder={open?"open":"closed"} viewBox="0 0 24 24"

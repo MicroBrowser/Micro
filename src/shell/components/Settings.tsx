@@ -14,6 +14,7 @@ import { FocusPreferences, type FocusControls } from "./Focus";
 
 type Props = {
   focus: FocusControls;
+  openTasks?: () => void;
   onClose:()=>void;
   profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads">;
   request: {page:"Downloads"|"General"|"Privacy"|"Time and Focus"};
@@ -28,6 +29,7 @@ const descriptions = {
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
   "New tab": "Clock, greeting, logo, wallpaper, edge dithering and favorites.",
   "Time and Focus": "Set session length, breaks, daily goals, blocked sites and website time retention.",
+  Tasks: "Manage the Tasks feature and its new-tab summary.",
   Search: "Default search engine and search shortcuts.",
   Privacy: "Clear browsing data, manage site data, cookies, history, cache and pop-ups.",
   "Ads & trackers": "Block advertising and tracking requests, or allow specific websites.",
@@ -46,6 +48,7 @@ const icons: Record<keyof typeof descriptions,string> = {
   Tabs:"M3 5h18v14H3zM3 10h18M10 5v5",
   "New tab":"M4 4h16v16H4zM8 12h8m-4-4v8",
   "Time and Focus":"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2",
+  Tasks:"m3 6 1.5 1.5L7 5m-4 7 1.5 1.5L7 11m-4 7 1.5 1.5L7 17M11 6h10m-10 6h10m-10 6h10",
   Search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6",
   Privacy:"M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3",
   "Ads & trackers":"M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6",
@@ -58,7 +61,7 @@ const sections = Object.keys(descriptions) as (keyof typeof descriptions)[];
 const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-zinc-800";
 const row = "flex flex-wrap items-center justify-between gap-3 border-b border-black/10 py-4 text-sm last:border-0 dark:border-white/10 [&_input]:accent-indigo-500";
 
-export default function Settings({ focus, onClose,request, profile, settings, onChange, onNavigate }: Props) {
+export default function Settings({ focus, openTasks, onClose,request, profile, settings, onChange, onNavigate }: Props) {
     const scroller = useRef<HTMLDivElement>(null);
     const [category, setCategory] = useState<typeof sections[number]>(request.page);
     const [downloadError,setDownloadError] = useState("");
@@ -323,6 +326,13 @@ export default function Settings({ focus, onClose,request, profile, settings, on
               </>}
               {category === "Ads & trackers" && <div className="py-4"><BlockingSettings notify={profile.notify} configure={profile.blockerSettings}/></div>}
               {category === "Time and Focus" && <FocusPreferences focus={focus} settings={settings.focus} onChange={focus => update({ focus })} />}
+              {category === "Tasks" && <>
+                <label className={row}>
+                  <span>Enable Tasks <span className="mt-1 block text-xs opacity-70">Keep tasks on this device. Turning this off keeps your saved tasks.</span></span>
+                  <Toggle checked={settings.tasksEnabled} onChange={event => update({ tasksEnabled: event.target.checked })} />
+                </label>
+                <button className={row + " w-full"} disabled={!settings.tasksEnabled} onClick={openTasks}>Open Tasks <span aria-hidden>›</span></button>
+              </>}
               {category === "New tab" && <label className={row}>
                 <span>Show ads and trackers blocked <span className="mt-1 block text-xs opacity-70">Display today’s count at the bottom of the new tab.</span></span>
                 <Toggle checked={settings.showBlockedCount} onChange={event => update({ showBlockedCount: event.target.checked })} />
@@ -330,6 +340,10 @@ export default function Settings({ focus, onClose,request, profile, settings, on
               {category === "New tab" && <label className={row}>
                 <span>Show focused time <span className="mt-1 block text-xs opacity-70">Display today’s focus time and daily goal progress.</span></span>
                 <Toggle checked={settings.focus.showOnNewTab} onChange={event => update({ focus: { ...settings.focus, showOnNewTab: event.target.checked } })} />
+              </label>}
+              {category === "New tab" && settings.tasksEnabled && <label className={row}>
+                <span>Show tasks due today <span className="mt-1 block text-xs opacity-70">Show due and overdue tasks in the new-tab footer.</span></span>
+                <Toggle checked={settings.showDueToday} onChange={event => update({ showDueToday: event.target.checked })} />
               </label>}
               {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
               {category === "Privacy" && <>

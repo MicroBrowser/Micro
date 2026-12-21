@@ -29,6 +29,8 @@ export function loadSettings(): BrowserSettings {
         retentionDays: [30, 90, 365].includes(parsed.focus?.retentionDays) ? parsed.focus.retentionDays : 90,
       },
       showBlockedCount: parsed.showBlockedCount !== false,
+      tasksEnabled: parsed.tasksEnabled !== false,
+      showDueToday: parsed.showDueToday !== false,
       tabLayout: parsed.tabLayout === "horizontal" || parsed.tabLayout === "compact"
         ? parsed.tabLayout : DEFAULT_SETTINGS.tabLayout,
       sleep: {

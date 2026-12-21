@@ -28,6 +28,14 @@ To build the desktop application, run `pnpm tauri build` from the repository roo
 
 ## Usage
 
+### Profiles
+
+Open **Settings > Profiles** or select your name in the browser menu. Create a profile for separate sign-ins, bookmarks, history, tabs, spaces, notes and tasks. Import data from **General** while the destination profile is active.
+
+Select another profile's avatar and confirm the restart. Save unfinished work and let downloads finish first. Micro restores the selected profile's tabs. Language, keyboard shortcuts and performance preferences follow you. Each profile keeps its own list of sites to keep awake.
+
+The original Personal profile keeps your existing data. You can rename it. To delete an added profile, switch away from it first and type its name to confirm. Files already downloaded stay on disk. Anyone with access to the same Windows account can switch profiles.
+
 ### Organize your tabs
 
 | Feature | How to use it |

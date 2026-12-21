@@ -1,3 +1,5 @@
+import {Avatar} from "./Avatar";
+import "./Profiles.css";
 import {useTranslate} from "../locale";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { useBrowser } from "../useBrowser";
@@ -9,7 +11,7 @@ import { ToolIcon as Icon, type paths } from "./ToolIcon";
 
 export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBrowser> }) {
   const t=useTranslate();
-  const { settings, vertical } = browser;
+  const { settings, vertical, identity, roster } = browser;
   const { toolsOpen: open, setToolsOpen: setOpen } = browser;
   useEffect(() => () => setOpen(false), [setOpen]);
   const [recent, setRecent] = useState<"history" | "downloads" | null>(null);
@@ -59,7 +61,7 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
     <button ref={trigger} aria-label={t("Browser menu")} title={t("Browser menu")} aria-haspopup="menu" aria-expanded={open}
       className="tool-launch" onClick={() => setOpen(!open)} onContextMenu={event => {
         event.stopPropagation(); event.preventDefault(); setOpen(true);
-      }}><Icon name="profile" /></button>
+      }}>{identity && (identity.id!=="personal"||roster!.profiles.length>1||identity.name!=="Personal"||identity.color!==0)?<Avatar profile={identity}/>:<Icon name="profile" />}</button>
     {!open && browser.panel?.kind === "downloads" && <RecentItems browser={browser} kind="downloads" />}
     {open && <div ref={menu} role="menu" aria-label="Browser tools" className="tool-menu" popover="auto"
       onPointerLeave={() => { cancel(); setRecent(null); }}
@@ -74,10 +76,18 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
           buttons[(pos + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length].focus();
         }
       }}>
-      <div className="tool-profile"><Icon name="profile" />{t("Personal")}
+      <div className="tool-profile">
+        <button className="profile-name" role="menuitem" title="Manage profiles" onClick={()=>browser.openProfiles()}>
+          {identity?<Avatar profile={identity}/>:<Icon name="profile" />}<span>{identity?.name??t("Personal")}</span>
+        </button>
         <button role="menuitem" aria-label={t("Private browsing")} title={settings.shortcuts.privateWindow}
           onClick={() => browser.switchSession()}><Icon name="privateWindow" /></button>
       </div>
+      {roster && roster.profiles.length>1&&<div className="profile-others">
+        {roster.profiles.filter(p=>p.id!==roster.active).map(p=>
+          <button key={p.id} role="menuitem" title={p.name} aria-label={"Switch to "+p.name}
+            onClick={()=>browser.openProfiles(p.id)}><Avatar profile={p}/></button>)}
+      </div>}
       {items.map(([key, label, run]) => <button key={key} role="menuitem" data-divider={key === "history" || undefined}
         onPointerEnter={() => {
           cancel();

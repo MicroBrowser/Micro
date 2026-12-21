@@ -8,7 +8,7 @@ import {languageNames,readLanguage,type InterfaceLanguage} from "../../browser/l
 import "./Migration.css";
 
 type Props = {
-  profile: Pick<ReturnType<typeof useBrowser>, "migrationProfiles" | "bringData" | "exportData" | "openLibrary">;
+  profile: Pick<ReturnType<typeof useBrowser>, "identity" | "migrationProfiles" | "bringData" | "exportData" | "openLibrary">;
   settings: BrowserSettings;
   setLanguage: (value: InterfaceLanguage) => void;
 };
@@ -55,7 +55,7 @@ export default function Migration({profile,settings,setLanguage}: Props) {
     </div>
     <h3 className="general-heading">{t("Bring your browser with you")}</h3>
     <section className="general-card" aria-label={t("Browser data")}>
-      <div><span>{t("Import browser data")}<small>{t("Bring bookmarks and recent history into this profile.")}</small></span>
+      <div><span>{t("Import browser data")}{profile.identity && " ("+profile.identity.name+")"}<small>{t("Bring bookmarks and recent history into this profile.")}</small></span>
         <button className="primary" disabled={busy||!canImport} onClick={()=>run(()=>profile.bringData(source,bookmarks,history,file))}>{t("Import")}</button>
         <div className="browser-choices">
           {[...new Set(sources.map(item=>item.browser))].map(name=>

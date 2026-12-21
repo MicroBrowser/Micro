@@ -254,6 +254,17 @@ pub fn manage(app: &AppHandle, action: Action) -> Result<Roster, String> {
     }
     let roster = profiles.apply(action)?;
     if switching {
+        // The switch dialog lives in a temporary Settings tab. Save the
+        // underlying page as active without waking it just before exit.
+        if let Ok(state) = super::state::snapshot(app) {
+            if state
+                .tabs
+                .iter()
+                .any(|tab| tab.id == state.active_id && tab.url == "micro://settings")
+            {
+                let _ = super::state::close_tab(app, state.active_id);
+            }
+        }
         app.state::<super::blocker::Blocker>().flush();
         super::focus::checkpoint(app);
         app.state::<super::browsing_time::BrowsingTime>().flush();

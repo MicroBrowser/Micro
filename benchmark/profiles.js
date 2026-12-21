@@ -6,24 +6,38 @@
  const state=()=>call("get_browser_state");
  const check=(ok,label)=>{if(!ok)throw Error(label)};
  try {
- await wait(1400);
+ await wait(1600);
+ const el=sel=>document.querySelector(sel);
+ async function click(sel){for(let i=0;i<30&&!el(sel);i++)await wait(100);check(el(sel),sel+' '+document.body.innerText.slice(0,450));el(sel).click();await wait(250)}
+ const type=async name=>{const input=el(".profile-editor input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,name);input.dispatchEvent(new Event("input",{bubbles:true}));await wait(150)};
+ const menu=async()=>{await click(".tool-launch");await click(".profile-name")};
+
  const stage=await report('stage');
 
  let roster=await profiles({kind:'list'});
  const personal=roster.active==='personal';
  check(personal===(stage!=='work'),'selected profile');
  const marker=localStorage.getItem('profile-marker');
+ const history=await call('recent_visits');
  const entries=await notes({kind:'list'});
  const url="http://localhost:17843/site.html";
  if(stage==='return'){
+ check(history.some(v=>v.url===url),'history restored');
  check(marker==='personal' && entries.length===1 && entries[0].text==='personal','restored notes and shell');
  check((await state()).tabs.some(t=>t.url===url),'restored tabs');
  }else{
+ check(!history.length,'history isolated');
  check(!marker && !entries.length && !(await state()).tabs.some(t=>t.url===url),'empty profile');
  if(stage==='start'){
  await report('initial');
- for(let i=1;i<=20;i++) roster=await profiles({kind:'create',name:'Work '+i,color:i%8});
+ for(let i=2;i<=21;i++) roster=await profiles({kind:'create',name:'Work '+i,color:i%8});
  await report('dormant');
+ await menu();await click(".profile-heading button");await type("Work");await click(".profile-editor .confirm");
+ await click(".profile-row:last-child button:last-of-type.remove");await click(".profile-editor footer button:first-child");
+ await click(".profile-row:last-child button:nth-of-type(2)");await type("Business");await click(".profile-editor .confirm");
+ check(el(".profile-row:last-child strong").textContent==="Business","rename");
+ await click('[aria-label="Close settings"]');
+
  }
  localStorage.setItem('profile-marker',roster.active);
  await notes({kind:'save',id:crypto.randomUUID(),previous:null,text:roster.active});
@@ -35,10 +49,14 @@
  }
  check((await state()).tabs.some(t=>t.title===(stage==='return'?'returning':'fresh')),'cookie or site storage '+JSON.stringify((await state()).tabs));
  if(stage==='return'){
- await profiles({kind:'delete',id:roster.profiles[1].id});
+ await menu();
+ await click(".profile-row:last-child .remove");
+ check(el(".profile-editor .danger").disabled,"confirmation required");
+ await type("Business");await click(".profile-editor .danger");
+ check(!(await profiles({kind:"list"})).profiles.some(p=>p.name==="Business"),"delete");
  await report('pass');return;
  }
  await report('switch');
- await profiles({kind:'switch',id:personal?roster.profiles[1].id:'personal',preferences:{}});
+ await click(".tool-launch");await click(personal?'.profile-others button[title="Business"]':'.profile-others button[title="Personal"]');await click(".profile-editor .confirm");
  }catch(e){await report('fail '+e)}
 })()

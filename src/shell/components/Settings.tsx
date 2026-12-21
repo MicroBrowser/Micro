@@ -1,3 +1,4 @@
+import Profiles from "./Profiles";
 import Startup from "./Startup";
 import {useTranslate} from "../locale";
 import Migration from "./Migration";
@@ -21,8 +22,8 @@ type Props = {
   openNotes?: () => void;
   openTasks?: () => void;
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData">;
-  request: {page:"General"|"Privacy"|"Time and Focus"};
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData">;
+  request: {page:"General"|"Privacy"|"Time and Focus"|"Profiles";switchId?:string};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
   onNavigate: (url: string) => void;
@@ -30,6 +31,7 @@ type Props = {
 
 const descriptions = {
   General: "Startup, languages, bookmarks, history, import, export and downloads.",
+  Profiles: "Keep sign-ins, tabs, bookmarks, history, notes and tasks separate on this device.",
   Appearance: "Browser font, theme and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
   "New tab": "Clock, greeting, logo, wallpaper, edge dithering and favorites.",
@@ -48,6 +50,7 @@ const icons: Record<keyof typeof descriptions,string> = {
   Features:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   Notifications:"M6 9a6 6 0 1 1 12 0v4l2 4H4l2-4V9M10 20a2 2 0 0 0 4 0",
   About:"M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v6m0-10v1",
+  Profiles:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M17 4a4 4 0 0 1 0 7m5 10v-2a4 4 0 0 0-3-4",
   General:"M3 6h4m4 0h10M3 18h10m4 0h4M7 3h4v6H7zM13 15h4v6h-4z",
   Appearance:"M12 3a9 9 0 1 0 9 9A9 9 0 0 1 12 3Z",
   Tabs:"M3 5h18v14H3zM3 10h18M10 5v5",
@@ -204,7 +207,8 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
                   {!isDefault&&<button disabled={pending} onClick={register} className="rounded-lg bg-zinc-900 px-3.5 py-2 text-[13px] font-medium text-white transition-opacity hover:opacity-85 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900">{t("Set as default")}</button>}
                 </section>
               )}
-              <div className={["General","Privacy","Search","Features"].includes(category) ? "settings-groups" : "settings-card"}>
+              <div className={["General","Profiles","Privacy","Search","Features"].includes(category) ? "settings-groups" : "settings-card"}>
+              {category==="Profiles"&&<Profiles profile={profile} switchId={request.switchId}/>}
               {category==="Notifications"&&<>
                 <label className={row}><span>{t("Block website notifications")}
                   <small className="mt-1 block max-w-sm opacity-70">{t("Silence websites and new requests. Your individual site permissions stay saved.")}</small></span>

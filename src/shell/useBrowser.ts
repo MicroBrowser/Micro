@@ -30,6 +30,7 @@ import { configureBrowsingTime } from "../browser/focus";
 import { ENGINE } from "../browser/types";
 import { resolveInput } from "../browser/url";
 import type { BrowserSettings, BrowserState, Tab } from "../browser/types";
+import {useProfiles} from "./useProfiles";
 import { loadSettings, saveSettings } from "./settings";
 
 const INITIAL_STATE: BrowserState = {
@@ -102,6 +103,7 @@ export function useBrowser() {
     return ()=>{current=false};
   },[isPrivate]);
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
+  const profileControls=useProfiles(settings,setSettings);
   const tasks = useTasks(settings.tasksEnabled && !isPrivate, notify);
 
   const [capturedTaskPage, setCapturedTaskPage] = useState<{ title: string; url: string } | null>(null);
@@ -446,7 +448,7 @@ export function useBrowser() {
     return await exportDataFile(kind,content) ? "Export saved." : "";
   }
   const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
-  const [settingsRequest, setSettingsRequest] = useState<{page:"General"|"Privacy"|"Time and Focus"}>({page:"General"});
+  const [settingsRequest, setSettingsRequest] = useState<{page:"General"|"Privacy"|"Time and Focus"|"Profiles";switchId?:string}>({page:"General"});
   const openSettings = useCallback(() => {
     setSettingsRequest({page:"General"});
     openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
@@ -814,6 +816,8 @@ export function useBrowser() {
     settings,
     setSettings,
     settingsOpen,
+    ...profileControls,
+    openProfiles:(switchId?:string)=>{closeNotes();openSettings();setSettingsRequest({page:"Profiles",switchId})},
     openSettings,
     resolvedTheme,
     addressRef,

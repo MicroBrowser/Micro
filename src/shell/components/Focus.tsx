@@ -166,7 +166,8 @@ export function FocusPreferences({ focus, settings, onChange }: {
   const update = (patch: Partial<FocusSettings>) => onChange({ ...settings, ...patch });
   const row = "flex items-center justify-between gap-4 border-b border-black/10 py-4 text-sm dark:border-white/10";
   return <div>
-    <h2 className="mb-3 text-base font-medium">{t("Focus")}</h2>
+    <h3 className="general-heading">{t("Focus")}</h3>
+    <div className="settings-card">
     <label className={row}>
       <span>{t("Focus length")}</span>
       <select className="rounded-md bg-zinc-500/10 px-2 py-1.5" value={settings.minutes}
@@ -187,11 +188,15 @@ export function FocusPreferences({ focus, settings, onChange }: {
         </option>)}
       </select>
     </label>
-    <h2 className="mt-6 text-base font-medium">{t("Sites blocked during Focus")}</h2>
+    </div>
+    <h3 className="general-heading">{t("Sites blocked during Focus")}</h3>
+    <div className="settings-card py-4">
     <p className="mt-1 text-xs opacity-70">{t("Sites and their subdomains are blocked during focus rounds.")}</p>
     <BlockedSites value={settings.sites} onChange={sites => update({ sites })} />
     {focus.session && <p className="text-xs opacity-70">Changes to the length, breaks and sites apply to your next session.</p>}
-    <h2 className="mt-6 text-base font-medium">{t("Time")}</h2>
+    </div>
+    <h3 className="general-heading">{t("Time")}</h3>
+    <div className="settings-card">
     <label className={row}>
       <span>{t("Count time on websites")} <span className="mt-1 block text-xs opacity-70">{t("Stored on this device while Micro is in front. Private windows keep nothing.")}</span></span>
       <Toggle checked={settings.trackTime} onChange={event => update({ trackTime: event.target.checked })} />
@@ -205,5 +210,6 @@ export function FocusPreferences({ focus, settings, onChange }: {
         <option value={365}>{t("A year")}</option>
       </select>
     </label>
+    </div>
   </div>;
 }

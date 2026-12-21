@@ -94,3 +94,17 @@
   .preference-select option:is(:checked,:hover,:focus-visible) { background:#8882; }
   .preference-select option:focus-visible { outline:1px solid #8889; outline-offset:-1px; }
 }
+
+.settings-groups .settings-card, .settings-groups .general-card {
+  border-radius: 19px;
+  box-shadow: 0 0 0 1px #17181b0a;
+}
+.dark .settings-groups .settings-card, .dark .settings-groups .general-card {
+  background: #262629;
+  box-shadow: none;
+}
+.settings-groups .settings-card > :last-child { border-bottom: 0; }
+.settings-groups .settings-card :is(select,input:not([type=checkbox],[type=range],[type=color])) {
+  max-width: 100%;
+}
+.settings-groups .section-help { margin: 8px 19px 0; font-size: 13px; opacity: .72; }

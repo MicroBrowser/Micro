@@ -106,7 +106,8 @@ pub fn manage(
     }
     let window = app.get_window("main").ok_or("Missing window")?;
     let owner = app.clone();
-    let builder=WebviewBuilder::new("peek",WebviewUrl::External("about:blank".parse().unwrap()))
+    let storage = super::profiles::active_web(app)?;
+    let builder=WebviewBuilder::new("peek",WebviewUrl::External("about:blank".parse().unwrap())).data_directory(storage.directory)
  .initialization_script("if (window===top) addEventListener('keydown',e=>{if(e.isTrusted&&e.key==='Escape')location.href='https://micro.internal/close-peek'},true)")
  .on_navigation(move|url|{
  if url.as_str()=="https://micro.internal/close-peek"{let _=owner.emit("peek-dismiss",());return false;}
@@ -118,7 +119,11 @@ pub fn manage(
  view.app_handle().state::<Blocker>().hide_banners(&view,load.url());
  let _=view.app_handle().emit("peek-location",load.url().as_str());
  }});
-    let builder = builder.initialization_script(include_str!("page_scroll.js"));
+    let builder = match storage.identifier {
+        Some(id) => builder.profile_identifier(id),
+        None => builder,
+    }
+    .initialization_script(include_str!("page_scroll.js"));
     #[cfg(windows)]
     let builder = builder.additional_browser_args(super::WEBVIEW_ARGS);
     let view = window

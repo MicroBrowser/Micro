@@ -1,3 +1,4 @@
+import {readLanguage,validHome} from "../browser/languages";
 import { readProvider, readSites } from "../browser/search";
 import { loadShortcuts, zoomLevels } from "../browser/shortcuts";
 import type { BrowserSettings, SearchEngine, Theme } from "../browser/types";
@@ -29,6 +30,11 @@ export function loadSettings(): BrowserSettings {
         retentionDays: [30, 90, 365].includes(parsed.focus?.retentionDays) ? parsed.focus.retentionDays : 90,
       },
       showBlockedCount: parsed.showBlockedCount !== false,
+      notesView: parsed.notesView === "preview" || parsed.notesView === "full" ? parsed.notesView : "side",
+      notesEnabled: parsed.notesEnabled !== false,
+      timeEnabled: parsed.timeEnabled !== false,
+      tasksEnabled: parsed.tasksEnabled !== false,
+      showDueToday: parsed.showDueToday !== false,
       tabLayout: parsed.tabLayout === "horizontal" || parsed.tabLayout === "compact"
         ? parsed.tabLayout : DEFAULT_SETTINGS.tabLayout,
       sleep: {
@@ -42,6 +48,7 @@ export function loadSettings(): BrowserSettings {
       edgeTexture: !oldTexture && (parsed.edgeTexture==="off"||parsed.edgeTexture==="bold")?parsed.edgeTexture:DEFAULT_SETTINGS.edgeTexture,
       edgeStrength: !oldTexture && Number.isInteger(parsed.edgeStrength)?Math.max(10,Math.min(100,parsed.edgeStrength)):DEFAULT_SETTINGS.edgeStrength,
       wordmark: !oldBranding && parsed.wordmark===true,
+      greetingName: typeof parsed.greetingName === "string" ? parsed.greetingName.trim().slice(0,60) : "",
       greeting: typeof parsed.greeting==="boolean" ? parsed.greeting : DEFAULT_SETTINGS.greeting,
       showTime: parsed.showTime!==false && parsed.clock!=="off",
       clock: ["12","24"].includes(parsed.clock) ? parsed.clock : "system",
@@ -50,7 +57,7 @@ export function loadSettings(): BrowserSettings {
       provider:readProvider(parsed.provider),
       searchSites: readSites(parsed.searchSites),
       searchAliases: { ...DEFAULT_SETTINGS.searchAliases, ...parsed.searchAliases },
-      shortcuts: loadShortcuts(parsed.shortcuts),
+      shortcuts: loadShortcuts(parsed.shortcuts, parsed.shortcutVersion !== 2),
       zoom: zoomLevels.includes(parsed.zoom) ? parsed.zoom : 100,
       strictTracking:parsed.strictTracking===true,
       autoFloat:parsed.autoFloat!==false,
@@ -71,6 +78,8 @@ export function loadSettings(): BrowserSettings {
       pinBadges:parsed.pinBadges!==false,
       privacyFeedback:parsed.privacyFeedback!==false,
       tintSpaces:parsed.tintSpaces!==false,
+      language: readLanguage(parsed.language),
+      homePage: typeof parsed.homePage==="string" ? validHome(parsed.homePage) ?? "" : "",
       theme: themes.includes(parsed.theme) ? (parsed.theme as Theme) : DEFAULT_SETTINGS.theme,
       focusAddressOnNewTab:
         typeof parsed.focusAddressOnNewTab === "boolean"
@@ -80,7 +89,7 @@ export function loadSettings(): BrowserSettings {
         typeof parsed.openLinksInNewTab === "boolean"
           ? parsed.openLinksInNewTab
           : DEFAULT_SETTINGS.openLinksInNewTab,
-      wallpaperMode: parsed.wallpaperMode === "color" || parsed.wallpaperMode === "image" ? parsed.wallpaperMode : "landscape",
+      wallpaperMode: parsed.wallpaperMode === "color" || parsed.wallpaperMode === "image" ? parsed.wallpaperMode : "theme",
       wallpaperColor: /^#[0-9a-f]{6}$/i.test(parsed.wallpaperColor)
         ? parsed.wallpaperColor
         : DEFAULT_SETTINGS.wallpaperColor,
@@ -102,6 +111,10 @@ export function loadSettings(): BrowserSettings {
   }
 }
 
+export function serializeSettings(settings: BrowserSettings): string {
+  return JSON.stringify({...settings,wallpaperVersion:2,shortcutVersion:2,textureVersion:2,nativeIcons:settings.siteIcons});
+}
+
 export function saveSettings(settings: BrowserSettings): void {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify({...settings,textureVersion:2,nativeIcons:settings.siteIcons}));
+  localStorage.setItem(SETTINGS_KEY, serializeSettings(settings));
 }

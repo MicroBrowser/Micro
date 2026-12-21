@@ -1,0 +1,48 @@
+.profile-avatar {
+  display:inline-grid; place-items:center; flex:none; width:27px; height:27px;
+  font-size:13px; font-weight:600; color:white; border-radius:50%;
+}
+.tool-profile .profile-name {
+  display:flex; align-items:center; gap:8px; min-width:0; flex:1; height:32px;
+  border-radius:10px; background:transparent; padding:2px;
+}
+.profile-name span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.profile-others { display:flex; gap:5px; overflow:auto; padding:0 6px 6px }
+.profile-others button { padding:2px; border-radius:50% }
+.profiles { font-size:14px; overflow-wrap:anywhere; }
+.profiles p { opacity:.75; font-size:13px; line-height:1.55; margin:12px 14px }
+.profiles .profile-heading,.profiles footer,.profiles .profile-row,.profile-colors {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+}
+.profiles .profile-heading { justify-content:space-between; margin:6px 12px 12px }
+.profiles h3,.profiles strong { font-weight:600 }
+.profiles .profile-row { padding:14px 16px; min-height:66px }
+.profiles .profile-row strong { flex:1; min-width:70px }
+.profiles .profile-row small { opacity:.65; padding-inline:6px }
+.profiles .profile-avatar { width:34px; height:34px; margin-right:4px }
+.profiles button { border-radius:10px; padding:6px 11px; font-weight:500; background:#8882; font-size:13px }
+.profiles button:hover:enabled { background-color:#8884 }
+.profiles button:disabled { opacity:.5 }
+.profiles .remove,.profiles [role=alert] { color:light-dark(#ac2424,#ff9797) }
+.profiles .profile-editor { background:#8881; padding:18px; border-radius:18px; margin-bottom:14px }
+.profiles .profile-editor p { margin:6px 0 14px }
+.profile-editor input { display:block; width:100%; background:#8882; border-radius:10px; padding:8px 12px; margin:8px 0 12px }
+.profiles footer { margin-top:14px; justify-content:flex-end }
+.profiles button.confirm { background:light-dark(#202125,#f5f5f5); color:light-dark(white,#202125) }
+.profiles button.danger { background:#ad2828; color:white }
+.profiles .profile-colors button { border-radius:50%; padding:0; width:26px; height:26px; color:white }
+.profiles button:is(.confirm,.danger):hover:enabled { filter:brightness(.9); background-color:light-dark(#343438,#ddd) }
+.profiles button.danger:hover:enabled { background-color:#971616 }
+
+.profile-avatar-editor { margin-block: 16px; }
+.profile-avatar-editor legend { margin-bottom: 8px; font-weight: 500; }
+.profile-avatar-picker,.profile-avatar-choices { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+.profiles .profile-avatar-picker > .profile-avatar { width:46px; height:46px; font-size:18px }
+.profile-avatar-choices button { display:grid; place-items:center; min-height:32px; min-width:32px }
+.profiles .profile-avatar-choices button[aria-pressed=true] { background:#8884; box-shadow:inset 0 0 0 1px #8888 }
+.profile-startup { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:14px 16px }
+.profile-startup small { display:block; margin-top:4px; opacity:.7 }
+.profile-startup select { max-width:100%; border-radius:10px; background:#8882; padding:6px 10px }
+
+.profiles .profile-initial-choice { border-radius:50%; padding:3px }
+.profiles .profile-initial-choice .profile-avatar { width:26px; height:26px; margin:0 }

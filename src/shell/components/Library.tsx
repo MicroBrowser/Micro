@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import type {Visit} from "../../browser/suggestions";
 import ChromePanel,{type Browser} from "./ChromePanel";
 import {CloseIcon,SearchIcon} from "./Icons";
@@ -18,34 +18,37 @@ function useHistory(browser:Browser,enabled:boolean){
   return {items,error,remove:async(urls:string[])=>set(await browser.forgetVisits(urls))};
 }
 
-export function HistoryButton({browser,className,kind="history"}:{browser:Browser;className:string;kind?:"history"|"downloads"}){
-  const open=browser.panel?.kind===kind;
+export function RecentItems({browser,kind,anchor}:{browser:Browser;kind:"history"|"downloads";anchor?:HTMLElement}){
   const history=kind==="history";
-  const progress=!history&&browser.downloadList.entries.some(entry=>entry.status==="Downloading");
-  const label=history?"History":"Downloads";
-  const {items,error}=useHistory(browser,open&&history);
+  const {items,error}=useHistory(browser,history);
   const manage=browser.manageDownloads;
   const [failure,setFailure]=useState("");
-  useEffect(()=>{if(open&&!history){setFailure("");manage("list").catch(e=>setFailure(String(e)))}},[open,history,manage]);
-  const timer=useRef<number>(0);
-  const cancel=()=>clearTimeout(timer.current);
-  const dismiss=()=>{cancel();timer.current=window.setTimeout(()=>browser.setPanel(p=>p?.kind===kind?null:p),220)};
-  useEffect(()=>cancel,[]);
-  const go=()=>{cancel();browser.openLibrary(kind)};
-  return <>
-    <button className={className+" relative"} aria-label={progress?"Downloads in progress":label} title={label+" ("+browser.settings.shortcuts[kind]+")"} aria-expanded={open}
-      onPointerEnter={()=>{if(!browser.panel)timer.current=window.setTimeout(()=>browser.setPanel({kind,ids:[]}),350)}}
-      onPointerLeave={()=>open?dismiss():cancel()} onClick={go}
-      onKeyDown={e=>{if(e.key==="ArrowDown")browser.setPanel({kind,ids:[]})}}>
-      {history?<svg viewBox="0 0 24 24" className="size-[18px]" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7M12 7v5l3 2"/>
-      </svg>:<svg viewBox="0 0 20 20" className="size-4" stroke="currentColor" fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4" />
-        </svg>}
-      {progress&&<span aria-hidden className="absolute bottom-0.5 left-1/2 h-0.5 w-4 -translate-x-1/2 rounded-full bg-indigo-500 motion-safe:animate-pulse"/>}
-    </button>
-    {open&&<ChromePanel passive browser={browser} label={"Recent "+kind} align={browser.vertical?"above":"right"}>
-      <div className="library-actions" onPointerEnter={cancel} onPointerLeave={dismiss}>
+  useEffect(()=>{if(!history)manage("list").catch(e=>setFailure(String(e)))},[history,manage]);
+  const ref=useRef<HTMLDivElement>(null);
+  const {suggestionBounds}=browser.suggestions;
+  useLayoutEffect(()=>{
+    const el=ref.current;
+    if(!anchor||!el)return;
+    const position=()=>{
+      const menu=anchor.getBoundingClientRect();
+      const x=menu.right+el.offsetWidth+6<=innerWidth?menu.right:menu.left-el.offsetWidth;
+      el.style.left=Math.max(6,x)+"px";
+      el.style.top=Math.max(6,Math.min(innerHeight-el.offsetHeight-6,menu.top))+"px";
+      const r=el.getBoundingClientRect();
+      void suggestionBounds([r.left,r.top,r.right,r.bottom].map(Math.round)).catch(console.error);
+    };
+    const observer=new ResizeObserver(position);
+    observer.observe(el);
+    window.addEventListener("resize",position);
+    return ()=>{
+      observer.disconnect();
+      window.removeEventListener("resize",position);
+      void suggestionBounds(null).catch(console.error);
+    };
+  },[anchor,suggestionBounds]);
+  const go=()=>browser.openLibrary(kind);
+  const contents=(
+      <div ref={ref} className={"library-actions"+(anchor?" tool-recent":"")} aria-label={"Recent "+kind}>
         <button onClick={go}>Open {kind} <kbd>{browser.settings.shortcuts[kind]}</kbd></button>
         <hr className="my-1 opacity-15"/>
         {history?<>{items.slice(0,8).map(i=><button key={i.url} title={i.url} onClick={()=>browser.openBookmark(i.url)} style={{justifyContent:"flex-start",gap:10}}>
@@ -55,8 +58,10 @@ export function HistoryButton({browser,className,kind="history"}:{browser:Browse
         {browser.downloadList.entries.slice(0,6).map(({path,status},i)=><button key={i} title={"Show in folder · "+path} onClick={()=>manage("show",i,path).catch(e=>setFailure(String(e)))}><span className="truncate">{path.split(/[\\/]/).pop()}</span><small className="opacity-70">{status}</small></button>)}
         {(failure||!browser.downloadList.entries.length)&&<p className="p-2 opacity-70">{failure||"No downloads yet"}</p>}</>}
       </div>
-    </ChromePanel>}
-  </>;
+  );
+  return anchor?contents:<ChromePanel browser={browser} label={"Recent "+kind} align={browser.vertical?"above":"right"}>
+    {contents}
+  </ChromePanel>;
 }
 
 export function sectionDate(time?:number){

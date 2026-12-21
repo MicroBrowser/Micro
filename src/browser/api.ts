@@ -70,8 +70,8 @@ export async function setSearchOpen(open: boolean): Promise<void> {
   await invoke("set_search_open", { open });
 }
 
-export async function setInsets(left: number, top: number, overlay: number, controls: boolean): Promise<void> {
-  await invoke("set_insets", { left, top, overlay, controls });
+export async function setInsets(left: number, top: number, overlay: number, controls: boolean, panel = 0): Promise<void> {
+  await invoke("set_insets", { left, top, overlay, controls, panel });
 }
 
 export async function reloadPage(id: number, hard = false): Promise<void> {
@@ -136,8 +136,8 @@ export type DataChoice = { history: boolean; cache: boolean; cookies: boolean; s
 export const siteData = () => invoke<SiteData>("site_data");
 export const clearProfile = (options: DataChoice & {site?: string}) => invoke<void>("clear_profile", {options});
 
-export type Downloads = {separate: boolean; entries: {path: string;time:number;status:string}[]};
-export const downloads = (action: "list"|"folder"|"show"|"remove"|"clear"|"separate"|"default",index?:number,expected?:string) =>
+export type Downloads = {separate: boolean; folder?:string|null; ask?:boolean; entries: {path: string;time:number;status:string}[]};
+export const downloads = (action: "list"|"choose"|"ask"|"automatic"|"folder"|"show"|"remove"|"clear"|"separate"|"default",index?:number,expected?:string) =>
   invoke<Downloads>("downloads",{action,index,expected});
 
 export const checkInactiveTabs = (policy: import("./types").BrowserSettings["sleep"]) =>
@@ -178,3 +178,13 @@ export const seekVideo=(position:number)=>invoke<void>("video",{action:"seek:"+M
 export const pageIcons=()=>invoke<Record<string,string>>("page_icons");
 export const muteTabs=(ids:number[],muted:boolean)=>invoke<void>("mute_tabs",{ids,muted});
 export const noticeBounds=(rect:number[]|null)=>invoke<void>("notice_bounds",{rect});
+
+export const toolBounds = (menu: boolean, rect: number[] | null) => invoke<void>("tool_bounds", { menu, rect });
+
+export type MigrationProfile = {id:string;browser:string;name:string;bookmarks:boolean;history:boolean};
+export const migrationProfiles = () => invoke<MigrationProfile[]>("migration_profiles");
+export const importProfile = (id:string,bookmarks:boolean,history:boolean) =>
+  invoke<{bookmarks:import("./types").Bookmark[];history:number;skipped:number}>("import_profile",{id,bookmarks,history});
+export const exportDataFile = (kind:"history"|"bookmarks",content:string) => invoke<boolean>("export_data",{kind,content});
+
+export const loginStart = (enabled?:boolean) => invoke<boolean>("login_start",{enabled});

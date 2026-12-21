@@ -1,3 +1,7 @@
+import {loginStart} from "../browser/api";
+import { resolveLocale } from "./locale";
+import { migrationProfiles, importProfile, exportDataFile, type MigrationProfile } from "../browser/api";
+import { mergeBookmarks, readBookmarks, bookmarkHTML, historyCSV } from "../browser/migration";
 import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -20,10 +24,13 @@ import {
 import { listenBrowserEvents } from "../browser/events";
 import { stepZoom, actionNames, chord, type Action } from "../browser/shortcuts";
 import { useFocus } from "./useFocus";
+import { useTasks } from "./useTasks";
+import { taskLink } from "../browser/tasks";
 import { configureBrowsingTime } from "../browser/focus";
 import { ENGINE } from "../browser/types";
 import { resolveInput } from "../browser/url";
 import type { BrowserSettings, BrowserState, Tab } from "../browser/types";
+import {useProfiles} from "./useProfiles";
 import { loadSettings, saveSettings } from "./settings";
 
 const INITIAL_STATE: BrowserState = {
@@ -96,7 +103,16 @@ export function useBrowser() {
     return ()=>{current=false};
   },[isPrivate]);
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
-  const { trackTime, retentionDays } = settings.focus;
+  const profileControls=useProfiles(settings,setSettings);
+  const tasks = useTasks(settings.tasksEnabled && !isPrivate, notify);
+
+  const [capturedTaskPage, setCapturedTaskPage] = useState<{ title: string; url: string } | null>(null);
+  const [taskStartScope, setTaskStartScope] = useState<"inbox" | "today">("inbox");
+  const { retentionDays } = settings.focus;
+  const trackTime = settings.timeEnabled && settings.focus.trackTime;
+  useEffect(() => {
+    if (!settings.timeEnabled && focus.session) void focus.act({kind:"stop"});
+  }, [settings.timeEnabled, focus.session, focus.act]);
   useEffect(() => {
     void configureBrowsingTime(trackTime, retentionDays).catch(console.error);
   }, [trackTime, retentionDays]);
@@ -114,7 +130,8 @@ export function useBrowser() {
   const sidebar = useEdgeReveal();
   const caption = useEdgeReveal();
   const [panel,setPanel] = useState<{kind:"downloads"|"history"|"bookmarks"|"spaces"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
-  const sidebarHidden = autoHide && !sidebar.shown && !panel;
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const sidebarHidden = autoHide && !sidebar.shown && !panel && !toolsOpen;
   const cardRef = useRef<HTMLDivElement>(null);
   const nativeOverlay = navigator.userAgent.includes("Windows");
   const sidebarWidth = !vertical ? 0 : autoHide && (nativeOverlay || sidebarHidden) ? 8 : settings.sidebarWidth + 8;
@@ -155,6 +172,15 @@ export function useBrowser() {
     }
   },[activeId,floating,settings.autoFloat,browserState.split,browserState.tabs]);
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
+  const [noteMode, setNoteMode] = useState<BrowserSettings["notesView"] | null>(null);
+  const [newNote, requestNote] = useState(false);
+  const canDock = !narrow;
+  const notesView = !settings.notesEnabled || isPrivate || active.url === "micro://notes" ? null
+    : noteMode === "side" && !canDock ? "preview" : noteMode;
+  const notesWidth = notesView === "side" ? 348 : 0;
+  useEffect(() => {
+    if (isPrivate || !settings.notesEnabled || active.url === "micro://notes") setNoteMode(null);
+  }, [isPrivate, settings.notesEnabled, active.url]);
   const settingsOpen = active.url === "micro://settings";
   const [dropEdge,setDropEdge]=useState<import("./components/useTabDrag").Edge>(null);
   // Child webviews sit above the React surface. Update only on zone changes.
@@ -223,7 +249,7 @@ export function useBrowser() {
         lastTop=top;
         lastWidth = width;
         previous = right;
-        setInsets(width,top,right,slidePage && top>8).catch(console.error);
+        setInsets(vertical ? width : 8,top,right,slidePage && top>8,notesWidth).catch(console.error);
       }
       // Only track the card while its CSS transition is actually running.
       if ((slidePage && header?.getAnimations().length) || rail?.getAnimations().length || (autoHide && nativeOverlay && card?.getAnimations().length)) {
@@ -232,7 +258,7 @@ export function useBrowser() {
     };
     sync();
     return () => cancelAnimationFrame(frame);
-  }, [sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
+  }, [notesWidth, sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
 
   useLayoutEffect(() => {
     if (!searchOpen) return;
@@ -398,18 +424,59 @@ export function useBrowser() {
     showSplitMenu(x, y, selectedIds, targetId, vertical, saved, settings.bookmarkBar).catch(console.error);
   }, [settings.bookmarks, settings.bookmarkBar, vertical]);
 
+  useEffect(()=>{
+    document.documentElement.lang = resolveLocale(settings.language);
+  },[settings.language]);
+  async function bringData(source:MigrationProfile|undefined,bookmarks:boolean,history:boolean,file?:File) {
+    if (isPrivate) throw Error("Import is unavailable in private browsing.");
+    const data = source ? await importProfile(source.id, bookmarks && source.bookmarks, history && source.history)
+      : {bookmarks: file ? await readBookmarks(file) : [], history:0, skipped:0};
+    const current = preferences.current;
+    const merged = mergeBookmarks(current.bookmarks,data.bookmarks);
+    const added = merged.length-current.bookmarks.length;
+    if (added) {
+      const next = {...current, bookmarks:merged};
+      try {saveSettings(next);}
+      catch {throw Error("Not enough local space for these bookmarks. Imported history entries: "+data.history+".");}
+      setSettings(next);
+    }
+    return "Bookmarks added: "+added+". History entries added: "+data.history+". Skipped: "+(data.skipped+data.bookmarks.length-added)+".";
+  }
+  async function exportData(kind:"bookmarks"|"history") {
+    if (isPrivate) throw Error("Export is unavailable in private browsing.");
+    const content=kind==="bookmarks" ? bookmarkHTML(settings.bookmarks) : historyCSV(await recentVisits());
+    return await exportDataFile(kind,content) ? "Export saved." : "";
+  }
   const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
-  const [settingsRequest, setSettingsRequest] = useState<{page:"Downloads"|"General"|"Privacy"|"Time and Focus"}>({page:"General"});
+  const [settingsRequest, setSettingsRequest] = useState<{page:"General"|"Privacy"|"Time and Focus"|"Profiles";switchId?:string}>({page:"General"});
   const openSettings = useCallback(() => {
     setSettingsRequest({page:"General"});
     openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
   }, [dark, applyState]);
 
-  const openLibrary=(page:"downloads"|"history"|"bookmarks"|"time")=>{
+  const openLibrary=(page:"downloads"|"history"|"bookmarks"|"time"|"tasks"|"notes")=>{
     setPanel(null);
     openUrl("micro://"+page,dark,true).then(applyState).catch(console.error);
   };
   const openDownloads=()=>openLibrary("downloads");
+  const closeNotes = () => setNoteMode(null);
+  const openNotes = () => {
+    if (settings.notesEnabled && !isPrivate) setNoteMode(settings.notesView);
+  };
+  const toggleNotes = (alternate = false) => {
+    if (!settings.notesEnabled || isPrivate) return;
+    if (active.url === "micro://notes") { closeTabAt(active.id); return; }
+    if (alternate) setNoteMode(notesView === "full" ? "side" : "full");
+    else if (notesView) closeNotes();
+    else openNotes();
+  };
+  const openTasks=(startScope: "inbox" | "today" = "inbox")=>{
+    if (!settings.tasksEnabled || isPrivate) return;
+    setTaskStartScope(startScope);
+    const url = taskLink(active.url);
+    if (active.url !== "micro://tasks") setCapturedTaskPage(url ? { title: active.title, url } : null);
+    openLibrary("tasks");
+  };
   const openPrivacy=()=>{openSettings();setSettingsRequest({page:"Privacy"});};
   const openTimeSettings=()=>{openSettings();setSettingsRequest({page:"Time and Focus"});};
   const savePages=(selection: Tab[])=>{
@@ -557,6 +624,15 @@ export function useBrowser() {
       const index = tabs.findIndex(tab => tab.id === activeId);
       if(isPrivate&&["settings","bookmark","bookmarkAll","bookmarks","downloads","downloadPanel","history","keepAwake"].includes(action))return;
       switch (action) {
+        case "notes": return toggleNotes();
+        case "tasks": if (!isPrivate && settings.tasksEnabled) { closeNotes(); openTasks(); } return;
+        case "time": if (!isPrivate && settings.timeEnabled) { closeNotes(); openLibrary("time"); } return;
+        case "newNote":
+          if (!isPrivate && settings.notesEnabled) {
+            requestNote(true);
+            if (!notesView && active.url !== "micro://notes") openNotes();
+          }
+          return;
         case "zoomIn": case "zoomOut": case "zoomReset": {
           if(settingsOpen||!active.url)return;
           const before=zooms.current.get(activeId)??settings.zoom;
@@ -580,6 +656,11 @@ export function useBrowser() {
           return;
         }
         case "privateWindow":return isPrivate&&!browserState.canReturn?addTab():switchSession();
+        case "home": {
+          const url=preferences.current.homePage;
+          if(!url) return addTab();
+          return openUrl(url,dark,false).then(applyState).catch(e=>notify(String(e)));
+        }
         case "newTab": return addTab();
         case "close": return closeTabAt(activeId);
         case "address": return focusSearch();
@@ -690,7 +771,7 @@ export function useBrowser() {
 
   return {
     switchSession,privateCount:browserState.privateCount,canReturn:browserState.canReturn,
-    focus,icons,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
+    toolsOpen,setToolsOpen,notesView,setNoteMode,closeNotes,notesWidth,toggleNotes,canDock,newNote,requestNote,focus,tasks,openNotes,openTasks,taskStartScope,capturedTaskPage,icons,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       preview:setDropEdge,
       eligible:(id:number)=>!split && id!==activeId && !active.url.startsWith("micro://") &&
@@ -704,7 +785,7 @@ export function useBrowser() {
         }catch(error){console.error(error);}
       }
     },
-    isDefaultBrowser,defaultBrowser,appVersion,openLibrary,openPrivacy,openTimeSettings,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
+    loginStart,migrationProfiles,bringData,exportData,isDefaultBrowser,defaultBrowser,appVersion,openLibrary,openPrivacy,openTimeSettings,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
     suggestions: { recentVisits:isPrivate?async()=>[]:recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:isPrivate?[]:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,
@@ -735,6 +816,8 @@ export function useBrowser() {
     settings,
     setSettings,
     settingsOpen,
+    ...profileControls,
+    openProfiles:(switchId?:string)=>{closeNotes();openSettings();setSettingsRequest({page:"Profiles",switchId})},
     openSettings,
     resolvedTheme,
     addressRef,

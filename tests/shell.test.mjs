@@ -36,7 +36,9 @@ test("new tab can hide all optional text while keeping search",()=>{
 test("wordmark, greeting and clock render together",()=>{
   const html=home({wordmark:true,greeting:true,showTime:true});
   assert.match(html,/>Micro<\/h1>/);
-  assert.match(html,/Good (morning|afternoon|evening)/);
+  assert.doesNotMatch(html,/micro-icon\.png/);
+  assert.match(html,/Good (morning|afternoon|evening)<\/p>/);
+  assert.match(home({greetingName:"Sam"}),/Good (morning|afternoon|evening), <bdi>Sam<\/bdi>/);
   assert.match(html,/<time/);
 });
 
@@ -44,8 +46,8 @@ test("appearance offers preview buttons for all theme modes",()=>{
   const html=renderToStaticMarkup(createElement(Settings,{
     request:{page:"Appearance"},profile:{},settings:DEFAULT_SETTINGS,
   }));
-  for(const mode of ["light","dark","system"])assert.ok(html.includes(mode+"</button>"));
-  assert.match(html,/Ads &amp; trackers/);
+  for(const mode of ["Light","Dark","System"])assert.ok(html.includes(mode+"</button>"));
+  assert.match(html,/Privacy &amp; security/);
 });
 
 
@@ -66,7 +68,7 @@ test("vertical bookmarks are opt-in and independent of the horizontal bar",()=>{
 
 test("Settings closes from the right side of its own title row",()=>{
   const html=renderToStaticMarkup(createElement(Settings,{
-    request:{page:"General"},profile:{},settings:DEFAULT_SETTINGS,
+    request:{page:"General"},profile:{downloadList:{entries:[]}},settings:DEFAULT_SETTINGS,
   }));
   assert.match(html,/<h1[^>]*>.*Settings<button[^>]*aria-label="Close settings".*<\/h1>/);
 });
@@ -100,9 +102,9 @@ test("bookmark menu shows commands instead of listing saved pages",()=>{
   assert.doesNotMatch(html,/Example/);
 });
 
-test("new tab shows the measured daily total and app mark",()=>{
+test("new tab shows the measured daily total and text-only wordmark",()=>{
   const html=home({wordmark:true});
-  assert.match(html,/micro-icon.png/);
+  assert.match(html,/>Micro<\/h1>/);
   assert.match(html,/Ads &amp; trackers blocked.*>42<.*Focused.*role="meter"/);
 });
 
@@ -113,6 +115,17 @@ test("Focus and the blocker count can be hidden independently",()=>{
   const countOnly = home({focus:{...DEFAULT_SETTINGS.focus,showOnNewTab:false}});
   assert.doesNotMatch(countOnly,/Focused/);
   assert.match(countOnly,/Ads &amp; trackers blocked/);
+});
+
+test("new tab places the task summary after Focus and keeps it out of private browsing", () => {
+  const render = (settings, isPrivate = false) => renderToStaticMarkup(createElement(Screen, {
+    focus: idleFocus, preferences: settings, isPrivate, taskCounts: {today: 2, overdue: 1},
+    sources: {tabs: [], bookmarks: []}, bookmarks: [],
+  }));
+  assert.match(render(DEFAULT_SETTINGS), /Ads &amp; trackers blocked.*Focused.*Due today.*>2<.*1 overdue/);
+  assert.doesNotMatch(render({...DEFAULT_SETTINGS, showDueToday: false}), /Due today/);
+  assert.doesNotMatch(render({...DEFAULT_SETTINGS, tasksEnabled: false}), /Due today/);
+  assert.doesNotMatch(render(DEFAULT_SETTINGS, true), /Due today/);
 });
 
 test("group suggestions reuse gaps and ignore custom names",()=>{
@@ -153,7 +166,10 @@ test("bookmark toggle stays separate from the saved list in both layouts",()=>{
 test("default wallpaper is local, texture-only and preserves custom backgrounds",async()=>{
  const {wallpaperStyle}=await vite.ssrLoadModule("/src/shell/components/Wallpaper.tsx");
  const screen=home({});
- assert.match(screen,/horizon.svg/);
+ assert.equal(DEFAULT_SETTINGS.wallpaperMode, "theme");
+ assert.match(screen,/var\(--home-paper\)/);
+ assert.doesNotMatch(screen,/horizon.svg|focus-within:ring|shadow-2xl/);
+ assert.equal(wallpaperStyle({wallpaperMode:"image"}).backgroundColor,"var(--home-paper)");
  assert.doesNotMatch(screen,/backdrop-blur/);
  assert.equal(wallpaperStyle({wallpaperMode:"color",wallpaperColor:"#fedcba"}).backgroundColor,"#fedcba");
  assert.match(wallpaperStyle({wallpaperMode:"image",wallpaperImage:"custom.png"}).backgroundImage,/custom.png/);
@@ -196,13 +212,14 @@ test("split drops choose the nearest edge and cancel in the middle or outside",a
  assert.deepEqual([[0,.5],[1,.5],[.5,.1],[.5,.9],[.5,.5],[2,.4]].map(([x,y])=>splitEdge(x,y)),["left","right","top","bottom","center",null]);
 });
 
-test("wallpaper edges use the same static effect for color and images",()=>{
-  for(const wallpaperMode of ["image","color","landscape"]){
+test("wallpaper edges use texture on themes and images, and keep solid colors flat",()=>{
+  for(const wallpaperMode of ["image","color","theme"]){
     const html=renderToStaticMarkup(createElement(Screen,{
       focus:idleFocus,preferences:DEFAULT_SETTINGS,sources:{tabs:[],bookmarks:[]},bookmarks:[],
       wallpaperMode,wallpaperColor:"#abc",wallpaperImage:"test.png",
     }));
-    assert.match(html,/wallpaper-shade pointer-events-none/);
+    if(wallpaperMode==="color") assert.doesNotMatch(html,/wallpaper-shade|edge-dither/);
+    else assert.match(html,/wallpaper-shade pointer-events-none/);
   }
 });
 
@@ -293,7 +310,7 @@ test("search settings show the chosen engine icon and menu label",()=>{
 test("settings expose native keyboard-operable switches",t=>{
   t.mock.getter(globalThis,"navigator",()=>({userAgent:"Windows"}));
   for(const page of ["General","New tab","Tabs","Performance","Search"]){
-    const html=renderToStaticMarkup(createElement(Settings,{request:{page},profile:{},settings:DEFAULT_SETTINGS}));
+    const html=renderToStaticMarkup(createElement(Settings,{request:{page},profile:{downloadList:{entries:[]}},settings:DEFAULT_SETTINGS}));
     assert.match(html,/role="switch"/,page);
     assert.doesNotMatch(html,/type="checkbox"(?! role="switch")/);
   }
@@ -353,4 +370,51 @@ test("audio is scoped to tabs and icons come from the local origin cache",async(
    assert.match(html,/src="data:image\/png/);
    assert.doesNotMatch(html,/google\.com\/s2/);
  }
+});
+
+test("features are grouped above About and disabled tools leave settings navigation",()=>{
+  const render=enabled=>renderToStaticMarkup(createElement(Settings,{
+    request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,notesEnabled:enabled,tasksEnabled:enabled,timeEnabled:enabled},
+  }));
+  const html=render(true);
+  assert.match(html,/Features[\s\S]+About/);
+  assert.equal((html.match(/role="switch"/g)||[]).length,4);
+  assert.match(html,/Enable Notes.*Open Notes in.*Enable Tasks.*Show tasks due today/s);
+  assert.doesNotMatch(html,/>Open Notes<|<nav[^>]*>[\s\S]*?>Notes<\/button>/);
+  assert.doesNotMatch(render(false),/Open Notes in|Show tasks due today/);
+  assert.doesNotMatch(render(false).split("</nav>")[0],/Notes|Tasks|Time and Focus/);
+});
+
+test("interface language follows the operating system unless explicitly selected",async()=>{
+  const {resolveLocale, Locale}=await vite.ssrLoadModule("/src/shell/locale.ts");
+  assert.equal(resolveLocale("system","es-MX"),"es");
+  assert.equal(resolveLocale("system","de-DE"),"de");
+  assert.equal(resolveLocale("system","am-ET"),"am");
+  assert.equal(resolveLocale("system","zh-Hant-HK"),"zh-TW");
+  assert.equal(resolveLocale("system","pt-PT"),"pt-BR");
+  assert.equal(resolveLocale("system","nl-NL"),"en");
+  assert.equal(resolveLocale("en","es-ES"),"en");
+  const html=renderToStaticMarkup(createElement(Locale.Provider,{value:"es"},createElement(Settings,{
+    request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,language:"es"},
+  })));
+  assert.match(html,/Funciones/);
+  assert.match(html,/Notas/);
+  assert.match(html,/Tareas/);
+});
+
+test("language menu defaults to English and all 14 languages translate core controls",async()=>{
+  const {languageNames,readLanguage,validHome}=await vite.ssrLoadModule("/src/browser/languages.ts");
+  const {translator}=await vite.ssrLoadModule("/src/shell/locale.ts");
+  assert.equal(DEFAULT_SETTINGS.language,"en");
+  assert.equal(readLanguage(undefined),"en");
+  assert.equal(readLanguage("toString"),"en");
+  assert.equal(Object.keys(languageNames).length,14);
+  for (const code of Object.keys(languageNames)) {
+    assert.equal(readLanguage(code),code);
+    if(code!=="en")assert.notEqual(translator(code)("Settings"),"Settings",code);
+  }
+  assert.equal(validHome(""),"");
+  assert.equal(validHome("https://example.org"),"https://example.org/");
+  for(const bad of ["javascript:test","http://micro.internal","https://a:b@test.com","file:///test","garbage"])
+    assert.equal(validHome(bad),null);
 });

@@ -19,7 +19,15 @@ pub fn run(mut context: tauri::Context<tauri::Wry>, raw: &str) {
     tauri::Builder::default()
         .setup(move |app| {
             let title = format!("Micro · {}", url.origin().ascii_serialization());
-            WebviewWindowBuilder::new(app, "external", WebviewUrl::External(url))
+            let storage =
+                super::profiles::external_web(app.handle()).map_err(std::io::Error::other)?;
+            let builder = WebviewWindowBuilder::new(app, "external", WebviewUrl::External(url))
+                .data_directory(storage.directory);
+            let builder = match storage.identifier {
+                Some(id) => builder.profile_identifier(id),
+                None => builder,
+            };
+            builder
                 .additional_browser_args(super::WEBVIEW_ARGS)
                 .title(title)
                 .inner_size(580., 700.)
@@ -144,4 +152,45 @@ mod tests {
             &Url::parse("https://example.org/search?q=red%20blue").unwrap()
         ));
     }
+}
+
+/// The login preference belongs to this installation and Windows user.
+#[cfg(windows)]
+pub fn login_start(enabled: Option<bool>) -> Result<bool, String> {
+    use winreg::{
+        RegKey,
+        enums::{HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE},
+    };
+    let path = r"Software\Microsoft\Windows\CurrentVersion\Run";
+    let root = RegKey::predef(HKEY_CURRENT_USER);
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let command = format!("\"{}\"", exe.display());
+    let key = match root.open_subkey_with_flags(
+        path,
+        KEY_READ | if enabled.is_some() { KEY_SET_VALUE } else { 0 },
+    ) {
+        Ok(key) => key,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && enabled == Some(true) => {
+            root.create_subkey(path).map_err(|e| e.to_string())?.0
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e.to_string()),
+    };
+    let name = "MicroBrowser";
+    let active = match key.get_value::<String, _>(name) {
+        Ok(value) => value == command,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        Err(e) => return Err(e.to_string()),
+    };
+    match enabled {
+        Some(true) if !active => {
+            if command.encode_utf16().count() > 260 {
+                return Err("Installation path is too long for Windows startup.".into());
+            }
+            key.set_value(name, &command).map_err(|e| e.to_string())?
+        }
+        Some(false) if active => key.delete_value(name).map_err(|e| e.to_string())?,
+        _ => {}
+    }
+    Ok(enabled.unwrap_or(active))
 }

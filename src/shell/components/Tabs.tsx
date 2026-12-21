@@ -1,4 +1,5 @@
-import { createContext,useContext,memo, useEffect, useRef, useState } from "react";
+import {useTranslate} from "../locale";
+import { createContext,useContext,memo, useLayoutEffect, useEffect, useRef, useState } from "react";
 import { useTabDrag } from "./useTabDrag";
 import type { MouseEvent } from "react";
 import { CloseIcon, FolderIcon, GlobeIcon, PlusIcon, SettingsIcon } from "./Icons";
@@ -72,6 +73,7 @@ function Tabs({
   split,
   onOpenSplitMenu,
 }: Props) {
+  const t = useTranslate();
   const [selectedIds, setSelectedIds] = useState<number[]>([activeId]);
   const anchorId = useRef(activeId);
   const drag=useTabDrag(vertical,selectedIds,onReorder,onAssign,splitDrag);
@@ -87,9 +89,36 @@ function Tabs({
     });
   }, [activeId, tabs]);
 
-  useEffect(() => {
-    if (!hidden) tabElements.current.get(activeId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [activeId, vertical, hidden]);
+  // Title and loading updates should not pull the strip back while the user scrolls.
+  const stripLayout = vertical ? "" : [
+    ...tabs.map(t => [t.id,t.pinned,t.group].join(":")),
+    ...groups.map(g => [g.id,g.name,g.collapsed].join(":")),
+    split?.firstId,split?.secondId
+  ].join("|");
+  useLayoutEffect(() => {
+    const list = drag.list.current;
+    if (hidden || !list) return;
+    const reveal = () => tabElements.current.get(activeId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (vertical) {
+      list.removeAttribute("data-compact-tabs");
+      list.style.removeProperty("--tab-width");
+      reveal(); return;
+    }
+    const layout = () => {
+      const tabs = list.querySelectorAll('[role=tab]:not([data-pin]):not([data-pane])');
+      const fixed = list.querySelectorAll<HTMLElement>('[data-pin], .collection-heading, .split-pair');
+      let available = list.clientWidth - 8 - 4 * (tabs.length - 1);
+      fixed.forEach(item => { available -= item.offsetWidth + 4; });
+      const width = Math.min(240, Math.max(36, Math.floor(available / Math.max(1, tabs.length))));
+      list.style.setProperty("--tab-width", width + "px");
+      list.toggleAttribute("data-compact-tabs", width < 88);
+      reveal();
+    };
+    layout();
+    const observer = new ResizeObserver(layout);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [activeId, vertical, hidden, stripLayout, drag.list]);
 
   function selectTab(tabId: number, event: Pick<MouseEvent,"ctrlKey"|"metaKey"|"shiftKey">) {
     const toggle=event.ctrlKey||event.metaKey;
@@ -148,7 +177,7 @@ function Tabs({
                   selectTab(tab.id,event);
                 }
               }}
-              className={`group relative flex select-none ${vertical ? "h-9 w-full gap-2.5 px-2" : "h-8 w-60 min-w-[7rem] gap-2 px-3"} shrink-0 cursor-pointer items-center rounded-[9px] border text-[13px] transition-colors duration-150 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-500 ${
+              className={`group relative flex select-none ${vertical ? "h-9 w-full gap-2.5 px-2" : "h-8 gap-2 px-3"} shrink-0 cursor-pointer items-center rounded-[9px] border text-[13px] transition-colors duration-150 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-500 ${
                 active
                   ? "border-zinc-300 bg-white shadow-sm text-zinc-900 dark:border-[#414145] dark:bg-[#3b3b3f] dark:text-white"
                   : "border-transparent bg-transparent text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-[#303034] dark:hover:text-zinc-100"
@@ -172,7 +201,7 @@ function Tabs({
                   <path d="M3 9h4l5-4v14l-5-4H3Z"/><path d={tab.muted?"m16 10 5 5m0-5-5 5":"M16 9q3 3 0 6M19 6q6 6 0 12"}/>
                 </svg></button></span>}
               {count&&<span aria-label={count+" unread"} className="pointer-events-none absolute right-0 top-0 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-4 text-white ring-1 ring-white group-hover:opacity-0 dark:ring-zinc-800">{count}</span>}
-              <span className="tab-name truncate">{tab.title}</span>
+              <span className="tab-name truncate">{!tab.url ? t(tab.title) : tab.title}</span>
               {active&&selectedIds.length>1&&<span className="tab-name shrink-0 rounded-full bg-black/10 px-1.5 text-[11px] font-medium tabular-nums dark:bg-white/15" title={selectedIds.length+" tabs selected"}>{selectedIds.length}</span>}
 
 
@@ -220,7 +249,12 @@ function Tabs({
   return (
     <div className={vertical ? "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]" : "flex h-10 min-w-0 items-center gap-1"}>
       <div role="tablist" aria-multiselectable="true" aria-label={selectedIds.length>1?selectedIds.length+" tabs selected":"Tabs"}
-        onKeyDown={event=>{if(event.key==="Escape"){anchorId.current=activeId;setSelectedIds([activeId]);}}} ref={drag.list} aria-orientation={vertical ? "vertical" : "horizontal"}
+        onKeyDown={event=>{if(event.key==="Escape"){anchorId.current=activeId;setSelectedIds([activeId]);}}} ref={drag.list}
+        onWheel={event => {
+          const list = event.currentTarget;
+          if (!vertical && !event.ctrlKey && !event.deltaX && list.scrollWidth > list.clientWidth)
+            list.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 32 : 1);
+        }} aria-orientation={vertical ? "vertical" : "horizontal"}
         className={vertical
           ? "flex shrink-0 flex-col gap-1 px-2 pt-1 pb-2 [scrollbar-width:none]"
           : "flex min-w-0 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none]"}>
@@ -254,16 +288,16 @@ function Tabs({
                 <span className="truncate">{group.name}</span>
                 <span className="text-[11px] font-medium tabular-nums opacity-70">{items.length}</span>
               </button>
-              {vertical&&<button type="button" className="collection-action" title="New tab in group"
+              {vertical&&<button type="button" className="collection-action" title={t("New tab in group")}
                 aria-label={"New tab in "+group.name} onClick={()=>onNewInGroup(group.id)}><PlusIcon className="size-3.5"/></button>}
-              <button type="button" className="collection-action" title="Group options"
+              <button type="button" className="collection-action" title={t("Group options")}
                 aria-label={"Edit "+group.name} aria-haspopup="dialog" onClick={()=>onGroup(group.id,true)}>⋯</button>
             </div>
             {visible.length>0&&<div className="collection-tabs">{visible.map(renderUnit)}</div>}
           </div>;
         })}
       </div>
-        {!vertical && <button type="button" aria-label="New tab" title={"New tab ("+newTabKey+")"} onClick={onAdd}
+        {!vertical && <button type="button" aria-label={t("New tab")} title={"New tab ("+newTabKey+")"} onClick={onAdd}
           className="grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-white/10">
           <PlusIcon className="size-4"/>
         </button>}

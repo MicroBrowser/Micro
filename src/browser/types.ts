@@ -40,11 +40,16 @@ export type BrowserState = {
 
 export type SearchEngine = "duckduckgo" | "google" | "bing" | "brave" | "startpage";
 export type Theme = "light" | "dark" | "system";
-export type WallpaperMode = "color" | "image" | "landscape";
+export type WallpaperMode = "theme" | "color" | "image";
 
 export type BrowserSettings = {
   focus: import("./focus").FocusSettings;
   showBlockedCount: boolean;
+  notesView: "side" | "preview" | "full";
+  notesEnabled: boolean;
+  timeEnabled: boolean;
+  tasksEnabled: boolean;
+  showDueToday: boolean;
   tabLayout: "horizontal" | "expanded" | "compact";
   sidebarWidth: number;
   shortcuts: Shortcuts;
@@ -54,6 +59,7 @@ export type BrowserSettings = {
   edgeStrength:number;
   wordmark:boolean;
   greeting:boolean;
+  greetingName:string;
   showTime:boolean;
   clock: "system" | "12" | "24";
   showDate: boolean;
@@ -82,6 +88,8 @@ export type BrowserSettings = {
   pinBadges:boolean;
   privacyFeedback:boolean;
   tintSpaces:boolean;
+  language: import("./languages").InterfaceLanguage;
+  homePage: string;
   theme: Theme;
   focusAddressOnNewTab: boolean;
   openLinksInNewTab: boolean;
@@ -99,13 +107,18 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
     goalMinutes: 120, trackTime: true, retentionDays: 90,
   },
   showBlockedCount: true,
+  notesView: "side",
+  notesEnabled: true,
+  timeEnabled: true,
+  tasksEnabled: true,
+  showDueToday: true,
   tabLayout: "expanded",
   sidebarWidth: 224,
   shortcuts: defaults,
   zoom: 100,
   font: "system-ui",
   edgeTexture:"fine", edgeStrength:20,
-  wordmark:false,greeting:true,showTime:true,
+  wordmark:false,greeting:true,greetingName:"",showTime:true,
   clock: "system",
   clockStyle: "modern",
   showDate: true,
@@ -121,10 +134,12 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   blockNotifications:false,downloadAlerts:true,bookmarkAlerts:true,pinBadges:true,
   privacyFeedback:true,
   tintSpaces:true,
+  language: "en",
+  homePage: "",
   theme: "system",
   focusAddressOnNewTab: true,
   openLinksInNewTab: true,
-  wallpaperMode: "landscape",
+  wallpaperMode: "theme",
   wallpaperColor: "#111113",
   wallpaperImage: "",
   bookmarks: [],

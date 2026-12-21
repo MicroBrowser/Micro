@@ -20,6 +20,10 @@ struct Entry {
 #[derive(Default, Serialize, Deserialize, Clone)]
 pub struct Downloads {
     separate: bool,
+    #[serde(default)]
+    folder: Option<PathBuf>,
+    #[serde(default)]
+    ask: bool,
     entries: Vec<Entry>,
 }
 
@@ -39,9 +43,15 @@ pub fn init(directory: &Path) -> Result<Store, String> {
     Ok(Store(Mutex::new(data), directory.join("downloads.json")))
 }
 
-fn directory(app: &AppHandle, separate: bool) -> Result<PathBuf, String> {
+fn directory(app: &AppHandle, data: &Downloads) -> Result<PathBuf, String> {
+    if let Some(folder) = &data.folder {
+        return folder
+            .is_dir()
+            .then(|| folder.clone())
+            .ok_or_else(|| "Choose an available download folder.".into());
+    }
     let mut dir = app.path().download_dir().map_err(|e| e.to_string())?;
-    if separate {
+    if data.separate {
         dir.push("Micro");
     }
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -92,7 +102,7 @@ pub(super) fn capture(app: &AppHandle, bytes: &[u8]) -> Result<String, String> {
     let mut data = state.0.lock().map_err(|e| e.to_string())?;
     let time = super::recent::now();
     let name = format!("Micro-{time}.jpg");
-    let path = directory(app, data.separate)?.join(&name);
+    let path = directory(app, &data)?.join(&name);
     fs::File::create_new(&path)
         .and_then(|mut file| file.write_all(bytes))
         .map_err(|e| e.to_string())?;
@@ -120,11 +130,36 @@ pub fn event(page: tauri::Webview, event: DownloadEvent<'_>) -> bool {
             url,
             destination: target,
         } => {
-            let Ok(dir) = directory(app, data.separate) else {
+            let Ok(dir) = directory(app, &data) else {
                 return false;
             };
             let Some(path) = destination(&dir, target, &data.entries) else {
                 return false;
+            };
+            #[cfg(windows)]
+            let path = if data.ask {
+                drop(data);
+                let Some(chosen) = rfd::FileDialog::new()
+                    .set_directory(dir)
+                    .set_file_name(path.file_name().unwrap_or_default().to_string_lossy())
+                    .save_file()
+                else {
+                    return false;
+                };
+                let Ok(guard) = state.0.lock() else {
+                    return false;
+                };
+                data = guard;
+                if data
+                    .entries
+                    .iter()
+                    .any(|e| e.status == "Downloading" && e.path == chosen)
+                {
+                    return false;
+                }
+                chosen
+            } else {
+                path
             };
             *target = path.clone();
             data.entries.insert(
@@ -183,7 +218,7 @@ pub fn manage(
     match action.as_str() {
         "list" => return Ok(data.clone()),
         "folder" => {
-            let path = directory(app, data.separate)?;
+            let path = directory(app, &data)?;
             app.opener()
                 .open_path(path.to_string_lossy(), None::<&str>)
                 .map_err(|e| e.to_string())?;
@@ -212,7 +247,22 @@ pub fn manage(
         }
         "clear" => data.entries.retain(|e| e.status == "Downloading"),
         "separate" => data.separate = true,
-        "default" => data.separate = false,
+        "default" => {
+            data.separate = false;
+            data.folder = None;
+        }
+        #[cfg(windows)]
+        "choose" => {
+            drop(data);
+            let selected = rfd::FileDialog::new().pick_folder();
+            data = state.0.lock().map_err(|e| e.to_string())?;
+            if let Some(path) = selected {
+                data.folder = Some(path);
+                data.separate = false;
+            }
+        }
+        "ask" => data.ask = true,
+        "automatic" => data.ask = false,
         _ => return Err("Unknown action".into()),
     }
     save(app, &data)?;

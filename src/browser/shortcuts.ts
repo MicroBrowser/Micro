@@ -1,9 +1,13 @@
 export const actions = {
-  capture:["Capture visible page","Ctrl+Shift+E"],
+  capture:["Capture visible page","Ctrl+Alt+E"],
   inspect:["Web Inspector","Ctrl+Shift+I"],
   keepAwake:["Keep this site awake","Ctrl+Alt+K"],
   floatVideo:["Float video","Ctrl+Shift+P"],
-  privateWindow:["Toggle private window","Ctrl+Shift+N"],
+  privateWindow:["Toggle private browsing","Ctrl+Shift+N"],
+  notes: ["Notes", "Ctrl+Shift+E"],
+  tasks: ["Tasks", "Ctrl+Shift+K"],
+  time: ["Time", "Ctrl+Shift+F"],
+  newNote: ["New note", "Ctrl+Alt+N"],
   newTab: ["New tab", "Ctrl+T"],
   close: ["Close tab", "Ctrl+W"],
   next: ["Next tab", "Ctrl+Tab"],
@@ -15,6 +19,7 @@ export const actions = {
   zoomReset: ["Reset zoom", "Ctrl+0"],
   reload: ["Reload", "Ctrl+R"],
   hardReload: ["Reload without cache", "Ctrl+Shift+R"],
+  home: ["Home page","Alt+Home"],
   back: ["Back", "Alt+ArrowLeft"],
   forward: ["Forward", "Alt+ArrowRight"],
   bookmark: ["Bookmark page", "Ctrl+D"],
@@ -34,11 +39,15 @@ export type Shortcuts = Record<Action, string>;
 export const actionNames = Object.keys(actions) as Action[];
 export const defaults = Object.fromEntries(actionNames.map(id => [id, actions[id][1]])) as Shortcuts;
 
-export function loadShortcuts(raw?: Partial<Shortcuts>): Shortcuts {
+export function loadShortcuts(raw?: Partial<Shortcuts>, legacy = false): Shortcuts {
   const result = { ...defaults };
+  if (legacy && raw?.capture === "Ctrl+Shift+E" && (!raw.notes || raw.notes === "Ctrl+Alt+E") &&
+      !Object.entries(raw).some(([key, value]) => key !== "notes" && value === "Ctrl+Alt+E")) {
+    raw = { ...raw, capture: defaults.capture, notes: defaults.notes };
+  }
   for (const id of actionNames) {
     const value = raw?.[id];
-    if (typeof value === "string" && /^(Ctrl\+(Alt\+)?|Alt\+)(Shift\+)?([A-Z0-9,+-]|Tab|ArrowLeft|ArrowRight)$/.test(value)) result[id] = value;
+    if (typeof value === "string" && /^(Ctrl\+(Alt\+)?|Alt\+)(Shift\+)?([A-Z0-9,+-]|Tab|Home|ArrowLeft|ArrowRight)$/.test(value)) result[id] = value;
   }
   return new Set(Object.values(result)).size === actionNames.length ? result : defaults;
 }

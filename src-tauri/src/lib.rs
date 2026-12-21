@@ -1,6 +1,6 @@
 mod engine;
 
-use std::{fs, io};
+use std::io;
 
 use tauri::{
     AppHandle, LogicalPosition, Manager, WebviewUrl, WindowEvent, webview::WebviewBuilder,
@@ -19,16 +19,18 @@ async fn peek(
 }
 
 #[tauri::command]
-fn blocked_count(blocker: tauri::State<'_, engine::blocker::Blocker>) -> u64 {
-    blocker.count()
+fn blocked_count(app: AppHandle) -> u64 {
+    engine::runtime_profile::scope(&app).blocker.count()
 }
 
 #[tauri::command]
 fn blocker_settings(
-    blocker: tauri::State<'_, engine::blocker::Blocker>,
+    app: AppHandle,
     update: Option<engine::blocker::Policy>,
 ) -> Result<engine::blocker::Policy, String> {
-    blocker.settings(update)
+    engine::runtime_profile::scope(&app)
+        .blocker
+        .settings(update)
 }
 
 #[tauri::command]
@@ -58,8 +60,9 @@ async fn import_profile(
     if webview.label() != "main" {
         return Err("Unavailable".into());
     }
+    let recent = engine::runtime_profile::scope(&app).recent.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        engine::migration::import(&app, id, bookmarks, history)
+        engine::migration::import(&recent, id, bookmarks, history)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -116,8 +119,10 @@ async fn clear_profile(app: AppHandle, options: engine::profile::Clear) -> Resul
 }
 
 #[tauri::command]
-fn set_startup(store: tauri::State<'_, engine::BrowserStore>, fresh: bool) -> Result<(), String> {
-    store.set_startup(fresh)
+fn set_startup(app: AppHandle, fresh: bool) -> Result<(), String> {
+    engine::runtime_profile::scope(&app)
+        .browser
+        .set_startup(fresh)
 }
 
 #[tauri::command]
@@ -220,18 +225,13 @@ fn configure_pages(
 }
 
 #[tauri::command]
-fn forget_visits(
-    state: tauri::State<'_, engine::recent::Recent>,
-    urls: Vec<String>,
-) -> Result<Vec<engine::recent::Visit>, String> {
-    state.forget(urls)
+fn forget_visits(app: AppHandle, urls: Vec<String>) -> Result<Vec<engine::recent::Visit>, String> {
+    engine::runtime_profile::scope(&app).recent.forget(urls)
 }
 
 #[tauri::command]
-fn recent_visits(
-    state: tauri::State<'_, engine::recent::Recent>,
-) -> Result<Vec<engine::recent::Visit>, String> {
-    state.list()
+fn recent_visits(app: AppHandle) -> Result<Vec<engine::recent::Visit>, String> {
+    engine::runtime_profile::scope(&app).recent.list()
 }
 
 #[tauri::command]
@@ -281,7 +281,11 @@ async fn notes(
     app: tauri::AppHandle,
     action: engine::notes::Action,
 ) -> Result<Vec<engine::notes::Note>, String> {
-    tauri::async_runtime::spawn_blocking(move || engine::notes::run(&app, action))
+    if engine::snapshot(&app)?.tabs.iter().any(|tab| tab.private) {
+        return Err("Notes are unavailable in private browsing.".into());
+    }
+    let notes = engine::runtime_profile::scope(&app).notes.clone();
+    tauri::async_runtime::spawn_blocking(move || engine::notes::run(&app, &notes, action))
         .await
         .map_err(|error| error.to_string())?
 }
@@ -561,26 +565,10 @@ pub fn run() {
                     app.path().app_local_data_dir()?,
                 )
                 .map_err(io_error)?;
-                resume = profiles.resume;
+                resume = profiles.resume.load(std::sync::atomic::Ordering::Acquire);
                 app_data_dir = profiles.data.clone();
                 app.manage(profiles);
             }
-            fs::create_dir_all(&app_data_dir).map_err(io_error)?;
-            app.manage(engine::browsing_time::BrowsingTime::open(
-                app_data_dir.join("browsing-time.json"),
-            ));
-            engine::browsing_time::schedule(app.handle().clone());
-            app.manage(engine::notes::Notes(std::sync::Mutex::new(
-                app_data_dir.join("Notes"),
-            )));
-            app.manage(engine::media::Icons::open(app_data_dir.join("icons.json")));
-            app.manage(engine::blocker::Blocker::open(
-                app_data_dir.join("blocker.json"),
-            ));
-            app.manage(engine::recent::Recent::open(
-                app_data_dir.join("recent.json"),
-            ));
-            app.manage(engine::downloads::init(&app_data_dir).map_err(io_error)?);
             let session_path = app_data_dir.join("browser-session.json");
             let browser_store = if resume {
                 engine::BrowserStore::open_resuming(session_path, true)
@@ -591,22 +579,36 @@ pub fn run() {
             if private {
                 browser_store.make_private().map_err(io_error)?;
             }
-            if !app.manage(browser_store) {
-                return Err(io::Error::other("browser store already initialized").into());
-            }
             let storage = engine::profiles::active_web(app.handle()).map_err(io_error)?;
-            let window =
-                tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
-                    .data_directory(storage.directory);
-            let window = match storage.identifier {
-                Some(id) => window.profile_identifier(id),
-                None => window,
-            };
-            let window = match engine::profiles::migration_script(app.handle()).map_err(io_error)? {
-                Some(script) => window.initialization_script(&script),
-                None => window,
-            };
-            window.build()?;
+            let scope = engine::runtime_profile::Scope::open(
+                app_data_dir,
+                browser_store,
+                Some(storage.clone()),
+            )
+            .map_err(io_error)?;
+            app.manage(engine::runtime_profile::Runtime::new(scope));
+            engine::browsing_time::schedule(app.handle().clone());
+            if cfg!(windows) && !private && benchmark_url.is_none() {
+                // Keep the native frame independent of its replaceable browser shell.
+                let window =
+                    tauri::window::WindowBuilder::from_config(app, &app.config().app.windows[0])?
+                        .build()?;
+                engine::profiles::attach_shell(app.handle(), &window, storage).map_err(io_error)?;
+            } else {
+                let window =
+                    tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                        .data_directory(storage.directory);
+                let window = match storage.identifier {
+                    Some(id) => window.profile_identifier(id),
+                    None => window,
+                };
+                let window =
+                    match engine::profiles::migration_script(app.handle()).map_err(io_error)? {
+                        Some(script) => window.initialization_script(&script),
+                        None => window,
+                    };
+                window.build()?;
+            }
             if benchmark_url.is_none() {
                 engine::restore(app.handle()).map_err(io_error)?;
                 if let Some(url) = initial_link {
@@ -671,12 +673,10 @@ pub fn run() {
                 event,
                 WindowEvent::Destroyed | WindowEvent::CloseRequested { .. }
             ) {
-                if let Some(blocker) = window.try_state::<engine::blocker::Blocker>() {
-                    blocker.flush();
-                }
-                engine::focus::checkpoint(window.app_handle());
-                if let Some(time) = window.try_state::<engine::browsing_time::BrowsingTime>() {
-                    time.flush();
+                if let Some(scope) = engine::runtime_profile::try_scope(window.app_handle()) {
+                    scope.blocker.flush();
+                    engine::focus::checkpoint(window.app_handle());
+                    scope.time.flush();
                 }
             }
             if matches!(event, WindowEvent::Resized(_)) {

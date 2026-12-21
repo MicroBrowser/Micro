@@ -106,7 +106,7 @@ pub fn clear(app: &AppHandle, options: Clear) -> Result<(), String> {
     }
     if options.history {
         super::state::journey::clear(app)?;
-        app.state::<super::recent::Recent>().clear()?;
+        super::runtime_profile::scope(app).recent.clone().clear()?;
     }
     if options.storage {
         for origin in origins(app)? {

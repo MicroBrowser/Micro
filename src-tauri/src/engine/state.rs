@@ -1,7 +1,7 @@
 use std::{fs, path::PathBuf, sync::Mutex};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct TabState {
@@ -414,6 +414,36 @@ impl BrowserStore {
         })
     }
 
+    pub(super) fn next_view_id(&self) -> Result<u32, String> {
+        Ok(self
+            .inner
+            .lock()
+            .map_err(|error| error.to_string())?
+            .next_id)
+    }
+
+    pub(super) fn reassign_view_ids(&self, first: u32) -> Result<(), String> {
+        let mut inner = self.inner.lock().map_err(|error| error.to_string())?;
+        let mut next = first.max(inner.next_id);
+        let mut remapped = std::collections::HashMap::new();
+        for tab in &mut inner.tabs {
+            remapped.insert(tab.id, next);
+            tab.id = next;
+            next = next.checked_add(1).ok_or("Too many tab identifiers")?;
+        }
+        inner.active_id = remapped[&inner.active_id];
+        if let Some(split) = &mut inner.split {
+            split.first_id = remapped[&split.first_id];
+            split.second_id = remapped[&split.second_id];
+        }
+        inner.journeys = std::mem::take(&mut inner.journeys)
+            .into_iter()
+            .filter_map(|(id, journey)| Some((*remapped.get(&id)?, journey)))
+            .collect();
+        inner.next_id = next;
+        self.persist(&inner)
+    }
+
     pub fn make_private(&self) -> Result<(), String> {
         let mut inner = self.inner.lock().map_err(|e| e.to_string())?;
         inner.private_window = true;
@@ -459,7 +489,7 @@ fn with_browser_store<R>(
     app: &AppHandle,
     action: impl FnOnce(&mut BrowserInner) -> R,
 ) -> Result<R, String> {
-    let state = app.state::<BrowserStore>();
+    let state = super::runtime_profile::scope(app).browser.clone();
     let mut store = state.inner.lock().map_err(|error| error.to_string())?;
     let before = store.tabs.len();
     let result = action(&mut store);
@@ -481,7 +511,7 @@ fn read_browser_store<R>(
     app: &AppHandle,
     action: impl FnOnce(&BrowserInner) -> R,
 ) -> Result<R, String> {
-    let state = app.state::<BrowserStore>();
+    let state = super::runtime_profile::scope(app).browser.clone();
     let store = state.inner.lock().map_err(|error| error.to_string())?;
     Ok(action(&store))
 }
@@ -502,6 +532,10 @@ pub fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
 }
 
 pub fn emit(app: &AppHandle, state: &BrowserState) {
+    // An event queued by a view from a previous profile cannot describe the new scope.
+    if active_id(app) != Some(state.active_id) {
+        return;
+    }
     super::browsing_time::observe(app, state);
     let _ = app.emit("browser-state", state);
 }
@@ -566,7 +600,7 @@ pub fn set_title(app: &AppHandle, id: u32, title: String) -> Result<(), String> 
 }
 
 pub fn audio(app: &AppHandle, id: u32, audible: Option<bool>, muted: Option<bool>) {
-    let store = app.state::<BrowserStore>();
+    let store = super::runtime_profile::scope(app).browser.clone();
     let Ok(mut inner) = store.inner.lock() else {
         return;
     };

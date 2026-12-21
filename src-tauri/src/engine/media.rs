@@ -87,13 +87,13 @@ impl Icons {
 }
 pub fn icons(app: &AppHandle) -> Result<BTreeMap<String, String>, String> {
     let private = state::active_id(app).is_some_and(|id| state::private(app, id));
-    let store = app.state::<Icons>();
+    let store = super::runtime_profile::scope(app).icons.clone();
     let cache = store.cache(private).lock().map_err(|e| e.to_string())?;
     Ok(cache.0.iter().cloned().collect())
 }
 
 fn clear(app: &AppHandle, private: bool) {
-    let store = app.state::<Icons>();
+    let store = super::runtime_profile::scope(app).icons.clone();
     if let Ok(mut cache) = store.cache(private).lock() {
         cache.0.clear();
     }
@@ -123,7 +123,7 @@ fn icon(app: &AppHandle, id: u32, url: &str, png: &[u8], fallback: bool) {
     }
     let origin = page.origin().ascii_serialization();
     let data = format!("data:image/png;base64,{}", STANDARD.encode(png));
-    let store = app.state::<Icons>();
+    let store = super::runtime_profile::scope(app).icons.clone();
     let private = state::private(app, id);
     let Ok(mut cache) = store.cache(private).lock() else {
         return;
@@ -164,8 +164,9 @@ fn discover(app: AppHandle, id: u32, url: String) {
         let Some(view) = app.get_webview(&tab_label(id)) else {
             return;
         };
-        if app
-            .state::<Icons>()
+        if super::runtime_profile::scope(&app)
+            .icons
+            .clone()
             .cache(state::private(&app, id))
             .lock()
             .is_ok_and(|c| c.0.iter().any(|(k, _)| k == &origin))

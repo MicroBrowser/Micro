@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, fs, path::PathBuf, sync::Mutex, time::Duration};
 
-use tauri::{AppHandle, Manager, Url};
+use tauri::{AppHandle, Url};
 use time::OffsetDateTime;
 
 const HOUR: i64 = 3_600_000;
@@ -186,7 +186,7 @@ impl BrowsingTime {
 }
 
 pub fn observe(app: &AppHandle, state: &super::BrowserState) {
-    let Some(time) = app.try_state::<BrowsingTime>() else {
+    let Some(time) = super::runtime_profile::try_scope(app).map(|scope| scope.time.clone()) else {
         return;
     };
     let Some(tab) = state.tabs.iter().find(|tab| tab.id == state.active_id) else {
@@ -213,7 +213,7 @@ pub fn observe(app: &AppHandle, state: &super::BrowserState) {
 }
 
 pub fn foreground(app: &AppHandle, foreground: bool) {
-    let Some(time) = app.try_state::<BrowsingTime>() else {
+    let Some(time) = super::runtime_profile::try_scope(app).map(|scope| scope.time.clone()) else {
         return;
     };
     if let Ok(mut tracker) = time.tracker.lock() {
@@ -228,7 +228,7 @@ pub fn configure(app: &AppHandle, track: bool, retention: i64) -> Result<(), Str
     if ![30, 90, 365].contains(&retention) {
         return Err("Choose a valid retention period.".into());
     }
-    let time = app.state::<BrowsingTime>();
+    let time = super::runtime_profile::scope(app).time.clone();
     {
         let mut tracker = time.tracker.lock().map_err(|e| e.to_string())?;
         let now = awake_ms();
@@ -248,7 +248,7 @@ pub fn schedule(app: AppHandle) {
             let owner = app.clone();
             let _ = tauri::async_runtime::spawn_blocking(move || {
                 super::focus::checkpoint(&owner);
-                owner.state::<BrowsingTime>().flush();
+                super::runtime_profile::scope(&owner).time.clone().flush();
             })
             .await;
         }
@@ -256,7 +256,7 @@ pub fn schedule(app: AppHandle) {
 }
 
 pub fn record_focus(app: &AppHandle, elapsed_ms: u64, ending_ago_ms: u64) {
-    let Some(time) = app.try_state::<BrowsingTime>() else {
+    let Some(time) = super::runtime_profile::try_scope(app).map(|scope| scope.time.clone()) else {
         return;
     };
     if let Ok(mut tracker) = time.tracker.lock() {
@@ -269,7 +269,7 @@ pub fn record_focus(app: &AppHandle, elapsed_ms: u64, ending_ago_ms: u64) {
 
 pub fn overview(app: &AppHandle, end: Option<i64>, days: i64) -> Result<Overview, String> {
     let today = local_ms().div_euclid(DAY);
-    let time = app.state::<BrowsingTime>();
+    let time = super::runtime_profile::scope(app).time.clone();
     if super::state::active_id(app).is_some_and(|id| super::state::private(app, id)) {
         return Ok(Overview {
             today,

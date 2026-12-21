@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf, sync::Mutex};
-use tauri::{AppHandle, Manager, Url};
+use tauri::{AppHandle, Url};
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Visit {
@@ -136,6 +136,7 @@ impl Recent {
 }
 
 pub fn record(app: &AppHandle, id: u32, url: &Url) {
+    let state = super::runtime_profile::scope(app).recent.clone();
     let Ok(tabs) = super::state::tabs(app) else {
         return;
     };
@@ -145,7 +146,6 @@ pub fn record(app: &AppHandle, id: u32, url: &Url) {
     else {
         return;
     };
-    let state = app.state::<Recent>();
     let Ok(mut entries) = state.entries.lock() else {
         return;
     };

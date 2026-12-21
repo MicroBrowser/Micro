@@ -400,7 +400,7 @@ mod suite {
         {
             return Err("Focus elapsed time was not recorded".into());
         }
-        app.state::<engine::browsing_time::BrowsingTime>().flush();
+        engine::runtime_profile::scope(app).time.flush();
         wait("Focus restores the original page", || {
             visible(app, 1) == Ok(true)
         })?;
@@ -536,21 +536,21 @@ mod suite {
         window.visible = false;
         tauri::Builder::default()
             .manage(engine::video::Player::default())
-            .manage(engine::media::Icons::open(root.join("icons.json")))
             .manage(engine::sleep::Activity::default())
             .manage(engine::focus::Focus::default())
-            .manage(engine::browsing_time::BrowsingTime::open(
-                root.join("browsing-time.json"),
-            ))
             .manage(engine::profile::Sites::default())
             .manage(engine::search::Search::default())
             .manage(engine::PagePreferences::default())
             .manage(engine::layout::SuggestionBounds::default())
             .manage(engine::layout::Insets::default())
-            .manage(engine::blocker::Blocker::open(root.join("blocker.json")))
-            .manage(engine::recent::Recent::open(root.join("recent.json")))
-            .manage(engine::downloads::init(&root).unwrap())
-            .manage(engine::BrowserStore::open(root.join("session.json")).unwrap())
+            .manage(engine::runtime_profile::Runtime::new(
+                engine::runtime_profile::Scope::open(
+                    root.clone(),
+                    engine::BrowserStore::open(root.join("session.json")).unwrap(),
+                    None,
+                )
+                .unwrap(),
+            ))
             .setup(move |app| {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {

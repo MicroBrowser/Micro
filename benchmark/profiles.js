@@ -93,14 +93,20 @@
  if(stage==='work'){
  check(roster.canMigrate,"legacy Work can upgrade");
  await menu();
- const category=label=>[...document.querySelectorAll(".settings-nav button")].find(button=>button.textContent.trim()===label);
- category("New tab").click();
- await wait(250);
+ async function selectCategory(label) {
+   const find=()=>[...document.querySelectorAll(".settings-nav button")].find(button=>button.textContent.trim()===label);
+   for(let i=0;i<60&&!find();i++)await wait(100);
+   check(find(),"Missing settings category "+label);
+   find().click();
+ }
+ await selectCategory("New tab");
+ for(let i=0;i<60&&!el('.settings-content input[placeholder="Your name"]');i++)await wait(100);
  const input=el('.settings-content input[placeholder="Your name"]');
+ check(input,"Missing greeting name");
  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"Sam");
  input.dispatchEvent(new Event("input",{bubbles:true}));
  localStorage.setItem("micro-tasks-v1",JSON.stringify({tasks:[{id:crypto.randomUUID(),title:"Keep this task",status:"todo",priority:"none",list:null,subtasks:[],trashed:false}],lists:[]}));
- category("Profiles").click();
+ await selectCategory("Profiles");
  await click(".profile-startup button");
  await report("migrate");
  await click(".profile-editor .confirm");

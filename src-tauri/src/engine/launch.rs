@@ -143,8 +143,8 @@ pub struct PrivateDirectory(pub std::path::PathBuf);
 
 pub fn directory(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     use tauri::Manager;
-    if let Some(p) = app.try_state::<super::profiles::Profiles>() {
-        return Ok(p.data.clone());
+    if let Some(scope) = super::runtime_profile::try_scope(app) {
+        return Ok(scope.data.clone());
     }
     if let Some(root) = app.try_state::<PrivateDirectory>() {
         return Ok(root.0.clone());

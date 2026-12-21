@@ -68,3 +68,15 @@ after switching back. It reports the median of three samples across the Windows
 process tree before and after creating 20 unused profiles. Working set includes
 shared pages. Private bytes measure committed private memory. Compare repeated
 runs on the same machine, since WebView2 can release caches between samples.
+
+## Switching profiles in Windows
+
+Run `pnpm build` and `python -B benchmark/profile_switch.py PATH_TO_RESTART_FIXTURE`.
+The baseline must be an isolated fixture built with `profiles.build` from the
+restart-based revision. Use `--candidate PATH_TO_IN_WINDOW_FIXTURE` to reuse an
+already built candidate. Close other copies of the test executables first.
+The runner uses distinct temporary data folders and the same loopback page for
+both arms. It reports elapsed time from the switch request to page readiness
+and peak and settled process-tree memory. It excludes the first visit to each
+profile, samples roughly every 80 ms, and settles for three seconds per switch.
+It checks browser-frame identity, cookie and local storage isolation, and notes.

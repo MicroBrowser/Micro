@@ -147,7 +147,8 @@ pub struct Profiles {
     state: Mutex<Roster>,
     pub data: PathBuf,
     web: WebStorage,
-    pub resume: bool,
+    pub resume: std::sync::atomic::AtomicBool,
+    operation: Mutex<()>,
 }
 
 #[derive(Clone)]
@@ -268,7 +269,8 @@ impl Profiles {
             state: Mutex::new(roster),
             data,
             web,
-            resume,
+            resume: std::sync::atomic::AtomicBool::new(resume),
+            operation: Mutex::new(()),
         })
     }
 
@@ -284,11 +286,18 @@ impl Profiles {
         let mut next = current.clone();
         match action {
             Action::List => {
-                next.resume = self.resume;
+                next.resume = self.resume.load(std::sync::atomic::Ordering::Acquire);
                 return Ok(self.for_ui(next));
             }
             Action::Migrate { id, data } => {
-                if !self.can_migrate(&id) || id != current.active || !data.valid() {
+                if !self.can_migrate(&id)
+                    || id != current.active
+                    || !data.valid()
+                    || current
+                        .profiles
+                        .iter()
+                        .any(|profile| profile.id == id && profile.named_storage)
+                {
                     return Err("Micro could not prepare this profile for migration.".into());
                 }
                 #[cfg(windows)]
@@ -403,11 +412,16 @@ impl Profiles {
     }
 
     fn can_migrate(&self, id: &str) -> bool {
-        cfg!(windows) && id != ORIGINAL && self.web.identifier.is_none()
+        cfg!(windows) && id != ORIGINAL && self.root.join(id).join("webview").is_dir()
     }
 
     fn for_ui(&self, mut roster: Roster) -> Roster {
-        roster.can_migrate = self.can_migrate(&roster.active);
+        roster.can_migrate = self.can_migrate(&roster.active)
+            && roster
+                .profiles
+                .iter()
+                .find(|profile| profile.id == roster.active)
+                .is_some_and(|profile| !profile.named_storage);
         for profile in &mut roster.profiles {
             if profile.id == roster.active {
                 roster.migration_pending = profile.pending_shell_data.is_some();
@@ -477,6 +491,11 @@ impl Roster {
 }
 
 pub fn active_web(app: &AppHandle) -> Result<WebStorage, String> {
+    if let Some(scope) = super::runtime_profile::try_scope(app) {
+        if let Some(web) = &scope.web {
+            return Ok(web.clone());
+        }
+    }
     if let Some(profiles) = app.try_state::<Profiles>() {
         return Ok(profiles.web.clone());
     }
@@ -559,6 +578,102 @@ fn delete_native_profile(
     result
 }
 
+fn prepare_switch(profiles: &Profiles, id: &str) -> Result<super::runtime_profile::Scope, String> {
+    let roster = profiles.state.lock().map_err(|error| error.to_string())?;
+    if id == roster.active {
+        return Err("Choose a different profile.".into());
+    }
+    let local = profiles.root.parent().ok_or("Missing profile root")?;
+    let web = roster.storage(local, id)?;
+    #[cfg(windows)]
+    web.verify_runtime()?;
+    let data = if id == ORIGINAL {
+        profiles
+            .registry
+            .parent()
+            .ok_or("Missing registry root")?
+            .into()
+    } else {
+        profiles.root.join(id).join("data")
+    };
+    let browser = super::BrowserStore::open_resuming(data.join("browser-session.json"), true)?;
+    super::runtime_profile::Scope::open(data, browser, Some(web))
+}
+
+fn switch_in_window(
+    app: &AppHandle,
+    profiles: &Profiles,
+    next: super::runtime_profile::Scope,
+) -> Result<(), String> {
+    let window = app.get_window("main").ok_or("Missing browser window")?;
+    super::focus::suspend_for_profile_switch(app);
+    super::runtime_profile::scope(app).time.flush();
+    if let Some(id) = super::video::current(app) {
+        super::video::restore(app, id)?;
+    }
+    // Close the old shell last so it remains visible while the old pages detach.
+    for (label, view) in app.webviews() {
+        if label != "main" {
+            view.close().map_err(|error| error.to_string())?;
+        }
+    }
+    app.get_webview("main")
+        .ok_or("Missing browser shell")?
+        .close()
+        .map_err(|error| error.to_string())?;
+    // This dispatch runs after the close messages queued above.
+    let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+    app.run_on_main_thread(move || {
+        let _ = sender.send(());
+    })
+    .map_err(|error| error.to_string())?;
+    receiver
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .map_err(|error| error.to_string())?;
+    let first = super::runtime_profile::scope(app).browser.next_view_id()?;
+    next.browser.reassign_view_ids(first)?;
+    super::sleep::reset_for_profile_switch(app);
+    super::layout::reset_for_profile_switch(app);
+    super::webviews::reset_for_profile_switch(app);
+    super::search::set_open(app, false)?;
+    let web = next.web.clone().ok_or("Missing destination web storage")?;
+    app.state::<super::runtime_profile::Runtime>()
+        .swap(std::sync::Arc::new(next));
+    attach_shell(app, &window, web)?;
+    super::restore(app)?;
+    // Keep the restart marker until the new profile has a working shell.
+    let mut state = profiles.state.lock().map_err(|error| error.to_string())?;
+    state.resume = false;
+    save(&profiles.registry, &state)?;
+    profiles
+        .resume
+        .store(true, std::sync::atomic::Ordering::Release);
+    Ok(())
+}
+
+pub fn attach_shell(
+    app: &AppHandle,
+    window: &tauri::Window,
+    web: WebStorage,
+) -> Result<(), String> {
+    let size = window.inner_size().map_err(|error| error.to_string())?;
+    let builder = tauri::webview::WebviewBuilder::from_config(&app.config().app.windows[0])
+        .data_directory(web.directory)
+        .auto_resize();
+    let builder = match web.identifier {
+        Some(identifier) => builder.profile_identifier(identifier),
+        None => builder,
+    };
+    let builder = match migration_script(app)? {
+        Some(script) => builder.initialization_script(&script),
+        None => builder,
+    };
+    window
+        .add_child(builder, tauri::PhysicalPosition::new(0, 0), size)
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
 pub fn migration_script(app: &AppHandle) -> Result<Option<String>, String> {
     let Some(profiles) = app.try_state::<Profiles>() else {
         return Ok(None);
@@ -603,10 +718,24 @@ pub fn manage(app: &AppHandle, action: Action) -> Result<Roster, String> {
     let profiles = app
         .try_state::<Profiles>()
         .ok_or("Profiles are unavailable in private windows.")?;
-    let switching = matches!(action, Action::Switch { .. } | Action::Migrate { .. });
+    let _operation = profiles
+        .operation
+        .lock()
+        .map_err(|error| error.to_string())?;
+    let live = cfg!(windows) && matches!(action, Action::Switch { .. });
+    let switching = live || matches!(action, Action::Switch { .. } | Action::Migrate { .. });
     if switching && super::downloads::busy(app) {
         return Err("Wait for downloads to finish before switching.".into());
     }
+    let prepared = if let Action::Switch { id, .. } = &action {
+        if live {
+            Some(prepare_switch(&profiles, id)?)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
     let roster = profiles.apply(action, |id| {
         let removal = tauri::async_runtime::block_on(app.remove_profile(id));
         #[cfg(windows)]
@@ -631,10 +760,17 @@ pub fn manage(app: &AppHandle, action: Action) -> Result<Roster, String> {
                 let _ = super::state::close_tab(app, state.active_id);
             }
         }
-        app.state::<super::blocker::Blocker>().flush();
+        super::runtime_profile::scope(app).blocker.clone().flush();
         super::focus::checkpoint(app);
-        app.state::<super::browsing_time::BrowsingTime>().flush();
-        app.exit(73);
+        super::runtime_profile::scope(app).time.clone().flush();
+        if let Some(next) = prepared {
+            if let Err(error) = switch_in_window(app, &profiles, next) {
+                eprintln!("Recovering the selected profile after a webview switch failed: {error}");
+                app.exit(73);
+            }
+        } else {
+            app.exit(73);
+        }
     }
     Ok(roster)
 }

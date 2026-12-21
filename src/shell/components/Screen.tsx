@@ -8,7 +8,7 @@ import { formatTime, useTimeOverview } from "./TimePage";
 import { TasksIcon } from "./Icons";
 import type { Bookmark, WallpaperMode, BrowserSettings } from "../../browser/types";
 
-function Clock({ language, wordmark,greeting,showTime,clock, clockStyle, showDate }: BrowserSettings) {
+function Clock({ language, wordmark,greeting,greetingName,showTime,clock, clockStyle, showDate }: BrowserSettings) {
   const t=useTranslate();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -21,9 +21,9 @@ function Clock({ language, wordmark,greeting,showTime,clock, clockStyle, showDat
     return () => clearTimeout(timer);
   }, []);
   return <div className="wallpaper-ink">
-    {wordmark && <h1 className="mb-2 text-[clamp(3rem,8cqw,6rem)] font-semibold leading-none tracking-[-0.065em] flex items-center justify-center gap-[.2em]"><img alt="" src="/micro-icon.png" className="size-[.82em]"/>Micro</h1>}
-    {greeting && <p className="mb-2 text-[11.5px] font-semibold uppercase leading-4 tracking-[.18em] opacity-85">
-      {t(now.getHours()<12?"Good morning":now.getHours()<18?"Good afternoon":"Good evening")}
+    {wordmark && <h1 className="mb-2 text-[clamp(3rem,8cqw,6rem)] font-semibold leading-none tracking-[-0.065em]">Micro</h1>}
+    {greeting && <p className="mb-2 break-words text-sm font-medium opacity-85">
+      {t(now.getHours()<12?"Good morning":now.getHours()<18?"Good afternoon":"Good evening")}{greetingName?.trim() && <>, <bdi>{greetingName.trim()}</bdi></>}
     </p>}
     {showTime && <div className="home-clock flex flex-wrap items-baseline justify-center gap-x-2 gap-y-1 text-base leading-5">
       <time className={"font-semibold tracking-[.01em] tabular-nums "+(clockStyle==="classic"?"font-serif":"")}>
@@ -72,7 +72,7 @@ export default function Screen({ focus, openTime, openTasks, taskCounts, isPriva
       {wallpaperMode !== "color" && <WallpaperShade edgeTexture={preferences.edgeTexture} edgeStrength={preferences.edgeStrength}/>}
       <section className="relative z-10 grid has-[form_input[aria-expanded=true]]:[&_footer]:invisible min-h-full min-w-0 w-full max-w-[45rem] p-6 grid-rows-[1fr_auto_1fr_auto] text-center">
         <div className="self-end pb-7">
-          <Clock {...preferences} />
+          <Clock {...preferences} greetingName={isPrivate?"":preferences.greetingName} />
         </div>
         <form onSubmit={(event) => {
           event.preventDefault();

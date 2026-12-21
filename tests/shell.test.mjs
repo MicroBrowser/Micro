@@ -36,7 +36,9 @@ test("new tab can hide all optional text while keeping search",()=>{
 test("wordmark, greeting and clock render together",()=>{
   const html=home({wordmark:true,greeting:true,showTime:true});
   assert.match(html,/>Micro<\/h1>/);
-  assert.match(html,/Good (morning|afternoon|evening)/);
+  assert.doesNotMatch(html,/micro-icon\.png/);
+  assert.match(html,/Good (morning|afternoon|evening)<\/p>/);
+  assert.match(home({greetingName:"Sam"}),/Good (morning|afternoon|evening), <bdi>Sam<\/bdi>/);
   assert.match(html,/<time/);
 });
 
@@ -100,9 +102,9 @@ test("bookmark menu shows commands instead of listing saved pages",()=>{
   assert.doesNotMatch(html,/Example/);
 });
 
-test("new tab shows the measured daily total and app mark",()=>{
+test("new tab shows the measured daily total and text-only wordmark",()=>{
   const html=home({wordmark:true});
-  assert.match(html,/micro-icon.png/);
+  assert.match(html,/>Micro<\/h1>/);
   assert.match(html,/Ads &amp; trackers blocked.*>42<.*Focused.*role="meter"/);
 });
 
@@ -376,7 +378,10 @@ test("features are grouped above About and disabled tools leave settings navigat
   }));
   const html=render(true);
   assert.match(html,/Features[\s\S]+About/);
-  assert.equal((html.match(/role="switch"/g)||[]).length,3);
+  assert.equal((html.match(/role="switch"/g)||[]).length,4);
+  assert.match(html,/Enable Notes.*Open Notes in.*Enable Tasks.*Show tasks due today/s);
+  assert.doesNotMatch(html,/>Open Notes<|<nav[^>]*>[\s\S]*?>Notes<\/button>/);
+  assert.doesNotMatch(render(false),/Open Notes in|Show tasks due today/);
   assert.doesNotMatch(render(false).split("</nav>")[0],/Notes|Tasks|Time and Focus/);
 });
 
@@ -393,7 +398,8 @@ test("interface language follows the operating system unless explicitly selected
     request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,language:"es"},
   })));
   assert.match(html,/Funciones/);
-  assert.match(html,/Herramientas/);
+  assert.match(html,/Notas/);
+  assert.match(html,/Tareas/);
 });
 
 test("language menu defaults to English and all 14 languages translate core controls",async()=>{

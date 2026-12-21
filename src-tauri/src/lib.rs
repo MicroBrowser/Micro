@@ -602,6 +602,10 @@ pub fn run() {
                 Some(id) => window.profile_identifier(id),
                 None => window,
             };
+            let window = match engine::profiles::migration_script(app.handle()).map_err(io_error)? {
+                Some(script) => window.initialization_script(&script),
+                None => window,
+            };
             window.build()?;
             if benchmark_url.is_none() {
                 engine::restore(app.handle()).map_err(io_error)?;

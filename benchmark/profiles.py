@@ -35,6 +35,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             content=P('index.html').read_text().replace('<head>','<head><script defer src="/test.js"></script>').encode()
         elif self.path=='/site.html':
             content=b"""<script>document.title=document.cookie.includes('visited=yes')&&localStorage.seen?'returning':document.cookie||localStorage.seen?'mixed':'fresh';document.cookie='visited=yes;Max-Age=3600;Path=/';localStorage.seen='yes'</script>"""
+            if stage=="migrated": content=content.replace(b"'fresh'",b"'migrated-fresh'")
         else: return super().do_GET()
         self.send_response(200)
         self.send_header("Content-Type","text/html")
@@ -45,12 +46,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         print(stage,data,flush=True)
         if data in ['initial','dormant']: sample(data)
+        if data.startswith("legacy:"):
+            from uuid import UUID
+            profile_id=str(UUID(data.removeprefix("legacy:")))
+            (profile_root/"webview/MicroProfiles"/profile_id/"webview").mkdir(parents=True)
+        if data=="migrate":
+            stage="migrated"
         if data=="switch":
-            if stage=="work":
+            if stage=="migrated":
                 registry=json.loads((profile_root/"profiles.json").read_text())
                 name=registry["active"].replace("-","")
                 assert (profile_root/"webview/EBWebView"/f"WV2Profile_{name}").is_dir()
-                assert not (profile_root/"webview/MicroProfiles"/registry["active"]/"webview").exists()
+                assert (profile_root/"webview/MicroProfiles"/registry["active"]/"webview/EBWebView").exists()
             stage="work" if stage=="start" else "return"
         self.send_response(200)
         self.end_headers()

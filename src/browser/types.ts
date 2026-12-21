@@ -59,6 +59,7 @@ export type BrowserSettings = {
   edgeStrength:number;
   wordmark:boolean;
   greeting:boolean;
+  greetingName:string;
   showTime:boolean;
   clock: "system" | "12" | "24";
   showDate: boolean;
@@ -117,7 +118,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   zoom: 100,
   font: "system-ui",
   edgeTexture:"fine", edgeStrength:20,
-  wordmark:false,greeting:true,showTime:true,
+  wordmark:false,greeting:true,greetingName:"",showTime:true,
   clock: "system",
   clockStyle: "modern",
   showDate: true,

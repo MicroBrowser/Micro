@@ -48,6 +48,7 @@ export function loadSettings(): BrowserSettings {
       edgeTexture: !oldTexture && (parsed.edgeTexture==="off"||parsed.edgeTexture==="bold")?parsed.edgeTexture:DEFAULT_SETTINGS.edgeTexture,
       edgeStrength: !oldTexture && Number.isInteger(parsed.edgeStrength)?Math.max(10,Math.min(100,parsed.edgeStrength)):DEFAULT_SETTINGS.edgeStrength,
       wordmark: !oldBranding && parsed.wordmark===true,
+      greetingName: typeof parsed.greetingName === "string" ? parsed.greetingName.trim().slice(0,60) : "",
       greeting: typeof parsed.greeting==="boolean" ? parsed.greeting : DEFAULT_SETTINGS.greeting,
       showTime: parsed.showTime!==false && parsed.clock!=="off",
       clock: ["12","24"].includes(parsed.clock) ? parsed.clock : "system",
@@ -110,6 +111,10 @@ export function loadSettings(): BrowserSettings {
   }
 }
 
+export function serializeSettings(settings: BrowserSettings): string {
+  return JSON.stringify({...settings,wallpaperVersion:2,shortcutVersion:2,textureVersion:2,nativeIcons:settings.siteIcons});
+}
+
 export function saveSettings(settings: BrowserSettings): void {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify({...settings,wallpaperVersion:2,shortcutVersion:2,textureVersion:2,nativeIcons:settings.siteIcons}));
+  localStorage.setItem(SETTINGS_KEY, serializeSettings(settings));
 }

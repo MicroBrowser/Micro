@@ -39,17 +39,41 @@ impl Avatar {
 }
 
 #[derive(Clone, Serialize, Deserialize)]
+pub struct ShellData {
+    settings: String,
+    tasks: String,
+}
+
+impl ShellData {
+    fn valid(&self) -> bool {
+        self.settings.len().saturating_add(self.tasks.len()) <= 5 * 1024 * 1024
+            && serde_json::from_str::<serde_json::Value>(&self.settings)
+                .is_ok_and(|value| value.is_object())
+            && serde_json::from_str::<serde_json::Value>(&self.tasks)
+                .is_ok_and(|value| value["tasks"].is_array() && value["lists"].is_array())
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Profile {
     id: String,
     name: String,
     color: u8,
     #[serde(default)]
     avatar: Option<Avatar>,
+    #[serde(default)]
+    named_storage: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pending_shell_data: Option<ShellData>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Roster {
     pub active: String,
+    #[serde(default, rename = "canMigrate")]
+    can_migrate: bool,
+    #[serde(default, rename = "migrationPending")]
+    migration_pending: bool,
     #[serde(default)]
     startup: Option<String>,
     profiles: Vec<Profile>,
@@ -63,12 +87,16 @@ impl Default for Roster {
     fn default() -> Self {
         Self {
             active: ORIGINAL.into(),
+            can_migrate: false,
+            migration_pending: false,
             startup: None,
             profiles: vec![Profile {
                 id: ORIGINAL.into(),
                 name: "Personal".into(),
                 color: 0,
                 avatar: None,
+                named_storage: false,
+                pending_shell_data: None,
             }],
             preferences: None,
             resume: false,
@@ -80,6 +108,13 @@ impl Default for Roster {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Action {
     List,
+    Migrate {
+        id: String,
+        data: ShellData,
+    },
+    FinishMigration {
+        id: String,
+    },
     Create {
         name: String,
         color: u8,
@@ -121,7 +156,7 @@ pub struct WebStorage {
     pub identifier: Option<[u8; 16]>,
 }
 
-fn web_storage(local: &Path, id: &str) -> Result<WebStorage, String> {
+fn web_storage(local: &Path, id: &str, named_storage: bool) -> Result<WebStorage, String> {
     if id == ORIGINAL {
         return Ok(WebStorage {
             directory: local.into(),
@@ -135,7 +170,7 @@ fn web_storage(local: &Path, id: &str) -> Result<WebStorage, String> {
     let legacy = local.join("MicroProfiles").join(id).join("webview");
     // Preserve old WebView2 environments intact. The runtime API creates named
     // profiles but has no full-data import between environments.
-    if !cfg!(windows) || legacy.try_exists().map_err(|e| e.to_string())? {
+    if !cfg!(windows) || (!named_storage && legacy.try_exists().map_err(|e| e.to_string())?) {
         return Ok(WebStorage {
             directory: legacy,
             identifier: None,
@@ -216,7 +251,7 @@ impl Profiles {
             }
         }
         let root = local.join("MicroProfiles");
-        let web = web_storage(&local, &roster.active)?;
+        let web = roster.storage(&local, &roster.active)?;
         #[cfg(windows)]
         web.verify_runtime()?;
         let data = if roster.active == ORIGINAL {
@@ -250,7 +285,35 @@ impl Profiles {
         match action {
             Action::List => {
                 next.resume = self.resume;
-                return Ok(next);
+                return Ok(self.for_ui(next));
+            }
+            Action::Migrate { id, data } => {
+                if !self.can_migrate(&id) || id != current.active || !data.valid() {
+                    return Err("Micro could not prepare this profile for migration.".into());
+                }
+                #[cfg(windows)]
+                web_storage(self.root.parent().ok_or("Missing profile root")?, &id, true)?
+                    .verify_runtime()?;
+                let profile = next
+                    .profiles
+                    .iter_mut()
+                    .find(|item| item.id == id)
+                    .ok_or("Unknown profile")?;
+                profile.named_storage = true;
+                profile.pending_shell_data = Some(data);
+                next.preferences = None;
+                next.resume = true;
+            }
+            Action::FinishMigration { id } => {
+                if id != current.active {
+                    return Err("The active profile changed during migration.".into());
+                }
+                let profile = next
+                    .profiles
+                    .iter_mut()
+                    .find(|item| item.id == id)
+                    .ok_or("Unknown profile")?;
+                profile.pending_shell_data = None;
             }
             Action::Create {
                 name,
@@ -272,7 +335,7 @@ impl Profiles {
                 }
                 #[cfg(windows)]
                 if let Some(id) = &id {
-                    web_storage(self.root.parent().ok_or("Missing profile root")?, id)?
+                    next.storage(self.root.parent().ok_or("Missing profile root")?, id)?
                         .verify_runtime()?;
                 }
                 next.startup = id;
@@ -285,7 +348,7 @@ impl Profiles {
                     return Err("A WebView2 directory override prevents profile switching.".into());
                 }
                 #[cfg(windows)]
-                web_storage(self.root.parent().ok_or("Missing profile root")?, &id)?
+                next.storage(self.root.parent().ok_or("Missing profile root")?, &id)?
                     .verify_runtime()?;
                 next.active = id;
                 next.resume = true;
@@ -313,7 +376,7 @@ impl Profiles {
                     return Err("Switch away from this profile before deleting it. The original profile is protected.".into());
                 }
                 let local = self.root.parent().ok_or("Missing profile root")?;
-                if let Some(identifier) = web_storage(local, &id)?.identifier {
+                if let Some(identifier) = next.storage(local, &id)?.identifier {
                     remove_native(identifier)?;
                 }
                 let dir = self.root.join(&id);
@@ -336,11 +399,35 @@ impl Profiles {
         }
         save(&self.registry, &next)?;
         *current = next.clone();
-        Ok(next)
+        Ok(self.for_ui(next))
+    }
+
+    fn can_migrate(&self, id: &str) -> bool {
+        cfg!(windows) && id != ORIGINAL && self.web.identifier.is_none()
+    }
+
+    fn for_ui(&self, mut roster: Roster) -> Roster {
+        roster.can_migrate = self.can_migrate(&roster.active);
+        for profile in &mut roster.profiles {
+            if profile.id == roster.active {
+                roster.migration_pending = profile.pending_shell_data.is_some();
+            }
+            profile.pending_shell_data = None;
+        }
+        roster
     }
 }
 
 impl Roster {
+    fn storage(&self, local: &Path, id: &str) -> Result<WebStorage, String> {
+        let profile = self
+            .profiles
+            .iter()
+            .find(|profile| profile.id == id)
+            .ok_or("Unknown profile")?;
+        web_storage(local, id, profile.named_storage)
+    }
+
     fn upsert(
         &mut self,
         id: Option<String>,
@@ -381,6 +468,8 @@ impl Roster {
                 name: name.into(),
                 color,
                 avatar,
+                named_storage: false,
+                pending_shell_data: None,
             });
         }
         Ok(())
@@ -470,11 +559,51 @@ fn delete_native_profile(
     result
 }
 
+pub fn migration_script(app: &AppHandle) -> Result<Option<String>, String> {
+    let Some(profiles) = app.try_state::<Profiles>() else {
+        return Ok(None);
+    };
+    let roster = profiles.state.lock().map_err(|error| error.to_string())?;
+    let Some(data) = roster
+        .profiles
+        .iter()
+        .find(|p| p.id == roster.active)
+        .and_then(|p| p.pending_shell_data.as_ref())
+    else {
+        return Ok(None);
+    };
+    let origin = if tauri::is_dev() {
+        app.config()
+            .build
+            .dev_url
+            .as_ref()
+            .map(|url| url.origin().ascii_serialization())
+    } else {
+        Some("http://tauri.localhost".into())
+    }
+    .ok_or("Settings origin unavailable during migration")?;
+    let encode = |value: &str| serde_json::to_string(value).map_err(|error| error.to_string());
+    let expected_origin = encode(&origin)?;
+    let id = encode(&roster.active)?;
+    let settings = encode(&data.settings)?;
+    let tasks = encode(&data.tasks)?;
+    Ok(Some(format!(
+        r#"(() => {{
+            if (window !== top || location.origin !== {expected_origin}) return;
+            const marker = "micro-profile-migrated";
+            if (localStorage.getItem(marker) === {id}) return;
+            localStorage.setItem("micro-settings", {settings});
+            localStorage.setItem("micro-tasks-v1", {tasks});
+            localStorage.setItem(marker, {id});
+        }})();"#
+    )))
+}
+
 pub fn manage(app: &AppHandle, action: Action) -> Result<Roster, String> {
     let profiles = app
         .try_state::<Profiles>()
         .ok_or("Profiles are unavailable in private windows.")?;
-    let switching = matches!(action, Action::Switch { .. });
+    let switching = matches!(action, Action::Switch { .. } | Action::Migrate { .. });
     if switching && super::downloads::busy(app) {
         return Err("Wait for downloads to finish before switching.".into());
     }
@@ -512,12 +641,12 @@ pub fn manage(app: &AppHandle, action: Action) -> Result<Roster, String> {
 
 #[cfg(windows)]
 pub fn external_web(app: &AppHandle) -> Result<WebStorage, String> {
-    let active = read(&super::launch::directory(app)?.join("profiles.json"))?.active;
+    let roster = read(&super::launch::directory(app)?.join("profiles.json"))?;
     let local = app
         .path()
         .app_local_data_dir()
         .map_err(|error| error.to_string())?;
-    let storage = web_storage(&local, &active)?;
+    let storage = roster.storage(&local, &roster.active)?;
     storage.verify_runtime()?;
     Ok(storage)
 }
@@ -537,11 +666,11 @@ mod tests {
         };
         let id = apply(create("Work")).unwrap().profiles[1].id.clone();
         assert!(!p.root.exists());
-        let storage = web_storage(p.root.parent().unwrap(), &id).unwrap();
+        let storage = web_storage(p.root.parent().unwrap(), &id, false).unwrap();
         assert_eq!(storage.identifier.is_some(), cfg!(windows));
         let legacy = p.root.join(&id).join("webview");
         fs::create_dir_all(&legacy).unwrap();
-        let preserved = web_storage(p.root.parent().unwrap(), &id).unwrap();
+        let preserved = web_storage(p.root.parent().unwrap(), &id, false).unwrap();
         assert_eq!(preserved.directory, legacy);
         assert!(preserved.identifier.is_none());
         assert!(apply(create(" work ")).is_err());

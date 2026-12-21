@@ -259,7 +259,7 @@ export default function App() {
                 browser.split.ratio + "fr " + (1 - browser.split.ratio) + "fr",
             }),
           }}>
-          {settingsOpen && <Settings focus={browser.focus} openNotes={browser.openNotes} openTasks={() => browser.openTasks()} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
+          {settingsOpen && <Settings focus={browser.focus} openTasks={() => browser.openTasks()} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
           {library && <Library browser={browser} key={active.id}/>}
           {timePage && !settings.timeEnabled && <p className="m-auto text-sm">{t("Time is turned off in Settings > Features.")}</p>}
           {timePage && settings.timeEnabled && <TimePage focus={browser.focus} settings={settings.focus} isPrivate={!!active.private}

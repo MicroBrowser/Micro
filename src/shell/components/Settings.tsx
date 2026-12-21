@@ -19,7 +19,6 @@ import { FocusPreferences, type FocusControls } from "./Focus";
 
 type Props = {
   focus: FocusControls;
-  openNotes?: () => void;
   openTasks?: () => void;
   onClose:()=>void;
   profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData">;
@@ -34,16 +33,14 @@ const descriptions = {
   Profiles: "Keep sign-ins, tabs, bookmarks, history, notes and tasks separate on this device.",
   Appearance: "Browser font, theme and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
-  "New tab": "Clock, greeting, logo, wallpaper, edge dithering and bookmarks.",
+  "New tab": "Clock, greeting, wordmark, wallpaper, edge dithering and bookmarks.",
   "Time and Focus": "Set session length, breaks, daily goals, blocked sites and website time retention.",
-  Notes: "Write and manage local Markdown notes.",
-  Tasks: "Manage the Tasks feature and its new-tab summary.",
   Search: "Default search engine and search shortcuts.",
   Privacy: "Manage ad and tracker protection, site settings and browsing data.",
   Performance: "Keep the browser responsive with automatic tab sleep and site exceptions.",
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
   Notifications:"Website notifications, download alerts, bookmarks, protection confirmations and unread badges.",
-  Features:"Choose which tools appear in Micro. Turning a tool off keeps its data.",
+  Features:"Manage Notes, Tasks and Time and Focus. Turning a tool off keeps its data.",
   About:"Micro version, browser engine and open source license.",
 };
 const icons: Record<keyof typeof descriptions,string> = {
@@ -56,8 +53,6 @@ const icons: Record<keyof typeof descriptions,string> = {
   Tabs:"M3 5h18v14H3zM3 10h18M10 5v5",
   "New tab":"M4 4h16v16H4zM8 12h8m-4-4v8",
   "Time and Focus":"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2",
-  Notes:"M5 3h14v12l-6 6H5zM13 21v-6h6M8 8h8M8 11h5",
-  Tasks:"m3 6 1.5 1.5L7 5m-4 7 1.5 1.5L7 11m-4 7 1.5 1.5L7 17M11 6h10m-10 6h10m-10 6h10",
   Search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6",
   Privacy:"M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3",
   Performance:"M3 18a10 10 0 1 1 18 0ZM12 15l5-6",
@@ -67,7 +62,7 @@ const sections = Object.keys(descriptions) as (keyof typeof descriptions)[];
 const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-zinc-800";
 const row = "flex flex-wrap items-center justify-between gap-3 border-b border-black/10 py-4 text-sm last:border-0 dark:border-white/10 [&_input]:accent-indigo-500";
 
-export default function Settings({ focus, openNotes, openTasks, onClose,request, profile, settings, onChange, onNavigate }: Props) {
+export default function Settings({ focus, openTasks, onClose,request, profile, settings, onChange, onNavigate }: Props) {
   const t=useTranslate();
     const scroller = useRef<HTMLDivElement>(null);
     const [category, setCategory] = useState<typeof sections[number]>(request.page);
@@ -141,7 +136,7 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
 
 
     const [drawer,setDrawer]=useState(false);
-    const enabled = (name: string) => name==="Notes" ? settings.notesEnabled : name==="Tasks" ? settings.tasksEnabled : name==="Time and Focus" ? settings.timeEnabled : true;
+    const enabled = (name: string) => name!=="Time and Focus" || settings.timeEnabled;
     const titleFor = (name:typeof sections[number]) => t(name==="Privacy" ? "Privacy & security" : name);
     const matches = sections.filter(name => {
       if (!enabled(name)) return false;
@@ -208,7 +203,7 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
                   {!isDefault&&<button disabled={pending} onClick={register} className="rounded-lg bg-zinc-900 px-3.5 py-2 text-[13px] font-medium text-white transition-opacity hover:opacity-85 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900">{t("Set as default")}</button>}
                 </section>
               )}
-              <div className={["General","Profiles","Privacy","Search","Features"].includes(category) ? "settings-groups" : "settings-card"}>
+              <div className="settings-groups">
               {category==="Profiles"&&<Profiles profile={profile} switchId={request.switchId}/>}
               {category==="Notifications"&&<>
                 <label className={row}><span>{t("Block website notifications")}
@@ -231,12 +226,6 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
               </section>}
               {category === "General" && <>
                 <Startup settings={settings} update={update} login={profile.loginStart}/>
-                <h3 className="general-heading">{t("Tabs")}</h3>
-                <div className="settings-card">
-                <label className={row}>{t("Focus the address bar on new tabs")}
-                  <Toggle checked={settings.focusAddressOnNewTab} onChange={(e) => update({focusAddressOnNewTab: e.target.checked})} />
-                </label>
-                </div>
                 <Migration profile={profile} settings={settings} setLanguage={language=>update({language})}/>
                 <h3 className="general-heading">{t("Downloads")}</h3>
                 <section className="general-card" aria-label={t("Downloads")}>
@@ -300,10 +289,19 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
 
               </>}
               {category === "New tab" && <>
+                <label className={row}>{t("Focus the address bar on new tabs")}
+                  <Toggle checked={settings.focusAddressOnNewTab} onChange={(e) => update({focusAddressOnNewTab: e.target.checked})} />
+                </label>
+
                 <h3 className="text-sm font-semibold">{t("Content")}</h3>
-                {([["wordmark","Show logo and name","Display the Micro wordmark above search."],["greeting","Show greeting","Welcome you by time of day."],["showTime","Show the time","Display the clock and optional date."]] as const).map(([key,title,help])=>
+                {([["wordmark","Show wordmark","Display the Micro wordmark above search."],["greeting","Show greeting","Welcome you by time of day."],["showTime","Show the time","Display the clock and optional date."]] as const).map(([key,title,help])=>
                   <label key={key} className={row}><span>{t(title)}<small className="block opacity-65">{t(help)}</small></span>
                     <Toggle checked={settings[key]} onChange={e=>update({[key]:e.target.checked})}/></label>)}
+                {settings.greeting && <label className={row}>
+                  <span>{t("Greeting name (optional)")}<small className="block opacity-65">{t("Leave blank for a simple greeting.")}</small></span>
+                  <input className={field} maxLength={60} autoComplete="off" placeholder={t("Your name")}
+                    value={settings.greetingName} onChange={event=>update({greetingName:event.target.value})}/>
+                </label>}
                 {settings.showTime && <>
                 <label className={row}>{t("Clock format")}
                   <select className={field} value={settings.clock} onChange={e => update({clock:e.target.value as BrowserSettings["clock"]})}>
@@ -366,23 +364,6 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
 
               </>}
               {category === "Time and Focus" && <FocusPreferences focus={focus} settings={settings.focus} onChange={focus => update({ focus })} />}
-              {category === "Notes" && <>
-
-                {settings.notesEnabled && <label className={row}>
-                  <span>{t("Open Notes in")} <span className="mt-1 block text-xs opacity-70">{t("Preview floats over the page as you switch tabs.")}</span></span>
-                  <select className="rounded-lg bg-zinc-500/10 px-3 py-2" value={settings.notesView}
-                    onChange={event => update({ notesView: event.target.value as BrowserSettings["notesView"] })}>
-                    <option value="side">{t("Left panel")}</option>
-                    <option value="preview">{t("Preview")}</option>
-                    <option value="full">{t("Full view")}</option>
-                  </select>
-                </label>}
-                <button className={row + " w-full"} disabled={!settings.notesEnabled} onClick={openNotes}>{t("Open Notes")} <span aria-hidden>&rsaquo;</span></button>
-              </>}
-              {category === "Tasks" && <>
-
-                <button className={row + " w-full"} disabled={!settings.tasksEnabled} onClick={openTasks}>{t("Open Tasks")} <span aria-hidden>›</span></button>
-              </>}
               {category === "New tab" && <label className={row}>
                 <span>{t("Show ads and trackers blocked")} <span className="mt-1 block text-xs opacity-70">{t("Display today’s count at the bottom of the new tab.")}</span></span>
                 <Toggle checked={settings.showBlockedCount} onChange={event => update({ showBlockedCount: event.target.checked })} />
@@ -391,21 +372,41 @@ export default function Settings({ focus, openNotes, openTasks, onClose,request,
                 <span>{t("Show focused time")} <span className="mt-1 block text-xs opacity-70">{t("Display today’s focus time and daily goal progress.")}</span></span>
                 <Toggle checked={settings.focus.showOnNewTab} onChange={event => update({ focus: { ...settings.focus, showOnNewTab: event.target.checked } })} />
               </label>}
-              {category === "New tab" && settings.tasksEnabled && <label className={row}>
-                <span>{t("Show tasks due today")} <span className="mt-1 block text-xs opacity-70">{t("Show due and overdue tasks in the new-tab footer.")}</span></span>
-                <Toggle checked={settings.showDueToday} onChange={event => update({ showDueToday: event.target.checked })} />
-              </label>}
               {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
               {category === "Features" && <>
-                <h3 className="general-heading">{t("Tools")}</h3>
-                <div className="general-card">
-                  {([["notesEnabled","notes","Notes","Write notes beside any page."],
-                    ["tasksEnabled","tasks","Tasks","Plan your day and organize lists."],
-                    ["timeEnabled","time","Time and Focus","Track browsing time and run focus sessions. Turning off ends active sessions."]] as const).map(([key,icon,name,detail])=>
-                    <label key={key}><i className="grid size-8 place-items-center rounded-full bg-zinc-500/10"><ToolIcon name={icon}/></i>
-                      <span>{t(name)}<small>{t(detail)}</small></span>
-                      <Toggle aria-label={t(name)} checked={settings[key]} onChange={event=>update({[key]:event.target.checked})}/>
-                    </label>)}
+                <h3 className="general-heading">{t("Notes")}</h3>
+                <div className="settings-card">
+                  <label className={row}><span>{t("Enable Notes")}<small className="block opacity-70">{t("Write notes beside any page.")}</small></span>
+                    <Toggle checked={settings.notesEnabled} onChange={event=>update({notesEnabled:event.target.checked})}/>
+                  </label>
+                  {settings.notesEnabled && <label className={row}>
+                    <span>{t("Open Notes in")} <span className="mt-1 block text-xs opacity-70">{t("Preview floats over the page as you switch tabs.")}</span></span>
+                    <select className="rounded-lg bg-zinc-500/10 px-3 py-2" value={settings.notesView}
+                      onChange={event => update({ notesView: event.target.value as BrowserSettings["notesView"] })}>
+                      <option value="side">{t("Left panel")}</option>
+                      <option value="preview">{t("Preview")}</option>
+                      <option value="full">{t("Full view")}</option>
+                    </select>
+                  </label>}
+                </div>
+                <h3 className="general-heading">{t("Tasks")}</h3>
+                <div className="settings-card">
+                  <label className={row}><span>{t("Enable Tasks")}<small className="block opacity-70">{t("Plan your day and organize lists.")}</small></span>
+                    <Toggle checked={settings.tasksEnabled} onChange={event=>update({tasksEnabled:event.target.checked})}/>
+                  </label>
+                  {settings.tasksEnabled && <>
+                    <label className={row}>
+                      <span>{t("Show tasks due today")} <span className="mt-1 block text-xs opacity-70">{t("Show due and overdue tasks in the new-tab footer.")}</span></span>
+                      <Toggle checked={settings.showDueToday} onChange={event => update({ showDueToday: event.target.checked })} />
+                    </label>
+                    <button className={row+" w-full"} onClick={openTasks}>{t("Open Tasks")} <span aria-hidden>&rsaquo;</span></button>
+                  </>}
+                </div>
+                <h3 className="general-heading">{t("Time and Focus")}</h3>
+                <div className="settings-card">
+                  <label className={row}><span>{t("Enable Time and Focus")}<small className="block opacity-70">{t("Track browsing time and run focus sessions. Turning off ends active sessions.")}</small></span>
+                    <Toggle checked={settings.timeEnabled} onChange={event=>update({timeEnabled:event.target.checked})}/>
+                  </label>
                 </div>
               </>}
               {category === "Privacy" && <>

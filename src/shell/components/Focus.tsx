@@ -167,9 +167,6 @@ export function FocusPreferences({ focus, settings, onChange }: {
   const row = "flex items-center justify-between gap-4 border-b border-black/10 py-4 text-sm dark:border-white/10";
   return <div>
     <h2 className="mb-3 text-base font-medium">{t("Focus")}</h2>
-    <div className="flex justify-start pb-3">
-      <FocusActions focus={focus} settings={settings} />
-    </div>
     <label className={row}>
       <span>{t("Focus length")}</span>
       <select className="rounded-md bg-zinc-500/10 px-2 py-1.5" value={settings.minutes}

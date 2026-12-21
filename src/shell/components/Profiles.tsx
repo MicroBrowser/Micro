@@ -4,7 +4,7 @@ import type {useProfiles} from "../useProfiles";
 import {Avatar,AvatarIcon,colors} from "./Avatar";
 import "./Profiles.css";
 
-type Mode = "edit"|"switch"|"delete"|"create";
+type Mode = "edit"|"switch"|"delete"|"create"|"migrate";
 export default function Profiles({profile,switchId}:{profile:ReturnType<typeof useProfiles>;switchId?:string}){
   const {roster,changeProfile,profileError}=profile;
   const [target,setTarget]=useState(switchId);
@@ -54,14 +54,14 @@ export default function Profiles({profile,switchId}:{profile:ReturnType<typeof u
     setBusy(true);setError("");
     try{
       await changeProfile(action);
-      if(action.kind==="switch")return;
+      if(action.kind==="switch"||action.kind==="migrate")return;
       if(action.kind!=="setStartup")show();
     }catch(e){setError(String(e))}
     setBusy(false);
   }
   const editing=mode==="create"||mode==="edit";
   const valid=editing?!!name.trim():mode==="delete"?name===selected?.name:true;
-  const buttons={create:"Create profile",edit:"Save",delete:"Delete profile",switch:"Restart and switch"};
+  const buttons={create:"Create profile",edit:"Save",delete:"Delete profile",switch:"Restart and switch",migrate:"Restart and upgrade"};
   return <section className="profiles">
     <div className="profile-heading"><h3>On this device</h3>
       <button disabled={!!mode||busy} onClick={()=>show("create")}>+ Add profile</button></div>
@@ -99,6 +99,8 @@ export default function Profiles({profile,switchId}:{profile:ReturnType<typeof u
             aria-pressed={color===index} style={{background}} onClick={()=>setColor(index)}>{color===index?"✓":""}</button>)}</div></>:
        mode==="switch"?<><strong>Switch to {selected?.name}?</strong>
          <p>Micro will restart and restore this profile’s tabs. Save unfinished work first. Private tabs and unsaved form entries will close.</p></>:
+       mode==="migrate"?<><strong>Upgrade {selected?.name}?</strong>
+         <p>Micro will restart and keep this profile's tabs, bookmarks, history, settings, notes and tasks. Websites open with fresh storage, so you'll need to sign in again.</p></>:
        <><strong>Delete {selected?.name} from this device?</strong>
          <p>This permanently removes its sign-ins, history, tabs, bookmarks, notes, tasks and settings. Downloaded files stay on disk.</p>
          <label>Type “{selected?.name}” to confirm<input autoFocus value={name} onChange={e=>setName(e.target.value)}/></label></>}
@@ -113,6 +115,11 @@ export default function Profiles({profile,switchId}:{profile:ReturnType<typeof u
         <button disabled={!!mode} onClick={()=>show("edit",p)}>Edit</button>
         {p.id!==roster.active&&p.id!=="personal"&&<button disabled={!!mode} className="remove" onClick={()=>show("delete",p)}>Delete</button>}
       </div>)}</div>
+    {roster.canMigrate && <div className="profile-startup">
+      <span><strong>Browser storage</strong><small>Move the current profile to shared WebView2 storage.</small></span>
+      <button disabled={!!mode||busy} onClick={()=>show("migrate",roster.profiles.find(p=>p.id===roster.active))}>Upgrade storage</button>
+    </div>}
+    {roster.migrationPending && <p role="status">Micro is restoring this profile's preferences and tasks.</p>}
     <label className="profile-startup">
       <span><strong>Profile on startup</strong><small>Choose which profile opens when you launch Micro.</small></span>
       <select value={roster.startup??""} disabled={busy||!!mode}

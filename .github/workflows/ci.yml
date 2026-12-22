@@ -76,14 +76,12 @@ jobs:
       - run: cargo +stable test --locked --lib
       - run: cargo +stable build --locked --example lifecycle
       - run: python -B ../benchmark/lifecycle.py
+      - run: npm install --global pnpm@12.29.0
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.29.0
-          cache: true
-          cache_dependency_path: pnpm-lock.yaml
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
         working-directory: .
       - run: pnpm build

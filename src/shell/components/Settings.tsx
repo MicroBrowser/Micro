@@ -10,7 +10,7 @@ import ProviderForm from "./ProviderForm";
 import SearchSites from "./SearchSites";
 import { ChevronDownIcon, SearchIcon } from "./Icons";
 import { zoomLevels, actions, actionNames, defaults, chord, loadShortcuts, type Action } from "../../browser/shortcuts";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { browserFonts, DEFAULT_SETTINGS, SEARCH_LABELS, WALLPAPERS, type BrowserSettings } from "../../browser/types";
 
 import BlockingSettings from "./BlockingSettings";
@@ -72,7 +72,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
     useEffect(()=>setConfirmReset(false),[category]);
     const [downloadError,setDownloadError] = useState("");
     const {downloadList,manageDownloads}=profile;
-    useEffect(()=>{setCategory(request.page);setQuery("");scroller.current?.scrollTo(0,0);},[request]);
+    useLayoutEffect(()=>{setCategory(request.page);setQuery("");scroller.current?.scrollTo(0,0);},[request]);
     useEffect(()=>{
       if (category==="General") manageDownloads("list").catch(e=>setDownloadError(String(e)));
     },[category,manageDownloads]);

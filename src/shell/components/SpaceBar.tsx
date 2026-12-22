@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
-import type { Collection, Organization, Tab, Theme } from "../../browser/types";
+import Palette, {spacePalette} from "./Palette";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { Collection, Organization, Tab } from "../../browser/types";
 import ChromePanel, { type Browser } from "./ChromePanel";
 import { ChevronDownIcon, GlobeIcon, PlusIcon } from "./Icons";
 import { Favicon } from "./Tabs";
@@ -57,13 +58,13 @@ function Switcher({browser}:{browser:Browser}) {
   }
   if(edit) {
     const item=edit==="new"?null:edit;
-    return <SpaceEditor item={item} count={allTabs.filter(t=>t.space===item?.id).length}
+    return <SpaceEditor item={item} preview={browser.previewPalette} count={allTabs.filter(t=>t.space===item?.id).length}
       error={error} back={()=>{setError("");setEdit(null);}} canDelete={spaces.length>1} submit={submit}/>;
   }
   return <div role="menu" aria-label="Switch space" ref={list}>
     {spaces.map((item,index)=>{
       const tabs=allTabs.filter(t=>t.space===item.id);
-      return <div key={item.id} className={"group/row flex items-center rounded-[10px] "+(space?.id===item.id?"bg-indigo-500/10":"hover:bg-zinc-500/10")}
+      return <div key={item.id} className="group/row flex items-center rounded-[10px] hover:bg-zinc-500/10" data-current-space={space?.id===item.id || undefined}
         onContextMenu={e=>{e.preventDefault();setEdit(item);}}
         onDragOver={e=>e.preventDefault()} onDrop={e=>{
           e.preventDefault();
@@ -95,12 +96,17 @@ function Switcher({browser}:{browser:Browser}) {
   </div>;
 }
 
-export function SpaceEditor({item,count,error,back,canDelete,submit}:{
+export function SpaceEditor({item,count,error,back,canDelete,submit,preview}:{
+  preview?:(color:string|null|undefined)=>void;
   item:Collection|null;count:number;error:string;back:()=>void;canDelete:boolean;submit:(action:Organization)=>void;
 }) {
   const [icon,setIcon]=useState(item?.icon??"");
   const [color,setColor]=useState(item?.color??colors[1]);
-  const [theme,setTheme]=useState<Theme|null>(item?.theme??null);
+  const [theme,setTheme]=useState(()=>spacePalette(item));
+  useLayoutEffect(()=>{
+    preview?.(theme);
+    return ()=>preview?.(undefined);
+  },[theme,preview]);
   const [confirm,setConfirm]=useState(false);
   const [name,setName]=useState(item?.name??"");
   if(confirm && item && canDelete) return <div role="alertdialog" aria-labelledby="delete-space" aria-describedby="delete-impact"
@@ -129,19 +135,7 @@ export function SpaceEditor({item,count,error,back,canDelete,submit}:{
       <button key={g} type="button" aria-label={g||"No icon"} aria-pressed={g===icon} onClick={()=>setIcon(g)}
         style={g&&icon===g?{backgroundColor:color,color:"white"}:undefined} className={hover+" h-[26px] text-base aria-pressed:bg-zinc-500/20"}>{g||"⊘"}</button>)}</div></section>
     <ColorPicker value={color} onChange={setColor}/>
-    <div role="group" aria-label="Space theme">
-      <div className="caption">Theme<span className="capitalize">{theme??"Default"}</span></div>
-      <div className="theme-options">
-        {([null,"system","light","dark"] as const).map((t,i)=>{
-          const label=["Default","System","Light","Dark"][i];
-          return <button key={label} type="button" title={label} aria-label={label} aria-pressed={theme===t}
-            onClick={()=>setTheme(t)} style={{background:["transparent","linear-gradient(135deg,#fafafa 50%,#28282b 50%)","#fafafa","#28282b"][i]}}>
-            {t?<i style={{backgroundColor:color}}/>:"⊘"}
-            {t&&theme===t&&<b className="bg-black text-white dark:bg-white dark:text-black">✓</b>}
-          </button>;
-        })}
-      </div>
-    </div>
+    <Palette inherit value={theme} onChange={setTheme}/>
     {error&&<p role="alert">{error}</p>}
     <footer>
       {item&&canDelete?<button type="button" className="danger" onClick={()=>setConfirm(true)}>Delete…</button>

@@ -3,7 +3,7 @@ import {readLanguage,validHome} from "../browser/languages";
 import { readProvider, readSites } from "../browser/search";
 import { loadShortcuts, zoomLevels } from "../browser/shortcuts";
 import type { BrowserSettings, SearchEngine, Theme } from "../browser/types";
-import { DEFAULT_SETTINGS, SEARCH_URLS } from "../browser/types";
+import { DEFAULT_SETTINGS, SEARCH_URLS, WALLPAPERS } from "../browser/types";
 
 export { DEFAULT_SETTINGS, SEARCH_URLS };
 
@@ -77,6 +77,7 @@ export function loadSettings(): BrowserSettings {
       pinBadges:parsed.pinBadges!==false,
       privacyFeedback:parsed.privacyFeedback!==false,
       tintSpaces:parsed.tintSpaces!==false,
+      palette:typeof parsed.palette==="string" && /^#[a-f0-9]{6}$/i.test(parsed.palette) ? parsed.palette : null,
       language: readLanguage(parsed.language),
       homePage: typeof parsed.homePage==="string" ? validHome(parsed.homePage) ?? "" : "",
       theme: themes.includes(parsed.theme) ? (parsed.theme as Theme) : DEFAULT_SETTINGS.theme,
@@ -88,7 +89,9 @@ export function loadSettings(): BrowserSettings {
         typeof parsed.openLinksInNewTab === "boolean"
           ? parsed.openLinksInNewTab
           : DEFAULT_SETTINGS.openLinksInNewTab,
-      wallpaperMode: parsed.wallpaperMode === "color" || parsed.wallpaperMode === "image" ? parsed.wallpaperMode : "theme",
+      wallpaperMode: parsed.wallpaperMode === "color" || parsed.wallpaperMode === "image" || parsed.wallpaperMode === "gallery" ? parsed.wallpaperMode : "theme",
+      wallpaperPreset: typeof parsed.wallpaperPreset === "string" && Object.prototype.hasOwnProperty.call(WALLPAPERS, parsed.wallpaperPreset)
+        ? parsed.wallpaperPreset : DEFAULT_SETTINGS.wallpaperPreset,
       wallpaperColor: /^#[0-9a-f]{6}$/i.test(parsed.wallpaperColor)
         ? parsed.wallpaperColor
         : DEFAULT_SETTINGS.wallpaperColor,

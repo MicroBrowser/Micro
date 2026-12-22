@@ -181,7 +181,12 @@ impl BrowserInner {
             })
         };
         let appearance = |theme: Option<String>| {
-            theme.filter(|v| matches!(v.as_str(), "dark" | "light" | "system"))
+            theme.filter(|v| {
+                matches!(v.as_str(), "dark" | "light" | "system")
+                    || (v.len() == 7
+                        && v.starts_with('#')
+                        && v[1..].bytes().all(|b| b.is_ascii_hexdigit()))
+            })
         };
         match action {
             CloseTabs { mut ids } => {

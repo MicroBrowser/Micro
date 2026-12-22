@@ -204,11 +204,19 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 
 :root { --browser-chrome: var(--color-zinc-100, #f4f4f5); }
 .dark { --browser-chrome: #202124; }
-[data-tinted] {
-  --browser-chrome: color-mix(in srgb, var(--space-tone, #888) 11%, #f4f4f5);
+[data-palette] {
+  --browser-chrome:color-mix(in srgb,var(--space-tone) 17%,light-dark(#f5f5f7,#1b1c20));
+  --home-paper:color-mix(in srgb,var(--space-tone) 12%,light-dark(#fafafa,#161719));
+  --surface:color-mix(in srgb,var(--space-tone) 8%,light-dark(white,#25262a));
+  --color-indigo-500:var(--space-tone);
+  accent-color:var(--space-tone);
 }
-.dark [data-tinted] {
-  --browser-chrome: color-mix(in srgb, var(--space-tone, #888) 14%, #202124);
+[data-palette] :is(.settings-body,.horizontal-toolbar) { background-color:var(--home-paper); }
+[data-palette] :is(.settings-card,.general-card,.chrome-panel,.address-field) { background-color:var(--surface); }
+[data-current-space] { background:color-mix(in srgb,var(--space-tone,#888) 15%,transparent); }
+@media (prefers-reduced-motion:no-preference) {
+  .browser-chrome,.settings-body,.micro-home { transition-property:background-color; transition-duration:160ms; }
+  .sidebar-glass { transition-property:transform,background-color; }
 }
 .browser-chrome { background-color: var(--browser-chrome); }
 .browser-chrome {

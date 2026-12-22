@@ -60,7 +60,7 @@ type Props = {
 
 export default function Screen({ focus, openTime, openTasks, taskCounts, isPrivate, blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
   const t=useTranslate();
-  const background = wallpaperStyle({wallpaperMode,wallpaperColor,wallpaperImage});
+  const background = wallpaperStyle({wallpaperMode,wallpaperColor,wallpaperImage,wallpaperPreset:preferences.wallpaperPreset});
   const { overview } = useTimeOverview(null, 1, !isPrivate && (preferences.timeEnabled && preferences.focus.showOnNewTab), focus.session);
   const focusMs = overview?.todayFocusMs ?? 0;
   const goal = preferences.focus.goalMinutes * 60_000;

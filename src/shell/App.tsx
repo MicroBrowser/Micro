@@ -14,6 +14,7 @@ import {Notices} from "./components/Notices";
 import Library from "./components/Library";
 import BookmarkButton from "./components/BookmarkButton";
 import PrivateBar from "./components/PrivateBar";
+import {spacePalette} from "./components/Palette";
 import SpaceBar from "./components/SpaceBar";
 import SiteControls from "./components/SiteControls";
 import Organizer from "./components/Organizer";
@@ -85,6 +86,8 @@ export default function App({initialView}:{initialView?:import("../browser/profi
     setMenuAt({ x: event.clientX, y: event.clientY });
   }
   const sessionBar = <PrivateBar browser={browser} onClose={()=>browser.canReturn?browser.switchSession(true):void getCurrentWindow().close()}/>;
+  const override = browser.palettePreview===undefined ? spacePalette(browser.space) : browser.palettePreview;
+  const palette = (settings.tintSpaces && override) || settings.palette;
   const spaces = active.private ? null : <SpaceBar browser={browser}/>;
   const navigation = (
     <>
@@ -159,7 +162,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   );
 
   return (
-    <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><SiteIcons.Provider value={settings.siteIcons ? browser.icons : {}}><div lang={locale} data-compact={autoHide && !settingsOpen || undefined} data-tinted={settings.tintSpaces || undefined} style={{fontFamily: settings.font,"--space-tone":settings.tintSpaces?browser.space?.color:undefined} as React.CSSProperties} onContextMenu={event => {
+    <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><SiteIcons.Provider value={settings.siteIcons ? browser.icons : {}}><div lang={locale} data-compact={autoHide && !settingsOpen || undefined} data-palette={palette||undefined} style={{fontFamily:settings.font,"--space-tone":palette??undefined} as React.CSSProperties} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
     }} className="flex h-screen overflow-hidden browser-chrome text-zinc-900 dark:text-zinc-100">
       {browser.clearSite && !browser.active.private && <ClearSiteDialog site={browser.clearSite}

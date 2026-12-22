@@ -1,12 +1,12 @@
 import { defaultSites, type SearchSite } from "./search";
 import { defaults, type Shortcuts } from "./shortcuts";
-export type Collection = {id:number;theme?:Theme|null;icon?:string|null;name:string;color:string;collapsed:boolean};
+export type Collection = {id:number;theme?:string|null;icon?:string|null;name:string;color:string;collapsed:boolean};
 export type Organization =
   | {kind:"pin";ids:number[];pinned:boolean}
   | {kind:"order";id:number;index:number}
-  | {kind:"space";theme?:Theme|null;icon?:string;name:string;color:string}
+  | {kind:"space";theme?:string|null;icon?:string;name:string;color:string}
   | {kind:"group";ids:number[];name:string;color:string}
-  | {kind:"rename";theme?:Theme|null;icon?:string;id:number;name:string;color:string}
+  | {kind:"rename";theme?:string|null;icon?:string;id:number;name:string;color:string}
   | {kind:"toggle"|"remove"|"switch"|"newInGroup"|"closeGroup";id:number}
   | {kind:"move";ids:number[];target:number;after:boolean;outside:boolean}
   | {kind:"assign";ids:number[];group:number|null};
@@ -42,7 +42,13 @@ export type BrowserState = {
 
 export type SearchEngine = "duckduckgo" | "google" | "bing" | "brave" | "startpage";
 export type Theme = "light" | "dark" | "system";
-export type WallpaperMode = "theme" | "color" | "image";
+export const WALLPAPERS = {
+  fjord: "Blue Hour",
+  dunes: "Ember Dunes",
+  cedars: "Cedar Mist",
+  prism: "Prism",
+} as const;
+export type WallpaperMode = "theme" | "color" | "image" | "gallery";
 
 export type BrowserSettings = {
   focus: import("./focus").FocusSettings;
@@ -88,12 +94,14 @@ export type BrowserSettings = {
   pinBadges:boolean;
   privacyFeedback:boolean;
   tintSpaces:boolean;
+  palette:string|null;
   language: import("./languages").InterfaceLanguage;
   homePage: string;
   theme: Theme;
   focusAddressOnNewTab: boolean;
   openLinksInNewTab: boolean;
   wallpaperMode: WallpaperMode;
+  wallpaperPreset: keyof typeof WALLPAPERS;
   wallpaperColor: string;
   wallpaperImage: string;
   bookmarks: Bookmark[];
@@ -132,12 +140,14 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   blockNotifications:false,downloadAlerts:true,bookmarkAlerts:true,pinBadges:true,
   privacyFeedback:true,
   tintSpaces:true,
+  palette:null,
   language: "en",
   homePage: "",
   theme: "system",
   focusAddressOnNewTab: true,
   openLinksInNewTab: true,
   wallpaperMode: "theme",
+  wallpaperPreset: "fjord",
   wallpaperColor: "#111113",
   wallpaperImage: "",
   bookmarks: [],

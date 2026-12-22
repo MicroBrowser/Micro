@@ -126,7 +126,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   );
 
   const space = browserState.spaces.find(s=>s.id===browserState.tabs.find(t=>t.id===browserState.activeId)?.space);
-  const appearance = space?.theme ?? settings.theme;
+  const appearance = settings.theme;
+  const [palettePreview,previewPalette]=useState<string|null>();
   const {icons,onIcon,requestIcon}=useSiteIcons(browserState.iconScope,space?.id,isPrivate,settings.siteIcons,initialView?.icons);
   const tabs = browserState.tabs.filter(t=>t.space===(space?.id ?? 0));
   const groups = browserState.groups.filter(g=>tabs.some(t=>t.group===g.id));
@@ -793,7 +794,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
     autoHide,
-    allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
+    palettePreview,previewPalette,allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
     organize: async (action:import("../browser/types").Organization) => {
       applyState(await organizeTabs(action));
       if(action.kind!=="order") setPanel(null);

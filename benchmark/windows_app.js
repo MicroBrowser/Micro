@@ -25,7 +25,7 @@
       if (value) return value;
       await wait(40);
     }
-    throw Error("Timed out: " + label);
+    throw Error("Timed out: " + label + " " + (document.querySelector(".chrome-panel")?.textContent || "no open panel"));
   }
   const assert = (ok, message) => { if (!ok) throw Error(message); };
   const state = () => invoke("get_browser_state");
@@ -201,6 +201,69 @@
     await invoke("unsplit_tabs");
 
     await request("metrics", { values: { ...metrics, favicon_cache_reads: iconReads } });
+    const root = document.querySelector(".browser-chrome");
+    const initialMode = document.documentElement.style.colorScheme;
+    const originalFrame = getComputedStyle(root).backgroundColor;
+    await invoke("organize_tabs", {action:{kind:"space",name:"Design",icon:"✈",color:"#0d9488",theme:"#8361cd"}});
+    const testSpace = active(await state()).space;
+    await until("space palette applied", () => document.querySelector(".micro-home") && root.dataset.palette==="#8361cd");
+    assert(document.documentElement.style.colorScheme===initialMode,"Palette changed browser brightness");
+    await until("tinted frame",()=>getComputedStyle(root).backgroundColor !== originalFrame);
+    await frame();
+    await frame();
+    document.querySelector('[title="Switch spaces"]').click();
+    (await until("edit space",()=>document.querySelector('[aria-label="Edit Design"]'))).click();
+    (await until("palette swatches",()=>document.querySelector('[aria-label="Space theme"] [aria-label="Moss"]'))).click();
+    await until("preview across window",()=>root.dataset.palette==="#578452");
+    window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
+    await until("restore space palette",()=>root.dataset.palette==="#8361cd");
+    document.querySelector('button[aria-label="Settings"]').click();
+    const panel = await until("Settings panel", () => document.querySelector(".settings-body"));
+    const bounds = panel.getBoundingClientRect();
+    const style = getComputedStyle(panel);
+    assert(parseFloat(style.borderTopLeftRadius) > 0 && style.borderTopLeftRadius === style.borderBottomLeftRadius &&
+      style.borderTopRightRadius === style.borderBottomRightRadius, "Settings corners differ");
+    panel.scrollTop = panel.scrollHeight;
+    await frame();
+    const after = panel.getBoundingClientRect();
+    assert(panel.scrollTop > 0 && after.top === bounds.top && after.bottom === bounds.bottom, "Settings edges moved while scrolling");
+    assert(getComputedStyle(panel).boxShadow === "none" && getComputedStyle(document.querySelector(".settings-nav")).boxShadow === "none",
+      "Unexpected outline between settings and sidebar");
+    for (const mode of ["light","system","dark"]) {
+      const choice = panel.querySelector('input[name=browserTheme][value="'+mode+'"]');
+      choice.click();
+      const dark = mode === "system" ? matchMedia("(prefers-color-scheme: dark)").matches : mode === "dark";
+      await until(mode + " applied", () => document.documentElement.classList.contains("dark") === dark && choice.checked);
+      assert(root.dataset.palette==="#8361cd","Changing brightness removed the space palette");
+    }
+    panel.querySelector('[aria-label="Browser palette"] [aria-label="Lagoon"]').click();
+    await until("default palette selected",()=>panel.querySelector('[aria-label="Lagoon"][aria-pressed=true]'));
+    assert(root.dataset.palette==="#8361cd","Default palette replaced the space override");
+    const updated = (await state()).spaces.find(s => s.id === testSpace);
+    assert(updated.theme==="#8361cd" && updated.color === "#0d9488" && updated.icon === "✈", "Space preferences changed unexpectedly");
+    for (const id of ["fjord","cedars","prism","dunes"]) {
+      find(".settings-category", "New tab").click();
+      const preview = await until(id + " preview", () => document.querySelector('img[src="/wallpapers/' + id + '-preview.jpg"]'));
+      await preview.decode();
+      preview.closest("button").click();
+      await until("selected wallpaper", () => preview.closest("button").getAttribute("aria-pressed") === "true");
+      document.querySelector('[aria-label="Close settings"]').click();
+      await until(id + " wallpaper on new tab", () => {
+        const home = document.querySelector(".micro-home");
+        return home && getComputedStyle(home).backgroundImage.includes("/wallpapers/" + id + ".jpg");
+      });
+      const full = new Image();
+      full.src = preview.src.replace("-preview.jpg", ".jpg");
+      await full.decode();
+      assert(full.naturalWidth > 1500, "Wallpaper resolution too low");
+      if (id !== "dunes") {
+        document.querySelector('button[aria-label="Settings"]').click();
+        await until("Settings reopened", () => document.querySelector(".settings-body"));
+      }
+    }
+    await invoke("organize_tabs", {action:{kind:"remove",id:testSpace}});
+    await until("original space restored", async () => active(await state()).space !== testSpace);
+    await until("default palette restored",()=>root.dataset.palette==="#0d9488");
     const personal = await invoke("shell_profile");
     assert(personal.id === "personal" && personal.data, "Legacy shell settings did not import");
     const settings = JSON.parse(personal.data.settings);

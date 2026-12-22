@@ -105,7 +105,7 @@ export default function Migration({profile,settings,setLanguage}: Props) {
       </div>}
       {busy && <p role="status">{t("Working…")}</p>}
       {message && <p role="status">{message}</p>}
-      <div><span>Micro backup<small>Include tabs, spaces, bookmarks, history, tasks and preferences. Excludes sign-ins and private tabs. This file is unencrypted. Keep it somewhere safe.</small></span>
+      <div><span>Micro backup<small>Include tabs, spaces, bookmarks, history, tasks and preferences. Cookies, sign-ins, private tabs and Notes are excluded. Anyone with this unencrypted file can read it.</small></span>
         <select aria-label="Profiles to back up" value={backupId} onChange={e=>setBackupId(e.target.value)} disabled={busy}>
           <option value="">All profiles</option>
           {profile.roster?.profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}

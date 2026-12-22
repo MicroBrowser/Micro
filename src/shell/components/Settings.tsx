@@ -31,7 +31,7 @@ type Props = {
 
 const descriptions = {
   General: "Theme, startup, languages, bookmarks, history, import, export and downloads.",
-  Profiles: "Keep sign-ins, tabs, bookmarks, history and tasks separate on this device.",
+  Profiles: "Keep sign-ins, tabs, bookmarks, history, notes and tasks separate on this device.",
   Appearance: "Browser font, space colors and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
   "New tab": "Clock, greeting, wordmark, wallpaper, edge dithering and bookmarks.",
@@ -41,7 +41,7 @@ const descriptions = {
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
   Notifications:"Website notifications, download alerts, bookmarks, protection confirmations and unread badges.",
   "Time and Focus": "Set session length, breaks, daily goals, blocked sites and website time retention.",
-  Features:"Manage Tasks and Time and Focus. Turning a tool off keeps its data.",
+  Features:"Manage Notes, Tasks and Time and Focus. Turning a tool off keeps its data.",
   About:"Micro version, browser engine and open source license.",
 };
 const icons: Record<keyof typeof descriptions,string> = {
@@ -457,6 +457,21 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
               </>}
               {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
               {category === "Features" && <>
+                <h3 className="general-heading">{t("Notes")}</h3>
+                <div className="settings-card">
+                  <label className={row}><span>{t("Enable Notes")}<small className="block opacity-70">{t("Write notes beside any page.")}</small></span>
+                    <Toggle checked={settings.notesEnabled} onChange={event=>update({notesEnabled:event.target.checked})}/>
+                  </label>
+                  {settings.notesEnabled && <label className={row}>
+                    <span>{t("Open Notes in")} <span className="mt-1 block text-xs opacity-70">{t("Preview floats over the page as you switch tabs.")}</span></span>
+                    <select className="rounded-lg bg-zinc-500/10 px-3 py-2" value={settings.notesView}
+                      onChange={event => update({ notesView: event.target.value as BrowserSettings["notesView"] })}>
+                      <option value="side">{t("Left panel")}</option>
+                      <option value="full">{t("Full view")}</option>
+                      <option value="preview">{t("Floating preview")}</option>
+                    </select>
+                  </label>}
+                </div>
                 <h3 className="general-heading">{t("Tasks")}</h3>
                 <div className="settings-card">
                   <label className={row}><span>{t("Enable Tasks")}<small className="block opacity-70">{t("Plan your day and organize lists.")}</small></span>
@@ -495,7 +510,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
               {category === "Shortcuts" && <>
                 <h3 className="general-heading">{t("Keyboard shortcuts")}</h3>
                 <div className="settings-card">
-                {actionNames.filter(id=>id==="time"?settings.timeEnabled:id==="tasks"?settings.tasksEnabled:true).map(id => <div key={id} className={row}>
+                {actionNames.filter(id=>id==="time"?settings.timeEnabled:id==="tasks"?settings.tasksEnabled:id==="notes"||id==="newNote"?settings.notesEnabled:true).map(id => <div key={id} className={row}>
                   <span className="flex items-center gap-2">{id in paths && <ToolIcon name={id as keyof typeof paths} />}{t(actions[id][0])}</span>
                   <div className="ml-auto flex items-center gap-2">
                     {settings.shortcuts[id]!==defaults[id]&&<button type="button" aria-label={"Reset "+actions[id][0]}

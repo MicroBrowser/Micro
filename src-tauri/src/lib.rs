@@ -255,8 +255,8 @@ fn recent_visits(app: AppHandle) -> Result<Vec<engine::recent::Visit>, String> {
 }
 
 #[tauri::command]
-fn tool_bounds(window: tauri::Window, rect: Option<[u32; 4]>) -> Result<(), String> {
-    engine::layout::set_tool_bounds(&window, rect)
+fn tool_bounds(window: tauri::Window, menu: bool, rect: Option<[u32; 4]>) -> Result<(), String> {
+    engine::layout::set_tool_bounds(&window, menu, rect)
 }
 
 #[tauri::command]
@@ -276,8 +276,16 @@ fn set_insets(
     top: u32,
     overlay: u32,
     controls: bool,
+    panel: Option<u32>,
 ) -> Result<(), String> {
-    engine::layout::set_insets(&window, left, top, overlay, controls)
+    engine::layout::set_insets(
+        &window,
+        left,
+        top,
+        overlay,
+        controls,
+        panel.unwrap_or_default(),
+    )
 }
 
 #[tauri::command]
@@ -286,6 +294,23 @@ async fn organize_tabs(
     action: engine::Organization,
 ) -> Result<BrowserState, String> {
     engine::organize(&app, action)
+}
+
+#[tauri::command]
+async fn notes(
+    app: tauri::AppHandle,
+    action: engine::notes::Action,
+    expected_profile: Option<String>,
+) -> Result<Vec<engine::notes::Note>, String> {
+    if engine::snapshot(&app)?.tabs.iter().any(|tab| tab.private) {
+        return Err("Notes are unavailable in private browsing.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let scope = engine::profiles::note_scope(&app, expected_profile.as_deref())?;
+        engine::notes::run(&app, &scope.notes, action)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -748,6 +773,7 @@ pub fn run() {
                 organize_tabs,
                 get_browser_state,
                 focus_status,
+                notes,
                 browsing_time,
                 configure_browsing_time,
                 change_focus,

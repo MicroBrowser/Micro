@@ -429,14 +429,14 @@ test("audio is scoped to tabs and icons come from the local origin cache",async(
 
 test("features are grouped above About and disabled tools leave settings navigation",()=>{
   const render=enabled=>renderToStaticMarkup(createElement(Settings,{
-    request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,tasksEnabled:enabled,timeEnabled:enabled},
+    request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,notesEnabled:enabled,tasksEnabled:enabled,timeEnabled:enabled},
   }));
   const html=render(true);
   assert.match(html,/Features[\s\S]+About/);
-  assert.equal((html.match(/role="switch"/g)||[]).length,3);
-  assert.match(html,/Enable Tasks.*Show tasks due today/s);
-  assert.doesNotMatch(html,/Notes/);
-  assert.doesNotMatch(render(false),/Show tasks due today/);
+  assert.equal((html.match(/role="switch"/g)||[]).length,4);
+  assert.match(html,/Enable Notes.*Open Notes in.*Enable Tasks.*Show tasks due today/s);
+  assert.doesNotMatch(html,/>Open Notes<|<nav[^>]*>[\s\S]*?>Notes<\/button>/);
+  assert.doesNotMatch(render(false),/Open Notes in|Show tasks due today/);
   assert.doesNotMatch(render(false).split("</nav>")[0],/Notes|Tasks|Time and Focus/);
 });
 
@@ -454,7 +454,7 @@ test("interface language follows the operating system unless explicitly selected
     request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,language:"es"},
   })));
   assert.match(html,/Funciones/);
-  assert.doesNotMatch(html,/Notas/);
+  assert.match(html,/Notas/);
   assert.match(html,/Tareas/);
   const arabic=renderToStaticMarkup(createElement(Locale.Provider,{value:"ar"},createElement(Settings,{
     request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,language:"ar"},

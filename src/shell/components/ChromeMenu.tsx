@@ -19,7 +19,7 @@ export default function ChromeMenu({ point, groups, close }: {
   close: () => void;
 }) {
   const t = useTranslate();
-  const ref = useToolRect<HTMLDivElement>(true, "");
+  const ref = useToolRect<HTMLDivElement>(true, true, "");
   const previousFocus = useRef<Element | null>(null);
   const enabledItems = () => [...(ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
 

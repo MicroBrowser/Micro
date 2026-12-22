@@ -1,5 +1,6 @@
 export const paths = {
   profile: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 7 0 0 1 16 0",
+  notes: "M5 4h14v17H5z M8 2v4m4-4v4m4-4v4M9 11h6M9 15h4",
   tasks: "M3 6l2 2 3-4M11 6h10M3 13l2 2 3-4M11 13h10M11 20h10",
   time: "M5 3h14M5 21h14M7 3c0 6 10 11 10 18M17 3c0 6-10 11-10 18",
   history: "M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v5l3 2",

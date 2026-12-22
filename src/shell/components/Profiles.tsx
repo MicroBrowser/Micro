@@ -107,9 +107,9 @@ export default function Profiles({profile}:{profile:ReturnType<typeof useProfile
           <button key={background} type="button" aria-label={["Slate","Blue","Purple","Pink","Orange","Gold","Green","Teal"][index]}
             aria-pressed={color===index} style={{background}} onClick={()=>setColor(index)}>{color===index?"✓":""}</button>)}</div></>:
        mode==="migrate"?<><strong>Upgrade {selected?.name}?</strong>
-         <p>Micro will restart and keep this profile's tabs, bookmarks, history, settings and tasks. Websites open with fresh storage, so you'll need to sign in again.</p></>:
+         <p>Micro will restart and keep this profile's tabs, bookmarks, history, settings, notes and tasks. Websites open with fresh storage, so you'll need to sign in again.</p></>:
        <><strong>Delete {selected?.name} from this device?</strong>
-         <p>This permanently removes its sign-ins, history, tabs, bookmarks, tasks and settings. Downloaded files stay on disk.</p>
+         <p>This permanently removes its sign-ins, history, tabs, bookmarks, notes, tasks and settings. Downloaded files stay on disk.</p>
          <label>Type “{selected?.name}” to confirm<input autoFocus value={name} onChange={e=>setName(e.target.value)}/></label></>}
       {error&&<p role="alert">{error}</p>}
       <footer><button type="button" disabled={busy} onClick={()=>show()}>Cancel</button>

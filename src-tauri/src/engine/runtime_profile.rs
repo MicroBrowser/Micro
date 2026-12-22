@@ -2,7 +2,7 @@
 //! finish with its original store even after the browser window changes profile.
 use super::{
     BrowserStore, blocker::Blocker, browsing_time::BrowsingTime, downloads, media::Icons,
-    profiles::WebStorage, recent::Recent,
+    notes::Notes, profiles::WebStorage, recent::Recent,
 };
 use std::{
     fs,
@@ -19,6 +19,7 @@ pub struct Scope {
     pub time: Arc<BrowsingTime>,
     pub downloads: Arc<downloads::Store>,
     pub icons: Arc<Icons>,
+    pub notes: Arc<Notes>,
     pub recent: Arc<Recent>,
 }
 
@@ -35,6 +36,7 @@ impl Scope {
             time: Arc::new(BrowsingTime::open(data.join("browsing-time.json"))),
             downloads: Arc::new(downloads::init(&data)?),
             icons: Arc::new(Icons::open(data.join("icons.json"))),
+            notes: Arc::new(Notes(std::sync::Mutex::new(data.join("Notes")))),
             recent: Arc::new(Recent::open(data.join("recent.json"))),
             data,
             web,

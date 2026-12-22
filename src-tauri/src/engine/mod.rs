@@ -14,6 +14,7 @@ pub mod launch;
 pub mod layout;
 pub mod media;
 pub mod migration;
+pub mod notes;
 pub mod notifications;
 mod payloads;
 pub mod peek;

@@ -2,6 +2,7 @@
  const call=window.__TAURI_INTERNALS__.invoke, profiles=action=>call('profiles',{action});
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const report=async data=>(await fetch('/result',{method:'POST',body:JSON.stringify(data)})).text();
+ const notes=action=>call('notes',{action});
  const state=()=>call("get_browser_state");
  const check=(ok,label)=>{if(!ok)throw Error(label)};
  try {
@@ -18,9 +19,11 @@
  const personal=roster.active==='personal';
  check(personal===(stage==='start'||stage==='return'),'selected profile');
  const history=await call('recent_visits');
+ const entries=await notes({kind:'list'});
  const url="http://localhost:17843/site.html";
  if(stage==='migrated'){
  check(!roster.canMigrate && !roster.migrationPending,"migration acknowledged");
+ check(entries.length===1&&entries[0].text===roster.active,"notes survived migration");
  const {data}=await call("shell_profile");
  const settings=JSON.parse(data.settings);
  const tasks=JSON.parse(data.tasks);
@@ -28,10 +31,11 @@
  check(history.some(v=>v.url===url),"history survived migration");
  }else if(stage==='return'){
  check(history.some(v=>v.url===url),'history restored');
+ check(entries.length===1 && entries[0].text==='personal','restored notes');
  check((await state()).tabs.some(t=>t.url===url),'restored tabs');
  }else{
  check(!history.length,'history isolated');
- check(!(await state()).tabs.some(t=>t.url===url),'empty profile');
+ check(!entries.length && !(await state()).tabs.some(t=>t.url===url),'empty profile');
  if(stage==='start'){
  await click(".tool-launch");
  await click('[title="Switch spaces"]');
@@ -75,6 +79,7 @@
  await click('[aria-label="Close settings"]');
 
  }
+ await notes({kind:'save',id:crypto.randomUUID(),previous:null,text:roster.active});
  await call('open_url',{url,dark:false,newTab:true});
  }
  const expectedTitle=stage==='return'?'returning':stage==='migrated'?'migrated-fresh':'fresh';

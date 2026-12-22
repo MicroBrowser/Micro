@@ -37,7 +37,7 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
     return cancel;
   }, [open]);
   const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useToolRect<HTMLDivElement>(open, String(vertical));
+  const menu = useToolRect<HTMLDivElement>(true, open, String(vertical));
   useLayoutEffect(() => {
     const el = menu.current;
     if (!open || !el) return;
@@ -68,6 +68,7 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
   }, [open, vertical, setOpen]);
   type Item = [Exclude<keyof typeof paths,"profile"|"privateWindow">, string, () => void];
   const items: Item[] = [];
+  if (settings.notesEnabled) items.push(["notes", "Notes", () => browser.toggleNotes(false)]);
   if (settings.tasksEnabled) items.push(["tasks", "Tasks", () => browser.openTasks()]);
   if (settings.timeEnabled) items.push(["time", "Time", () => browser.openLibrary("time")]);
   items.push(
@@ -115,7 +116,7 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
           }
         }}
         onPointerLeave={cancel}
-        onClick={run}><Icon name={key} />{t(label)}<kbd>{settings.shortcuts[key]}</kbd></button>)}
+        onClick={() => { if (key !== "notes") browser.closeNotes(); run(); }}><Icon name={key} />{t(label)}<kbd>{settings.shortcuts[key]}</kbd></button>)}
       {recent && menu.current && <RecentItems key={recent} browser={browser} kind={recent} anchor={menu.current} />}
     </div>}
   </>;

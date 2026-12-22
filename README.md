@@ -30,7 +30,7 @@ To build the desktop application, run `pnpm tauri build` from the repository roo
 
 ### Profiles
 
-Open **Settings > Profiles** or select your name in the browser menu. Create a profile for separate sign-ins, bookmarks, history, tabs, spaces, notes and tasks. Import data from **General** while the destination profile is active.
+Open **Settings > Profiles** or select your name in the browser menu. Create a profile for separate sign-ins, bookmarks, history, tabs, spaces and tasks. Import data from **General** while the destination profile is active.
 
 Select another profile's avatar and confirm the restart. Save unfinished work and let downloads finish first. Micro restores the selected profile's tabs. Language, keyboard shortcuts and performance preferences follow you. Each profile keeps its own list of sites to keep awake.
 
@@ -55,11 +55,11 @@ Use **Arrange split view** again to stack the pages, swap positions or unsplit t
 
 ### Customize Micro
 
-Choose **Settings > General > Languages** to choose from 14 interface languages including Amharic, or match the system. English is the default. Untranslated controls use English. This preference does not change the language requested by websites.
+In **Settings > General > Languages**, choose from 18 interface languages including Amharic and Arabic, or match the system. English is the default. Untranslated controls use English. This preference does not change the language requested by websites.
 
 Open Settings with the gear beside Find or press **Ctrl+,**. Under **Startup**, choose whether to start Micro at Windows sign-in and set the home page for **Alt+Home**. Leave the address blank to open a new tab.
 
-Use **Settings > Features** to hide Notes, Tasks or Time and Focus without deleting saved data. Disabling Time and Focus ends the current session and pauses tracking. Manage blocking, site preferences and browsing data under **Privacy & security**.
+Use **Settings > Features** to hide Tasks or Time and Focus without deleting saved data. Disabling Time and Focus ends the current session and pauses tracking. Manage blocking, site preferences and browsing data under **Privacy & security**.
 
 ### Move to Micro
 
@@ -68,12 +68,6 @@ On Windows, close your previous browser and open **Settings > General > Bring yo
 Micro keeps existing bookmarks, flattens folders and skips duplicate or unsupported links. History has a total capacity of 250 unique addresses. Import fills free slots with recent addresses and leaves existing entries intact. Passwords, cookies and sign-ins stay in your previous browser.
 
 General also offers bookmark export as HTML and history export as CSV. History contains the last recorded visit and count for each retained address. Under **Downloads**, choose a folder or ask for a destination each time.
-
-### Notes
-
-Open **Notes** from the browser menu (**Ctrl+Shift+E**) or press **Ctrl+Alt+N** to start writing. Notes opens on the left with the active tab on the right. Switch to **Floating preview** to write across tabs in a movable, resizable panel or **Full view** to cover the current page without navigating away. Choose your default in **Settings > Notes**. Narrow windows use preview when there is no room to dock. Right-click the sidebar footer for the browser menu.
-
-Type `/` for formatting or `[[` to link another note by title. **New note from page** captures the page title and URL. Use **Show Notes folder** to find the local Markdown files. Micro edits UTF-8 notes up to 1 MiB each. Recently Deleted keeps notes for 30 days and removes expired files when Notes opens. Private windows cannot access Notes.
 
 ### Customize Micro
 

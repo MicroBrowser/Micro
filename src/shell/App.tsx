@@ -2,7 +2,6 @@ import {Locale,resolveLocale,translator} from "./locale";
 import ToolMenu from "./components/ToolMenu";
 import ClearSiteDialog from "./components/ClearSiteDialog";
 import ChromeMenu from "./components/ChromeMenu";
-import NoteSurface from "./components/NoteSurface";
 import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
 import "./components/SearchOverlay.css";
 import AddressInput,{ displayUrl } from "./components/AddressInput";
@@ -19,6 +18,7 @@ import SpaceBar from "./components/SpaceBar";
 import SiteControls from "./components/SiteControls";
 import Organizer from "./components/Organizer";
 import Tabs, {SiteIcons} from "./components/Tabs";
+import { wallpaperStyle } from "./components/Wallpaper";
 import Screen from "./components/Screen";
 import Settings from "./components/Settings";
 import { matchesFocusSite } from "../browser/focus";
@@ -35,13 +35,13 @@ import {
   SearchIcon,
   SettingsIcon,
 } from "./components/Icons";
+import {IconRequests} from "./useSiteIcons";
 import { useBrowser } from "./useBrowser";
 
-const NotesPage = lazy(() => import("./components/NotesPage"));
 const TasksPage = lazy(() => import("./components/TasksPage"));
 
-export default function App() {
-  const browser = useBrowser();
+export default function App({initialView}:{initialView?:import("../browser/profiles").ProfileView}) {
+  const browser = useBrowser(initialView);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
   const closeChromeMenu = useCallback(() => setMenuAt(undefined), []);
   const { active, settings } = browser;
@@ -72,10 +72,9 @@ export default function App() {
   const { vertical, autoHide, sidebarHidden, sidebar, caption, settingsOpen } = browser;
   const library=/^micro:\/\/(history|bookmarks|downloads)$/.test(active.url);
   const timePage = active.url === "micro://time";
-  const notesPage = active.url === "micro://notes";
   const tasksPage = active.url === "micro://tasks";
   const taskCounts = dueSummary(browser.tasks.store.tasks, browser.tasks.today);
-  const page = Boolean(active.url) && !settingsOpen && !library && !timePage && !notesPage && !tasksPage;
+  const page = Boolean(active.url) && !settingsOpen && !library && !timePage && !tasksPage;
   const button = "grid size-8 shrink-0 place-items-center rounded-lg text-zinc-600 hover:bg-black/5 disabled:opacity-35 dark:text-zinc-300 dark:hover:bg-white/10";
   function contextMenu(event: MouseEvent) {
     if (event.defaultPrevented || (event.target as HTMLElement).closest("input,textarea,[contenteditable]")) return;
@@ -129,7 +128,7 @@ export default function App() {
         <BookmarkButton browser={browser}/>
         <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label={t("Find in page")} className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
         <button className={button} title={t("Settings")+" ("+settings.shortcuts.settings+")"} aria-label={t("Settings")}
-          onClick={()=>{browser.closeNotes();browser.openSettings()}}><SettingsIcon className="size-4"/></button>
+          onClick={browser.openSettings}><SettingsIcon className="size-4"/></button>
         {!vertical && <ToolMenu browser={browser}/>}
       </div>
     </>
@@ -160,7 +159,7 @@ export default function App() {
   );
 
   return (
-    <Locale.Provider value={locale}><SiteIcons.Provider value={settings.siteIcons ? browser.icons : {}}><div data-compact={autoHide && !settingsOpen || undefined} data-tinted={settings.tintSpaces || undefined} style={{fontFamily: settings.font,"--space-tone":settings.tintSpaces?browser.space?.color:undefined} as React.CSSProperties} onContextMenu={event => {
+    <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><SiteIcons.Provider value={settings.siteIcons ? browser.icons : {}}><div lang={locale} data-compact={autoHide && !settingsOpen || undefined} data-tinted={settings.tintSpaces || undefined} style={{fontFamily: settings.font,"--space-tone":settings.tintSpaces?browser.space?.color:undefined} as React.CSSProperties} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
     }} className="flex h-screen overflow-hidden browser-chrome text-zinc-900 dark:text-zinc-100">
       {browser.clearSite && !browser.active.private && <ClearSiteDialog site={browser.clearSite}
@@ -183,8 +182,11 @@ export default function App() {
           {autoHide && <button aria-label="Show sidebar" tabIndex={sidebarHidden ? 0 : -1} className="absolute inset-0 cursor-e-resize" onClick={sidebar.onPointerEnter} />}
           <div ref={browser.cardRef} inert={sidebarHidden}
             style={{ width: settings.sidebarWidth, transform: sidebarHidden ? "translateX(calc(-100% - 8px))" : "translateX(0)" }}
-            className="absolute inset-y-2 left-2 flex flex-col rounded-xl browser-chrome transition-transform duration-200 ease-out data-[overlay]:shadow-xl motion-reduce:transition-none"
+            className="absolute inset-y-2 left-2 flex flex-col rounded-xl browser-chrome sidebar-glass transition-transform duration-200 ease-out data-[overlay]:shadow-xl motion-reduce:transition-none"
+            data-expanded={!autoHide || undefined}
             data-overlay={(autoHide && !sidebarHidden) || undefined}>
+          {!autoHide && !active.url && !active.private && settings.wallpaperMode!=="theme" &&
+            <div className="rail-reflection" aria-hidden><div style={wallpaperStyle(settings)}/></div>}
           <div data-tauri-drag-region className="flex h-10 shrink-0 items-center px-2">
             <button disabled={browser.narrow} aria-label={autoHide ? t("Pin sidebar") : t("Hide sidebar")}
               title={browser.narrow ? "Widen window to expand tabs" : autoHide ? t("Pin sidebar") : t("Hide sidebar")}
@@ -264,7 +266,7 @@ export default function App() {
         </>}
         <main className="relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg bg-white dark:bg-[#151517]"
           style={{
-            marginLeft: browser.notesWidth + (!vertical && !settingsOpen ? 8 : 0),
+            marginLeft: !vertical && !settingsOpen ? 8 : 0,
             marginRight: !vertical && !settingsOpen ? 8 : 0,
             outline: !vertical && !settingsOpen ? "1px solid #8884" : undefined,
             marginBottom: browser.slidePage ? 8 - browser.headerHeight : !vertical && !settingsOpen ? 8 : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
@@ -280,15 +282,6 @@ export default function App() {
             openSettings={browser.openTimeSettings} updateFocus={patch => browser.setSettings(current => ({
               ...current, focus: { ...current.focus, ...patch },
             }))} />}
-          {notesPage && (settings.notesEnabled && !active.private
-            ? <Suspense fallback={<p role="status" className="p-5 text-sm opacity-65">Loading notes...</p>}>
-                <NotesPage requestNew={browser.newNote} consumed={() => browser.requestNote(false)} shortcut={settings.shortcuts.newNote}
-                  source={null} close={() => browser.closeTab(active.id)} openLink={browser.openBookmark} />
-              </Suspense>
-            : <div className="grid h-full place-content-center justify-items-center gap-3 text-sm">
-                <p>{active.private ? "Notes are unavailable in private browsing." : "Notes are turned off."}</p>
-                {!active.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
-              </div>)}
           {tasksPage && (settings.tasksEnabled && !active.private
             ? <Suspense fallback={<p role="status" className="p-5 text-sm opacity-65">Loading tasks…</p>}>
                 <TasksPage key={browser.taskStartScope} startScope={browser.taskStartScope} workspace={browser.tasks}
@@ -298,7 +291,7 @@ export default function App() {
                 <p>{active.private ? "Tasks are unavailable in private browsing." : "Tasks are turned off."}</p>
                 {!active.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
               </div>)}
-          {!settingsOpen && !library && !timePage && !notesPage && !tasksPage && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
+          {!settingsOpen && !library && !timePage && !tasksPage && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
             const tab = browser.tabs.find(item => item.id === id);
             return <div key={id} data-leaving-home={!tab?.url && browser.loadingTabs[id] || undefined} className="min-h-0 min-w-0 overflow-hidden rounded-lg"
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
@@ -335,14 +328,6 @@ export default function App() {
             <div><span>{browser.dropEdge==="center"?"Move to an edge to split":"Split "+browser.dropEdge}</span></div>
           </div>}
         </main>
-        {browser.notesView && <NoteSurface browser={browser} pageId={active.id}>
-          <Suspense fallback={<p role="status">Loading notes...</p>}>
-            <NotesPage source={page ? { title: active.title, url: active.url } : null} close={browser.closeNotes}
-              mode={browser.notesView} setMode={browser.setNoteMode} canDock={browser.canDock}
-              requestNew={browser.newNote} consumed={() => browser.requestNote(false)}
-              shortcut={settings.shortcuts.newNote} openLink={browser.openBookmark} />
-          </Suspense>
-        </NoteSurface>}
         {browser.searchOpen && (
           <div className="search-shade"
             onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}
@@ -355,6 +340,6 @@ export default function App() {
         )}
 
       </div>
-    </div></SiteIcons.Provider></Locale.Provider>
+    </div></SiteIcons.Provider></IconRequests.Provider></Locale.Provider>
   );
 }

@@ -9,7 +9,6 @@ pub(super) fn internal(url: &str) -> Option<&'static str> {
     match url.trim_end_matches('/') {
         "micro://settings" => Some("Settings"),
         "micro://time" => Some("Time"),
-        "micro://notes" => Some("Notes"),
         "micro://tasks" => Some("Tasks"),
         "micro://downloads" => Some("Downloads"),
         "micro://history" => Some("History"),
@@ -20,9 +19,7 @@ pub(super) fn internal(url: &str) -> Option<&'static str> {
 
 fn open_internal(app: &AppHandle, url: &str, title: &str) -> Result<BrowserState, String> {
     let current = state::snapshot(app)?;
-    if matches!(url, "micro://tasks" | "micro://notes")
-        && current.tabs.iter().any(|tab| tab.private)
-    {
+    if url == "micro://tasks" && current.tabs.iter().any(|tab| tab.private) {
         return Err(format!("{title} are unavailable in private browsing."));
     }
     let space = current

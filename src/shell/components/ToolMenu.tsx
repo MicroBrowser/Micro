@@ -15,14 +15,29 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
   const { toolsOpen: open, setToolsOpen: setOpen } = browser;
   useEffect(() => () => setOpen(false), [setOpen]);
   const [recent, setRecent] = useState<"history" | "downloads" | null>(null);
+  const [switching,setSwitching] = useState(false);
+  const [error,setError] = useState("");
+  async function switchTo(id:string) {
+    if(switching) return;
+    setSwitching(true);
+    setOpen(false);
+    setError("");
+    try {
+      await browser.changeProfile({kind:"switch",id});
+    } catch (reason) {
+      setOpen(true);
+      setError(String(reason));
+      setSwitching(false);
+    }
+  }
   const timer = useRef(0);
   const cancel = () => clearTimeout(timer.current);
   useEffect(() => {
-    if (!open) setRecent(null);
+    if (!open) { setRecent(null); setError(""); }
     return cancel;
   }, [open]);
   const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useToolRect<HTMLDivElement>(true, open, String(vertical));
+  const menu = useToolRect<HTMLDivElement>(open, String(vertical));
   useLayoutEffect(() => {
     const el = menu.current;
     if (!open || !el) return;
@@ -32,14 +47,27 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
       el.style.top = Math.max(6, Math.min(innerHeight - el.offsetHeight - 6, vertical ? box.top - el.offsetHeight - 6 : box.bottom + 6)) + "px";
     };
     if (!el.matches(":popover-open")) el.showPopover();
+    const outside = (event:PointerEvent) => {
+      const path=event.composedPath();
+      if(!path.includes(el) && !path.includes(trigger.current!)) setOpen(false);
+    };
+    const dismiss = () => setOpen(false);
+    window.addEventListener("blur", dismiss);
+    window.addEventListener("pointerdown", outside, true);
+    const size = new ResizeObserver(place);
+    size.observe(el);
     place();
     el.querySelector("button")?.focus({ preventScroll: true });
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [open, vertical]);
+    return () => {
+      size.disconnect();
+      window.removeEventListener("resize", place);
+      window.removeEventListener("blur", dismiss);
+      window.removeEventListener("pointerdown", outside, true);
+    };
+  }, [open, vertical, setOpen]);
   type Item = [Exclude<keyof typeof paths,"profile"|"privateWindow">, string, () => void];
   const items: Item[] = [];
-  if (settings.notesEnabled) items.push(["notes", "Notes", () => browser.toggleNotes(false)]);
   if (settings.tasksEnabled) items.push(["tasks", "Tasks", () => browser.openTasks()]);
   if (settings.timeEnabled) items.push(["time", "Time", () => browser.openLibrary("time")]);
   items.push(
@@ -47,9 +75,9 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
     ["downloads", "Downloads", browser.openDownloads],
     ["bookmarks", "Bookmarks", () => browser.openLibrary("bookmarks")]);
   return <>
-    <button ref={trigger} aria-label={t("Browser menu")} title={t("Browser menu")} aria-haspopup="menu" aria-expanded={open}
-      className="tool-launch" onClick={() => setOpen(!open)} onContextMenu={event => {
-        event.stopPropagation(); event.preventDefault(); setOpen(true);
+    <button ref={trigger} disabled={switching} aria-busy={switching} aria-label={t("Browser menu")} title={t("Browser menu")} aria-haspopup="menu" aria-expanded={open}
+      className="tool-launch" onClick={() => { browser.setPanel(null); setOpen(!open); }} onContextMenu={event => {
+        event.stopPropagation(); event.preventDefault(); browser.setPanel(null); setOpen(true);
       }}>{identity && (identity.id!=="personal"||roster!.profiles.length>1||identity.name!=="Personal"||identity.color!==0||identity.avatar)?<Avatar profile={identity}/>:<Icon name="profile" />}</button>
     {!open && browser.panel?.kind === "downloads" && <RecentItems browser={browser} kind="downloads" />}
     {open && <div ref={menu} role="menu" aria-label="Browser tools" className="tool-menu" popover="auto"
@@ -58,7 +86,7 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
       onClick={event => { if ((event.target as Element).closest("button")) setOpen(false); }}
       onKeyDown={event => {
         if (event.key === "Escape") { setOpen(false); trigger.current?.focus(); return; }
-        const buttons = [...event.currentTarget.querySelectorAll("button")];
+        const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled")];
         const pos = buttons.indexOf(document.activeElement as HTMLButtonElement);
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault();
@@ -69,14 +97,15 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
         <button className="profile-name" role="menuitem" title="Manage profiles" onClick={()=>browser.openProfiles()}>
           {identity?<Avatar profile={identity}/>:<Icon name="profile" />}<span>{identity?.name??t("Personal")}</span>
         </button>
-        <button role="menuitem" aria-label={t("Private browsing")} title={settings.shortcuts.privateWindow}
+        {roster && roster.profiles.length>1&&<div className="profile-others">
+          {roster.profiles.filter(p=>p.id!==roster.active).map(p=>
+            <button key={p.id} role="menuitem" title={p.name} aria-label={"Switch to "+p.name}
+              className="switch-profile" disabled={switching} onClick={()=>void switchTo(p.id)}><Avatar profile={p}/></button>)}
+        </div>}
+        <button role="menuitem" className="private-chip" aria-label={t("Private browsing")} title={settings.shortcuts.privateWindow}
           onClick={() => browser.switchSession()}><Icon name="privateWindow" /></button>
       </div>
-      {roster && roster.profiles.length>1&&<div className="profile-others">
-        {roster.profiles.filter(p=>p.id!==roster.active).map(p=>
-          <button key={p.id} role="menuitem" title={p.name} aria-label={"Switch to "+p.name}
-            onClick={()=>browser.openProfiles(p.id)}><Avatar profile={p}/></button>)}
-      </div>}
+      {error && <p role="alert" className="px-2 py-1 text-xs break-words">{error}</p>}
       {items.map(([key, label, run]) => <button key={key} role="menuitem" data-divider={key === "history" || undefined}
         onPointerEnter={() => {
           cancel();
@@ -86,7 +115,7 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
           }
         }}
         onPointerLeave={cancel}
-        onClick={() => { if (key !== "notes") browser.closeNotes(); run(); }}><Icon name={key} />{t(label)}<kbd>{settings.shortcuts[key]}</kbd></button>)}
+        onClick={run}><Icon name={key} />{t(label)}<kbd>{settings.shortcuts[key]}</kbd></button>)}
       {recent && menu.current && <RecentItems key={recent} browser={browser} kind={recent} anchor={menu.current} />}
     </div>}
   </>;

@@ -89,9 +89,15 @@ def exercise(root):
     profile = root / "profile"
     profile.mkdir(exist_ok=False)
     session = profile / "browser-session.json"
+    # Never navigate this background tab. Its icon must come from this profile alone.
+    (profile / "icons.json").write_text(json.dumps([
+        ["https://sleeping.invalid", "data:image/png;base64," + base64.b64encode(PNG).decode()],
+        ["https://unrelated.invalid", "data:image/png;base64," + base64.b64encode(PNG).decode()]
+    ]), encoding="utf-8")
     session.write_text(json.dumps({
         "tabs": [
-            {"id": i, "space": 0, "title": "New Tab", "url": "", "pinned": i <= 8}
+            {"id": i, "space": 0, "title": "New Tab",
+             "url": "https://sleeping.invalid/" if i == 1 else "", "pinned": i <= 8}
             for i in range(1, TAB_COUNT + 1)
         ],
         "active_id": TAB_COUNT,

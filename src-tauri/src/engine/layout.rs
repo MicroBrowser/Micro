@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 // Chrome drawn above child WebView2 windows needs a cutout in each visible pane.
 #[derive(Default)]
-pub struct ToolBounds(Mutex<[Option<[u32; 4]>; 2]>);
+pub struct ToolBounds(Mutex<Option<[u32; 4]>>);
 
 pub(super) fn reset_for_profile_switch(app: &tauri::AppHandle) {
     if let Ok(mut bounds) = app.state::<ToolBounds>().0.lock() {
@@ -22,15 +22,14 @@ pub(super) fn reset_for_profile_switch(app: &tauri::AppHandle) {
     }
 }
 
-pub fn set_tool_bounds(window: &Window, menu: bool, rect: Option<[u32; 4]>) -> Result<(), String> {
+pub fn set_tool_bounds(window: &Window, rect: Option<[u32; 4]>) -> Result<(), String> {
     let bounds = window.state::<ToolBounds>();
-    let mut regions = bounds.0.lock().map_err(|e| e.to_string())?;
-    let slot = &mut regions[usize::from(menu)];
+    let mut slot = bounds.0.lock().map_err(|e| e.to_string())?;
     if *slot == rect {
         return Ok(());
     }
     *slot = rect;
-    drop(regions);
+    drop(slot);
     clip_pages(window, &super::snapshot(window.app_handle())?)
 }
 
@@ -67,7 +66,6 @@ struct ChromeInsets {
     top: u32,
     overlay: u32,
     controls: bool,
-    panel: u32,
 }
 
 pub fn set_insets(
@@ -76,7 +74,6 @@ pub fn set_insets(
     top: u32,
     overlay: u32,
     controls: bool,
-    panel: u32,
 ) -> Result<(), String> {
     let inset = window.state::<Insets>();
     let resized = {
@@ -86,7 +83,6 @@ pub fn set_insets(
             top: top.min(108),
             overlay: overlay.min(376),
             controls,
-            panel: panel.min(480),
         };
         if *value == next {
             return Ok(());
@@ -117,7 +113,6 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
     let ChromeInsets {
         left,
         top,
-        panel,
         controls: caption,
         ..
     } = *window
@@ -126,7 +121,7 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
         .lock()
         .map_err(|e| e.to_string())?;
     let edge = if left > 0 { 8.0 } else { 0.0 };
-    let left = (left + panel) as f64;
+    let left = left as f64;
     let top = if top == 0 { CHROME_HEIGHT } else { top as f64 };
     // Translate the entire split together without changing either viewport.
     let reserved = if caption && top >= 8.0 { 8.0 } else { top };
@@ -237,7 +232,7 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
         .lock()
         .map_err(|e| e.to_string())?;
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
-    let tools = window
+    let tool = window
         .try_state::<ToolBounds>()
         .and_then(|state| state.0.lock().ok().map(|v| *v))
         .unwrap_or_default();
@@ -274,11 +269,7 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
                     if view.controller().ParentWindow(&mut host).is_err() || host.is_invalid() {
                         return;
                     }
-                    if left == 0
-                        && tools.iter().all(Option::is_none)
-                        && dropdown.is_none()
-                        && notice.is_none()
-                    {
+                    if left == 0 && tool.is_none() && dropdown.is_none() && notice.is_none() {
                         SetWindowRgn(host, None, true);
                         return;
                     }
@@ -313,7 +304,7 @@ fn clip_pages(window: &Window, state: &BrowserState) -> Result<(), String> {
                             let _ = DeleteObject(mask.into());
                         }
                     };
-                    for [l, t, r, b] in tools.into_iter().flatten() {
+                    if let Some([l, t, r, b]) = tool {
                         exclude(px(l), px(t), px(r), px(b), 0);
                     }
                     if let Some([l, t, r, b]) = dropdown {

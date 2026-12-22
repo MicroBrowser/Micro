@@ -14,5 +14,5 @@ export function useSiteOrigins() {
 }
 
 export function SiteMark({ site, origins }: { site: string; origins: Map<string, string> }) {
-  return <Favicon url={origins.get(site) ?? ""} />;
+  return <Favicon host={site} url={origins.get(site) ?? ""} />;
 }

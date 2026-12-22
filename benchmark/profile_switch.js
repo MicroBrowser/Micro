@@ -42,16 +42,11 @@
             await wait(30);
           }
         }
-        const notes = await invoke("notes", {action:{kind:"list"}});
-        require(!notes.length, "Notes crossed profiles");
-        await invoke("notes", {action:{kind:"save",id:crypto.randomUUID(),previous:null,text:label}});
         await invoke("open_url", {url:"http://localhost:17843/site.html",dark:false,newTab:true});
       }
       const active = await view(`Fixture ${step} ${label}`);
       require(active.title === `Fixture ${step} ${label}`, "Old page was shown after the switch");
       await exchange("ready");
-      const notes = await invoke("notes", {action:{kind:"list"}});
-      require(notes.length===1 && notes[0].text===label, "Notes did not stay with the profile");
       if (!retainedShell) require(localStorage.getItem("switch-benchmark")===label, "Profile local storage did not round-trip");
       const {done} = await exchange("settle");
       if (done) return;

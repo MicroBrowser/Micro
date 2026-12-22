@@ -3,12 +3,28 @@
   font-size:13px; font-weight:600; color:white; border-radius:50%;
 }
 .tool-profile .profile-name {
-  display:flex; align-items:center; gap:8px; min-width:0; flex:1; height:32px;
-  border-radius:10px; background:transparent; padding:2px;
+  display:flex; align-items:center; gap:6px; min-width:76px; flex:1; height:34px;
+  border-radius:10px; background:transparent; padding:2px 4px;
 }
 .profile-name span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.profile-others { display:flex; gap:5px; overflow:auto; padding:0 6px 6px }
-.profile-others button { padding:2px; border-radius:50% }
+.tool-menu .tool-profile { gap:4px; padding-inline:3px; }
+
+.profile-name .profile-avatar { width:22px; height:22px; font-size:11px; }
+.profile-others {
+  display:flex; flex:none; gap:2px; max-width:min(42%, 90px);
+  overflow-x:auto; scrollbar-width:thin; overscroll-behavior:contain;
+}
+.tool-profile .switch-profile, .tool-profile .private-chip {
+  flex:none; width:28px; height:28px; margin:0; background:transparent;
+  transition:background-color 120ms, scale 120ms;
+}
+.switch-profile .profile-avatar { width:20px; height:20px; font-size:11px; }
+.switch-profile:active { scale:.92; }
+.switch-profile:focus-visible { box-shadow:inset 0 0 0 1px currentColor; }
+.profile-others + .private-chip { position:relative; margin-inline-start:6px; }
+.profile-others + .private-chip::before {
+  content:""; position:absolute; inset-inline-start:-5px; height:14px; width:1px; background:#8885;
+}
 .profiles { font-size:14px; overflow-wrap:anywhere; }
 .profiles p { opacity:.75; font-size:13px; line-height:1.55; margin:12px 14px }
 .profiles .profile-heading,.profiles footer,.profiles .profile-row,.profile-colors {

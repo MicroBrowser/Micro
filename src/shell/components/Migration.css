@@ -22,11 +22,11 @@
 
 .settings-root { container: settings / inline-size; background-color:var(--browser-chrome); }
 .settings-frame { isolation:isolate; }
-.settings-nav { position:sticky; top:0; align-self:flex-start; max-height:100vh; overflow:auto; width:240px; }
+.settings-nav { min-height:0; overflow:auto; width:240px; border-radius:16px; }
 .settings-category:hover { background-color:color-mix(in srgb, currentColor 6%, transparent); }
 .settings-category[aria-current="page"] { background-color:color-mix(in srgb, currentColor 10%, transparent); }
 .settings-category:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
-.settings-body { margin-left:0; }
+.settings-body { margin-left:0; min-height:0; border-radius:16px; }
 .settings-content { max-width: 890px; }
 .settings-content > h2 { font-size:28px; }
 .settings-card { padding:1px 19px; background:white; border-radius:18px; box-shadow:0 0 0 1px #8882; }
@@ -46,14 +46,14 @@
   .settings-root .settings-nav { display:none; }
   .settings-frame[data-drawer] .settings-nav {
     display:flex; position:absolute; left:6px; top:6px; bottom:6px; max-width:calc(100% - 16px);
-    z-index:4; background-color:var(--browser-chrome); border-radius:16px; box-shadow:0 12px 36px #0002;
+    z-index:4; border-radius:16px;
   }
   .settings-shade { display:block; position:absolute; inset:0; background:#0003; z-index:3; }
   .settings-compact { position:sticky; top:0; display:flex; justify-content:space-between; padding:8px; background:inherit; z-index:2; border-radius:inherit; }
   .settings-compact button { width:32px; height:32px; display:grid; place-items:center; border-radius:9px; font-size:22px; }
   .settings-compact button:hover { background:#8882; }
   .settings-body { margin:6px; }
-  .settings-content { padding-top:6px; }
+  .settings-content { padding-top:16px; }
 }
 @container (max-width: 510px) {
   .search-shortcuts small { display:none; }

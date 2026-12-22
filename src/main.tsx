@@ -8,7 +8,7 @@ import "./App.css";
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
 
 function render(profile?: ShellProfile | null) {
-  root.render(<React.StrictMode><App key={profile?.id ?? "default"}/></React.StrictMode>);
+  root.render(<React.StrictMode><App key={profile?.id ?? "default"} initialView={profile?.browser && profile.icons ? {browser:profile.browser,icons:profile.icons} : undefined}/></React.StrictMode>);
 }
 
 async function start() {

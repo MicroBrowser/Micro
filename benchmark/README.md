@@ -2,7 +2,7 @@
 
 ## Windows app smoke
 
-After `pnpm build`, run `python -B benchmark/windows_app.py` on an interactive Windows desktop with WebView2 installed. The fixture opens the real app with a disposable profile and uses loopback pages. It checks native tab and toolbar menus, split focus and swapping, Notes editing, and an isolated profile round trip inside one window. The 240-tab run also reports switch time, strip layout reads, favicon reads and unchanged session writes.
+After `pnpm build`, run `python -B benchmark/windows_app.py` on an interactive Windows desktop with WebView2 installed. The fixture opens the real app with a disposable profile and uses loopback pages. It checks native tab and toolbar menus, split focus and swapping, Settings scrolling, and an isolated profile round trip inside one window. The 240-tab run also reports switch time, strip layout reads, favicon reads and unchanged session writes.
 
 ## Windows tab lifecycle
 
@@ -67,7 +67,7 @@ Add another browser by adding its executable names and launch family to `BROWSER
 
 Run `pnpm build`, then `python benchmark/profiles.py` with Python 3.11 or newer.
 The test builds a temporary debug app, uses loopback port 17843, and switches
-between two disposable profiles. It checks tabs, notes, local storage and cookies
+between two disposable profiles. It checks tabs, local storage and cookies
 after switching back. It reports the median of three samples across the Windows
 process tree before and after creating 20 unused profiles. Working set includes
 shared pages. Private bytes measure committed private memory. Compare repeated
@@ -84,4 +84,4 @@ The runner uses distinct temporary data folders and the same loopback page for
 both arms. It reports elapsed time from the switch request to page readiness
 and peak and settled process-tree memory. It excludes the first visit to each
 profile, samples roughly every 80 ms, and settles for three seconds per switch.
-It checks browser-frame identity, cookie and local storage isolation, and notes.
+It checks browser-frame identity and isolation of cookies and local storage.

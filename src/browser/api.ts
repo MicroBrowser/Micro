@@ -72,8 +72,8 @@ export async function setSearchOpen(open: boolean): Promise<void> {
   await invoke("set_search_open", { open });
 }
 
-export async function setInsets(left: number, top: number, overlay: number, controls: boolean, panel = 0): Promise<void> {
-  await invoke("set_insets", { left, top, overlay, controls, panel });
+export async function setInsets(left: number, top: number, overlay: number, controls: boolean): Promise<void> {
+  await invoke("set_insets", { left, top, overlay, controls });
 }
 
 export async function reloadPage(id: number, hard = false): Promise<void> {
@@ -177,11 +177,14 @@ export const defaultBrowser=()=>invoke<void>("default_browser");
 export {getVersion as appVersion} from "@tauri-apps/api/app";
 export const seekVideo=(position:number)=>invoke<void>("video",{action:"seek:"+Math.round(position),id:0});
 
-export const pageIcons=()=>invoke<Record<string,string>>("page_icons");
+export const pageIcons = (request:{
+  scope:number; space:number; private:boolean; sidebar:boolean;
+  origins:string[]; hosts:string[]; known:string[];
+}) => invoke<Record<string,string>>("page_icons",{request});
 export const muteTabs=(ids:number[],muted:boolean)=>invoke<void>("mute_tabs",{ids,muted});
 export const noticeBounds=(rect:number[]|null)=>invoke<void>("notice_bounds",{rect});
 
-export const toolBounds = (menu: boolean, rect: number[] | null) => invoke<void>("tool_bounds", { menu, rect });
+export const toolBounds = (rect: number[] | null) => invoke<void>("tool_bounds", { rect });
 
 export type MigrationProfile = {id:string;browser:string;name:string;bookmarks:boolean;history:boolean};
 export const migrationProfiles = () => invoke<MigrationProfile[]>("migration_profiles");

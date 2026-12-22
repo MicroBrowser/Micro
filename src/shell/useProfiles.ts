@@ -1,4 +1,4 @@
-import { flushNotes } from "../browser/notes";
+import { loadShortcuts } from "../browser/shortcuts";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { flushShell, profiles, shellStorage, type Change, type Roster } from "../browser/profiles";
 import { loadTasks } from "../browser/taskStorage";
@@ -20,7 +20,7 @@ export function useProfiles(settings:BrowserSettings, setSettings:Dispatch<SetSt
       }
       const shared=data.preferences;
       if(data.resume && shared?.sleep && shared.shortcuts && shared.language){
-        setSettings(old=>({...old,language:shared.language,shortcuts:shared.shortcuts,
+        setSettings(old=>({...old,language:shared.language,shortcuts:loadShortcuts(shared.shortcuts),
           sleep:{...shared.sleep,exceptions:old.sleep.exceptions}}));
       }
     }).catch(e=>{if(!cancelled)setError(String(e))});
@@ -29,7 +29,6 @@ export function useProfiles(settings:BrowserSettings, setSettings:Dispatch<SetSt
   const identity=roster?.profiles.find(item=>item.id===roster.active);
   async function changeProfile(action:Change){
     if (action.kind === "switch" || action.kind === "migrate") {
-      await flushNotes();
       await flushShell();
     }
     const data=action.kind==="migrate"?{settings:serializeSettings(settings),tasks:JSON.stringify(loadTasks())}:undefined;

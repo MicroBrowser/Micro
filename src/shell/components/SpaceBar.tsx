@@ -8,7 +8,12 @@ import { colors, ColorPicker } from "./ColorPicker";
 const hover="rounded-lg transition-colors hover:bg-black/[.06] dark:hover:bg-white/10";
 const smallButton="grid size-7 shrink-0 place-items-center "+hover;
 
-function Mark({space}:{space?:Pick<Collection,"icon"|"color">}) {
+function Mark({space,plain=false}:{space?:Pick<Collection,"icon"|"color">;plain?:boolean}) {
+  if(plain) return <span aria-hidden className="grid size-4 shrink-0 place-items-center text-base leading-none">
+    {!space?.icon || space.icon==="💼" ? <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+      <rect x="2" y="6" width="20" height="15" rx="3"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M2 11q10 4 20 0M12 12v3"/>
+    </svg> : space.icon}
+  </span>;
   if(!space?.icon) return null;
   return <span aria-hidden className="grid size-5 shrink-0 place-items-center overflow-hidden rounded-md text-[13px] leading-none text-white"
     style={{backgroundColor:space.color}}>{space.icon}</span>;
@@ -27,11 +32,11 @@ function Preview({tabs,icons}:{tabs:Tab[];icons:boolean}) {
 export default function SpaceBar({browser}:{browser:Browser}) {
   const {space,vertical,setPanel,addTab,settings}=browser;
   const open=browser.panel?.kind==="spaces";
-  return <div className={"relative z-30 flex shrink-0 items-center gap-1 "+(vertical?"mx-2 justify-between":"max-w-36")}>
+  return <div className={"relative z-30 flex shrink-0 items-center gap-1 "+(vertical?"mx-0.5 mt-1 mb-0.5 h-9 justify-between pr-0.5":"max-w-36")}>
     <button type="button" aria-label={"Spaces, "+space?.name} title="Switch spaces" aria-haspopup="dialog" aria-expanded={open}
-      className={"flex h-[30px] min-w-0 items-center gap-2 pl-2.5 pr-1.5 text-[13px] font-semibold tracking-tight text-zinc-600 aria-expanded:bg-zinc-500/10 dark:text-zinc-300 "+hover}
-      onClick={()=>setPanel(open?null:{kind:"spaces",ids:[]})}>
-      <Mark space={space}/><span className="truncate">{space?.name}</span>
+      className={"flex h-[30px] min-w-0 items-center gap-2 pl-2.5 pr-1.5 text-[13px] font-semibold tracking-tight text-zinc-700 aria-expanded:bg-zinc-500/10 dark:text-zinc-300 "+hover}
+      onClick={()=>{browser.setToolsOpen(false);setPanel(open?null:{kind:"spaces",ids:[]});}}>
+      <Mark space={space} plain={vertical}/><span className="truncate">{space?.name}</span>
       <ChevronDownIcon className={"size-3 shrink-0 opacity-65 transition-transform "+(open?"rotate-180":"")}/>
     </button>
     {vertical && <button className={smallButton} aria-label="New tab" title={"New tab ("+settings.shortcuts.newTab+")"} onClick={addTab}>
@@ -120,7 +125,7 @@ export function SpaceEditor({item,count,error,back,canDelete,submit}:{
       <input className="min-w-0 flex-1 py-2" autoFocus required maxLength={48} name="name" aria-label="Space name" placeholder="Space name" value={name} onChange={e=>setName(e.target.value)}/>
     </div>
     <section><div className="caption">Icon<input aria-label="Emoji" maxLength={8} placeholder="Emoji" value={icon} onChange={e=>setIcon(e.target.value)}/></div>
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(24px,1fr))] gap-px">{["","⌂","☆","♡","☼","✈","♧","♬","☕","◈","⚑","⚙"].map(g=>
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(24px,1fr))] gap-px">{["","💼","⌂","☆","♡","☼","✈","♧","♬","☕","◈","⚑","⚙"].map(g=>
       <button key={g} type="button" aria-label={g||"No icon"} aria-pressed={g===icon} onClick={()=>setIcon(g)}
         style={g&&icon===g?{backgroundColor:color,color:"white"}:undefined} className={hover+" h-[26px] text-base aria-pressed:bg-zinc-500/20"}>{g||"⊘"}</button>)}</div></section>
     <ColorPicker value={color} onChange={setColor}/>

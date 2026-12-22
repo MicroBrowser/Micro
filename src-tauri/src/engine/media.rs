@@ -1,7 +1,7 @@
 //! WebView2 already downloads the document icon and knows which tab is audible.
 use super::{layout::tab_label, state};
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, HashMap, HashSet, VecDeque},
     path::PathBuf,
     sync::{Arc, Mutex, mpsc},
 };
@@ -14,25 +14,44 @@ struct Cache(VecDeque<(String, String)>);
 
 impl Cache {
     fn insert(&mut self, key: String, data: String) -> bool {
+        self.insert_preserving(key, data, HashSet::new)
+    }
+
+    fn insert_preserving(
+        &mut self,
+        key: String,
+        data: String,
+        open: impl FnOnce() -> HashSet<String>,
+    ) -> bool {
         if self.0.iter().any(|(k, v)| k == &key && v == &data) {
             return false;
         }
         self.0.retain(|(k, _)| k != &key);
         self.0.push_back((key, data));
-        while self.0.len() > LIMIT
-            || self
-                .0
-                .iter()
-                .map(|(k, v)| k.len() + v.len() + 8)
-                .sum::<usize>()
-                > MAX_CACHE
-        {
-            self.0.pop_front();
+        let mut bytes = 1 + self
+            .0
+            .iter()
+            .map(|(k, v)| k.len() + v.len() + 8)
+            .sum::<usize>();
+        if self.0.len() > LIMIT || bytes > MAX_CACHE {
+            let protected = open();
+            while self.0.len() > LIMIT || bytes > MAX_CACHE {
+                let index = self
+                    .0
+                    .iter()
+                    .take(self.0.len() - 1)
+                    .position(|(k, _)| !protected.contains(k))
+                    .unwrap_or(0);
+                let (k, v) = self.0.remove(index).unwrap();
+                bytes -= k.len() + v.len() + 8;
+            }
         }
         true
     }
 }
+// Every newly opened store has a distinct identity, including A -> B -> A.
 pub struct Icons {
+    pub(super) scope: u32,
     regular: Arc<Mutex<Cache>>,
     private: Mutex<Cache>,
     save: mpsc::SyncSender<()>,
@@ -71,7 +90,10 @@ impl Icons {
                 }
             }
         });
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static NEXT_SCOPE: AtomicU32 = AtomicU32::new(1);
         Self {
+            scope: NEXT_SCOPE.fetch_add(1, Ordering::Relaxed),
             regular,
             private: Mutex::default(),
             save,
@@ -85,11 +107,119 @@ impl Icons {
         }
     }
 }
-pub fn icons(app: &AppHandle) -> Result<BTreeMap<String, String>, String> {
-    let private = state::active_id(app).is_some_and(|id| state::private(app, id));
-    let store = super::runtime_profile::scope(app).icons.clone();
-    let cache = store.cache(private).lock().map_err(|e| e.to_string())?;
-    Ok(cache.0.iter().cloned().collect())
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IconRequest {
+    scope: u32,
+    private: bool,
+    space: u32,
+    sidebar: bool,
+    origins: HashSet<String>,
+    hosts: HashSet<String>,
+    known: HashSet<String>,
+}
+
+pub fn icons(app: &AppHandle, request: IconRequest) -> Result<BTreeMap<String, String>, String> {
+    let scope = super::runtime_profile::scope(app);
+    let store = &scope.icons;
+    if request.scope != store.scope {
+        return Ok(BTreeMap::new());
+    }
+    let tabs = state::tabs(app)?;
+    let active = state::active_id(app);
+    if !tabs.iter().any(|tab| {
+        Some(tab.id) == active && tab.space == request.space && tab.private == request.private
+    }) {
+        return Ok(BTreeMap::new());
+    }
+    let mut keys = request.origins;
+    if request.sidebar {
+        keys.extend(sidebar_origins(&tabs, request.space, request.private));
+    }
+    let cache = store
+        .cache(request.private)
+        .lock()
+        .map_err(|e| e.to_string())?;
+    Ok(cache
+        .0
+        .iter()
+        .filter(|(key, _)| {
+            !request.known.contains(key)
+                && (keys.contains(key)
+                    || (!request.hosts.is_empty()
+                        && tauri::Url::parse(key).ok().is_some_and(|url| {
+                            url.host_str().is_some_and(|host| {
+                                request.hosts.contains(host.trim_end_matches('.'))
+                            })
+                        })))
+        })
+        .take(LIMIT)
+        .cloned()
+        .collect())
+}
+
+fn origins<'a>(tabs: impl Iterator<Item = &'a state::TabState>) -> HashSet<String> {
+    tabs.filter_map(|tab| tauri::Url::parse(&tab.url).ok())
+        .filter(|url| matches!(url.scheme(), "http" | "https"))
+        .map(|url| url.origin().ascii_serialization())
+        .collect()
+}
+
+// Match the three preview slots in the Spaces menu, including blank tabs.
+fn sidebar_origins(tabs: &[state::TabState], space: u32, private: bool) -> HashSet<String> {
+    let mut counts = HashMap::<u32, usize>::new();
+    origins(tabs.iter().filter(|tab| {
+        if tab.private != private {
+            return false;
+        }
+        if tab.space == space {
+            return true;
+        }
+        let seen = counts.entry(tab.space).or_default();
+        *seen += 1;
+        *seen <= 3
+    }))
+}
+
+#[test]
+fn sidebar_covers_current_space_and_previews_only() {
+    let mut tabs = Vec::new();
+    for id in 1..=6 {
+        let mut tab = state::TabState::new(id);
+        tab.space = if id <= 4 { 1 } else { 0 };
+        tab.url = format!("https://site{id}.test/");
+        tab.private = id == 6;
+        tabs.push(tab);
+    }
+    let keys = sidebar_origins(&tabs, 0, false);
+    assert_eq!(keys.len(), 4);
+    assert!(keys.contains("https://site5.test"));
+    assert!(!keys.contains("https://site4.test"));
+    assert!(!keys.contains("https://site6.test"));
+    assert!(sidebar_origins(&tabs, 1, false).contains("https://site4.test"));
+}
+
+pub(super) fn sidebar_icons(
+    app: &AppHandle,
+    state: &state::BrowserState,
+) -> BTreeMap<String, String> {
+    let Some(active) = state.tabs.iter().find(|tab| tab.id == state.active_id) else {
+        return BTreeMap::new();
+    };
+    let keys = sidebar_origins(&state.tabs, active.space, active.private);
+    let scope = super::runtime_profile::scope(app);
+    if scope.icons.scope != state.icon_scope {
+        return BTreeMap::new();
+    }
+    let Ok(cache) = scope.icons.cache(active.private).lock() else {
+        return BTreeMap::new();
+    };
+    cache
+        .0
+        .iter()
+        .filter(|(key, _)| keys.contains(key))
+        .cloned()
+        .collect()
 }
 
 fn clear(app: &AppHandle, private: bool) {
@@ -100,7 +230,7 @@ fn clear(app: &AppHandle, private: bool) {
     if !private {
         let _ = store.save.try_send(());
     }
-    let _ = app.emit_to("main", "page-icon", ("", "", private));
+    let _ = app.emit_to("main", "page-icon", ("", "", private, store.scope));
 }
 pub fn forget_private(app: &AppHandle) {
     clear(app, true)
@@ -133,14 +263,16 @@ fn icon(app: &AppHandle, id: u32, url: &str, png: &[u8], fallback: bool) {
     if fallback && cache.0.iter().any(|(k, _)| k == &origin) {
         return;
     }
-    if !cache.insert(origin.clone(), data.clone()) {
+    if !cache.insert_preserving(origin.clone(), data.clone(), || {
+        origins(state::tabs(app).unwrap_or_default().iter())
+    }) {
         return;
     }
     drop(cache);
     if !private {
         let _ = store.save.try_send(());
     }
-    let _ = app.emit_to("main", "page-icon", (origin, data, private));
+    let _ = app.emit_to("main", "page-icon", (origin, data, private, store.scope));
 }
 
 #[cfg(windows)]
@@ -208,8 +340,11 @@ fn icon_capacity_and_replacement() {
     }
     assert_eq!(c.0.len(), LIMIT);
     assert_eq!(c.0.front().unwrap().0, "1");
-    assert!(!c.insert("2".into(), "a".into()));
-    assert!(c.insert("2".into(), "b".into()));
+    assert!(c.insert_preserving("new".into(), "a".into(), || HashSet::from(["1".into()])));
+    assert_eq!(c.0.front().unwrap().0, "1");
+    assert!(!c.0.iter().any(|(key, _)| key == "2"));
+    assert!(!c.insert("3".into(), "a".into()));
+    assert!(c.insert("3".into(), "b".into()));
     assert_eq!(c.0.len(), LIMIT);
 }
 

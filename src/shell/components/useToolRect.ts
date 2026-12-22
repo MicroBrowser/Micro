@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { toolBounds } from "../../browser/api";
 
 // WebView2 panes are native windows, so CSS stacking alone cannot cover them.
-export function useToolRect<T extends HTMLElement>(menu: boolean, visible: boolean, layout: string) {
+export function useToolRect<T extends HTMLElement>(visible: boolean, layout: string) {
   const ref = useRef<T>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -14,7 +14,7 @@ export function useToolRect<T extends HTMLElement>(menu: boolean, visible: boole
       const bounds = [left, top, right, bottom].map(n => Math.max(0, Math.round(n)));
       if (previous !== bounds.join()) {
         previous = bounds.join();
-        void toolBounds(menu, bounds).catch(console.error);
+        void toolBounds(bounds).catch(console.error);
       }
     };
     const schedule = () => {
@@ -23,7 +23,7 @@ export function useToolRect<T extends HTMLElement>(menu: boolean, visible: boole
     };
     const observer = new ResizeObserver(measure);
     observer.observe(el);
-    // Moving a floating panel changes its native clipping region without resizing it.
+    // Moving a menu changes its native clipping region without resizing it.
     const position = new MutationObserver(schedule);
     position.observe(el, { attributes: true, attributeFilter: ["style"] });
     window.addEventListener("resize", schedule);
@@ -33,8 +33,8 @@ export function useToolRect<T extends HTMLElement>(menu: boolean, visible: boole
       observer.disconnect();
       position.disconnect();
       window.removeEventListener("resize", schedule);
-      void toolBounds(menu, null).catch(console.error);
+      void toolBounds(null).catch(console.error);
     };
-  }, [menu, visible, layout]);
+  }, [visible, layout]);
   return ref;
 }

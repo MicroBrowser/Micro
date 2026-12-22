@@ -41,6 +41,7 @@ impl TabState {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserState {
+    pub icon_scope: u32,
     pub private_count: usize,
     pub can_return: bool,
     pub can_reopen: bool,
@@ -194,6 +195,7 @@ impl BrowserInner {
 
     fn snapshot(&self) -> BrowserState {
         BrowserState {
+            icon_scope: 0,
             private_count: self
                 .aside
                 .as_ref()
@@ -474,6 +476,11 @@ impl BrowserStore {
         for tab in &mut inner.tabs {
             if let Some(title) = super::tabs::internal(&tab.url) {
                 tab.title = title.into();
+            } else if tab.url.starts_with("micro://") {
+                // Retired internal pages should never open in a website webview.
+                tab.url.clear();
+                tab.title = "New Tab".into();
+                inner.journeys.remove(&tab.id);
             }
         }
         inner.migrate_collections();
@@ -593,7 +600,14 @@ fn read_browser_store<R>(
 }
 
 pub fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
-    let mut snapshot = read_browser_store(app, |store| store.snapshot())?;
+    let scope = super::runtime_profile::scope(app);
+    let mut snapshot = scope
+        .browser
+        .inner
+        .lock()
+        .map_err(|e| e.to_string())?
+        .snapshot();
+    snapshot.icon_scope = scope.icons.scope;
     snapshot.navigation = super::webviews::navigation(app)?;
     read_browser_store(app, |store| {
         for (&id, h) in &store.journeys {
@@ -785,6 +799,23 @@ mod session_tests {
         assert_eq!(s.switch_session(true).unwrap().len(), 2);
         assert_eq!(s.active_id, regular);
         assert!(s.aside.is_none());
+    }
+
+    #[test]
+    fn retired_internal_tabs_restore_as_blank_without_losing_neighbors() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("session.json");
+        let mut session = BrowserInner::initial();
+        session.add_tab("Tasks".into(), "micro://tasks".into());
+        let active = session.add_tab("Retired".into(), "micro://retired".into());
+        fs::write(&path, serde_json::to_vec(&session).unwrap()).unwrap();
+
+        let store = BrowserStore::open(path).unwrap();
+        let restored = store.inner.lock().unwrap();
+        assert_eq!(restored.active_id, active);
+        assert_eq!(restored.tabs[1].url, "micro://tasks");
+        assert!(restored.tabs[2].url.is_empty());
+        assert_eq!(restored.tabs[2].title, "New Tab");
     }
 
     #[test]

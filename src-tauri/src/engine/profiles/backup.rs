@@ -62,7 +62,29 @@ fn read_json(dir: &Path, file: &str, default: Value) -> Result<Value, String> {
     }
 }
 
-fn export(store: &Profiles, roster: &Roster, selected: Option<String>) -> Result<String, String> {
+#[derive(Clone, Copy, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum Section {
+    Tabs,
+    Bookmarks,
+    History,
+    Tasks,
+    Notes,
+    Settings,
+    Wallpaper,
+}
+
+fn export(
+    store: &Profiles,
+    roster: &Roster,
+    selected: Option<String>,
+    sections: &[Section],
+) -> Result<String, String> {
+    use Section::*;
+    if sections.is_empty() {
+        return Err("Choose at least one category.".into());
+    }
+    let include = |item| sections.contains(&item);
     let mut profiles = vec![];
     let mut budget = LIMIT;
     for p in roster
@@ -75,24 +97,65 @@ fn export(store: &Profiles, roster: &Roster, selected: Option<String>) -> Result
         } else {
             store.root.join(&p.id).join("data")
         };
-        let shell = shell_profile(&dir, p)?
-            .data
-            .ok_or_else(|| format!("Open {} once before exporting.", p.name))?;
+        let mut shell = ShellData {
+            settings: "{}".into(),
+            tasks: r#"{"tasks":[],"lists":[]}"#.into(),
+        };
+        if include(Settings) || include(Tasks) || include(Bookmarks) || include(Wallpaper) {
+            let source = shell_profile(&dir, p)?
+                .data
+                .ok_or_else(|| format!("Open {} once before exporting.", p.name))?;
+            if include(Tasks) {
+                shell.tasks = source.tasks;
+            }
+            if include(Settings) || include(Bookmarks) || include(Wallpaper) {
+                let mut values: serde_json::Map<String, Value> =
+                    serde_json::from_str(&source.settings).map_err(|e| e.to_string())?;
+                values.retain(|key, _| match key.as_str() {
+                    "bookmarks" => include(Bookmarks),
+                    "wallpaperMode" | "wallpaperPreset" | "wallpaperImage" | "wallpaperColor" => {
+                        include(Wallpaper)
+                    }
+                    _ => include(Settings),
+                });
+                shell.settings = Value::Object(values).to_string();
+            }
+        }
         check_shell(&shell)?;
-        let session =
-            state::portable_session(read_json(&dir, "browser-session.json", Value::Null)?)?;
-        let history =
+        let mut raw = if include(Tabs) {
+            read_json(&dir, "browser-session.json", Value::Null)?
+        } else {
+            Value::Null
+        };
+        if !include(History) {
+            if let Some(obj) = raw.as_object_mut() {
+                obj.remove("journeys");
+            }
+        }
+        let session = state::portable_session(raw)?;
+        let history = if include(History) {
             serde_json::from_value(read_json(&dir, "recent.json", serde_json::json!([]))?)
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| e.to_string())?
+        } else {
+            vec![]
+        };
         profiles.push(Portable {
             name: p.name.clone(),
-            color: p.color,
-            avatar: p.avatar.clone(),
+            color: if include(Settings) { p.color } else { 0 },
+            avatar: if include(Settings) {
+                p.avatar.clone()
+            } else {
+                None
+            },
             shell,
             session,
             history,
-            notes: notes::snapshot(&dir.join("Notes"), &mut budget)
-                .map_err(|e| format!("Cannot back up notes for {}: {e}", p.name))?,
+            notes: if include(Notes) {
+                notes::snapshot(&dir.join("Notes"), &mut budget)
+                    .map_err(|e| format!("Cannot back up notes for {}: {e}", p.name))?
+            } else {
+                vec![]
+            },
         });
     }
     if profiles.is_empty() {
@@ -192,6 +255,7 @@ fn restore(
 pub enum Transfer {
     Export {
         id: Option<String>,
+        sections: Vec<Section>,
     },
     Restore {
         text: String,
@@ -213,7 +277,9 @@ pub fn transfer(app: &AppHandle, owner: String, action: Transfer) -> Result<Valu
         return Err("Return to the original regular profile first.".into());
     }
     match action {
-        Transfer::Export { id } => Ok(Value::String(export(&store, &roster, id)?)),
+        Transfer::Export { id, sections } => {
+            Ok(Value::String(export(&store, &roster, id, &sections)?))
+        }
         Transfer::Restore { text, selection } => {
             restore(&store, &mut roster, text, selection).map(Value::from)
         }
@@ -248,7 +314,7 @@ mod tests {
             &json!([{"title":"Work","url":"https://work.test/","time":100,"visits":4}]),
         )
         .unwrap();
-        save(&dir.join("browser-session.json"),&json!({"active_id":2,"next_id":3,"tabs":[{"id":1,"url":"https://secret.test/?token=secret","title":"Secret"},{"id":2,"url":"https://work.test/","title":"Work","pinned":true}]})).unwrap();
+        save(&dir.join("browser-session.json"),&json!({"active_id":2,"next_id":3,"journeys":{"2":{"urls":["https://previous.test/","https://work.test/","https://next.test/"],"at":1}},"tabs":[{"id":1,"url":"https://secret.test/?token=secret","title":"Secret"},{"id":2,"url":"https://work.test/","title":"Work","pinned":true}]})).unwrap();
         fs::write(dir.join("Cookies"), "cookie_secret").unwrap();
         fs::write(dir.join("Login Data"), "login_secret").unwrap();
         fs::create_dir_all(dir.join("Notes")).unwrap();
@@ -261,10 +327,37 @@ mod tests {
             "deleted_secret",
         )
         .unwrap();
-        let single = export(&from, &roster, Some(work.clone())).unwrap();
+        use Section::*;
+        let full = &[Tabs, Bookmarks, History, Tasks, Notes, Settings, Wallpaper];
+        let single = export(&from, &roster, Some(work.clone()), full).unwrap();
+        assert!(single.contains("previous.test") && single.contains("next.test"));
+        assert!(export(&from, &roster, None, &[]).is_err());
+        for kind in full {
+            let partial = export(&from, &roster, Some(work.clone()), &[*kind]).unwrap();
+            assert!(!partial.contains("previous.test") && !partial.contains("next.test"));
+            let profile = serde_json::from_str::<Archive>(&partial)
+                .unwrap()
+                .profiles
+                .remove(0);
+            assert_eq!(
+                profile.shell.settings.contains("one.test"),
+                *kind == Bookmarks
+            );
+            assert_eq!(profile.shell.settings.contains("fjord"), *kind == Wallpaper);
+            assert_eq!(profile.shell.tasks.contains("Plan"), *kind == Tasks);
+            assert_eq!(profile.color == 4, *kind == Settings);
+            assert_eq!(!profile.notes.is_empty(), *kind == Notes);
+            assert_eq!(!profile.history.is_empty(), *kind == History);
+            assert_eq!(
+                profile.session.to_string().contains("work.test"),
+                *kind == Tabs
+            );
+            let temp = tempfile::tempdir().unwrap();
+            restore(&open(temp.path()), &mut Roster::default(), partial, None).unwrap();
+        }
         assert!(!single.contains("Personal") && !single.contains("secret"));
         assert!(single.contains("ሰላም") && single.contains("\"pinned\":true"));
-        let all = export(&from, &roster, None).unwrap();
+        let all = export(&from, &roster, None, full).unwrap();
         assert!(!all.contains("secret"));
         let mut target = Roster::default();
         assert_eq!(
@@ -273,7 +366,7 @@ mod tests {
         );
         let restored = &target.profiles[1];
         assert_ne!(restored.id, *work);
-        let result = export(&to, &target, Some(restored.id.clone())).unwrap();
+        let result = export(&to, &target, Some(restored.id.clone()), full).unwrap();
         assert_eq!(single, result);
         assert_eq!(
             restore(&to, &mut target, all.clone(), None).unwrap(),

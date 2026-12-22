@@ -115,7 +115,7 @@
 .theme-previews > label { min-width:0; display:block; }
 .theme-scene {
   display:block; position:relative; border-radius:12px; overflow:hidden;
-  height:clamp(126px, 27cqi, 204px); outline:1px solid #8883; outline-offset:-1px;
+  height:clamp(108px, 20cqi, 150px); outline:1px solid #8883; outline-offset:-1px;
 }
 .theme-previews label:hover .theme-scene { outline-color:#888a; }
 .theme-previews input:checked + .theme-scene { outline:2px solid currentColor; outline-offset:2px; }
@@ -138,7 +138,7 @@
 .theme-document i:last-child { width:72%; margin-top:7%; }
 @container (max-width:460px) {
   .theme-previews { gap:9px; }
-  .theme-previews .theme-scene { height:110px; }
+  .theme-previews .theme-scene { height:96px; }
   .theme-label { font-size:12px; overflow-wrap:anywhere; }
 }
 .browser-palette .theme-options { padding-block: 6px; gap:12px; }
@@ -147,3 +147,10 @@
 .general-card .backup-fields label { flex:1 1 155px; display:grid; gap:5px; font-size:13px; }
 .backup-fields input { width:100%; min-width:0; background:#8882; padding:8px 10px; border-radius:9px; }
 .general-card .backup-fields small { margin:0; opacity:.85; }
+
+.backup-choices { width:100%; min-width:0; border-block:1px solid #8883; padding:12px 0; font-size:13px; }
+.backup-choices strong { font-weight:550; }
+.backup-choices > div:first-of-type { justify-content:space-between; }
+.backup-choices > div:last-of-type { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr)); gap:3px 14px; margin-top:8px; }
+.backup-choices label { cursor:pointer; min-height:32px; }
+.backup-choices .import-check { flex:none; }

@@ -1,4 +1,4 @@
-import {minimumPassword} from "../../browser/backup";
+import {backupSections, minimumPassword, type BackupSection} from "../../browser/backup";
 import {readArchive} from "../../browser/migration";
 import {useTranslate} from "../locale";
 import {resolveLocale} from "../locale";
@@ -8,6 +8,11 @@ import type { BrowserSettings } from "../../browser/types";
 import type { MigrationProfile } from "../../browser/api";
 import {languageNames,readLanguage,type InterfaceLanguage} from "../../browser/languages";
 import "./Migration.css";
+
+const sectionLabels:Record<BackupSection,string>={
+  tabs:"Tabs, spaces and groups",bookmarks:"Bookmarks",history:"Browsing history",
+  tasks:"Tasks and lists",notes:"Saved notes",settings:"Settings and profile appearance",wallpaper:"New tab wallpaper",
+};
 
 type Props = {
   profile: Pick<ReturnType<typeof useBrowser>, "identity" | "roster" | "exportBackup" | "restoreBackup" | "migrationProfiles" | "bringData" | "exportData" | "openLibrary">;
@@ -26,6 +31,7 @@ export default function Migration({profile,settings,setLanguage}: Props) {
   const [confirmation,setConfirmation]=useState("");
   const [unlock,setUnlock]=useState("");
   const validLength=Array.from(password.trim()).length>=minimumPassword;
+  const [sections,setSections]=useState<readonly BackupSection[]>(backupSections);
   const [backupId,setBackupId]=useState("");
   const [archive,setArchive]=useState<Awaited<ReturnType<typeof readArchive>>>();
   const [selection,setSelection]=useState("");
@@ -127,19 +133,34 @@ export default function Migration({profile,settings,setLanguage}: Props) {
       </div>
       <h3 className="general-heading">{t("Encrypted backup")}</h3>
       <div className="general-card">
-        <div><span>Back up Micro<small>Save tabs, spaces, bookmarks, history, tasks, notes and settings in one password-protected file.</small></span>
+        <div><span>Back up Micro<small>Choose what to include for each selected profile. Profile names are always included.</small></span>
           <select className="preference-select" aria-label="Profiles to back up" value={backupId} onChange={e=>setBackupId(e.target.value)} disabled={busy}>
             <option value="">All profiles</option>
             {profile.roster?.profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
-          <small>Sign in again after restoring. Cookies, saved passwords, private tabs and deleted notes are excluded.</small>
+          <fieldset className="backup-choices" disabled={busy}>
+            <legend className="sr-only">{t("What to back up")}</legend>
+            <div><strong>{t("What to back up")} ({sections.length}/{backupSections.length})</strong>
+              <button type="button" onClick={()=>setSections(sections.length===backupSections.length?[]:backupSections)}>
+                {t(sections.length===backupSections.length?"Deselect all":"Select all")}
+              </button>
+            </div>
+            <div>{backupSections.map(key=><label key={key}>
+              <input type="checkbox" className="import-check" value={key} checked={sections.includes(key)}
+                onChange={()=>setSections(previous=>previous.includes(key)?previous.filter(item=>item!==key):[...previous,key])}/>
+              {t(sectionLabels[key])}
+            </label>)}</div>
+            {!sections.length && <small role="status">{t("Select at least one category to export.")}</small>}
+            {sections.includes("tabs")&&!sections.includes("history")&&<small>Open tabs keep their current addresses. Back and Forward history stays on this device.</small>}
+          </fieldset>
+          <small>Sign in again after restoring. Cookies, private tabs and deleted notes are excluded.</small>
           <div className="backup-fields">
             <label>New backup password<input type="password" autoComplete="new-password" value={password} disabled={busy}
               onChange={e=>setPassword(e.target.value)} placeholder="At least 12 characters"/></label>
             <label>Confirm password<input type="password" autoComplete="new-password" value={confirmation} disabled={busy}
               onChange={e=>setConfirmation(e.target.value)}/></label>
-            <button disabled={busy||!profile.roster||!validLength||confirmation!==password} onClick={()=>run(async()=>{
-              try {return await profile.exportBackup(backupId||null,password);}
+            <button disabled={busy||!profile.roster||!sections.length||!validLength||confirmation!==password} onClick={()=>run(async()=>{
+              try {return await profile.exportBackup(backupId||null,password,sections);}
               finally {setPassword("");setConfirmation("");}
             },"backup")}>Export .micro…</button>
             {password && !validLength && <small>Use at least {minimumPassword} characters.</small>}

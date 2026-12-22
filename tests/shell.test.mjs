@@ -376,7 +376,13 @@ test("settings expose native keyboard-operable switches",t=>{
   for(const page of ["General","New tab","Tabs","Performance","Search"]){
     const html=renderToStaticMarkup(createElement(Settings,{request:{page},profile:{downloadList:{entries:[]}},settings:DEFAULT_SETTINGS}));
     assert.match(html,/role="switch"/,page);
-    assert.doesNotMatch(html,/type="checkbox"(?! role="switch")/);
+    // Export categories select file contents, unlike persistent browser preferences.
+    const preferences=html.replace(/<fieldset class="backup-choices"[\s\S]*?<\/fieldset>/,"");
+    if(page==="General") {
+      assert.equal((html.match(/type="checkbox"[^>]*class="import-check"[^>]*checked=""/g)??[]).length,7);
+      assert.match(html,/Deselect all/);
+    }
+    assert.doesNotMatch(preferences,/type="checkbox"(?! role="switch")/);
   }
 });
 

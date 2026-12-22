@@ -398,7 +398,7 @@
       assert(parseFloat(style.paddingTop)>=16 && parseFloat(style.paddingBottom)>=16,"Missing theme or palette padding");
     }
     const preview=panel.querySelector(".theme-previews label > span");
-    assert(preview.offsetWidth>=preview.parentElement.clientWidth-1 && preview.offsetHeight>=126,"Theme preview did not fill its column");
+    assert(preview.offsetWidth>=preview.parentElement.clientWidth-1 && preview.offsetHeight>=96 && preview.offsetHeight<=150,"Theme preview did not fill its column");
     const pass="fixture password";
     const typePassword=(input,value)=>{
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,value);
@@ -413,6 +413,15 @@
     assert(save.disabled,"Mismatched passwords allowed");
     typePassword(confirmation,pass);
     await until("matching passwords",()=>!save.disabled);
+    const choices=area.querySelector(".backup-choices");
+    const checked=()=>Array.from(choices.querySelectorAll("input:checked"),input=>input.value);
+    assert(checked().length===7,"Expected all backup categories on by default");
+    choices.querySelector("button").click();
+    await until("empty export disabled",()=>!checked().length && save.disabled);
+    choices.querySelector('input[value="notes"]').click();
+    await until("only notes selected",()=>checked().join()==="notes" && !save.disabled);
+    choices.querySelector("button").click();
+    await until("all categories restored",()=>checked().length===7);
     async function importFile(label,name,contents,expected){
       find(".browser-choices button",label).click();
       await frame();
@@ -448,7 +457,7 @@
     }
     await importFile("HTML or CSV","visits.csv","date,title,url\n2024-01-01,Imported,https://csv.invalid/","History addresses added: 1");
     await importFile("HTML or CSV","bookmarks.html",'<a href="https://book.invalid/">Saved</a>',"Bookmarks added: 1");
-    const transfer=action=>invoke("transfer_data",{owner:"personal",action});
+    const transfer=action=>invoke("transfer_data",{owner:"personal",action:action.kind==="export"?{sections:checked(),...action}:action});
     const text=await transfer({kind:"export",id:null});
     assert(text.includes("csv.invalid") && text.includes("book.invalid"),"Imported data missing from backup");
     // Independently produce a protected fixture without invoking a desktop save dialog.

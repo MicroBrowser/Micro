@@ -237,11 +237,15 @@ test("privacy notices deduplicate and bound bursts",async()=>{
  assert.deepEqual(["a","a","b","c","d","e"].reduce(enqueue,[]),["b","c","d","e"]);
 });
 
-test("new tabs use the Micro icon in both layouts",()=>{
+test("new tabs use a globe that inherits the tab color in both layouts",()=>{
  const tabs=[{id:1,title:"New Tab",url:"",group:null,pinned:false}];
  for(const vertical of [true,false]){
   const html=renderToStaticMarkup(createElement(Tabs,{vertical,tabs,groups:[],activeId:1,sleeping:[],failed:[],split:null}));
-  assert.ok(html.includes('src="/micro-icon.png"'));
+  const globe=html.match(/<svg[^>]*site-globe[^>]*>/)?.[0];
+  assert.ok(globe);
+  assert.match(globe,/stroke="currentColor"/);
+  assert.match(globe,/aria-hidden="true"/);
+  assert.doesNotMatch(html,/micro-icon\.png/);
  }
 });
 

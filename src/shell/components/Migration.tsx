@@ -1,3 +1,4 @@
+import {minimumPassword} from "../../browser/backup";
 import {readArchive} from "../../browser/migration";
 import {useTranslate} from "../locale";
 import {resolveLocale} from "../locale";
@@ -21,6 +22,10 @@ export default function Migration({profile,settings,setLanguage}: Props) {
   const [bookmarks,setBookmarks] = useState(true);
   const [history,setHistory] = useState(false);
   const [file,setFile] = useState<File>();
+  const [password,setPassword]=useState("");
+  const [confirmation,setConfirmation]=useState("");
+  const [unlock,setUnlock]=useState("");
+  const validLength=Array.from(password.trim()).length>=minimumPassword;
   const [backupId,setBackupId]=useState("");
   const [archive,setArchive]=useState<Awaited<ReturnType<typeof readArchive>>>();
   const [selection,setSelection]=useState("");
@@ -47,7 +52,7 @@ export default function Migration({profile,settings,setLanguage}: Props) {
     catch(error){status(error instanceof Error ? error.message : String(error));}
     finally {setBusy(false);}
   }
-  function choose(id:string) {setFileKey(n=>n+1);select(id);status("");setFile(undefined);setSelection("");setArchive(undefined);setHistory(false);setBookmarks(true);}
+  function choose(id:string) {setUnlock("");setFileKey(n=>n+1);select(id);status("");setFile(undefined);setSelection("");setArchive(undefined);setHistory(false);setBookmarks(true);}
   async function importSelected(){
     if(!archive)return profile.bringData(source,bookmarks,history,file);
     const result=await profile.restoreBackup(archive.text,selection===""?null:Number(selection));
@@ -82,14 +87,25 @@ export default function Migration({profile,settings,setLanguage}: Props) {
           <input key={fileKey} type="file" aria-label={backup?"Micro backup":"Bookmarks HTML or history CSV"} disabled={busy}
             accept={backup?".micro":".html,.htm,.csv,.micro"} onChange={e=>{
               const f=e.target.files?.[0];
-              setFile(undefined);setArchive(undefined);setSelection("");status("");
+              setFile(undefined);setArchive(undefined);setSelection("");setUnlock("");status("");
               if(!f)return;
               if(f.name.toLowerCase().endsWith(".micro")){
                 select("micro");
-                void run(async()=>{setArchive(await readArchive(f));return "";});
+                setFile(f);
               }else if(!backup)setFile(f);
             }}/>}
         {backup && <small>Choose a trusted .micro file. Restoring creates new profiles and keeps existing profiles unchanged.</small>}
+        {backup && file && !archive && <form className="backup-fields" onSubmit={event=>{
+          event.preventDefault();
+          if(!busy && unlock) void run(async()=>{
+            try {setArchive(await readArchive(file,unlock));return "";}
+            finally {setUnlock("");}
+          });
+        }}>
+          <label>Backup password<input type="password" autoComplete="off" value={unlock} disabled={busy}
+            onChange={e=>setUnlock(e.target.value)}/></label>
+          <button type="submit" disabled={busy||!unlock}>Unlock</button>
+        </form>}
         {archive && <label>Restore profiles
           <select disabled={busy} value={selection} onChange={e=>setSelection(e.target.value)}>
             <option value="">All profiles ({archive.names.length})</option>
@@ -105,16 +121,28 @@ export default function Migration({profile,settings,setLanguage}: Props) {
       </div>}
       {busy && <p role="status">{t("Working…")}</p>}
       {message && <p role="status">{message}</p>}
-      <div><span>Micro backup<small>Include tabs, spaces, bookmarks, history, tasks and preferences. Cookies, sign-ins, private tabs and Notes are excluded. Anyone with this unencrypted file can read it.</small></span>
+      <div><span>Encrypted Micro backup<small>Includes tabs, spaces, bookmarks, history, tasks and preferences. Excludes cookies, saved passwords, sign-ins, private tabs and Notes. You’ll need to sign in again.</small></span>
         <select aria-label="Profiles to back up" value={backupId} onChange={e=>setBackupId(e.target.value)} disabled={busy}>
           <option value="">All profiles</option>
           {profile.roster?.profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <button disabled={busy||!profile.roster} onClick={()=>run(()=>profile.exportBackup(backupId||null))}>Export .micro…</button>
+        <div className="backup-fields">
+          <label>New backup password<input type="password" autoComplete="new-password" value={password} disabled={busy}
+            onChange={e=>setPassword(e.target.value)} placeholder="At least 12 characters"/></label>
+          <label>Confirm password<input type="password" autoComplete="new-password" value={confirmation} disabled={busy}
+            onChange={e=>setConfirmation(e.target.value)}/></label>
+          <button disabled={busy||!profile.roster||!validLength||confirmation!==password} onClick={()=>run(async()=>{
+            try {return await profile.exportBackup(backupId||null,password);}
+            finally {setPassword("");setConfirmation("");}
+          })}>Export .micro…</button>
+          {password && !validLength && <small>Use at least {minimumPassword} characters.</small>}
+          {confirmation && confirmation!==password && <small role="alert">Passwords do not match.</small>}
+          <small>Keep the password somewhere safe. Micro cannot reset it or restore the backup without it.</small>
+        </div>
       </div>
-      <div><span>{t("Export bookmarks")}<small>{t("Save an HTML file other browsers can import.")}</small></span>
+      <div><span>{t("Export bookmarks")}<small>{t("Anyone with this unencrypted HTML file can read your bookmarks.")}</small></span>
         <button disabled={busy||!settings.bookmarks.length} onClick={()=>run(()=>profile.exportData("bookmarks"))}>{t("Export HTML…")}</button></div>
-      <div><span>{t("Export history")}<small>{t("Save each retained address, title, last visit and visit count.")}</small></span>
+      <div><span>{t("Export history")}<small>{t("Anyone with this unencrypted CSV can read visited addresses, titles, dates and visit counts.")}</small></span>
         <button disabled={busy} onClick={()=>run(()=>profile.exportData("history"))}>{t("Export CSV…")}</button></div>
       <div><button onClick={()=>profile.openLibrary("bookmarks")}>{t("Manage bookmarks")}</button>
         <button onClick={()=>profile.openLibrary("history")}>{t("View history")}</button></div>

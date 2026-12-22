@@ -1,3 +1,4 @@
+import { unlockBackup } from "./backup.ts";
 import type { Bookmark } from "./types";
 import type { Visit } from "./suggestions";
 
@@ -94,9 +95,8 @@ export function parseHistory(text:string){
   return {rows:[...visits.values()].sort((a,b)=>b[2]-a[2]),total};
 }
 
-export async function readArchive(file:File){
-  if(file.size>64*1024*1024)throw Error("Choose a Micro backup under 64 MB.");
-  const text=await file.text();
+export async function readArchive(file:File,password:string){
+  const text=await unlockBackup(file,password);
   let data;
   try {data=JSON.parse(text);} catch {throw Error("Invalid Micro backup.");}
   if(data?.version!==1 || !Array.isArray(data.profiles) || !data.profiles.length ||

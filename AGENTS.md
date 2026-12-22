@@ -1,26 +1,18 @@
-# Micro agent guide
+# Micro
+
+## Task routing
+
+Read only the matching guide. For command or event changes, use both client and engine. Skip role guides for documentation. Search by path and symbol first. Expand only as needed.
+
+- React, CSS, settings, keyboard UI -> [Shell](.agents/shell-ui.md)
+- Typed API, events, subscriptions -> [Client](.agents/browser-client.md)
+- Native views, tabs, sessions, profiles -> [Engine](.agents/browser-engine.md)
+- Read-only code review -> [Reviewer](.agents/micro-reviewer.md)
 
 ## Architecture contract
 
-Micro has three layers. Keep their responsibilities separate:
-
-1. **Shell — `src/shell/`**: React browser chrome (tabs, toolbar, settings, new-tab screen).
-2. **Browser client — `src/browser/`**: the *only* place in the frontend that calls Tauri commands or listens for engine events.
-3. **Engine — `src-tauri/src/engine/`**: Rust browser core (native webviews, tab lifecycle, bounds/layout, navigation events, shortcut interception). `src-tauri/src/lib.rs` only wires Tauri commands and app setup.
-
-Rules:
-
-- Shell components never call `invoke`/`listen` directly.
-- Engine code never renders UI or reads shell state.
-- `src/shell/useBrowser.ts` translates shell intent into `src/browser` calls and engine facts into React state.
-- The engine owns canonical tab state: ids, order, active tab, titles, and URLs. The shell renders `browser-state` snapshots and sends intent commands only.
-- Don't reintroduce legacy `mordo` naming. Product and internal host names use `micro` (`micro.internal` for shortcut navigation).
+Only `src/browser/` calls Tauri or listens for engine events. `src/shell/useBrowser.ts` sends intent and maps `browser-state` snapshots to React state. `src-tauri/src/engine/` owns tab IDs, order, selection, titles and URLs. Keep UI and shell state out of Rust. Reserve `src-tauri/src/lib.rs` for wiring. Use `micro` and `micro.internal`, never `mordo`.
 
 ## Verification
 
-- Frontend: `pnpm build`
-- Rust: `cargo check --manifest-path src-tauri/Cargo.toml`
-- Manual smoke test: `pnpm tauri dev` — new tab, navigate, back/forward, reload, open link in new tab, reorder tabs, settings/theme/wallpaper, window controls.
-- Performance-related changes: `python3 benchmark/run.py` (see `benchmark/README.md`).
-
-Finish a task only after the relevant checks above pass. If a check can't run, say why and state what remains unverified.
+Frontend changes require `pnpm test` and `pnpm build`. For Rust, run `cargo check` and `cargo test --locked --lib` in `src-tauri/`. For app flows, native integration or performance, use [targeted checks](.agents/verification.md). Add regression coverage where practical. Report blocked checks and what remains unverified.

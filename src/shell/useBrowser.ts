@@ -153,6 +153,15 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     }
   },[activeId,floating,settings.autoFloat,browserState.split,browserState.tabs]);
   const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
+  const [noteMode, setNoteMode] = useState<BrowserSettings["notesView"] | null>(null);
+  const [newNote, requestNote] = useState(false);
+  const canDock = !narrow;
+  const notesView = !settings.notesEnabled || isPrivate || active.url === "micro://notes" ? null
+    : noteMode === "side" && !canDock ? "preview" : noteMode;
+  const notesWidth = notesView === "side" ? 348 : 0;
+  useEffect(() => {
+    if (isPrivate || !settings.notesEnabled || active.url === "micro://notes") setNoteMode(null);
+  }, [isPrivate, settings.notesEnabled, active.url]);
   const settingsOpen = active.url === "micro://settings";
   const [dropEdge,setDropEdge]=useState<import("./components/useTabDrag").Edge>(null);
   // Child webviews sit above the React surface. Update only on zone changes.
@@ -221,7 +230,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         lastTop=top;
         lastWidth = width;
         previous = right;
-        setInsets(vertical ? width : 8,top,right,slidePage && top>8).catch(console.error);
+        setInsets(vertical ? width : 8,top,right,slidePage && top>8,notesWidth).catch(console.error);
       }
       // Only track the card while its CSS transition is actually running.
       if ((slidePage && header?.getAnimations().length) || rail?.getAnimations().length || (autoHide && nativeOverlay && card?.getAnimations().length)) {
@@ -230,7 +239,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     };
     sync();
     return () => cancelAnimationFrame(frame);
-  }, [sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
+  }, [notesWidth, sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
 
   useLayoutEffect(() => {
     if (!searchOpen) return;
@@ -444,11 +453,22 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
   }, [dark, applyState]);
 
-  const openLibrary=(page:"downloads"|"history"|"bookmarks"|"time"|"tasks")=>{
+  const openLibrary=(page:"downloads"|"history"|"bookmarks"|"time"|"tasks"|"notes")=>{
     setPanel(null);
     openUrl("micro://"+page,dark,true).then(applyState).catch(console.error);
   };
   const openDownloads=()=>openLibrary("downloads");
+  const closeNotes = () => setNoteMode(null);
+  const openNotes = () => {
+    if (settings.notesEnabled && !isPrivate) setNoteMode(settings.notesView);
+  };
+  const toggleNotes = (alternate = false) => {
+    if (!settings.notesEnabled || isPrivate) return;
+    if (active.url === "micro://notes") { closeTabAt(active.id); return; }
+    if (alternate) setNoteMode(notesView === "full" ? "side" : "full");
+    else if (notesView) closeNotes();
+    else openNotes();
+  };
   const openTasks=(startScope: "inbox" | "today" = "inbox")=>{
     if (!settings.tasksEnabled || isPrivate) return;
     setTaskStartScope(startScope);
@@ -643,8 +663,15 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       const index = tabs.findIndex(tab => tab.id === activeId);
       if(isPrivate&&["settings","bookmark","bookmarkAll","bookmarks","downloads","downloadPanel","history","keepAwake"].includes(action))return;
       switch (action) {
-        case "tasks": if (!isPrivate && settings.tasksEnabled) { openTasks(); } return;
-        case "time": if (!isPrivate && settings.timeEnabled) { openLibrary("time"); } return;
+        case "notes": return toggleNotes();
+        case "tasks": if (!isPrivate && settings.tasksEnabled) { closeNotes(); openTasks(); } return;
+        case "time": if (!isPrivate && settings.timeEnabled) { closeNotes(); openLibrary("time"); } return;
+        case "newNote":
+          if (!isPrivate && settings.notesEnabled) {
+            requestNote(true);
+            if (!notesView && active.url !== "micro://notes") openNotes();
+          }
+          return;
         case "zoomIn": case "zoomOut": case "zoomReset": {
           if(settingsOpen||!active.url)return;
           const before=zooms.current.get(activeId)??settings.zoom;
@@ -791,7 +818,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
 
   return {
     switchSession,privateCount:browserState.privateCount,canReturn:browserState.canReturn,
-    toolsOpen,setToolsOpen,focus,tasks,openTasks,taskStartScope,capturedTaskPage,icons,requestIcon,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
+    toolsOpen,setToolsOpen,notesView,setNoteMode,closeNotes,notesWidth,toggleNotes,canDock,newNote,requestNote,focus,tasks,openNotes,openTasks,taskStartScope,capturedTaskPage,icons,requestIcon,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       preview:setDropEdge,
       eligible:(id:number)=>!split && id!==activeId && !active.url.startsWith("micro://") &&
@@ -837,7 +864,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     setSettings,
     settingsOpen,
     ...profileControls,
-    openProfiles:()=>{openSettings();setSettingsRequest({page:"Profiles"})},
+    openProfiles:()=>{closeNotes();openSettings();setSettingsRequest({page:"Profiles"})},
     openSettings,
     resolvedTheme,
     addressRef,

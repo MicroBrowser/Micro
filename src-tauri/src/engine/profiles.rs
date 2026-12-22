@@ -650,6 +650,21 @@ pub fn shell_data(
     Ok(Some(shell))
 }
 
+pub fn note_scope(
+    app: &AppHandle,
+    expected: Option<&str>,
+) -> Result<std::sync::Arc<super::runtime_profile::Scope>, String> {
+    if let (Some(expected), Some(profiles)) = (expected, app.try_state::<Profiles>()) {
+        let _operation = profiles.operation.lock().map_err(|e| e.to_string())?;
+        let roster = profiles.state.lock().map_err(|e| e.to_string())?;
+        if roster.active != expected || roster.resume {
+            return Err("The active profile changed.".into());
+        }
+        return Ok(super::runtime_profile::scope(app));
+    }
+    Ok(super::runtime_profile::scope(app))
+}
+
 fn prepare_switch(profiles: &Profiles, id: &str) -> Result<super::runtime_profile::Scope, String> {
     let roster = profiles.state.lock().map_err(|error| error.to_string())?;
     if id == roster.active {

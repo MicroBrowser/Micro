@@ -2,6 +2,7 @@ import {Locale,resolveLocale,translator} from "./locale";
 import ToolMenu from "./components/ToolMenu";
 import ClearSiteDialog from "./components/ClearSiteDialog";
 import ChromeMenu from "./components/ChromeMenu";
+import NoteSurface from "./components/NoteSurface";
 import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
 import "./components/SearchOverlay.css";
 import AddressInput,{ displayUrl } from "./components/AddressInput";
@@ -39,6 +40,7 @@ import {
 import {IconRequests} from "./useSiteIcons";
 import { useBrowser } from "./useBrowser";
 
+const NotesPage = lazy(() => import("./components/NotesPage"));
 const TasksPage = lazy(() => import("./components/TasksPage"));
 
 export default function App({initialView}:{initialView?:import("../browser/profiles").ProfileView}) {
@@ -73,9 +75,10 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   const { vertical, autoHide, sidebarHidden, sidebar, caption, settingsOpen } = browser;
   const library=/^micro:\/\/(history|bookmarks|downloads)$/.test(active.url);
   const timePage = active.url === "micro://time";
+  const notesPage = active.url === "micro://notes";
   const tasksPage = active.url === "micro://tasks";
   const taskCounts = dueSummary(browser.tasks.store.tasks, browser.tasks.today);
-  const page = Boolean(active.url) && !settingsOpen && !library && !timePage && !tasksPage;
+  const page = Boolean(active.url) && !settingsOpen && !library && !timePage && !notesPage && !tasksPage;
   const button = "grid size-8 shrink-0 place-items-center rounded-lg text-zinc-600 hover:bg-black/5 disabled:opacity-35 dark:text-zinc-300 dark:hover:bg-white/10";
   function contextMenu(event: MouseEvent) {
     if (event.defaultPrevented || (event.target as HTMLElement).closest("input,textarea,[contenteditable]")) return;
@@ -131,7 +134,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
         <BookmarkButton browser={browser}/>
         <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label={t("Find in page")} className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
         <button className={button} title={t("Settings")+" ("+settings.shortcuts.settings+")"} aria-label={t("Settings")}
-          onClick={browser.openSettings}><SettingsIcon className="size-4"/></button>
+          onClick={()=>{browser.closeNotes();browser.openSettings()}}><SettingsIcon className="size-4"/></button>
         {!vertical && <ToolMenu browser={browser}/>}
       </div>
     </>
@@ -269,7 +272,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
         </>}
         <main className="relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg bg-white dark:bg-[#151517]"
           style={{
-            marginLeft: !vertical && !settingsOpen ? 8 : 0,
+            marginLeft: browser.notesWidth + (!vertical && !settingsOpen ? 8 : 0),
             marginRight: !vertical && !settingsOpen ? 8 : 0,
             outline: !vertical && !settingsOpen ? "1px solid #8884" : undefined,
             marginBottom: browser.slidePage ? 8 - browser.headerHeight : !vertical && !settingsOpen ? 8 : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
@@ -285,6 +288,15 @@ export default function App({initialView}:{initialView?:import("../browser/profi
             openSettings={browser.openTimeSettings} updateFocus={patch => browser.setSettings(current => ({
               ...current, focus: { ...current.focus, ...patch },
             }))} />}
+          {notesPage && (settings.notesEnabled && !active.private
+            ? <Suspense fallback={<p role="status" className="p-5 text-sm opacity-65">Loading notes...</p>}>
+                <NotesPage requestNew={browser.newNote} consumed={() => browser.requestNote(false)} shortcut={settings.shortcuts.newNote}
+                  source={null} close={() => browser.closeTab(active.id)} openLink={browser.openBookmark} />
+              </Suspense>
+            : <div className="grid h-full place-content-center justify-items-center gap-3 text-sm">
+                <p>{active.private ? "Notes are unavailable in private browsing." : "Notes are turned off."}</p>
+                {!active.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
+              </div>)}
           {tasksPage && (settings.tasksEnabled && !active.private
             ? <Suspense fallback={<p role="status" className="p-5 text-sm opacity-65">Loading tasks…</p>}>
                 <TasksPage key={browser.taskStartScope} startScope={browser.taskStartScope} workspace={browser.tasks}
@@ -294,7 +306,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
                 <p>{active.private ? "Tasks are unavailable in private browsing." : "Tasks are turned off."}</p>
                 {!active.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
               </div>)}
-          {!settingsOpen && !library && !timePage && !tasksPage && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
+          {!settingsOpen && !library && !timePage && !notesPage && !tasksPage && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
             const tab = browser.tabs.find(item => item.id === id);
             return <div key={id} data-leaving-home={!tab?.url && browser.loadingTabs[id] || undefined} className="min-h-0 min-w-0 overflow-hidden rounded-lg"
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
@@ -331,6 +343,14 @@ export default function App({initialView}:{initialView?:import("../browser/profi
             <div><span>{browser.dropEdge==="center"?"Move to an edge to split":"Split "+browser.dropEdge}</span></div>
           </div>}
         </main>
+        {browser.notesView && <NoteSurface browser={browser} pageId={active.id}>
+          <Suspense fallback={<p role="status">Loading notes...</p>}>
+            <NotesPage source={page ? { title: active.title, url: active.url } : null} close={browser.closeNotes}
+              mode={browser.notesView} setMode={browser.setNoteMode} canDock={browser.canDock}
+              requestNew={browser.newNote} consumed={() => browser.requestNote(false)}
+              shortcut={settings.shortcuts.newNote} openLink={browser.openBookmark} />
+          </Suspense>
+        </NoteSurface>}
         {browser.searchOpen && (
           <div className="search-shade"
             onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}

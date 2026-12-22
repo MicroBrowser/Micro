@@ -34,6 +34,10 @@ let pendingSave: Promise<unknown> = Promise.resolve();
 
 export function shellStorage() { return activeShell; }
 
+export function shellStorageKey(key:string, id = activeShell?.id) {
+  return id ? key + ":" + id : key;
+}
+
 export function setShellProfile(profile: ShellProfile) {
   const validJson = (key: string, fallback: string, test: (value: unknown) => boolean) => {
     try {
@@ -50,6 +54,19 @@ export function setShellProfile(profile: ShellProfile) {
       return Array.isArray(tasks?.tasks) && Array.isArray(tasks?.lists);
     }),
   };
+  if (!activeShell) {
+    for (const [storage, key] of [
+      [localStorage, "micro-note-draft-v1"],
+      [sessionStorage, "micro-note-selection"],
+    ] as const) {
+      try {
+        const value = storage.getItem(key);
+        const scopedKey = shellStorageKey(key, profile.id);
+        if (value && !storage.getItem(scopedKey)) storage.setItem(scopedKey, value);
+        if (value) storage.removeItem(key);
+      } catch { /* The original value is still available in its legacy shell. */ }
+    }
+  }
   activeShell = {id:profile.id, data};
   if (!profile.data) return persistShell(activeShell);
 }

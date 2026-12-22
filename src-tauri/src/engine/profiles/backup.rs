@@ -245,9 +245,13 @@ mod tests {
         .unwrap();
         save(&dir.join("browser-session.json"),&json!({"active_id":2,"next_id":3,"tabs":[{"id":1,"url":"https://secret.test/?token=secret","title":"Secret"},{"id":2,"url":"https://work.test/","title":"Work","pinned":true}]})).unwrap();
         fs::write(dir.join("Cookies"), "cookie_secret").unwrap();
+        fs::write(dir.join("Login Data"), "login_secret").unwrap();
+        fs::create_dir_all(dir.join("Notes")).unwrap();
+        fs::write(dir.join("Notes/plan.md"), "note_secret").unwrap();
         let single = export(&from, &roster, Some(work.clone())).unwrap();
         assert!(!single.contains("Personal") && !single.contains("secret"));
         let all = export(&from, &roster, None).unwrap();
+        assert!(!all.contains("secret"));
         let mut target = Roster::default();
         assert_eq!(
             restore(&to, &mut target, all.clone(), Some(1)).unwrap(),

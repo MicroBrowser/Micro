@@ -4,8 +4,10 @@ export const actions = {
   keepAwake:["Keep this site awake","Ctrl+Alt+K"],
   floatVideo:["Float video","Ctrl+Shift+P"],
   privateWindow:["Toggle private browsing","Ctrl+Shift+N"],
+  notes: ["Notes", "Ctrl+Shift+E"],
   tasks: ["Tasks", "Ctrl+Shift+K"],
   time: ["Time", "Ctrl+Shift+F"],
+  newNote: ["New note", "Ctrl+Alt+N"],
   newTab: ["New tab", "Ctrl+T"],
   close: ["Close tab", "Ctrl+W"],
   reopenTab: ["Reopen closed tab", "Ctrl+Shift+T"],
@@ -41,9 +43,9 @@ export const defaults = Object.fromEntries(actionNames.map(id => [id, actions[id
 
 export function loadShortcuts(raw?: Partial<Shortcuts>, legacy = false): Shortcuts {
   const result = { ...defaults };
-  if (legacy && raw?.capture === "Ctrl+Shift+E" &&
-      !actionNames.some(id => raw?.[id] === "Ctrl+Alt+E")) {
-    raw = { ...raw, capture: defaults.capture };
+  if (legacy && raw?.capture === "Ctrl+Shift+E" && (!raw.notes || raw.notes === "Ctrl+Alt+E") &&
+      !Object.entries(raw).some(([key, value]) => key !== "notes" && value === "Ctrl+Alt+E")) {
+    raw = { ...raw, capture: defaults.capture, notes: defaults.notes };
   }
   for (const id of actionNames) {
     const value = raw?.[id];

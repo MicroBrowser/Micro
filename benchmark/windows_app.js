@@ -105,6 +105,39 @@
       unchanged_activations: 20, unchanged_session_rewrites: 0, tab_switch_favicon_cache_reads: switchIconReads };
   }
 
+  async function notes() {
+    document.querySelector('[aria-label="Browser menu"]').click();
+    (await until("Notes menu item", () => find('[role="menuitem"]', "Notes") ??
+      [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent.trim().startsWith("Notes")))).click();
+    const panel = await until("Notes panel", () => document.querySelector('.note-surface[data-mode="side"]'));
+    const initial = panel.getBoundingClientRect();
+    const viewMenu = await until("Notes view dropdown", () => panel.querySelector(".note-views summary"));
+    const options = [...viewMenu.parentElement.querySelectorAll("button")].map(el => el.textContent.trim());
+    assert(options.join("/") === "Left panel/Full view/Floating preview", "Notes view order changed: " + options);
+    viewMenu.click();
+    find(".note-views[open] button", "Full view").click();
+    await until("full Notes view", () => panel.dataset.mode === "full");
+    const full = panel.getBoundingClientRect();
+    assert(Math.abs(initial.top - full.top) < 1 && Math.abs(initial.bottom - full.bottom) < 1,
+      "Docked and full Notes frames do not line up");
+    (await until("empty Notes create", () => find(".note-rows .note-blank button", "New note"))).click();
+    const title = await until("note title", () => panel.querySelector('[aria-label="Note title"]'));
+    await until("note body", () => panel.querySelector('[aria-label="Note body"]'));
+    title.focus();
+    title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    const body = await until("caret moved to note body", () => {
+      const editor = panel.querySelector('[aria-label="Note body"]');
+      return document.activeElement === editor && editor;
+    });
+    assert(!body.textContent && body.querySelectorAll("p").length === 1, "Enter inserted a blank line");
+    assert(document.execCommand("insertText", false, "Personal note fixture"), "Could not type in note");
+    await until("Personal note saved", async () => (await invoke("notes", { action: { kind: "list" } }))
+      .some(note => note.text?.includes("Personal note fixture")));
+    const close = [...panel.querySelectorAll('[aria-label^="Close Notes"]')].find(el => el.getClientRects().length);
+    close.click();
+    await until("Notes closed", () => !document.querySelector(".note-surface"));
+  }
+
   async function checkSleepingIcon(stage) {
     const sleeping = (await state()).tabs.find(t => t.url === "https://sleeping.invalid/");
     assert(sleeping, "Missing background tab " + stage);
@@ -143,7 +176,8 @@
     await chromeMenu(toolbar, false);
     find(".chrome-context-menu button span", "Reopen closed tab").closest("button").click();
     await until("reopened blank tab", async () => (await state()).tabs.length === count + 1);
-    const { layout: enableVertical } = await chromeMenu(toolbar, false);
+    await until("reopened tab rendered", () => document.querySelectorAll("[data-tab-id]").length === count + 1);
+    const { layout: enableVertical } = await chromeMenu(document.querySelector(".horizontal-toolbar"), false);
     enableVertical.click();
     const sidebar = await until("vertical sidebar", () => document.querySelector('aside[aria-label="Tabs"]'));
     const rows = sidebar.querySelectorAll('[role=tab]:not([data-pin])');
@@ -176,6 +210,7 @@
     const left = active(await site("left"));
     await until("first site loaded", async () => (await state()).tabs.some(tab => tab.id === left.id && tab.title === "left-fresh"));
     const right = active(await site("right", true));
+    await until("right page ready", () => tab(right.id)?.dataset.active === "true" && tab(right.id).textContent.includes("right-returning"));
     rightClick(tab(left.id));
     await request("menu", { label: "Clear Data for This Site..." });
     const dialog = await until("site confirmation", () => document.querySelector("dialog[open]"));
@@ -200,6 +235,7 @@
     });
     await invoke("unsplit_tabs");
 
+    await notes();
     await request("metrics", { values: { ...metrics, favicon_cache_reads: iconReads } });
     const root = document.querySelector(".browser-chrome");
     const initialMode = document.documentElement.style.colorScheme;
@@ -264,6 +300,8 @@
     await invoke("organize_tabs", {action:{kind:"remove",id:testSpace}});
     await until("original space restored", async () => active(await state()).space !== testSpace);
     await until("default palette restored",()=>root.dataset.palette==="#0d9488");
+    assert((await invoke("notes", { action: { kind: "list" } })).some(note => note.text?.includes("Personal note fixture")),
+      "Personal note did not return");
     const personal = await invoke("shell_profile");
     assert(personal.id === "personal" && personal.data, "Legacy shell settings did not import");
     const settings = JSON.parse(personal.data.settings);
@@ -292,6 +330,7 @@
     assert(JSON.parse(work.data.tasks).tasks.length === 0, "Personal tasks appeared in Work");
     const staleWrite = await invoke("shell_profile", { id: "personal", data: work.data }).then(() => false, () => true);
     assert(staleWrite, "A stale Personal settings write reached Work");
+    assert(!(await invoke("notes", { action: { kind: "list" } })).length, "Personal notes appeared in Work");
     await site("left");
     await until("Work site starts without Personal cookies", async () => active(await state()).title === "left-fresh");
     await invoke("clear_profile", { options: {site:"localhost", cookies:true, storage:true, cache:false, history:false} });
@@ -316,6 +355,8 @@
   async function third() {
     const current = await roster({ kind: "list" });
     assert(current.active === "personal", "Personal did not return");
+    assert((await invoke("notes", { action: { kind: "list" } })).some(note => note.text?.includes("Personal note fixture")),
+      "Personal note did not return");
     const personal = await invoke("shell_profile");
     assert(JSON.parse(personal.data.tasks).tasks[0]?.id === "personal-task", "Personal tasks did not return");
     assert(JSON.parse(personal.data.settings).theme === "dark", "Personal settings did not return");

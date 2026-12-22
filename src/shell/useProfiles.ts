@@ -1,3 +1,4 @@
+import { flushNotes } from "../browser/notes";
 import { loadShortcuts } from "../browser/shortcuts";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { flushShell, profiles, shellStorage, type Change, type Roster } from "../browser/profiles";
@@ -29,6 +30,7 @@ export function useProfiles(settings:BrowserSettings, setSettings:Dispatch<SetSt
   const identity=roster?.profiles.find(item=>item.id===roster.active);
   async function changeProfile(action:Change){
     if (action.kind === "switch" || action.kind === "migrate") {
+      await flushNotes();
       await flushShell();
     }
     const data=action.kind==="migrate"?{settings:serializeSettings(settings),tasks:JSON.stringify(loadTasks())}:undefined;

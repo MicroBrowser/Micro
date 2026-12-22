@@ -4,7 +4,7 @@ import { useToolRect } from "./useToolRect";
 type Props = { site: string; close: () => void; clear: (site: string) => Promise<void> };
 
 export default function ClearSiteDialog({ site, close, clear }: Props) {
-  const ref = useToolRect<HTMLDialogElement>(true, site);
+  const ref = useToolRect<HTMLDialogElement>(true, true, site);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   useLayoutEffect(() => {

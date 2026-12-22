@@ -3,10 +3,9 @@
   <h1>Micro</h1>
   <p>A desktop browser for Windows, built with Rust, Tauri, React and WebView2.</p>
   <p>
-    <a href="https://microbrowser.vercel.app">Website</a> |
-    <a href="https://microbrowser.vercel.app/features">Features</a> |
-    <a href="https://microbrowser.vercel.app/docs">Documentation</a> |
-    <a href="CONTRIBUTING.md">Contributing</a>
+    <a href="#run-from-source">Build</a> |
+    <a href="CONTRIBUTING.md">Contributing</a> |
+    <a href="LICENSE">MPL-2.0</a>
   </p>
 </div>
 

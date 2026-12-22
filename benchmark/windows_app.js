@@ -209,6 +209,7 @@
 
     const left = active(await site("left"));
     await until("first site loaded", async () => (await state()).tabs.some(tab => tab.id === left.id && tab.title === "left-fresh"));
+    await until("WebView2 storage event reached Micro", async () => (await invoke("site_data")).localhost?.storage);
     const right = active(await site("right", true));
     await until("right page ready", () => tab(right.id)?.dataset.active === "true" && tab(right.id).textContent.includes("right-returning"));
     rightClick(tab(left.id));

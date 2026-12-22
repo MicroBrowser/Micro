@@ -398,7 +398,7 @@
       assert(parseFloat(style.paddingTop)>=16 && parseFloat(style.paddingBottom)>=16,"Missing theme or palette padding");
     }
     const preview=panel.querySelector(".theme-previews label > span");
-    assert(preview.offsetWidth>=preview.parentElement.clientWidth-1 && preview.offsetHeight>=76,"Theme preview did not fill its column");
+    assert(preview.offsetWidth>=preview.parentElement.clientWidth-1 && preview.offsetHeight>=126,"Theme preview did not fill its column");
     const pass="fixture password";
     const typePassword=(input,value)=>{
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,value);
@@ -472,6 +472,8 @@
     await until("switched to restored profile",async()=>(await invoke("shell_profile")).id===copy.id);
     const data=(await invoke("shell_profile")).data;
     assert(JSON.parse(data.settings).fontSize===16 && data.settings.includes("book.invalid"),"Restored settings or bookmarks missing");
+    assert((await invoke("notes", {action:{kind:"list"}})).some(note=>note.text?.includes("Personal note fixture")),
+      "Personal note missing in restored profile");
     assert(data.tasks.includes("personal-task"),"Restored tasks missing");
     assert((await state()).tabs.some(t=>t.url==="https://sleeping.invalid/" && t.pinned),"Restored pinned tab missing");
     assert((await invoke("recent_visits")).some(v=>v.url==="https://csv.invalid/"),"Restored history missing");

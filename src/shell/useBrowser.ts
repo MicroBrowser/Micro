@@ -3,6 +3,7 @@ import { shellStorage, transfer } from "../browser/profiles";
 import {loginStart} from "../browser/api";
 import { resolveLocale } from "./locale";
 import { migrationProfiles, importProfile, exportDataFile, type MigrationProfile } from "../browser/api";
+import { flushNotes } from "../browser/notes";
 import { protectBackup } from "../browser/backup";
 import { mergeBookmarks, readBookmarks, bookmarkHTML, historyCSV, parseHistory } from "../browser/migration";
 import {useNotices} from "./components/Notices";
@@ -433,6 +434,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   }
   async function exportBackup(id:string|null,password:string){
     if(isPrivate||!storage)throw Error("Open a regular profile first.");
+    await flushNotes();
     const content=await transfer(storage.id,{kind:"export",id});
     return await exportDataFile("backup",await protectBackup(content,password))?"Encrypted Micro backup saved.":"";
   }

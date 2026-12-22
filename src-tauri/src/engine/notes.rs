@@ -50,6 +50,65 @@ pub struct Note {
     deleted: Option<u64>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct SavedNote {
+    id: String,
+    text: String,
+    modified: u64,
+    pinned: bool,
+}
+
+pub(crate) fn snapshot(root: &Path, budget: &mut usize) -> io::Result<Vec<SavedNote>> {
+    match root.symlink_metadata() {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(vec![]),
+        Err(e) => return Err(e),
+        Ok(meta) if !meta.is_dir() => return Err(io::Error::other("Invalid Notes folder.")),
+        _ => {}
+    }
+    let mut saved = vec![];
+    for (id, path, deleted) in files(root)? {
+        if deleted.is_some() {
+            continue;
+        }
+        let text = read(&path)?;
+        *budget = budget
+            .checked_sub(text.len())
+            .ok_or_else(|| io::Error::other("Notes exceed the backup size limit."))?;
+        saved.push(SavedNote {
+            modified: millis(path.metadata()?.modified()?),
+            pinned: root.join(format!("{id}.pin")).is_file(),
+            id,
+            text,
+        });
+    }
+    saved.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(saved)
+}
+
+// Only write into the newly staged profile. Never use a supplied file path.
+pub(crate) fn restore_saved(root: &Path, notes: Vec<SavedNote>) -> io::Result<()> {
+    if notes.is_empty() {
+        return Ok(());
+    }
+    fs::create_dir(root)?;
+    for note in notes {
+        if !valid(&note.id) || note.text.len() as u64 > LIMIT {
+            return Err(io::Error::other("Invalid note in backup."));
+        }
+        let modified = UNIX_EPOCH
+            .checked_add(std::time::Duration::from_millis(note.modified))
+            .filter(|_| note.modified <= 253402300799999)
+            .ok_or_else(|| io::Error::other("Invalid note date."))?;
+        let mut file = fs::File::create_new(root.join(format!("{}.md", note.id)))?;
+        file.write_all(note.text.as_bytes())?;
+        file.set_modified(modified)?;
+        if note.pinned {
+            fs::File::create_new(root.join(format!("{}.pin", note.id)))?;
+        }
+    }
+    Ok(())
+}
+
 fn millis(time: SystemTime) -> u64 {
     time.duration_since(UNIX_EPOCH)
         .unwrap_or_default()

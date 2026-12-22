@@ -67,7 +67,7 @@ On Windows, close your previous browser and open **Settings > General > Bring yo
 
 To move profiles between computers, choose **Micro backup** on the same page, select one profile or all profiles and protect the `.micro` file with a password of at least 12 characters. Keep the password separately. Micro cannot recover it. On the other computer, choose **Micro**, select the file, unlock it with the password, choose the profiles to restore and click **Restore**. Each restored profile gets a new identity. Duplicate names get a number.
 
-The encrypted file includes bookmarks, retained history, tabs, spaces, groups, tasks, wallpaper and browser preferences. Keep it private and restore only trusted files. Cookies, site storage, private tabs, downloaded files and sign-ins stay on the original computer. Notes are stored separately. Use **Show Notes folder** to copy your Markdown files. The limit is 64 MB before encryption. Anyone with an exported HTML or CSV file can read it.
+The encrypted file includes bookmarks, retained history, tabs, spaces, groups, tasks, saved Markdown notes and their pins, wallpaper and browser preferences. Keep it private and restore only trusted files. Cookies, site storage, private tabs, downloaded files and sign-ins stay on the original computer. Recently deleted notes and unsaved drafts are excluded. You’ll need to sign in to websites again. The limit is 64 MB before encryption. Anyone with an exported HTML or CSV file can read it.
 
 Micro keeps existing bookmarks, flattens folders and skips duplicate or unsupported links. History has a total capacity of 250 unique addresses. Import fills free slots with recent addresses and leaves existing entries intact. Passwords, cookies and sign-ins stay in your previous browser.
 

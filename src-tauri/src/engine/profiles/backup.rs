@@ -1,6 +1,6 @@
 //! Portable profile data. No filesystem paths or WebView storage from the archive.
 use super::*;
-use crate::engine::{recent::Recent, state};
+use crate::engine::{notes, recent::Recent, state};
 use serde_json::Value;
 
 const LIMIT: usize = 64 * 1024 * 1024;
@@ -17,6 +17,7 @@ struct Portable {
     shell: ShellData,
     session: Value,
     history: Vec<HistoryRow>,
+    notes: Vec<notes::SavedNote>,
 }
 #[derive(Deserialize, Serialize)]
 struct HistoryRow {
@@ -63,6 +64,7 @@ fn read_json(dir: &Path, file: &str, default: Value) -> Result<Value, String> {
 
 fn export(store: &Profiles, roster: &Roster, selected: Option<String>) -> Result<String, String> {
     let mut profiles = vec![];
+    let mut budget = LIMIT;
     for p in roster
         .profiles
         .iter()
@@ -89,6 +91,8 @@ fn export(store: &Profiles, roster: &Roster, selected: Option<String>) -> Result
             shell,
             session,
             history,
+            notes: notes::snapshot(&dir.join("Notes"), &mut budget)
+                .map_err(|e| format!("Cannot back up notes for {}: {e}", p.name))?,
         });
     }
     if profiles.is_empty() {
@@ -152,6 +156,7 @@ fn restore(
         let temp = tempfile::tempdir_in(&store.root).map_err(|e| e.to_string())?;
         let data = temp.path().join("data");
         fs::create_dir(&data).map_err(|e| e.to_string())?;
+        notes::restore_saved(&data.join("Notes"), p.notes).map_err(|e| e.to_string())?;
         save(&data.join("shell-data.json"), &p.shell)?;
         save(&data.join("browser-session.json"), &session)?;
         Recent::open(data.join("recent.json")).import(
@@ -248,8 +253,17 @@ mod tests {
         fs::write(dir.join("Login Data"), "login_secret").unwrap();
         fs::create_dir_all(dir.join("Notes")).unwrap();
         fs::write(dir.join("Notes/plan.md"), "note_secret").unwrap();
+        let id = "cb7b280b-bba5-43e7-af5d-072c2c1ccf82";
+        fs::write(dir.join(format!("Notes/{id}.md")), "# Plan\n\nሰላም").unwrap();
+        fs::write(dir.join(format!("Notes/{id}.pin")), "").unwrap();
+        fs::write(
+            dir.join(format!("Notes/{id}.deleted-12.md")),
+            "deleted_secret",
+        )
+        .unwrap();
         let single = export(&from, &roster, Some(work.clone())).unwrap();
         assert!(!single.contains("Personal") && !single.contains("secret"));
+        assert!(single.contains("ሰላም") && single.contains("\"pinned\":true"));
         let all = export(&from, &roster, None).unwrap();
         assert!(!all.contains("secret"));
         let mut target = Roster::default();
@@ -267,6 +281,9 @@ mod tests {
         );
         assert_eq!(open(other.path()).state.lock().unwrap().profiles.len(), 4);
         let mut bad: Value = serde_json::from_str(&all).unwrap();
+        let mut unsafe_note = bad.clone();
+        unsafe_note["profiles"][1]["notes"][0]["id"] = json!("../outside");
+        assert!(restore(&to, &mut target, unsafe_note.to_string(), None).is_err());
         bad["profiles"][1]["session"]["tabs"][0]["private"] = json!(true);
         assert!(restore(&to, &mut target, bad.to_string(), None).is_err());
         assert_eq!(target.profiles.len(), 4);

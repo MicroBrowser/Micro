@@ -3,7 +3,7 @@ import {readLanguage,validHome} from "../browser/languages";
 import { readProvider, readSites } from "../browser/search";
 import { loadShortcuts, zoomLevels } from "../browser/shortcuts";
 import type { BrowserSettings, SearchEngine, Theme } from "../browser/types";
-import { DEFAULT_SETTINGS, SEARCH_URLS, WALLPAPERS } from "../browser/types";
+import { browserFonts, DEFAULT_SETTINGS, SEARCH_URLS, WALLPAPERS } from "../browser/types";
 
 export { DEFAULT_SETTINGS, SEARCH_URLS };
 
@@ -43,7 +43,8 @@ export function loadSettings(): BrowserSettings {
         exceptions: Array.isArray(parsed.sleep?.exceptions) ? parsed.sleep.exceptions.filter((s:unknown) => typeof s==="string") : [],
       },
       startup: parsed.startup === "new" ? "new" : "restore",
-      font: ["Georgia","Verdana","Consolas"].includes(parsed.font) ? parsed.font : "system-ui",
+      font: browserFonts.includes(parsed.font) ? parsed.font : "system-ui",
+      fontSize: [12,13,14,15,16,17,18].includes(parsed.fontSize) ? parsed.fontSize : 14,
       edgeTexture: !oldTexture && (parsed.edgeTexture==="off"||parsed.edgeTexture==="bold")?parsed.edgeTexture:DEFAULT_SETTINGS.edgeTexture,
       edgeStrength: !oldTexture && Number.isInteger(parsed.edgeStrength)?Math.max(10,Math.min(100,parsed.edgeStrength)):DEFAULT_SETTINGS.edgeStrength,
       wordmark: !oldBranding && parsed.wordmark===true,

@@ -11,7 +11,7 @@ import SearchSites from "./SearchSites";
 import { ChevronDownIcon, SearchIcon } from "./Icons";
 import { zoomLevels, actions, actionNames, defaults, chord, loadShortcuts, type Action } from "../../browser/shortcuts";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { DEFAULT_SETTINGS, SEARCH_LABELS, WALLPAPERS, type BrowserSettings } from "../../browser/types";
+import { browserFonts, DEFAULT_SETTINGS, SEARCH_LABELS, WALLPAPERS, type BrowserSettings } from "../../browser/types";
 
 import BlockingSettings from "./BlockingSettings";
 import PerformanceSettings from "./Performance";
@@ -314,6 +314,24 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                     <Toggle checked={settings.tintSpaces} onChange={e=>update({tintSpaces:e.target.checked})}/>
                   </label>
                 </div>
+                <h3 className="general-heading">{t("Interface text")}</h3>
+                <div className="settings-card">
+                <label className={row}>{t("Browser font")}
+                  <select className={field} value={settings.font} onChange={e => update({font:e.target.value as BrowserSettings["font"]})}>
+                    {browserFonts.map(font => <option key={font} value={font}>{font === "system-ui" ? "System" : font}</option>)}
+                  </select>
+                </label>
+                  <label className={row}>{t("Font size")}
+                    <select aria-label={t("Font size")} className={field} value={settings.fontSize}
+                      onChange={e=>update({fontSize:Number(e.target.value)})}>
+                      {[12,13,14,15,16,17,18].map(size=><option key={size} value={size}>{size}px{size===14?" (default)":""}</option>)}
+                    </select>
+                  </label>
+                  <div className={row}>
+                    <span style={{fontSize:settings.fontSize}}>{t("The quick brown fox jumps over the lazy dog.")}</span>
+                    <button className="rounded-lg bg-zinc-500/10 px-3 py-1" onClick={()=>update({font:"system-ui",fontSize:14})}>{t("Reset")}</button>
+                  </div>
+                </div>
                 <h3 className="general-heading">{t("Web pages")}</h3>
                 <div className="settings-card">
                 <label className={row}>{t("Darken light websites in dark mode")}
@@ -324,11 +342,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                     {zoomLevels.map(zoom => <option key={zoom} value={zoom}>{zoom}%</option>)}
                   </select>
                 </label>
-                <label className={row}>{t("Browser font")}
-                  <select className={field} value={settings.font} onChange={e => update({font:e.target.value as BrowserSettings["font"]})}>
-                    {["system-ui","Georgia","Verdana","Consolas"].map(font => <option key={font} value={font}>{font === "system-ui" ? "System" : font}</option>)}
-                  </select>
-                </label>
+
 
                 </div>
               </>}

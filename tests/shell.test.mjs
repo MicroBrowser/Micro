@@ -173,6 +173,15 @@ test("group suggestions reuse gaps and ignore custom names",()=>{
   assert.equal(availableGroupName([]),"Group 1");
 });
 
+test("a space named after the current profile retains its tabs under a distinct label",()=>{
+  const space={id:8,name:"personal",color:"#64748b"};
+  const browser={vertical:true,space,spaces:[space],identity:{name:"Personal"},allTabs:[{id:1,space:8,url:""}],
+    settings:DEFAULT_SETTINGS,suggestions:{},panel:{kind:"spaces"}};
+  const html=renderToStaticMarkup(createElement(SpaceBar,{browser}));
+  assert.doesNotMatch(html,/personal/i);
+  assert.match(html,/Space 1, 1 tab/);
+});
+
 test("vertical space headers use a plain glyph without a colored tile",()=>{
   const render=icon=>renderToStaticMarkup(createElement(SpaceBar,{browser:{
     vertical:true,space:{id:1,name:"Work",icon,color:"#ea580c"},settings:DEFAULT_SETTINGS,

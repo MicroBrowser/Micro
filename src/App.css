@@ -36,6 +36,17 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 .horizontal-toolbar .address-field { background-color: rgb(255 255 255 / .8); }
 .dark .horizontal-toolbar .address-field { background-color: rgb(0 0 0 / .27); }
 
+/* Scale the shell text independently of web content zoom and tab geometry. */
+.browser-chrome[lang] {
+  font-size:calc(var(--ui-size) + 2px);
+  --text-xs:calc(var(--ui-size) - 2px);
+  --text-sm:var(--ui-size);
+  --text-base:calc(var(--ui-size) + 2px);
+  --text-lg:calc(var(--ui-size) + 4px);
+}
+.browser-chrome[lang] :is(.general-card,.general-heading,.settings-content .settings-card label,[class~="text-[14px]"]) { font-size:var(--ui-size); }
+.browser-chrome[lang] :is(.general-card button,.general-card select,.settings-category,.tab-name.truncate,.space-trigger,[class~="text-[13px]"]) { font-size:calc(var(--ui-size) - 1px); }
+.browser-chrome[lang] :is(.general-card small,.settings-content small,[class~="text-[12px]"]) { font-size:calc(var(--ui-size) - 2px); }
 :root { --home-paper: #f2f3f5; }
 .dark { --home-paper: #191a1d; }
 [data-paper=theme] .wallpaper-shade { background: none; }

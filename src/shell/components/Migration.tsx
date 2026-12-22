@@ -1,3 +1,4 @@
+import {readArchive} from "../../browser/migration";
 import {useTranslate} from "../locale";
 import {resolveLocale} from "../locale";
 import { useEffect, useState } from "react";
@@ -8,7 +9,7 @@ import {languageNames,readLanguage,type InterfaceLanguage} from "../../browser/l
 import "./Migration.css";
 
 type Props = {
-  profile: Pick<ReturnType<typeof useBrowser>, "identity" | "migrationProfiles" | "bringData" | "exportData" | "openLibrary">;
+  profile: Pick<ReturnType<typeof useBrowser>, "identity" | "roster" | "exportBackup" | "restoreBackup" | "migrationProfiles" | "bringData" | "exportData" | "openLibrary">;
   settings: BrowserSettings;
   setLanguage: (value: InterfaceLanguage) => void;
 };
@@ -16,10 +17,14 @@ type Props = {
 export default function Migration({profile,settings,setLanguage}: Props) {
   const t=useTranslate();
   const [sources,setSources] = useState<MigrationProfile[]>([]);
-  const [selected,select] = useState("");
+  const [selected,select] = useState<string>();
   const [bookmarks,setBookmarks] = useState(true);
   const [history,setHistory] = useState(false);
   const [file,setFile] = useState<File>();
+  const [backupId,setBackupId]=useState("");
+  const [archive,setArchive]=useState<Awaited<ReturnType<typeof readArchive>>>();
+  const [selection,setSelection]=useState("");
+  const [fileKey,setFileKey]=useState(0);
   const [busy,setBusy] = useState(false);
   const [message,status] = useState("");
   const { migrationProfiles } = profile;
@@ -28,20 +33,27 @@ export default function Migration({profile,settings,setLanguage}: Props) {
     migrationProfiles().then(items=>{
       if (!active) return;
       setSources(items);
-      select(items[0]?.id ?? "");
+      select(current=>current??items[0]?.id??"");
     }).catch(error=>{if(active)status(String(error))});
     return ()=>{active=false};
   },[migrationProfiles]);
   const source=sources.find(s=>s.id===selected);
   const browserProfiles=sources.filter(s=>s.browser===source?.browser);
-  const canImport=source ? (source.history && history) || (source.bookmarks && bookmarks) : !!file;
+  const backup=selected==="micro";
+  const canImport=backup ? !!archive : source ? (source.history && history) || (source.bookmarks && bookmarks) : !!file;
   async function run(action:()=>Promise<string>) {
     setBusy(true); status("");
     try {status(await action());}
     catch(error){status(error instanceof Error ? error.message : String(error));}
     finally {setBusy(false);}
   }
-  function choose(id:string) {select(id);status("");setFile(undefined);setHistory(false);setBookmarks(true);}
+  function choose(id:string) {setFileKey(n=>n+1);select(id);status("");setFile(undefined);setSelection("");setArchive(undefined);setHistory(false);setBookmarks(true);}
+  async function importSelected(){
+    if(!archive)return profile.bringData(source,bookmarks,history,file);
+    const result=await profile.restoreBackup(archive.text,selection===""?null:Number(selection));
+    choose("micro");
+    return result;
+  }
   return <>
     <h3 className="general-heading">{t("Languages")}</h3>
     <div className="general-card">
@@ -56,17 +68,35 @@ export default function Migration({profile,settings,setLanguage}: Props) {
     <h3 className="general-heading">{t("Bring your browser with you")}</h3>
     <section className="general-card" aria-label={t("Browser data")}>
       <div><span>{t("Import browser data")}{profile.identity && " ("+profile.identity.name+")"}<small>{t("Bring bookmarks and recent history into this profile.")}</small></span>
-        <button className="primary" disabled={busy||!canImport} onClick={()=>run(()=>profile.bringData(source,bookmarks,history,file))}>{t("Import")}</button>
+        <button className="primary" disabled={busy||!canImport} onClick={()=>run(importSelected)}>{t(backup?"Restore":"Import")}</button>
         <div className="browser-choices">
           {[...new Set(sources.map(item=>item.browser))].map(name=>
             <button key={name} disabled={busy} aria-pressed={source?.browser===name} onClick={()=>choose(sources.find(s=>s.browser===name)!.id)}><img src={"/browsers/"+name.toLowerCase().replace(" ","-")+".png"} alt="" />{name}</button>)}
-          <button className={source?"secondary":""} disabled={busy} aria-pressed={!source} onClick={()=>{if(source)choose("")}}>{t("Bookmarks HTML")}</button>
+          <button disabled={busy} aria-pressed={backup} onClick={()=>choose("micro")}><img src="/micro-icon.png" alt=""/>Micro</button>
+          <button disabled={busy} aria-pressed={!selected} onClick={()=>choose("")}>{t("HTML or CSV")}</button>
         </div>
         {source ? browserProfiles.length>1 && <label>{t("Profile")}
           <select disabled={busy} value={selected} onChange={e=>choose(e.target.value)}>
             {browserProfiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
           </select></label> :
-          <input type="file" aria-label="Bookmarks HTML file" disabled={busy} accept=".html,.htm" onChange={e=>setFile(e.target.files?.[0])}/>}
+          <input key={fileKey} type="file" aria-label={backup?"Micro backup":"Bookmarks HTML or history CSV"} disabled={busy}
+            accept={backup?".micro":".html,.htm,.csv,.micro"} onChange={e=>{
+              const f=e.target.files?.[0];
+              setFile(undefined);setArchive(undefined);setSelection("");status("");
+              if(!f)return;
+              if(f.name.toLowerCase().endsWith(".micro")){
+                select("micro");
+                void run(async()=>{setArchive(await readArchive(f));return "";});
+              }else if(!backup)setFile(f);
+            }}/>}
+        {backup && <small>Choose a trusted .micro file. Restoring creates new profiles and keeps existing profiles unchanged.</small>}
+        {archive && <label>Restore profiles
+          <select disabled={busy} value={selection} onChange={e=>setSelection(e.target.value)}>
+            <option value="">All profiles ({archive.names.length})</option>
+            {archive.names.map((name,i)=><option key={i} value={i}>{name}</option>)}
+          </select>
+        </label>}
+        {!source&&!backup&&<small>Import bookmarks HTML or history CSV into this profile. Existing data stays. History holds 250 unique addresses.</small>}
       </div>
       {source && <div><span>{t("What to bring")}</span>
         {source.bookmarks && <label><input type="checkbox" className="import-check" disabled={busy} checked={bookmarks} onChange={e=>setBookmarks(e.target.checked)}/>{t("Bookmarks")}</label>}
@@ -75,6 +105,13 @@ export default function Migration({profile,settings,setLanguage}: Props) {
       </div>}
       {busy && <p role="status">{t("Working…")}</p>}
       {message && <p role="status">{message}</p>}
+      <div><span>Micro backup<small>Include tabs, spaces, bookmarks, history, tasks and preferences. Excludes sign-ins and private tabs. This file is unencrypted. Keep it somewhere safe.</small></span>
+        <select aria-label="Profiles to back up" value={backupId} onChange={e=>setBackupId(e.target.value)} disabled={busy}>
+          <option value="">All profiles</option>
+          {profile.roster?.profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <button disabled={busy||!profile.roster} onClick={()=>run(()=>profile.exportBackup(backupId||null))}>Export .micro…</button>
+      </div>
       <div><span>{t("Export bookmarks")}<small>{t("Save an HTML file other browsers can import.")}</small></span>
         <button disabled={busy||!settings.bookmarks.length} onClick={()=>run(()=>profile.exportData("bookmarks"))}>{t("Export HTML…")}</button></div>
       <div><span>{t("Export history")}<small>{t("Save each retained address, title, last visit and visit count.")}</small></span>

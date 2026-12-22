@@ -40,3 +40,67 @@ export function historyCSV(items: Visit[]) {
     [item.time ? new Date(item.time).toISOString() : "", quote(item.title), quote(item.url), item.visits].join(",")
   )].join("\r\n");
 }
+
+export type ImportRow=[url:string,title:string,time:number,visits:number];
+
+// CSV with quoted commas, embedded line breaks and doubled quotes.
+function* records(text:string) {
+  let fields:string[]=[], field="", quoted=false, ended=false;
+  for(let i=0;i<=text.length;i++){
+    const ch=text[i]??"\n";
+    if(quoted){
+      if(ch!=='"')field+=ch;
+      else if(text[i+1]==='"'){field+='"';i++;}
+      else {quoted=false;ended=true;}
+    }else if(ch==="," || ch==="\r" || ch==="\n"){
+      fields.push(field);
+      if(fields.length>128)throw Error("Too many columns in history file.");
+      field="";ended=false;
+      if(ch!==","){
+        if(fields.some(Boolean))yield fields;
+        fields=[];
+        if(ch==="\r" && text[i+1]==="\n")i++;
+      }
+    }else if(ch==='"' && !field && !ended)quoted=true;
+    else if(ended || ch==='"')throw Error("Invalid quoting in history CSV.");
+    else field+=ch;
+  }
+  if(quoted)throw Error("Unclosed quote in history CSV.");
+}
+
+export function parseHistory(text:string){
+  const csv=records(text.replace(/^\uFEFF/,""));
+  const header:string[]=csv.next().value??[];
+  const col=(...names:string[])=>header.findIndex(h=>names.includes(h.trim().toLowerCase()));
+  const address=col("url","address"), date=col("date","last visited","last visit time","time"), title=col("title"), count=col("visits","visit count");
+  if(address<0||date<0)throw Error("Expected URL and Date or Last visited columns.");
+  const visits=new Map<string,ImportRow>();
+  let total=0;
+  for(const row of csv){
+    if(++total>250000)throw Error("Choose a history file with at most 250,000 rows.");
+    const raw=row[address]?.trim(), stamp=row[date]?.trim();
+    const time=stamp===""?0:Date.parse(stamp);
+    const n=count<0?1:Number(row[count]);
+    if(!raw||raw.length>2048||!URL.canParse(raw)||!Number.isFinite(time)||!Number.isInteger(n)||n<1||n>4294967295)continue;
+    const url=new URL(raw);
+    if(!["http:","https:"].includes(url.protocol)||url.username||url.password||url.hostname==="micro.internal")continue;
+    url.hash="";
+    const old=visits.get(url.href);
+    const label=(row[title]||url.hostname).replace(/^'(?=[=+@-])/,"").slice(0,160);
+    visits.set(url.href,[url.href,old&&old[2]>time?old[1]:label,Math.max(time,old?.[2]??0),
+      Math.min(4294967295,(old?.[3]??0)+n)]);
+  }
+  if(!visits.size)throw Error("No usable history entries found.");
+  return {rows:[...visits.values()].sort((a,b)=>b[2]-a[2]),total};
+}
+
+export async function readArchive(file:File){
+  if(file.size>64*1024*1024)throw Error("Choose a Micro backup under 64 MB.");
+  const text=await file.text();
+  let data;
+  try {data=JSON.parse(text);} catch {throw Error("Invalid Micro backup.");}
+  if(data?.version!==1 || !Array.isArray(data.profiles) || !data.profiles.length ||
+    !data.profiles.every((p:{name?:unknown})=>typeof p?.name==="string" && p.name.trim()))
+    throw Error("Unsupported Micro backup.");
+  return {text,names:data.profiles.map((p:{name:string})=>p.name) as string[]};
+}

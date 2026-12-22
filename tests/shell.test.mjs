@@ -484,3 +484,15 @@ test("language menu defaults to English and all supported languages translate co
   for(const bad of ["javascript:test","http://micro.internal","https://a:b@test.com","file:///test","garbage"])
     assert.equal(validHome(bad),null);
 });
+
+test("history CSV handles portable and per-visit files, quoting and unsafe rows",async()=>{
+  const {historyCSV,parseHistory}=await vite.ssrLoadModule("/src/browser/migration.ts");
+  const url="https://example.org/";
+  const title='A, "quote"\nnext';
+  const csv=historyCSV([{url,title,time:123456789,visits:8}]);
+  assert.deepEqual(parseHistory("\uFEFF"+csv).rows,[[url,title,123456789,8]]);
+  const rows=parseHistory("date,title,url\r\n2025-01-02,New,https://example.org/#top\r\n2025-01-01,Old,https://example.org/\r\n2025-01-03,Bad,file:///secret");
+  assert.deepEqual(rows.rows,[[url,"New",Date.parse("2025-01-02"),2]]);
+  assert.throws(()=>parseHistory("unknown,headers"));
+  assert.throws(()=>parseHistory('date,url\n"unclosed'));
+});

@@ -32,7 +32,7 @@ To build the desktop application, run `pnpm tauri build` from the repository roo
 
 Open **Settings > Profiles** or select your name in the browser menu. Create a profile for separate sign-ins, bookmarks, history, tabs, spaces and tasks. Import data from **General** while the destination profile is active.
 
-Select another profile's avatar and confirm the restart. Save unfinished work and let downloads finish first. Micro restores the selected profile's tabs. Language, keyboard shortcuts and performance preferences follow you. Each profile keeps its own list of sites to keep awake.
+Select another profile's avatar to switch in the same window. Save unfinished work and let downloads finish first. Micro restores the selected profile's tabs. Language, keyboard shortcuts and performance preferences follow you. Each profile keeps its own list of sites to keep awake.
 
 The original Personal profile keeps your existing data. You can rename it. To delete an added profile, switch away from it first and type its name to confirm. Files already downloaded stay on disk. Anyone with access to the same Windows account can switch profiles.
 
@@ -63,7 +63,11 @@ Use **Settings > Features** to hide Tasks or Time and Focus without deleting sav
 
 ### Move to Micro
 
-On Windows, close your previous browser and open **Settings > General > Bring your browser with you**. Choose a detected profile, select bookmarks or recent history, then click **Import**. Micro checks standard local profile folders for Brave, Chrome, Chromium, Edge, Firefox, LibreWolf, Opera, Opera GX, Vivaldi and Zen. For other browsers or custom profile locations, export bookmarks as HTML and choose **Bookmarks HTML**.
+On Windows, close your previous browser and open **Settings > General > Bring your browser with you**. Choose a detected profile, select bookmarks or recent history, then click **Import**. Micro checks standard local profile folders for Brave, Chrome, Chromium, Edge, Firefox, LibreWolf, Opera, Opera GX, Vivaldi and Zen. For other browsers, choose **HTML or CSV** to import bookmark HTML or history CSV. History accepts Micro’s four columns or a visit log with `date,title,url` and ISO dates.
+
+To move profiles between computers, choose **Micro backup** on the same page, select one profile or all profiles and export a `.micro` file. On the other computer, choose **Micro**, select the file, choose the profiles to restore and click **Restore**. Each restored profile gets a new identity. Duplicate names get a number.
+
+The unencrypted file includes bookmarks, retained history, tabs, spaces, groups, tasks, wallpaper and browser preferences. Keep it private and restore only trusted files. Cookies, site storage, private tabs, downloaded files and sign-ins stay on the original computer. The file limit is 64 MB.
 
 Micro keeps existing bookmarks, flattens folders and skips duplicate or unsupported links. History has a total capacity of 250 unique addresses. Import fills free slots with recent addresses and leaves existing entries intact. Passwords, cookies and sign-ins stay in your previous browser.
 

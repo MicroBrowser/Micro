@@ -35,5 +35,5 @@ export function useProfiles(settings:BrowserSettings, setSettings:Dispatch<SetSt
     const next=await profiles(action,settings,data);
     if(action.kind!=="switch"&&action.kind!=="migrate")setRoster(next);
   }
-  return {roster,identity,changeProfile,profileError};
+  return {roster,identity,changeProfile,profileError,refreshProfiles:async()=>setRoster(await profiles({kind:"list"}))};
 }

@@ -108,6 +108,56 @@ struct BrowserInner {
     split: Option<SplitView>,
 }
 
+// Only normal, replayable browser state can travel between devices.
+pub(super) fn portable_session(raw: serde_json::Value) -> Result<serde_json::Value, String> {
+    use std::collections::HashSet;
+    let mut session = if raw.is_null() {
+        BrowserInner::initial()
+    } else {
+        serde_json::from_value(raw).map_err(|_| "Invalid tab session")?
+    };
+    let mut ids = HashSet::new();
+    let spaces: HashSet<_> = session.spaces.iter().map(|s| s.id).collect();
+    let groups: HashSet<_> = session.groups.iter().map(|s| s.id).collect();
+    if !session.is_valid()
+        || session.next_id > u32::MAX / 2
+        || session.tabs.len() > 10000
+        || session
+            .spaces
+            .iter()
+            .chain(&session.groups)
+            .any(|s| !ids.insert(s.id) || s.id >= session.next_id)
+        || session.tabs.iter().any(|t| {
+            t.private
+                || !ids.insert(t.id)
+                || !spaces.contains(&t.space)
+                || t.group.is_some_and(|id| !groups.contains(&id))
+        })
+    {
+        return Err("Invalid spaces, groups or tabs in backup.".into());
+    }
+    if let Some(pair) = &session.split {
+        if session.tabs.iter().any(|t| {
+            (t.id == pair.first_id || t.id == pair.second_id) && t.space != session.space()
+        }) {
+            return Err("Invalid split in backup.".into());
+        }
+    }
+    for tab in &mut session.tabs {
+        if !journey::safe(&tab.url) && super::tabs::internal(&tab.url).is_none() {
+            tab.url.clear();
+            tab.title = "New Tab".into();
+        }
+    }
+    session.journeys.retain(|id, j| {
+        session
+            .tabs
+            .iter()
+            .any(|tab| tab.id == *id && j.valid(&tab.url))
+    });
+    serde_json::to_value(session).map_err(|e| e.to_string())
+}
+
 mod collections;
 pub(crate) mod journey;
 use collections::default_spaces;

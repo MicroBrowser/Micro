@@ -9,6 +9,8 @@ use std::{
 use tauri::{AppHandle, Manager};
 use uuid::Uuid;
 
+pub mod backup;
+
 const AVATAR_ICONS: &[&str] = &["person", "briefcase", "book", "globe", "leaf", "star"];
 
 const ORIGINAL: &str = "personal";

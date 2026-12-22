@@ -216,6 +216,7 @@ pub fn import(
 pub fn export(kind: String, content: String) -> Result<bool, String> {
     use std::io::Write;
     let (name, ext) = match kind.as_str() {
+        "backup" => ("Micro profiles", "micro"),
         "bookmarks" => ("Micro bookmarks", "html"),
         "history" => ("Micro history", "csv"),
         _ => return Err("Unsupported file format.".into()),

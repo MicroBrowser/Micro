@@ -22,7 +22,7 @@ pub(super) struct Journey {
     verified: bool,
 }
 
-fn safe(url: &str) -> bool {
+pub(super) fn safe(url: &str) -> bool {
     Url::parse(url).is_ok_and(|u| {
         matches!(u.scheme(), "http" | "https")
             && u.host_str() != Some(crate::engine::constants::INTERNAL_HOST)

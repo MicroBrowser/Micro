@@ -218,6 +218,8 @@ function Tabs({
               </svg>}
               {error?<span aria-label="Page failed to load" className="grid size-4 shrink-0 place-items-center rounded-full bg-orange-500/20 text-xs font-bold text-orange-700 dark:text-orange-300">!</span>:tab.url === "micro://settings" ? <SettingsIcon className="size-4 shrink-0" /> : /^https?:/.test(tab.url) ? (
                 <Favicon url={tab.url} enabled={siteIcons}/>
+              ) : !tab.url ? (
+                <GlobeIcon className="site-icon site-globe size-4 shrink-0 opacity-70" />
               ) : (
                 <img src="/micro-icon.png" alt="" className="size-4 shrink-0 object-contain" />
               )}

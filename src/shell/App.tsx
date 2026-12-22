@@ -20,7 +20,7 @@ import SpaceBar from "./components/SpaceBar";
 import SiteControls from "./components/SiteControls";
 import Organizer from "./components/Organizer";
 import Tabs, {SiteIcons} from "./components/Tabs";
-import { wallpaperStyle } from "./components/Wallpaper";
+import { hasWallpaperImage, wallpaperStyle } from "./components/Wallpaper";
 import Screen from "./components/Screen";
 import { matchesFocusSite } from "../browser/focus";
 import { FocusActions } from "./components/Focus";
@@ -191,7 +191,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
             className="absolute inset-y-2 left-2 flex flex-col rounded-xl browser-chrome sidebar-glass transition-transform duration-200 ease-out data-[overlay]:shadow-xl motion-reduce:transition-none"
             data-expanded={!autoHide || undefined}
             data-overlay={(autoHide && !sidebarHidden) || undefined}>
-          {!autoHide && !active.url && !active.private && settings.wallpaperMode!=="theme" &&
+          {!autoHide && !active.url && !active.private && hasWallpaperImage(settings) &&
             <div className="rail-reflection" aria-hidden><div style={wallpaperStyle(settings)}/></div>}
           <div data-tauri-drag-region className="flex h-10 shrink-0 items-center px-2">
             <button disabled={browser.narrow} aria-label={autoHide ? t("Pin sidebar") : t("Hide sidebar")}

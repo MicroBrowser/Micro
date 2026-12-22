@@ -1,6 +1,6 @@
 import {useTranslate,resolveLocale} from "../locale";
 import { Favicon } from "./Tabs";
-import { wallpaperStyle, WallpaperShade } from "./Wallpaper";
+import { hasWallpaperImage, solidInk, wallpaperStyle, EdgeDither } from "./Wallpaper";
 import AddressInput,{type Sources} from "./AddressInput";
 import { useEffect, useState } from "react";
 import type { FocusControls } from "./Focus";
@@ -60,6 +60,7 @@ type Props = {
 
 export default function Screen({ focus, openTime, openTasks, taskCounts, isPrivate, blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
   const t=useTranslate();
+  const image = hasWallpaperImage({wallpaperMode,wallpaperImage});
   const background = wallpaperStyle({wallpaperMode,wallpaperColor,wallpaperImage,wallpaperPreset:preferences.wallpaperPreset});
   const { overview } = useTimeOverview(null, 1, !isPrivate && (preferences.timeEnabled && preferences.focus.showOnNewTab), focus.session);
   const focusMs = overview?.todayFocusMs ?? 0;
@@ -68,8 +69,8 @@ export default function Screen({ focus, openTime, openTasks, taskCounts, isPriva
   const showTasks = preferences.tasksEnabled && preferences.showDueToday && !!taskCounts;
 
   return (
-    <div data-paper={wallpaperMode ?? "theme"} className="micro-home relative grid size-full min-w-0 place-items-center overflow-auto bg-cover bg-center" style={background}>
-      {wallpaperMode !== "color" && <WallpaperShade edgeTexture={preferences.edgeTexture} edgeStrength={preferences.edgeStrength}/>}
+    <div data-paper={image ? wallpaperMode : "flat"} data-ink={wallpaperMode==="color" ? solidInk(wallpaperColor) : undefined} className="micro-home relative grid size-full min-w-0 place-items-center overflow-auto bg-cover bg-center" style={background}>
+      {image && <EdgeDither edgeTexture={preferences.edgeTexture} edgeStrength={preferences.edgeStrength}/>}
       <section className="relative z-10 grid has-[form_input[aria-expanded=true]]:[&_footer]:invisible min-h-full min-w-0 w-full max-w-[45rem] p-6 grid-rows-[1fr_auto_1fr_auto] text-center">
         <div className="self-end pb-7">
           <Clock {...preferences} greetingName={isPrivate?"":preferences.greetingName} />

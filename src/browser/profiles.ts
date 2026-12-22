@@ -89,7 +89,7 @@ export function writeShell(storage: ShellStorage, field: keyof ShellData, value:
 }
 
 type Transfer = {kind:"history";rows:import("./migration").ImportRow[]} |
-  {kind:"export";id:string|null}|{kind:"restore";text:string;selection:number|null};
+  {kind:"export";id:string|null;sections:readonly import("./backup").BackupSection[]}|{kind:"restore";text:string;selection:number|null};
 export async function transfer<T extends Transfer>(owner:string,action:T){
   await flushShell();
   return invoke<T extends {kind:"history"} ? number : T extends {kind:"restore"} ? string[] : string>("transfer_data",{owner,action});

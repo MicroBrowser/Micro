@@ -4,7 +4,7 @@ import {loginStart} from "../browser/api";
 import { resolveLocale } from "./locale";
 import { migrationProfiles, importProfile, exportDataFile, type MigrationProfile } from "../browser/api";
 import { flushNotes } from "../browser/notes";
-import { protectBackup } from "../browser/backup";
+import { protectBackup, type BackupSection } from "../browser/backup";
 import { mergeBookmarks, readBookmarks, bookmarkHTML, historyCSV, parseHistory } from "../browser/migration";
 import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
@@ -432,10 +432,10 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     }
     return "Bookmarks added: "+added+". History entries added: "+data.history+". Skipped: "+(data.skipped+data.bookmarks.length-added)+".";
   }
-  async function exportBackup(id:string|null,password:string){
+  async function exportBackup(id:string|null,password:string,sections:readonly BackupSection[]){
     if(isPrivate||!storage)throw Error("Open a regular profile first.");
-    await flushNotes();
-    const content=await transfer(storage.id,{kind:"export",id});
+    if(sections.includes("notes")) await flushNotes();
+    const content=await transfer(storage.id,{kind:"export",id,sections});
     return await exportDataFile("backup",await protectBackup(content,password))?"Encrypted Micro backup saved.":"";
   }
   async function restoreBackup(text:string,selection:number|null){

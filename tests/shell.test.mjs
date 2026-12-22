@@ -57,7 +57,16 @@ test("General offers browser brightness and palette controls",()=>{
   const theme = html.match(/<div[^>]*aria-labelledby="browser-theme"[^>]*>([\s\S]*?)<\/div>/)?.[1];
   assert.ok(theme);
   assert.match(html,/Browser palette/);
-  for(const mode of ["Light","Dark","System"])assert.ok(theme.includes(mode+"</label>"));
+  const labels = theme.match(/<label\b[^>]*>[\s\S]*?<\/label>/g);
+  assert.equal(labels.length,3);
+  for(const mode of ["Light","Dark","System"]){
+    const value=mode.toLowerCase();
+    const label=labels.find(item=>item.includes('value="'+value+'"'));
+    assert.match(label,/type="radio"/);
+    assert.ok(label.includes('data-mode="'+value+'"'));
+    assert.ok(label.includes('>'+mode+'</span>'));
+  }
+  assert.match(html,/Import or restore[\s\S]*Encrypted backup[\s\S]*Unencrypted exports[\s\S]*Reset preferences/);
   assert.doesNotMatch(theme,/Default page zoom|Tint the browser/);
   assert.match(html,/Privacy &amp; security/);
 });

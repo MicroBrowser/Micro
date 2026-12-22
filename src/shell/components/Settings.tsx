@@ -68,6 +68,8 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
   const direction=resolveLocale(settings.language)==="ar"?"rtl":"ltr";
     const scroller = useRef<HTMLDivElement>(null);
     const [category, setCategory] = useState<typeof sections[number]>(request.page);
+    const [confirmReset,setConfirmReset]=useState(false);
+    useEffect(()=>setConfirmReset(false),[category]);
     const [downloadError,setDownloadError] = useState("");
     const {downloadList,manageDownloads}=profile;
     useEffect(()=>{setCategory(request.page);setQuery("");scroller.current?.scrollTo(0,0);},[request]);
@@ -257,11 +259,14 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                     <label key={mode} className="relative cursor-pointer text-center text-sm">
                       <input type="radio" name="browserTheme" value={mode} checked={settings.theme===mode}
                         onChange={()=>update({theme:mode})} className="peer sr-only"/>
-                      <span aria-hidden className="mb-2 flex w-full gap-1 overflow-hidden rounded-xl p-2 ring-1 ring-zinc-500/20 peer-checked:ring-2 peer-checked:ring-current peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4"
-                        style={{background:mode==="light"?"#e4e4e7":mode==="dark"?"#27272a":"linear-gradient(115deg,#e4e4e7 50%,#27272a 50%)"}}>
-                        <span className="mt-1 h-2 w-1/4 rounded bg-indigo-400"/>
-                        <span className="flex-1 rounded-md bg-white/40 p-2 shadow-sm"><span className="block h-1 w-2/3 rounded-full bg-zinc-500/50"/></span>
-                      </span>{t(mode[0].toUpperCase()+mode.slice(1))}
+                      <span aria-hidden className="theme-scene" data-mode={mode}>
+                        {(mode==="system"?["light","dark"]:[mode]).map(tone=>
+                          <span key={tone} className="theme-window" data-tone={tone}>
+                            <span className="theme-rail"><i/><i/><i/><i/></span>
+                            <span className="theme-document"><i/><i/><i/></span>
+                          </span>)}
+                      </span>
+                      <span className="theme-label">{t(mode[0].toUpperCase()+mode.slice(1))}</span>
                     </label>)}
                 </div>
                 <div className="settings-card collection-editor browser-palette mt-2">
@@ -270,7 +275,6 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                     <p className="text-xs opacity-75">{profile.space.name} {t("has its own palette. Choose Follow browser in Edit space to use this palette here.")}</p>}
                 </div>
                 <Startup settings={settings} update={update} login={profile.loginStart}/>
-                <Migration profile={profile} settings={settings} setLanguage={language=>update({language})}/>
                 <h3 className="general-heading">{t("Downloads")}</h3>
                 <section className="general-card" aria-label={t("Downloads")}>
                   <div><span className="break-all">{t("Download location")}<small>{downloadList.folder || (downloadList.separate ? t("Downloads / Micro") : t("System Downloads folder"))}</small></span>
@@ -281,10 +285,19 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                   <div><button onClick={profile.openDownloads}>{t("View downloads")}</button></div>
                   {downloadError && <p role="alert">{downloadError}</p>}
                 </section>
-                <button className="my-5 text-left text-sm text-indigo-600 dark:text-indigo-300"
-                  onClick={() => onChange({ ...DEFAULT_SETTINGS, bookmarks: settings.bookmarks, wallpaperImage: settings.wallpaperImage })}>
-                  Reset preferences and keep bookmarks and wallpaper image
-                </button>
+                <Migration profile={profile} settings={settings} setLanguage={language=>update({language})}/>
+                <h3 className="general-heading">{t("Reset preferences")}</h3>
+                <section className="general-card">
+                  <div><span>{t("Restore default settings")}<small>{t("Your bookmarks, custom wallpaper file and browsing data will stay on this device.")}</small></span>
+                    {confirmReset ? <>
+                      <button onClick={()=>setConfirmReset(false)}>{t("Cancel")}</button>
+                      <button className="primary" onClick={()=>{
+                        setConfirmReset(false);
+                        onChange({ ...DEFAULT_SETTINGS, bookmarks: settings.bookmarks, wallpaperImage: settings.wallpaperImage });
+                      }}>{t("Confirm reset")}</button>
+                    </> : <button onClick={()=>setConfirmReset(true)}>{t("Reset…")}</button>}
+                  </div>
+                </section>
               </>}
               {category === "Search" && <>
                 <h3 className="general-heading">{t("Search engine")}</h3>

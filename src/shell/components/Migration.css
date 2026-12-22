@@ -113,7 +113,34 @@
 
 .settings-card.theme-previews, .settings-card.browser-palette { padding-block: 18px; }
 .theme-previews > label { min-width:0; display:block; }
-.theme-previews > label > span { height:clamp(76px, 9vw, 118px); }
+.theme-scene {
+  display:block; position:relative; border-radius:12px; overflow:hidden;
+  height:clamp(126px, 27cqi, 204px); outline:1px solid #8883; outline-offset:-1px;
+}
+.theme-previews label:hover .theme-scene { outline-color:#888a; }
+.theme-previews input:checked + .theme-scene { outline:2px solid currentColor; outline-offset:2px; }
+.theme-previews input:focus-visible + .theme-scene { box-shadow:0 0 0 6px #568af466; }
+.theme-label { display:block; margin-top:12px; }
+.theme-previews input:checked ~ .theme-label { font-weight:600; }
+.theme-window {
+  --paper:#fff; --chrome:#e1e4e9; --mark:#545966;
+  position:absolute; inset:0; display:grid; grid-template-columns:26% 1fr; gap:5%;
+  background:var(--chrome); color:var(--mark); padding:6%;
+}
+.theme-window[data-tone=dark] { --paper:#282a30; --chrome:#17191e; --mark:#c3c7d1; }
+.theme-scene[data-mode=system] [data-tone=dark] { clip-path:polygon(65% 0,100% 0,100% 100%,35% 100%); }
+.theme-rail { display:flex; flex-direction:column; gap:7%; padding-top:6px; }
+.theme-rail i,.theme-document i { display:block; border-radius:6px; height:5%; background:currentColor; opacity:.22; }
+.theme-rail i:first-child { width:55%; }
+.theme-rail i:nth-child(2) { height:13%; opacity:.9; background:var(--accent,#6382bc); }
+.theme-document { background:var(--paper); border-radius:7px; padding:12% 10%; }
+.theme-document i:first-child { width:54%; height:8%; opacity:.55; margin-bottom:15%; }
+.theme-document i:last-child { width:72%; margin-top:7%; }
+@container (max-width:460px) {
+  .theme-previews { gap:9px; }
+  .theme-previews .theme-scene { height:110px; }
+  .theme-label { font-size:12px; overflow-wrap:anywhere; }
+}
 .browser-palette .theme-options { padding-block: 6px; gap:12px; }
 .browser-palette .caption { margin-bottom: 6px; }
 .general-card .backup-fields { display:flex; flex-wrap:wrap; gap:11px; width:100%; align-items:flex-end; }

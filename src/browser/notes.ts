@@ -26,7 +26,7 @@ export function registerDraftWriter(write: () => Promise<boolean>) {
 
 export async function flushNotes() {
   const saved = await Promise.all([...draftWriters].map(write => write()));
-  if (saved.includes(false)) throw new Error("Save or resolve the open note before switching profiles.");
+  if (saved.includes(false)) throw new Error("Save or resolve the open note before continuing.");
   await pending;
 }
 

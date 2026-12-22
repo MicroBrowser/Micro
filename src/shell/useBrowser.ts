@@ -3,6 +3,7 @@ import { shellStorage, transfer } from "../browser/profiles";
 import {loginStart} from "../browser/api";
 import { resolveLocale } from "./locale";
 import { migrationProfiles, importProfile, exportDataFile, type MigrationProfile } from "../browser/api";
+import { protectBackup } from "../browser/backup";
 import { mergeBookmarks, readBookmarks, bookmarkHTML, historyCSV, parseHistory } from "../browser/migration";
 import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
@@ -430,10 +431,10 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     }
     return "Bookmarks added: "+added+". History entries added: "+data.history+". Skipped: "+(data.skipped+data.bookmarks.length-added)+".";
   }
-  async function exportBackup(id:string|null){
+  async function exportBackup(id:string|null,password:string){
     if(isPrivate||!storage)throw Error("Open a regular profile first.");
     const content=await transfer(storage.id,{kind:"export",id});
-    return await exportDataFile("backup",content)?"Micro backup saved.":"";
+    return await exportDataFile("backup",await protectBackup(content,password))?"Encrypted Micro backup saved.":"";
   }
   async function restoreBackup(text:string,selection:number|null){
     if(isPrivate||!storage)throw Error("Open a regular profile first.");

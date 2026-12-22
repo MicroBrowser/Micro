@@ -216,7 +216,8 @@ pub fn import(
 pub fn export(kind: String, content: String) -> Result<bool, String> {
     use std::io::Write;
     let (name, ext) = match kind.as_str() {
-        "backup" => ("Micro profiles", "micro"),
+        "backup" if content.starts_with("MICRO-2:") => ("Micro profiles", "micro"),
+        "backup" => return Err("Only encrypted Micro backups can be saved.".into()),
         "bookmarks" => ("Micro bookmarks", "html"),
         "history" => ("Micro history", "csv"),
         _ => return Err("Unsupported file format.".into()),

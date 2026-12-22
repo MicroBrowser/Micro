@@ -393,6 +393,26 @@
     find(".settings-category","General").click();
     const area=await until("browser data",()=>panel.querySelector('[aria-label="Browser data"]'));
     await until("profile roster ready",()=>area.querySelector('[aria-label="Profiles to back up"]').options.length===3);
+    for (const card of [panel.querySelector(".theme-previews"),panel.querySelector(".browser-palette")]) {
+      const style=getComputedStyle(card);
+      assert(parseFloat(style.paddingTop)>=16 && parseFloat(style.paddingBottom)>=16,"Missing theme or palette padding");
+    }
+    const preview=panel.querySelector(".theme-previews label > span");
+    assert(preview.offsetWidth>=preview.parentElement.clientWidth-1 && preview.offsetHeight>=76,"Theme preview did not fill its column");
+    const pass="fixture password";
+    const typePassword=(input,value)=>{
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,value);
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    };
+    const [password, confirmation]=area.querySelectorAll('input[autocomplete="new-password"]');
+    const save=confirmation.closest("div").querySelector("button");
+    assert(save.disabled,"Blank password allowed");
+    typePassword(password,pass);
+    typePassword(confirmation,"another value");
+    await frame();
+    assert(save.disabled,"Mismatched passwords allowed");
+    typePassword(confirmation,pass);
+    await until("matching passwords",()=>!save.disabled);
     async function importFile(label,name,contents,expected){
       find(".browser-choices button",label).click();
       await frame();
@@ -404,6 +424,13 @@
       input.dispatchEvent(new Event("change",{bubbles:true}));
       await frame();
       const go=area.querySelector("button.primary");
+      if(name.endsWith(".micro")){
+        const field=await until("locked backup",()=>area.querySelector('input[autocomplete="off"]'));
+        assert(go.disabled && !area.querySelector("label select"),"Profile names exposed before unlock");
+        typePassword(field,pass);
+        await frame();
+        find(".backup-fields button","Unlock").click();
+      }
       await until(name+" ready",()=>{
         const error=area.querySelector('[role=status]');
         if(error && !error.textContent.includes("Working"))throw Error(error.textContent);
@@ -424,7 +451,16 @@
     const transfer=action=>invoke("transfer_data",{owner:"personal",action});
     const text=await transfer({kind:"export",id:null});
     assert(text.includes("csv.invalid") && text.includes("book.invalid"),"Imported data missing from backup");
-    await importFile("Micro","profiles.micro",text,"Restored as new profiles: Work (2)");
+    // Independently produce a protected fixture without invoking a desktop save dialog.
+    const encode=s=>new TextEncoder().encode(s);
+    const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+    const source=await crypto.subtle.importKey("raw",encode(pass),"PBKDF2",false,["deriveKey"]);
+    const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:600000,hash:"SHA-256"},source,
+      {name:"AES-GCM",length:256},false,["encrypt"]);
+    const header="MICRO-2:";
+    const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:encode(header)},key,encode(text));
+    const encoded=header+btoa([...salt,...iv,...new Uint8Array(encrypted)].map(n=>String.fromCharCode(n)).join(""));
+    await importFile("Micro","profiles.micro",encoded,"Restored as new profiles: Work (2)");
     const after=await roster({kind:"list"});
     assert(after.active==="personal" && after.profiles.length===3,"Single restore changed other profiles");
     const names=await transfer({kind:"restore",text,selection:null});

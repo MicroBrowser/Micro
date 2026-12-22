@@ -5,7 +5,7 @@ import {resolveLocale,useTranslate} from "../locale";
 import Migration from "./Migration";
 import { ToolIcon, paths } from "./ToolIcon";
 import Toggle from "./Toggle";
-import { TexturePicker } from "./Wallpaper";
+import { hasWallpaperImage, TexturePicker } from "./Wallpaper";
 import ProviderForm from "./ProviderForm";
 import SearchSites from "./SearchSites";
 import { ChevronDownIcon, SearchIcon } from "./Icons";
@@ -398,7 +398,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                     </button>
                   ))}
                 </div>
-                {settings.wallpaperMode !== "color" && <TexturePicker settings={settings} update={update}/>}
+                {hasWallpaperImage(settings) && <TexturePicker settings={settings} update={update}/>}
                 </div>
                 <h3 className="general-heading">{t("Content")}</h3>
                 <div className="settings-card">

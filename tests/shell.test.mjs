@@ -21,7 +21,7 @@ const {default:Tabs,selectIds,unreadCount}=await vite.ssrLoadModule("/src/shell/
 const idleFocus = { session: null, pending: false, deadline: 0 };
 function home(overrides) {
   return renderToStaticMarkup(createElement(Screen,{
-    focus:idleFocus,blocked:42,preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
+    focus:idleFocus,blocked:42,wallpaperMode:overrides.wallpaperMode,wallpaperImage:overrides.wallpaperImage,wallpaperColor:overrides.wallpaperColor,preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
   }));
 }
 
@@ -220,7 +220,7 @@ test("bookmark toggle stays separate from the saved list in both layouts",()=>{
   }
 });
 
-test("default wallpaper is local, texture-only and preserves custom backgrounds",async()=>{
+test("default wallpaper is flat and preserves custom backgrounds",async()=>{
  const {wallpaperStyle}=await vite.ssrLoadModule("/src/shell/components/Wallpaper.tsx");
  const screen=home({});
  assert.equal(DEFAULT_SETTINGS.wallpaperMode, "theme");
@@ -269,15 +269,24 @@ test("split drops choose the nearest edge and cancel in the middle or outside",a
  assert.deepEqual([[0,.5],[1,.5],[.5,.1],[.5,.9],[.5,.5],[2,.4]].map(([x,y])=>splitEdge(x,y)),["left","right","top","bottom","center",null]);
 });
 
-test("wallpaper edges use texture on themes and images, and keep solid colors flat",()=>{
-  for(const wallpaperMode of ["image","color","theme"]){
+test("only images get optional edge dithering and no background gets a tint",()=>{
+  for(const wallpaperMode of ["image","gallery","color","theme"]){
     const html=renderToStaticMarkup(createElement(Screen,{
       focus:idleFocus,preferences:DEFAULT_SETTINGS,sources:{tabs:[],bookmarks:[]},bookmarks:[],
-      wallpaperMode,wallpaperColor:"#abc",wallpaperImage:"test.png",
+      wallpaperMode,wallpaperColor:"#aabbcc",wallpaperImage:"test.png",
     }));
-    if(wallpaperMode==="color") assert.doesNotMatch(html,/wallpaper-shade|edge-dither/);
-    else assert.match(html,/wallpaper-shade pointer-events-none/);
+    assert.doesNotMatch(html,/wallpaper-shade/);
+    if(wallpaperMode==="color"||wallpaperMode==="theme") assert.doesNotMatch(html,/wallpaper-shade|edge-dither/);
+    else assert.match(html,/edge-dither pointer-events-none/);
   }
+});
+
+test("image previews show only the selected texture examples and leave Off untouched",async()=>{
+  const {TexturePicker}=await vite.ssrLoadModule("/src/shell/components/Wallpaper.tsx");
+  const settings={...DEFAULT_SETTINGS,wallpaperMode:"gallery",edgeStrength:40};
+  const html=renderToStaticMarkup(createElement(TexturePicker,{settings,update:()=>{}}));
+  assert.doesNotMatch(html,/wallpaper-shade/);
+  assert.deepEqual(html.match(/data-texture="[^"]+"/g),['data-texture="fine"','data-texture="bold"']);
 });
 
 test("new tabs start without branding and keep the clock and search",()=>{
@@ -286,9 +295,19 @@ test("new tabs start without branding and keep the clock and search",()=>{
   assert.match(html,/Good (morning|afternoon|evening).*<time.*<\/time><span/);
   assert.match(html,/<time/);
   assert.match(html,/Search from new tab/);
-  assert.match(html,/data-texture="fine" style="opacity:0.2"/);
-  assert.doesNotMatch(home({edgeTexture:"off"}),/edge-dither/);
-  assert.match(home({edgeTexture:"fine",edgeStrength:40}),/data-texture="fine" style="opacity:0.4"/);
+  assert.doesNotMatch(html,/wallpaper-shade|edge-dither/);
+  assert.doesNotMatch(home({wallpaperMode:"image",wallpaperImage:""}),/wallpaper-shade|edge-dither/);
+  assert.doesNotMatch(home({wallpaperMode:"gallery",edgeTexture:"off"}),/edge-dither/);
+  assert.match(home({wallpaperMode:"gallery",edgeTexture:"fine",edgeStrength:40}),/data-texture="fine" style="opacity:0.4"/);
+});
+
+test("solid colors keep their original paint and use contrasting text without a shade",()=>{
+  for(const [wallpaperColor, ink] of [["#000000","light"],["#ffffff","dark"],["#00ff00","dark"]]){
+    const html=home({wallpaperMode:"color",wallpaperColor,edgeTexture:"bold"});
+    assert.ok(html.includes("background-color:"+wallpaperColor));
+    assert.ok(html.includes('data-ink="'+ink+'"'));
+    assert.doesNotMatch(html,/wallpaper-shade|edge-dither|background-image/);
+  }
 });
 
 test("legacy branding defaults change once and later opt-ins are remembered",t=>{

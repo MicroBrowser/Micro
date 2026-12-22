@@ -135,6 +135,10 @@ def exercise(root):
                     self.send_error(404)
                     return
                 self.reply(f"""<link rel="icon" href="/favicon.png"><script>
+                  window.addEventListener("unhandledrejection", event => {{
+                    navigator.sendBeacon("/smoke", JSON.stringify({{kind:"fail", message:String(event.reason)}}));
+                  }});
+                  localStorage.setItem("smoke", "active");
                   document.title = '{name}-' + (document.cookie.includes('fixture=personal') ? 'returning' : 'fresh');
                   {("document.cookie = 'fixture=personal; Max-Age=3600; Path=/'" if name == "left" else "")}
                 </script><p>Local smoke page</p>""", "text/html")

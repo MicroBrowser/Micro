@@ -249,17 +249,7 @@ fn load_page_with_activation(
     let app_new_tab = app.clone();
     let token = uuid::Uuid::new_v4().to_string();
     #[cfg(windows)]
-    let transport = r#"
-        const channel = window.chrome.webview.hostObjects["micro_"+token];
-        const emit = action => channel(action).catch(()=>{});
-        let since=performance.now(), count=0;
-        const send = action => {
-          if (action.length>16384) return;
-          const now=performance.now();
-          if (now-since>=1000) { since=now; count=0; }
-          if (++count<=64) emit(action);
-        };
-    "#;
+    let transport = include_str!("webview2_transport.js");
     #[cfg(not(windows))]
     let transport = "const send = action => window.location.href='https://micro.internal/'+token+'/?action='+encodeURIComponent(action)";
     let links = include_str!("links.js");

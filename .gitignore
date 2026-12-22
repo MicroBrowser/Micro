@@ -26,3 +26,9 @@ dist-ssr
 # Local Windows measurements and interpreter cache
 /benchmark/results/windows/
 /benchmark/__pycache__/
+
+# TypeScript build cache and compiled Vite configuration
+/tsconfig.node.tsbuildinfo
+/tsconfig.tsbuildinfo
+/vite.config.d.ts
+/vite.config.js

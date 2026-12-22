@@ -422,7 +422,8 @@ test("interface language follows the operating system unless explicitly selected
   assert.equal(resolveLocale("system","am-ET"),"am");
   assert.equal(resolveLocale("system","zh-Hant-HK"),"zh-TW");
   assert.equal(resolveLocale("system","pt-PT"),"pt-BR");
-  assert.equal(resolveLocale("system","nl-NL"),"en");
+  assert.equal(resolveLocale("system","nl-NL"),"nl");
+  assert.equal(resolveLocale("system","zz-ZZ"),"en");
   assert.equal(resolveLocale("en","es-ES"),"en");
   const html=renderToStaticMarkup(createElement(Locale.Provider,{value:"es"},createElement(Settings,{
     request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,language:"es"},
@@ -430,15 +431,25 @@ test("interface language follows the operating system unless explicitly selected
   assert.match(html,/Funciones/);
   assert.doesNotMatch(html,/Notas/);
   assert.match(html,/Tareas/);
+  const arabic=renderToStaticMarkup(createElement(Locale.Provider,{value:"ar"},createElement(Settings,{
+    request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,language:"ar"},
+  })));
+  assert.match(arabic,/dir="rtl"/);
+  assert.match(arabic,/الإعدادات/);
 });
 
-test("language menu defaults to English and all 14 languages translate core controls",async()=>{
+test("language menu defaults to English and all supported languages translate core controls",async()=>{
   const {languageNames,readLanguage,validHome}=await vite.ssrLoadModule("/src/browser/languages.ts");
   const {translator}=await vite.ssrLoadModule("/src/shell/locale.ts");
   assert.equal(DEFAULT_SETTINGS.language,"en");
   assert.equal(readLanguage(undefined),"en");
   assert.equal(readLanguage("toString"),"en");
-  assert.equal(Object.keys(languageNames).length,14);
+  for (const code of ["ar","hi","nl","pl"]) {
+    assert.equal(readLanguage(code),code);
+    assert.notEqual(translator(code)("Interface language"),"Interface language");
+  }
+  const languages=await vite.ssrLoadModule("/src/browser/languages.ts");
+  assert.equal(languages.resolveLocale("system","ar-EG"),"ar");
   for (const code of Object.keys(languageNames)) {
     assert.equal(readLanguage(code),code);
     if(code!=="en")assert.notEqual(translator(code)("Settings"),"Settings",code);

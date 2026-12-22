@@ -1,6 +1,6 @@
 import Profiles from "./Profiles";
 import Startup from "./Startup";
-import {useTranslate} from "../locale";
+import {resolveLocale,useTranslate} from "../locale";
 import Migration from "./Migration";
 import { ToolIcon, paths } from "./ToolIcon";
 import Toggle from "./Toggle";
@@ -64,6 +64,7 @@ const row = "flex flex-wrap items-center justify-between gap-3 border-b border-b
 
 export default function Settings({ focus, openTasks, onClose,request, profile, settings, onChange, onNavigate }: Props) {
   const t=useTranslate();
+  const direction=resolveLocale(settings.language)==="ar"?"rtl":"ltr";
     const scroller = useRef<HTMLDivElement>(null);
     const [category, setCategory] = useState<typeof sections[number]>(request.page);
     const [downloadError,setDownloadError] = useState("");
@@ -161,10 +162,10 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
       <div onKeyDown={event=>{if(event.key==="Escape")setDrawer(false)}} className="settings-root @container h-full min-w-0 overflow-hidden rounded-xl">
         <div className="settings-frame flex h-full" data-drawer={drawer||undefined}>
           {drawer && <button aria-label="Dismiss categories" className="settings-shade" onClick={()=>setDrawer(false)} />}
-          <nav aria-label={t("Settings categories")} className="settings-nav flex shrink-0 flex-col gap-1 px-4 pb-4 pt-2">
+          <nav dir={direction} aria-label={t("Settings categories")} className="settings-nav flex shrink-0 flex-col gap-1 px-4 pb-4 pt-2">
             <h1 data-tauri-drag-region className="mb-0.5 flex h-8 w-full shrink-0 items-center gap-2 pl-1 text-sm font-semibold tracking-tight">
               <img src="/micro-icon.png" alt="" className="size-5" />{t("Settings")}
-              <button className="ml-auto grid size-7 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-500/15 dark:text-zinc-300"
+              <button className="ms-auto grid size-7 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-500/15 dark:text-zinc-300"
                 type="button" title={t("Close settings")} aria-label={t("Close settings")} onClick={onClose}>
                 <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="m4 4 8 8m0-8-8 8"/></svg>
               </button>
@@ -185,7 +186,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                     setError("");
                     scroller.current?.scrollTo(0, 0);
                   }}
-                  className="flex h-9 shrink-0 items-center gap-3 rounded-[10px] px-3 text-left text-sm settings-category transition-colors aria-[current=page]:font-medium">
+                  className="flex h-9 shrink-0 items-center gap-3 rounded-[10px] px-3 text-start text-sm settings-category transition-colors aria-[current=page]:font-medium">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={icons[name]}/></svg>
                   {titleFor(name)}
                 </button></Fragment>
@@ -198,7 +199,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
               </button>
               <button aria-label={t("Close settings panel")} onClick={onClose}>&times;</button>
             </div>
-            <section className="settings-content mx-auto [&>label]:px-3 [&>label]:rounded-xl [&>label]:border-transparent [&>label]:hover:bg-black/[.035] dark:[&>label]:hover:bg-white/[.045] max-w-[850px] px-[clamp(22px,5cqi,60px)] pb-16 pt-[52px]">
+            <section dir={direction} className="settings-content mx-auto [&>label]:px-3 [&>label]:rounded-xl [&>label]:border-transparent [&>label]:hover:bg-black/[.035] dark:[&>label]:hover:bg-white/[.045] max-w-[850px] px-[clamp(22px,5cqi,60px)] pb-16 pt-[64px]">
               <h2 className="text-[27px] font-semibold tracking-tight">{titleFor(category)}</h2>
               <p className="mb-6 mt-2 text-sm text-zinc-600 dark:text-zinc-400">{t(descriptions[category])}</p>
               {category==="General" && navigator.userAgent.includes("Windows") && (

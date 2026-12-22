@@ -22,7 +22,6 @@ import Organizer from "./components/Organizer";
 import Tabs, {SiteIcons} from "./components/Tabs";
 import { wallpaperStyle } from "./components/Wallpaper";
 import Screen from "./components/Screen";
-import Settings from "./components/Settings";
 import { matchesFocusSite } from "../browser/focus";
 import { FocusActions } from "./components/Focus";
 import TimePage from "./components/TimePage";
@@ -40,6 +39,7 @@ import {
 import {IconRequests} from "./useSiteIcons";
 import { useBrowser } from "./useBrowser";
 
+const Settings = lazy(() => import("./components/Settings"));
 const NotesPage = lazy(() => import("./components/NotesPage"));
 const TasksPage = lazy(() => import("./components/TasksPage"));
 
@@ -281,7 +281,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
                 browser.split.ratio + "fr " + (1 - browser.split.ratio) + "fr",
             }),
           }}>
-          {settingsOpen && <Settings focus={browser.focus} openTasks={() => browser.openTasks()} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} />}
+          {settingsOpen && <Suspense fallback={<p role="status">Loading settings…</p>}><Settings focus={browser.focus} openTasks={() => browser.openTasks()} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} /></Suspense>}
           {library && <Library browser={browser} key={active.id}/>}
           {timePage && !settings.timeEnabled && <p className="m-auto text-sm">{t("Time is turned off in Settings > Features.")}</p>}
           {timePage && settings.timeEnabled && <TimePage focus={browser.focus} settings={settings.focus} isPrivate={!!active.private}

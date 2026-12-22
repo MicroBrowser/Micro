@@ -237,6 +237,14 @@ test("privacy notices deduplicate and bound bursts",async()=>{
  assert.deepEqual(["a","a","b","c","d","e"].reduce(enqueue,[]),["b","c","d","e"]);
 });
 
+test("new tabs use the Micro icon in both layouts",()=>{
+ const tabs=[{id:1,title:"New Tab",url:"",group:null,pinned:false}];
+ for(const vertical of [true,false]){
+  const html=renderToStaticMarkup(createElement(Tabs,{vertical,tabs,groups:[],activeId:1,sleeping:[],failed:[],split:null}));
+  assert.ok(html.includes('src="/micro-icon.png"'));
+ }
+});
+
 test("pinned, failed and sleeping tabs expose their state in both layouts",()=>{
  const tabs=[1,2,3].map(id=>({id,title:"Page "+id,url:"https://example.org",group:null,pinned:id===1}));
  for(const vertical of [true,false]){

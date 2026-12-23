@@ -21,7 +21,8 @@ export function wheelGesture() {
       x = y = 0;
       switched = false;
     }
-    previous = dx;
+    // Windows may interleave a zero horizontal sample in an inertial tail.
+    if (dx || !switched) previous = dx;
     last = time;
     if (switched) return 0;
     x += dx;
@@ -33,7 +34,7 @@ export function wheelGesture() {
 }
 
 export function useSpaceSwipe(browser: Browser): HTMLAttributes<HTMLDivElement> {
-  const {space, spaces, active, panel, sidebarHidden, searchOpen, organize, notify} = browser;
+  const {space, spaces, active, panel, sidebarHidden, overlay, searchOpen, organize, notify} = browser;
   const wheel = useRef<ReturnType<typeof wheelGesture> | null>(null);
   const touch = useRef<{id:number; x:number; y:number; horizontal:boolean} | null>(null);
   const pending = useRef<{id:number; from:number; direction:number; list:Element|null; done:boolean} | null>(null);
@@ -41,10 +42,17 @@ export function useSpaceSwipe(browser: Browser): HTMLAttributes<HTMLDivElement> 
   const queued = useRef<number | null>(null);
   const animation = useRef<Animation | null>(null);
   const suppress = useRef(false);
-  const enabled = !active.private && !panel && !searchOpen && !sidebarHidden && spaces.length > 1;
+  const enabled = !active.private && !panel && !searchOpen && (!sidebarHidden || !!overlay) && spaces.length > 1;
 
   // The event may commit before organize resolves, or vice versa. Advance
   // only once both the engine and the rendered selection reached the target.
+  useLayoutEffect(() => {
+    if (!enabled) {
+      wheel.current = touch.current = queued.current = null;
+      animation.current?.cancel();
+    }
+  }, [enabled]);
+
   useLayoutEffect(() => {
     settle.current = () => {
       const move = pending.current;

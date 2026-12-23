@@ -24,7 +24,7 @@ export default function Profiles({profile}:{profile:ReturnType<typeof useProfile
     window.addEventListener("pointerdown",outside,true);
     return ()=>window.removeEventListener("pointerdown",outside,true);
   },[mode,busy]);
-  if(!roster)return <p role="status">{profileError||"Loading profiles…"}</p>;
+  if(!roster)return profileError ? <p role="alert">{profileError}</p> : <span className="sr-only" role="status">Loading profiles…</span>;
   const selected=roster.profiles.find(p=>p.id===target);
   function show(next?:Mode,p?:Identity){
     setError("");setMode(next);setTarget(p?.id);

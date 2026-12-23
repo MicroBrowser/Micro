@@ -77,7 +77,21 @@ pub struct SplitView {
     pub orientation: SplitOrientation,
 }
 
-#[derive(Clone, Copy, Serialize, Deserialize, Default)]
+impl SplitView {
+    fn resize(&mut self, target: &Self) -> bool {
+        if self.first_id != target.first_id
+            || self.second_id != target.second_id
+            || self.orientation != target.orientation
+            || !target.ratio.is_finite()
+        {
+            return false;
+        }
+        self.ratio = target.ratio.clamp(0.2, 0.8);
+        true
+    }
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum SplitOrientation {
     #[default]
@@ -424,7 +438,11 @@ impl BrowserInner {
 
     fn can_split(&self, first_id: u32, second_id: u32) -> bool {
         let space = self.space();
-        let find = |id| self.tabs.iter().find(|tab| tab.id == id && tab.space == space);
+        let find = |id| {
+            self.tabs
+                .iter()
+                .find(|tab| tab.id == id && tab.space == space)
+        };
         let (Some(first), Some(second)) = (find(first_id), find(second_id)) else {
             return false;
         };
@@ -475,8 +493,11 @@ impl BrowserInner {
                     return None;
                 }
                 let existing = self.tabs.iter().find(|t| {
-                    !url.is_empty() && t.space == space && t.url == url
-                        && t.group == group && t.pinned == pinned
+                    !url.is_empty()
+                        && t.space == space
+                        && t.url == url
+                        && t.group == group
+                        && t.pinned == pinned
                 });
                 if let Some(tab) = existing {
                     tab.id
@@ -501,13 +522,20 @@ impl BrowserInner {
         };
         // A queued click must never discard a tab that has since navigated.
         let pair = (split.first_id, split.second_id);
-        let Some(blank) = self.tabs.iter().position(|t| t.id == blank_id && t.url.is_empty()) else {
+        let Some(blank) = self
+            .tabs
+            .iter()
+            .position(|t| t.id == blank_id && t.url.is_empty())
+        else {
             return false;
         };
         if (pair != (blank_id, partner_id) && pair != (partner_id, blank_id))
             || !self.can_split(partner_id, id)
             || !self.tabs.iter().any(|t| t.id == id && !t.url.is_empty())
-            || !self.tabs.iter().any(|t| t.id == partner_id && !t.url.is_empty())
+            || !self
+                .tabs
+                .iter()
+                .any(|t| t.id == partner_id && !t.url.is_empty())
         {
             return false;
         }
@@ -827,7 +855,12 @@ pub fn add_split(app: &AppHandle, source: u32, target: SplitTarget) -> Result<Op
     with_browser_store(app, |store| store.add_split(source, target))
 }
 
-pub fn fill_split(app: &AppHandle, blank_id: u32, partner_id: u32, id: u32) -> Result<bool, String> {
+pub fn fill_split(
+    app: &AppHandle,
+    blank_id: u32,
+    partner_id: u32,
+    id: u32,
+) -> Result<bool, String> {
     with_browser_store(app, |store| store.fill_split(blank_id, partner_id, id))
 }
 
@@ -837,6 +870,30 @@ pub fn unsplit_tabs(app: &AppHandle) -> Result<(), String> {
 
 pub fn reverse_split(app: &AppHandle) -> Result<bool, String> {
     with_browser_store(app, |store| store.reverse_split())
+}
+
+pub(super) fn resize_split(
+    app: &AppHandle,
+    target: &SplitView,
+    commit: bool,
+) -> Result<PageLayout, String> {
+    // Preview only the two bounds. Keep session writes and snapshots off the drag path.
+    let mut layout = page_layout(app)?;
+    if !layout
+        .split
+        .as_mut()
+        .is_some_and(|pair| pair.resize(target))
+    {
+        return Err("The split has changed.".into());
+    }
+    if commit
+        && !with_browser_store(app, |store| {
+            store.split.as_mut().is_some_and(|pair| pair.resize(target))
+        })?
+    {
+        return Err("The split has changed.".into());
+    }
+    Ok(layout)
 }
 
 pub fn set_split_orientation(
@@ -913,6 +970,29 @@ pub fn tabs(app: &AppHandle) -> Result<Vec<TabState>, String> {
 #[cfg(test)]
 mod session_tests {
     #[test]
+    fn resize_limits_and_stale_targets() {
+        let mut pair = super::SplitView {
+            first_id: 1,
+            second_id: 2,
+            ratio: 0.5,
+            orientation: Default::default(),
+        };
+        let mut target = pair.clone();
+        for (ratio, expected) in [(-0.1, 0.2), (1.2, 0.8)] {
+            target.ratio = ratio;
+            assert!(pair.resize(&target));
+            assert_eq!(pair.ratio, expected);
+        }
+        target.ratio = 0.6;
+        target.orientation = super::SplitOrientation::Stacked;
+        assert!(!pair.resize(&target));
+        target.orientation = Default::default();
+        target.second_id = 3;
+        assert!(!pair.resize(&target));
+        assert_eq!(pair.ratio, 0.8);
+    }
+
+    #[test]
     fn add_split_pairs_tools_and_reuses_open_notes_without_replacing_a_split() {
         use super::SplitTarget::*;
         let mut b = BrowserInner::initial();
@@ -964,7 +1044,10 @@ mod session_tests {
                 b.reverse_split();
             }
             b.set_split_orientation(super::SplitOrientation::Stacked);
-            b.split.as_mut().unwrap().ratio = 0.36;
+            let pair = b.split.as_mut().unwrap();
+            let mut target = pair.clone();
+            target.ratio = 0.36;
+            assert!(pair.resize(&target));
             b.activate_tab(a);
             assert!(b.fill_split(blank, a, other));
             assert!(!b.fill_split(blank, a, other));
@@ -974,7 +1057,10 @@ mod session_tests {
             assert!(matches!(pair.orientation, super::SplitOrientation::Stacked));
             assert_eq!(pair.ratio, 0.36);
             assert_eq!(b.active_id, other);
-            assert_eq!(b.tabs.iter().map(|t| t.id).collect::<Vec<_>>(), vec![a, other]);
+            assert_eq!(
+                b.tabs.iter().map(|t| t.id).collect::<Vec<_>>(),
+                vec![a, other]
+            );
             assert!(b.recently_closed.is_empty());
         }
     }

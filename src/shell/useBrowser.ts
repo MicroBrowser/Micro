@@ -24,7 +24,7 @@ import {
   showSplitMenu, showBookmarkMenu, reopenTab,
   setWebviewBackground, windowGlass,
   setInsets,
-  peek,splitGuide,searchBackdrop,setSearchOpen,setSplitOrientation,
+  peek,splitGuide,searchBackdrop,setSearchOpen,setSplitOrientation,resizeSplit,
   webviewHistory,
   stopPage,
   findInPage,
@@ -859,7 +859,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       if (event.defaultPrevented || event.isComposing || event.getModifierState("AltGraph")) return;
       if(panel?.kind==="downloads" && chord(event)===settings.shortcuts.downloadPanel){
         event.preventDefault();
-        setPanel(null);
+        if (!event.repeat) setPanel(null);
         return;
       }
       if ((panel && !companionSearch.view) || (event.target instanceof HTMLInputElement && event.target.getAttribute("role")==="combobox" && event.key==="Escape")) return;
@@ -870,10 +870,10 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       }
       const key = chord(event);
       let action = actionNames.find(id => settings.shortcuts[id] === key);
-      if (event.repeat && (action?.startsWith("pet") || action === "hideElements" || action === "showHidden" || action === "siteStyle")) return;
-      if (key === "/" && !(event.target as HTMLElement)?.closest("input,textarea,select,[contenteditable]")) action = "address";
+      if (key === "/" && !(event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable]"))) action = "address";
       if (action) {
         event.preventDefault();
+        if (event.repeat && !["next","previous","zoomIn","zoomOut"].includes(action)) return;
         run.current(action);
       }
     }
@@ -1007,7 +1007,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     },
     closeTab: closeTabAt,
     sleeping: browserState.sleeping,
-    split: browserState.split,
+    split: browserState.split, resizeSplit,
     openSplitMenu,
     chromeMenuItems, clearSite, setClearSite,
     navigate,

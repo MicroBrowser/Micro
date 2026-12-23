@@ -38,7 +38,10 @@ pub fn resize(window: &Window) {
             (page(app, id), window.inner_size(), window.scale_factor())
         {
             let _ = super::layout::set_bounds(
-                &view, 0., 0., size.width as f64 / scale,
+                &view,
+                0.,
+                0.,
+                size.width as f64 / scale,
                 (size.height as f64 / scale - 64.).max(1.),
             );
         }

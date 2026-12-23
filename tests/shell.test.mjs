@@ -921,6 +921,8 @@ test("rapid swipes distinguish reversals and new gestures from inertia", async (
   assert.deepEqual([60,40,10,4,60,-65,-22,-5].map((x,i)=>wheel(x,0,i*12)),[1,0,0,0,1,-1,0,0]);
   assert.equal(wheel(0,100,240),0);
   assert.equal(wheel(62,0,272),1);
+  const tail=wheelGesture();
+  assert.deepEqual([28,19,0,14,7,3,24].map((x,i)=>tail(x,1,i*10)),[1,0,0,0,0,0,1]);
 });
 
 test("appearance keeps sidebar choices vertical and offers progress and number hints",()=>{

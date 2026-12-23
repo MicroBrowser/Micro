@@ -40,8 +40,12 @@ impl Scope {
             icons: Arc::new(Icons::open(data.join("icons.json"))),
             notes: Arc::new(Notes(std::sync::Mutex::new(data.join("Notes")))),
             recent: Arc::new(Recent::open(data.join("recent.json"))),
-            hidden: Arc::new(super::hidden::Hidden::open(data.join("hidden-elements.json"))),
-            styles: Arc::new(super::site_styles::Store::open(data.join("site-styles.json"))),
+            hidden: Arc::new(super::hidden::Hidden::open(
+                data.join("hidden-elements.json"),
+            )),
+            styles: Arc::new(super::site_styles::Store::open(
+                data.join("site-styles.json"),
+            )),
             data,
             web,
         })

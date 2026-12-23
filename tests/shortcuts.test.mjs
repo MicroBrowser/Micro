@@ -29,6 +29,13 @@ test("new tabs and private sessions respect the configured shortcuts",()=>{
   assert.deepEqual(dispatch({key:"n"},{...defaults,newTab:"Ctrl+N"}).sent,["newTab"]);
 });
 
+test("held shortcuts navigate and zoom without repeatedly toggling tools or closing tabs", () => {
+  for (const key of ["t","w",","]) assert.deepEqual(dispatch({key,repeat:true}).sent,[]);
+  assert.deepEqual(dispatch({key:"s",altKey:true,repeat:true}).sent,[]);
+  assert.deepEqual(dispatch({key:"Tab",repeat:true}).sent,["next"]);
+  assert.deepEqual(dispatch({key:"-",repeat:true}).sent,["zoomOut"]);
+});
+
 test("element picker shortcuts are editable and leave normal undo alone", () => {
   assert.deepEqual(dispatch({key:"h",shiftKey:true}).sent, ["hideElements"]);
   assert.deepEqual(dispatch({key:"u",shiftKey:true}).sent, ["showHidden"]);

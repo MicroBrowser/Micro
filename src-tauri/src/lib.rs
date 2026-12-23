@@ -438,6 +438,15 @@ fn reverse_split(app: AppHandle) -> Result<BrowserState, String> {
 }
 
 #[tauri::command]
+fn resize_split(
+    window: tauri::Window,
+    target: engine::SplitView,
+    commit: bool,
+) -> Result<(), String> {
+    engine::resize_split(&window, target, commit)
+}
+
+#[tauri::command]
 fn set_split_orientation(
     app: AppHandle,
     orientation: engine::SplitOrientation,
@@ -878,6 +887,7 @@ pub fn run() {
                 fill_split,
                 unsplit_tabs,
                 reverse_split,
+                resize_split,
                 set_split_orientation,
                 show_split_menu,
                 navigate,

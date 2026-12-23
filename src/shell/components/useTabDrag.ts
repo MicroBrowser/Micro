@@ -27,8 +27,23 @@ export function dropSide(position:number,start:number,size:number) {
 
 function destination(list:HTMLElement, vertical:boolean, x:number, y:number) {
   const hit=document.elementFromPoint(x,y);
-  const viewport=vertical?list.parentElement!:list;
-  if(!hit || !viewport.contains(hit))return;
+  if(!hit || !list.contains(hit))return;
+  // Expanded pins run across each row. The collapsed rail runs down.
+  const grid=hit.closest<HTMLElement>(".pin-grid");
+  if(grid && !grid.closest("[data-icon-rail]")){
+    let pin=hit.closest<HTMLElement>("[data-pin]");
+    if(!pin){
+      let nearest=Infinity;
+      for(const child of Array.from(grid.children)){
+        const r=child.getBoundingClientRect();
+        const distance=(x-r.left-r.width/2)**2+(y-r.top-r.height/2)**2;
+        if(distance<nearest){nearest=distance;pin=child as HTMLElement;}
+      }
+    }
+    if(!pin)return;
+    const rect=pin.getBoundingClientRect();
+    return {node:pin,side:dropSide(x,rect.left,rect.width),outside:false};
+  }
   const pos=vertical?y:x;
   const bounds=(node:Element):[number,number]=>{
     const r=node.getBoundingClientRect();
@@ -46,7 +61,7 @@ function destination(list:HTMLElement, vertical:boolean, x:number, y:number) {
   if(unit)return {node:unit,side:dropSide(pos,...bounds(unit)),outside:false};
 
   // Gaps and empty space below the last tab are valid insertion points.
-  const children=(group?.querySelector(".collection-tabs")??hit.closest(".pin-strip, .scrolling-tabs, .scrolling-rail")??list).children;
+  const children=(group?.querySelector(".collection-tabs")??hit.closest(".pin-grid, .pin-strip, .scrolling-tabs, .scrolling-rail")??list).children;
   let nearest:HTMLElement|undefined;
   let distance=Infinity;
   for(const node of Array.from(children)){
@@ -150,7 +165,7 @@ export function useTabDrag(vertical:boolean, selected:number[],
   return {list,suppressClick,handlers:(id:number)=>({
     onDragStart:(e:React.DragEvent)=>e.preventDefault(),
     onPointerDown:(e:PointerEvent<HTMLDivElement>)=>{
-      if(e.button!==0||!e.isPrimary||(e.target as HTMLElement).closest("button"))return;
+      if(current.current||e.button!==0||!e.isPrimary||(e.target as HTMLElement).closest("button"))return;
       suppressClick.current=false;
       current.current={pointer:e.pointerId,ids:selected.includes(id)?selected:[id],x:e.clientX,y:e.clientY,source:e.currentTarget};
       e.currentTarget.setPointerCapture(e.pointerId);

@@ -136,7 +136,9 @@ mod suite {
         let (tx, rx) = mpsc::channel();
         let shell = app.get_webview("main").ok_or("Missing shell")?;
         let listener = shell.listen("shell-action", move |event| {
-            if let Ok(("peek-request", url)) = serde_json::from_str::<(&str, String)>(event.payload()) {
+            if let Ok(("peek-request", url)) =
+                serde_json::from_str::<(&str, String)>(event.payload())
+            {
                 let _ = tx.send(url);
             }
         });

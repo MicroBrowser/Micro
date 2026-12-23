@@ -63,6 +63,10 @@ export async function reverseSplit(): Promise<BrowserState> {
   return invoke("reverse_split");
 }
 
+export function resizeSplit(target: NonNullable<BrowserState["split"]>, commit: boolean) {
+  return invoke<void>("resize_split", {target, commit});
+}
+
 export async function setSplitOrientation(
   orientation: "sideBySide" | "stacked",
 ): Promise<BrowserState> {

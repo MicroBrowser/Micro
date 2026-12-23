@@ -252,7 +252,11 @@ pub fn window_glass(shell: tauri::Webview, enabled: bool) -> Result<(), String> 
         Ok(())
     }
     #[cfg(not(windows))]
-    if enabled { Err("Glass requires Windows".into()) } else { Ok(()) }
+    if enabled {
+        Err("Glass requires Windows".into())
+    } else {
+        Ok(())
+    }
 }
 
 #[cfg(windows)]
@@ -260,8 +264,8 @@ fn frame_backdrop(window: &Window, enabled: bool) -> Result<(), String> {
     use windows::Win32::{
         Foundation::HWND,
         Graphics::Dwm::{
-            DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWM_SYSTEMBACKDROP_TYPE,
-            DwmExtendFrameIntoClientArea, DwmSetWindowAttribute,
+            DWM_SYSTEMBACKDROP_TYPE, DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW,
+            DWMWA_SYSTEMBACKDROP_TYPE, DwmExtendFrameIntoClientArea, DwmSetWindowAttribute,
         },
         UI::Controls::MARGINS,
     };
@@ -276,8 +280,12 @@ fn frame_backdrop(window: &Window, enabled: bool) -> Result<(), String> {
     };
     // Request desktop Acrylic only on systems that support it. Negative
     // margins extend the compositor's surface through the entire client area.
-    apply(if enabled { DWMSBT_TRANSIENTWINDOW } else { DWMSBT_NONE })
-        .map_err(|e| e.to_string())?;
+    apply(if enabled {
+        DWMSBT_TRANSIENTWINDOW
+    } else {
+        DWMSBT_NONE
+    })
+    .map_err(|e| e.to_string())?;
     let margins = MARGINS {
         cxLeftWidth: if enabled { -1 } else { 0 },
         ..Default::default()
@@ -287,7 +295,9 @@ fn frame_backdrop(window: &Window, enabled: bool) -> Result<(), String> {
         return Err(error.to_string());
     }
     if !enabled {
-        window.set_background_color(None).map_err(|e| e.to_string())?;
+        window
+            .set_background_color(None)
+            .map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -371,7 +381,12 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
     // Translate the entire split together without changing either viewport.
     let reserved = if caption && top >= 8.0 { 8.0 } else { top };
     let height = (size.height as f64 / scale - reserved - edge).max(1.0);
-    Ok((left, top, (width - rail - panel as f64 - edge).max(1.0), height))
+    Ok((
+        left,
+        top,
+        (width - rail - panel as f64 - edge).max(1.0),
+        height,
+    ))
 }
 
 pub fn apply_bounds(window: &Window, id: u32) -> Result<(), String> {

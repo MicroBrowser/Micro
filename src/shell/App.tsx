@@ -8,6 +8,7 @@ import AddressInput,{ displayUrl } from "./components/AddressInput";
 import { lazy, Suspense, useCallback, useState, type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
+import SplitGrip from "./components/SplitGrip";
 import SidebarGrip from "./components/SidebarGrip";
 import {Notices} from "./components/Notices";
 import Library from "./components/Library";
@@ -214,8 +215,21 @@ export default function App({initialView}:{initialView?:import("../browser/profi
       {vertical && !settingsOpen && (
         <aside aria-label={t("Tabs")} onContextMenu={contextMenu} style={{ width: browser.sidebarWidth, order:right ? 1 : 0 }}
           onPointerEnter={sidebarHidden ? event => { if (event.pointerType !== "touch") sidebarReveal.onPointerEnter(); } : undefined}
-          onPointerLeave={sidebarHidden ? sidebarReveal.onPointerLeave : undefined}
-          onKeyDown={event => { if (overlay && event.key === "Escape") sidebarReveal.hide(); }}
+          onPointerLeave={sidebarHidden ? event => {
+            if (!event.currentTarget.querySelector(":focus-visible")) sidebarReveal.onPointerLeave();
+          } : undefined}
+          onFocus={sidebarHidden ? event => {
+            if (event.target.matches(":focus-visible")) sidebarReveal.onPointerEnter();
+          } : undefined}
+          onBlur={sidebarHidden ? event => {
+            if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(":hover")) sidebarReveal.onPointerLeave();
+          } : undefined}
+          onKeyDown={event => {
+            if (overlay && event.key === "Escape" && !event.defaultPrevented && !browser.panel) {
+              event.currentTarget.querySelector<HTMLButtonElement>(".sidebar-restore")?.focus();
+              sidebarReveal.hide();
+            }
+          }}
           className="relative z-30 flex shrink-0 flex-col">
           {sidebarHidden && <button aria-label={t("Show sidebar")} title={t("Show sidebar")+" ("+settings.shortcuts.sidebar+")"}
             className="sidebar-restore absolute inset-0 cursor-pointer" onClick={browser.toggleSidebar}/>}
@@ -318,8 +332,9 @@ export default function App({initialView}:{initialView?:import("../browser/profi
             outline: !settingsOpen ? "1px solid #8884" : undefined,
             marginBottom: browser.slidePage ? 8 - browser.headerHeight : !vertical && !settingsOpen ? 8 : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
             ...(browser.split && {
+              "--ratio": browser.split.ratio,
               [browser.split.orientation === "stacked" ? "gridTemplateRows" : "gridTemplateColumns"]:
-                browser.split.ratio + "fr " + (1 - browser.split.ratio) + "fr",
+                "calc((100% - 6px) * var(--preview, var(--ratio))) minmax(0,1fr)",
             }),
           }}>
           {vertical && !active.url && add && <div className="absolute right-3 top-3 z-20">{add}</div>}
@@ -395,6 +410,9 @@ export default function App({initialView}:{initialView?:import("../browser/profi
                 onNavigate={raw => browser.navigate(raw, id)} />}
             </div>;
           })}
+          {browser.split && !settingsOpen && <SplitGrip
+            key={[browser.split.firstId,browser.split.secondId,browser.split.orientation].join("/")}
+            split={browser.split} resize={browser.resizeSplit} notify={browser.notify}/>}
           {browser.dropEdge && (!active.url||browser.failed.includes(active.id)) && <div className="split-guide" data-edge={browser.dropEdge}>
             <div><span>{browser.dropEdge==="center"?"Move to an edge to split":"Split "+browser.dropEdge}</span></div>
           </div>}
@@ -406,7 +424,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           </NoteSurface>
         </Suspense>}
         {browser.notesView && <Suspense fallback={null}><NoteSurface browser={browser} pageId={active.id}>
-          <Suspense fallback={<p role="status">Loading notes...</p>}>
+          <Suspense fallback={null}>
             <NotesPage source={page ? { title: active.title, url: active.url } : null} close={browser.closeNotes}
               mode={browser.notesView} setMode={browser.setNoteMode} canDock={browser.canDock}
               requestNew={browser.newNote} consumed={() => browser.requestNote(false)}

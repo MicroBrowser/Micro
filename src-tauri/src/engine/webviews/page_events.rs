@@ -111,7 +111,12 @@ fn action(msg: String) -> Option<String> {
     }
     match msg.as_str() {
         "ctrl-down" | "ctrl-up" => Some(msg),
-        _ if msg.starts_with("read:") && msg.len() <= 8 && msg[5..].parse::<u8>().is_ok_and(|p| p <= 100) => Some(msg),
+        _ if msg.starts_with("read:")
+            && msg.len() <= 8
+            && msg[5..].parse::<u8>().is_ok_and(|p| p <= 100) =>
+        {
+            Some(msg)
+        }
         "activate" | "storage" | "address" | "petSearch" => Some(msg),
         _ if msg.starts_with("hide-rule:") && msg.len() <= 1200 => Some(msg),
         _ if msg.starts_with("peek:") => Some(msg),
@@ -258,7 +263,18 @@ mod tests {
         ] {
             assert_eq!(action(msg.into()).as_deref(), Some(msg));
         }
-        for msg in ["read:101", "read:NaN", "tab1", "ctrl", "close", "newTab", "privateWindow", "inspect", "link-menu:https://example.org/", ""] {
+        for msg in [
+            "read:101",
+            "read:NaN",
+            "tab1",
+            "ctrl",
+            "close",
+            "newTab",
+            "privateWindow",
+            "inspect",
+            "link-menu:https://example.org/",
+            "",
+        ] {
             assert!(action(msg.into()).is_none())
         }
         assert!(action(format!("peek:{}", "x".repeat(MAX_MESSAGE))).is_none());

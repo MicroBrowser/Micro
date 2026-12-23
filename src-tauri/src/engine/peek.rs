@@ -45,14 +45,19 @@ pub(super) fn page_menu(
         let mut items = Vec::new();
         let mut token = 0;
         for (event, label) in [
-            (if private { "private-link" } else { "link-tab" }, "Open link in new tab"),
+            (
+                if private { "private-link" } else { "link-tab" },
+                "Open link in new tab",
+            ),
             ("peek-request", "Open link in Peek view"),
         ] {
             if private && event == "peek-request" {
                 continue;
             }
             let item = env.CreateContextMenuItem(
-                &HSTRING::from(label), None, COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
+                &HSTRING::from(label),
+                None,
+                COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
             )?;
             let link = target.clone();
             let owner = app.clone();
@@ -166,7 +171,8 @@ pub fn manage(
             view.set_bounds(tauri::Rect {
                 position: position.into(),
                 size: size.into(),
-            }).map_err(|e| e.to_string())?;
+            })
+            .map_err(|e| e.to_string())?;
         }
         return Ok(None);
     }

@@ -195,8 +195,10 @@ fn apply_preferences(page: &tauri::Webview, turn_off_reading: bool) -> Result<()
     };
     super::tools::apply(page, options);
     if progress || turn_off_reading {
-        page.eval(format!("window.dispatchEvent(new CustomEvent('micro-reading',{{detail:{progress}}}))"))
-            .map_err(|e| e.to_string())?;
+        page.eval(format!(
+            "window.dispatchEvent(new CustomEvent('micro-reading',{{detail:{progress}}}))"
+        ))
+        .map_err(|e| e.to_string())?;
     }
     if bindings {
         #[cfg(not(windows))]
@@ -531,7 +533,9 @@ fn load_page_with_activation(
                 let Ok(core) = view.controller().CoreWebView2() else {
                     return;
                 };
-                if let Err(e) = super::peek::page_menu(&core, view.environment(), &app_keys, id, private) {
+                if let Err(e) =
+                    super::peek::page_menu(&core, view.environment(), &app_keys, id, private)
+                {
                     eprintln!("Page menu unavailable: {e}");
                 }
                 // Network failures belong to the shell, including during a retry.
@@ -760,10 +764,13 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
     }
     // Fit the selected panes before showing their native child windows.
     if let Some(window) = app.get_window("main") {
-        apply_browser_bounds(&window, &state::PageLayout {
-            active_id: state.active_id,
-            split: state.split,
-        })?;
+        apply_browser_bounds(
+            &window,
+            &state::PageLayout {
+                active_id: state.active_id,
+                split: state.split,
+            },
+        )?;
     }
     let failed = failed_pages(app)?;
     let preview = super::search::open(app) || app.get_webview("peek").is_some();
@@ -775,7 +782,10 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
             if player == Some(id) {
                 continue;
             }
-            set_page_visible(&view, visible.contains(&id) && !failed.contains(&id) && !preview)?;
+            set_page_visible(
+                &view,
+                visible.contains(&id) && !failed.contains(&id) && !preview,
+            )?;
         }
     }
     Ok(())

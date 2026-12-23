@@ -177,7 +177,16 @@
         current.split.secondId === right.id && current.split.orientation === "stacked" &&
         !current.tabs.some(t => t.id === blank.id) && !document.querySelector(".split-choices");
     });
+    const resize = async (orientation, key, percent) => {
+      const grip = await until("split divider", () => document.querySelector('.split-grip[aria-orientation="'+orientation+'"]'));
+      grip.focus();
+      grip.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles:true, cancelable:true}));
+      await until("pane ratio " + percent, async () =>
+        grip.getAttribute("aria-valuenow") === String(percent) && Math.round((await state()).split.ratio * 100) === percent);
+    };
+    await resize("horizontal", "ArrowDown", 55);
     await invoke("set_split_orientation", {orientation:"sideBySide"});
+    await resize("vertical", "ArrowLeft", 50);
     await until("selected page on the left", () => tab(left.id)?.dataset.pane === "Left");
   }
 
@@ -229,6 +238,20 @@
     await checkWindowing(sidebar.querySelector('[role=tablist]'));
     assert(rows[0].offsetHeight === 36 && rows[1].offsetTop - rows[0].offsetTop === 38,
       "Vertical tabs should have 36px rows with 2px gaps");
+    // A drop near the upper right of a pin goes after it, even in a vertical sidebar.
+    const pin = tab(2), target = tab(3);
+    const start = pin.getBoundingClientRect(), end = target.getBoundingClientRect();
+    const pointer = (type, x, y) => pin.dispatchEvent(new PointerEvent(type, {
+      bubbles:true, pointerType:"mouse", pointerId:1, isPrimary:true, clientX:x, clientY:y, buttons:type==="pointerup"?0:1,
+    }));
+    pointer("pointerdown", start.x+10, start.y+8);
+    pointer("pointermove", end.right-6, end.top+8);
+    await until("pin drop marker", () => target.dataset.drop === "after");
+    pointer("pointerup", end.right-6, end.top+8);
+    await until("pin order", async () => {
+      const ids = (await state()).tabs.map(t=>t.id);
+      return ids.indexOf(2) === ids.indexOf(3)+1;
+    });
     const verticalActive = active(await state());
     await tabMenu(tab(verticalActive.id), true);
     const verticalCopy = await until("vertical duplicate", async () => {
@@ -310,6 +333,8 @@
     await until("restore space palette",()=>root.dataset.palette==="#8361cd");
     document.querySelector('button[aria-label="Settings"]').click();
     const panel = await until("Settings panel", () => document.querySelector(".settings-body"));
+    find(".settings-category", "Appearance").click();
+    await until("appearance controls", () => panel.querySelector(".theme-previews"));
     const bounds = panel.getBoundingClientRect();
     const style = getComputedStyle(panel);
     assert(parseFloat(style.borderTopLeftRadius) > 0 && style.borderTopLeftRadius === style.borderBottomLeftRadius &&
@@ -445,15 +470,15 @@
     size.value="16";
     size.dispatchEvent(new Event("change",{bubbles:true}));
     await until("larger UI",()=>getComputedStyle(panel.querySelector("label")).fontSize==="16px");
-    find(".settings-category","General").click();
-    const area=await until("browser data",()=>panel.querySelector('[aria-label="Browser data"]'));
-    await until("profile roster ready",()=>area.querySelector('[aria-label="Profiles to back up"]').options.length===3);
     for (const card of [panel.querySelector(".theme-previews"),panel.querySelector(".browser-palette")]) {
       const style=getComputedStyle(card);
       assert(parseFloat(style.paddingTop)>=16 && parseFloat(style.paddingBottom)>=16,"Missing theme or palette padding");
     }
     const preview=panel.querySelector(".theme-previews label > span");
     assert(preview.offsetWidth>=preview.parentElement.clientWidth-1 && preview.offsetHeight>=96 && preview.offsetHeight<=150,"Theme preview did not fill its column");
+    find(".settings-category","General").click();
+    const area=await until("browser data",()=>panel.querySelector('[aria-label="Browser data"]'));
+    await until("profile roster ready",()=>area.querySelector('[aria-label="Profiles to back up"]').options.length===3);
     const pass="fixture password";
     const typePassword=(input,value)=>{
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,value);

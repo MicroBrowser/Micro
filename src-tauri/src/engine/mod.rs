@@ -13,7 +13,11 @@ pub mod downloads;
 // own event so their ordering and payload stay independent of UI actions.
 pub(crate) trait ShellEmitter: tauri::Emitter<tauri::Wry> {
     fn emit_shell<T: serde::Serialize + Clone>(&self, kind: &str, data: T) -> tauri::Result<()> {
-        self.emit_to(tauri::EventTarget::webview("main"), "shell-action", (kind, data))
+        self.emit_to(
+            tauri::EventTarget::webview("main"),
+            "shell-action",
+            (kind, data),
+        )
     }
 }
 impl<T: tauri::Emitter<tauri::Wry>> ShellEmitter for T {}
@@ -35,8 +39,8 @@ pub mod profiles;
 pub mod recent;
 pub mod runtime_profile;
 pub mod search;
-pub mod sleep;
 pub mod site_styles;
+pub mod sleep;
 pub mod speech;
 mod state;
 mod tabs;
@@ -45,10 +49,14 @@ pub mod url;
 pub mod video;
 pub(crate) mod webviews;
 
-pub use state::{BrowserState, BrowserStore, Organization, SplitOrientation, SplitTarget, organize, snapshot};
+pub use state::{
+    BrowserState, BrowserStore, Organization, SplitOrientation, SplitTarget, SplitView, organize,
+    snapshot,
+};
 pub use tabs::{
-    TabMenu, activate, add_split, close, create, navigate, open_url, private_tab, reopen, restore,
-    fill_split, reverse_split, set_split_orientation, show_split_menu, split, switch_session, unsplit,
+    TabMenu, activate, add_split, close, create, fill_split, navigate, open_url, private_tab,
+    reopen, resize_split, restore, reverse_split, set_split_orientation, show_split_menu, split,
+    switch_session, unsplit,
 };
 pub use webviews::{
     PagePreferences, configure_pages, find, history, reload, set_background, set_page_zoom,

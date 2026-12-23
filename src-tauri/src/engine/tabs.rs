@@ -227,6 +227,20 @@ pub fn reverse_split(app: &AppHandle) -> Result<BrowserState, String> {
     finish(app)
 }
 
+pub fn resize_split(
+    window: &tauri::Window,
+    target: state::SplitView,
+    commit: bool,
+) -> Result<(), String> {
+    let app = window.app_handle();
+    let layout = state::resize_split(app, &target, commit)?;
+    super::layout::apply_browser_bounds(window, &layout)?;
+    if commit {
+        finish(app)?;
+    }
+    Ok(())
+}
+
 pub fn set_split_orientation(
     app: &AppHandle,
     orientation: state::SplitOrientation,

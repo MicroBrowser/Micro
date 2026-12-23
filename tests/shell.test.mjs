@@ -832,3 +832,15 @@ test("automatic darkening samples native colors once and respects forced colors"
   assert.equal(needs(white, "light", "light"), false);
   assert.equal(needs(white, "normal", "", true), false);
 });
+
+test("shortcut settings include search and an icon for each editable action", async () => {
+  const {actionNames}=await vite.ssrLoadModule("/src/browser/shortcuts.ts");
+  const html=renderToStaticMarkup(createElement(Settings,{
+    request:{page:"Shortcuts"},profile:{},
+    settings:{...DEFAULT_SETTINGS,timeEnabled:true,tasksEnabled:true,notesEnabled:true},
+  }));
+  const list=html.split('aria-label="Search shortcuts"')[1]?.split("Restore default shortcuts")[0];
+  assert.ok(list);
+  assert.equal(list.match(/aria-label="Edit /g)?.length,actionNames.length);
+  assert.equal(list.match(/<path d="/g)?.length,actionNames.length);
+});

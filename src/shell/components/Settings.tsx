@@ -5,7 +5,7 @@ import Profiles from "./Profiles";
 import Startup from "./Startup";
 import {resolveLocale,useTranslate} from "../locale";
 import Migration from "./Migration";
-import { ToolIcon, paths } from "./ToolIcon";
+import ShortcutIcon from "./ShortcutIcon";
 import Toggle from "./Toggle";
 import { hasWallpaperImage, TexturePicker } from "./Wallpaper";
 import ProviderForm from "./ProviderForm";
@@ -85,6 +85,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
       manageDownloads(...args).catch(e=>setDownloadError(String(e)));
     }
     const [query, setQuery] = useState("");
+    const [shortcutQuery, setShortcutQuery] = useState("");
     const [recording, setRecording] = useState<Action | null>(null);
     const [error, setError] = useState("");
     const [registration,setRegistration]=useState("");
@@ -146,6 +147,15 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
     const [drawer,setDrawer]=useState(false);
     const enabled = (name: string) => name!=="Time and Focus" || settings.timeEnabled;
     const titleFor = (name:typeof sections[number]) => t(name==="Privacy" ? "Privacy & security" : name);
+    const filter = shortcutQuery.trim().toLocaleLowerCase();
+    const shortcutRows = category === "Shortcuts" ? actionNames.filter(id => {
+      if (id === "time" && !settings.timeEnabled || id === "tasks" && !settings.tasksEnabled ||
+          (id === "notes" || id === "newNote") && !settings.notesEnabled) return false;
+      const label = actions[id][0];
+      return !filter || [label, t(label), settings.shortcuts[id]].some(value =>
+        value.toLocaleLowerCase().includes(filter)) ||
+        settings.shortcuts[id].toLowerCase().includes(filter.replace(/\s*\+\s*|\s+/g, "+"));
+    }) : [];
     const search = query.trim().toLocaleLowerCase();
     const matches = sections.filter(enabled).flatMap(name => {
       if (!search) return [{name, rank: 0}];
@@ -532,8 +542,15 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
               {category === "Shortcuts" && <>
                 <h3 className="general-heading">{t("Keyboard shortcuts")}</h3>
                 <div className="settings-card">
-                {actionNames.filter(id=>id==="time"?settings.timeEnabled:id==="tasks"?settings.tasksEnabled:id==="notes"||id==="newNote"?settings.notesEnabled:true).map(id => <div key={id} className={row}>
-                  <span className="flex items-center gap-2">{id in paths && <ToolIcon name={id as keyof typeof paths} />}{t(actions[id][0])}</span>
+                <label className="flex items-center gap-2 border-b border-black/10 py-3 dark:border-white/10">
+                  <SearchIcon className="size-4 opacity-60" />
+                  <input type="search" aria-label={t("Search shortcuts")} placeholder={t("Search shortcuts")}
+                    className="min-w-0 flex-1 rounded-md bg-transparent px-1 py-1 text-sm focus-visible:ring-2 focus-visible:ring-indigo-400"
+                    value={shortcutQuery} onChange={event => setShortcutQuery(event.target.value)} />
+                </label>
+                {!shortcutRows.length && <p role="status" className="py-4 text-sm opacity-70">{t("No matching settings")}</p>}
+                {shortcutRows.map(id => <div key={id} className={row}>
+                  <span className="flex items-center gap-2"><ShortcutIcon id={id} />{t(actions[id][0])}</span>
                   <div className="ml-auto flex items-center gap-2">
                     {settings.shortcuts[id]!==defaults[id]&&<button type="button" aria-label={"Reset "+actions[id][0]}
                       className="rounded-lg px-2 py-1.5 text-xs hover:bg-zinc-500/10"

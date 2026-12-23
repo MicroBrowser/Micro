@@ -1,27 +1,49 @@
-function elementPicker(review) {
+function elementPicker(review, rules, save) {
   if (window !== top || !/^https?:$/.test(location.protocol) || !document.body) return;
   const key = Symbol.for("micro.hiddenElements");
-  const previous = window[key];
-  if (typeof previous === "function") return previous(review);
-
-  // Keep the original nodes in place. Never serialize page contents or input values.
-  const hidden = [];
-  let finish;
-  function apply(item, hiding) {
-    const node = item.ref.deref();
-    if (!node?.isConnected) return;
-    if (hiding) node.style.setProperty("display", "none", "important");
-    else if (node.style.display === "none" && node.style.getPropertyPriority("display") === "important") {
-      node.style.setProperty("display", item.display, item.priority);
-      if (!item.hadStyle && !node.style.length) node.removeAttribute("style");
+  // Prefer a unique ID, then a class anchored to a parent. Use sibling
+  // positions only when there is no more specific identifier.
+  function selectorFor(node) {
+    const identifier = /^[a-zA-Z_][a-zA-Z0-9_-]*$/;
+    const parts = [];
+    for (let el = node; el && el !== document.documentElement; el = el.parentElement) {
+      let part = el.localName;
+      if (!identifier.test(part)) return;
+      if (identifier.test(el.id) && document.querySelectorAll("#" + el.id).length === 1) {
+        parts.unshift(part + "#" + el.id);
+        break;
+      }
+      if (el === document.body) {
+        parts.unshift("body");
+        break;
+      }
+      const siblings = el.parentElement?.children;
+      if (!siblings) return;
+      const cls = [...el.classList].find(c => identifier.test(c) && !/^(active|selected|hover|focus|open)$/i.test(c));
+      if (cls) part += "." + cls;
+      let index = 0, position = 0, matches = 0;
+      for (const other of siblings) {
+        if (other.localName !== el.localName) continue;
+        index++;
+        if (other === el) position = index;
+        if (!cls || other.classList.contains(cls)) matches++;
+      }
+      if (matches > 1 || !cls) part += ":nth-of-type(" + position + ")";
+      parts.unshift(part);
     }
+    const selector = parts.join(">");
+    if (selector && selector.length <= 1024 && document.querySelector(selector) === node) return selector;
+  }
+  function describe(node, selector) {
+    const label = node && (node.getAttribute("aria-label") || node.getAttribute("alt") || node.getAttribute("title") ||
+      node.firstChild?.nodeValue?.trim() || node.getAttribute("role"));
+    return {selector, label:(label || selector.split(">").pop()).slice(0,90)};
+  }
+  const hidden = rules.selectors.map(selector => describe(document.querySelector(selector), selector));
+  function sync() {
+    rules.apply(hidden.map(item => item.selector));
   }
   function open(reviewing) {
-    finish?.();
-    window[key] = open;
-    for (let i = hidden.length - 1; i >= 0; i--) {
-      if (!hidden[i].ref.deref()?.isConnected) hidden.splice(i, 1);
-    }
     const priorFocus = document.activeElement;
     const events = new AbortController();
     const { signal } = events;
@@ -87,6 +109,7 @@ function elementPicker(review) {
     const action = button(bar, reviewing ? "Restore all" : "Undo", () => {
       if (reviewing) {
         hidden.length = 0;
+        save("clear");
         close();
       } else undo();
     });
@@ -103,18 +126,20 @@ function elementPicker(review) {
       if (signal.aborted) return;
       events.abort();
       cancelAnimationFrame(frame);
-      if (reviewing) for (const item of hidden) apply(item, true);
+      if (reviewing) sync();
       host.remove();
-      finish = undefined;
-      if (!hidden.length) delete window[key];
+      delete window[key];
+      save("done");
+      if (!hidden.length) rules.dispose();
       if (priorFocus?.isConnected) priorFocus.focus({preventScroll:true});
     }
-    finish = close;
+    window[key] = close;
     function restore(item) {
       const index = hidden.indexOf(item);
       if (index < 0) return;
       hidden.splice(index, 1);
-      if (!reviewing) apply(item, false);
+      save("-" + item.selector);
+      if (!reviewing) sync();
       update();
     }
     function undo() {
@@ -132,14 +157,17 @@ function elementPicker(review) {
         const row = button(list, "", () => restore(item));
         make("span", row, "", item.label);
         make("b", row, "", "Restore");
-        row.onpointerenter = row.onfocus = () => highlight(item.ref.deref());
+        row.onpointerenter = row.onfocus = () => highlight(document.querySelector(item.selector));
       }
     }
     function pick(x, y) {
       const node = document.elementsFromPoint(x, y).find(el =>
         el !== host && el !== document.body && el !== document.documentElement && el.style);
       if (!node) return;
-      if (reviewing) return hidden.find(item => item.ref.deref()?.contains(node))?.ref.deref();
+      if (reviewing) {
+        const selected = hidden.find(item => node.closest(item.selector));
+        return selected && node.closest(selected.selector);
+      }
       return node.closest("svg") || node;
     }
     function highlight(node) {
@@ -163,14 +191,17 @@ function elementPicker(review) {
       const node = pick(event.clientX, event.clientY);
       if (!node) return;
       if (reviewing) {
-        restore(hidden.find(item => item.ref.deref() === node));
+        restore(hidden.find(item => node.matches(item.selector)));
       } else {
-        const label = node.getAttribute("aria-label") || node.getAttribute("alt") || node.getAttribute("title") ||
-          node.firstChild?.nodeValue?.trim() || node.getAttribute("role") || node.localName;
-        const item = {ref:new WeakRef(node), label:label.slice(0,90), hadStyle:node.hasAttribute("style"),
-          display:node.style.display, priority:node.style.getPropertyPriority("display")};
-        hidden.push(item);
-        apply(item, true);
+        const selector = selectorFor(node);
+        if (!selector || hidden.length >= 256) {
+          status.textContent = selector ? "Page limit reached. Restore an item first." : "Choose a smaller element";
+          return;
+        }
+        if (hidden.some(item => item.selector === selector)) return;
+        hidden.push(describe(node, selector));
+        sync();
+        save("+" + selector);
         update();
       }
     };
@@ -192,7 +223,7 @@ function elementPicker(review) {
     window.addEventListener("scroll", schedule, {capture:true, passive:true, signal});
     window.addEventListener("pagehide", close, {signal});
     document.addEventListener("visibilitychange", () => { if (document.hidden) close(); }, {signal});
-    if (reviewing) for (const item of hidden) apply(item, false);
+    if (reviewing) rules.apply([]);
     update();
     document.documentElement.append(host);
     host.showPopover();

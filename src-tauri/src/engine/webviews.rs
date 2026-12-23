@@ -259,6 +259,12 @@ const KEY_SCRIPT: &str = r#"
 mod page_events;
 
 fn page_signal(app: &AppHandle, id: u32, action: &str) {
+    if let Some(message) = action.strip_prefix("hide-rule:") {
+        super::runtime_profile::scope(app)
+            .hidden
+            .receive(app, id, message);
+        return;
+    }
     if action.starts_with("peek:") || action.starts_with("link-menu:") {
         let _ = super::peek::link(app, id, action);
         return;
@@ -391,7 +397,10 @@ fn load_page_with_activation(
     let storage = super::profiles::active_web(app)?;
     #[cfg(windows)]
     let environment = super::profiles::page_environment(&storage.directory, private);
-    let downloads = super::runtime_profile::scope(app).downloads.clone();
+    let scope = super::runtime_profile::scope(app);
+    let downloads = scope.downloads.clone();
+    let hidden = scope.hidden.clone();
+    let channel = token.clone();
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(initial))
         .data_directory(storage.directory)
         .incognito(private)
@@ -425,6 +434,7 @@ fn load_page_with_activation(
             }
             match payload.event() {
                 PageLoadEvent::Started => {
+                    hidden.navigating(id);
                     #[cfg(windows)]
                     apply_theme(&webview, payload.url(), false);
                     if super::video::current(&app_nav) == Some(id) {
@@ -447,6 +457,7 @@ fn load_page_with_activation(
                     }
                 }
                 PageLoadEvent::Finished => {
+                    hidden.apply(&webview, id, payload.url());
                     #[cfg(windows)]
                     apply_theme(&webview, payload.url(), true);
                     #[cfg(not(windows))]
@@ -500,6 +511,7 @@ fn load_page_with_activation(
         None => builder,
     };
     let (x, y, width, height) = content_bounds(&window)?;
+    scope.hidden.connect(id, channel, private);
     window
         .add_child(
             builder,
@@ -768,6 +780,7 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
 }
 
 pub fn close_webview(app: &AppHandle, id: u32) -> Result<(), String> {
+    super::runtime_profile::scope(app).hidden.disconnect(id);
     super::video::restore(app, id)?;
     {
         let prefs = app.state::<PagePreferences>();

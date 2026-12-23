@@ -205,10 +205,11 @@ pub async fn run(shell: Webview, id: u32, action: String) -> Result<String, Stri
             return Err("Open a website first".into());
         }
         // Only load the picker on demand, in the selected page's own document.
-        let script = include_str!("hide_elements.js");
-        let review = action == "showHidden";
+        let script = super::runtime_profile::scope(app)
+            .hidden
+            .picker(id, &url, action == "showHidden")?;
         page.set_focus().map_err(|e| e.to_string())?;
-        page.eval(format!("({script})({review})")).map_err(|e| e.to_string())?;
+        page.eval(script).map_err(|e| e.to_string())?;
         return Ok(String::new());
     }
     #[cfg(windows)]

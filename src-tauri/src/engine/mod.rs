@@ -21,6 +21,7 @@ impl<T: tauri::Emitter<tauri::Wry>> ShellEmitter for T {}
 #[cfg(windows)]
 pub mod external;
 pub mod focus;
+mod hidden;
 pub mod launch;
 pub mod layout;
 pub mod media;

@@ -23,20 +23,22 @@ pub(super) struct Journey {
 }
 
 pub(super) fn safe(url: &str) -> bool {
-    Url::parse(url).is_ok_and(|u| {
-        matches!(u.scheme(), "http" | "https")
-            && u.host_str() != Some(crate::engine::constants::INTERNAL_HOST)
-            && u.username().is_empty()
-            && u.password().is_none()
-            && url.len() <= 2048
-            && !u.query_pairs().any(|(k, _)| {
-                matches!(
-                    k.to_ascii_lowercase().as_str(),
-                    "token" | "access_token" | "code" | "key" | "password" | "session"
-                )
-            })
-            && !url.contains("access_token=")
-    })
+    Url::parse(url).is_ok_and(|u| safe_page(&u, url))
+}
+
+fn safe_page(u: &Url, url: &str) -> bool {
+    matches!(u.scheme(), "http" | "https")
+        && u.host_str() != Some(crate::engine::constants::INTERNAL_HOST)
+        && u.username().is_empty()
+        && u.password().is_none()
+        && url.len() <= 2048
+        && !u.query_pairs().any(|(k, _)| {
+            matches!(
+                k.to_ascii_lowercase().as_str(),
+                "token" | "access_token" | "code" | "key" | "password" | "session"
+            )
+        })
+        && !url.contains("access_token=")
 }
 
 impl Journey {
@@ -207,10 +209,19 @@ pub fn attach(
                             ) else {
                                 return Ok(());
                             };
-                            if url == "about:blank"
-                                || app.get_webview(&format!("tab-{id}")).is_none()
-                            {
+                            if url == "about:blank" {
                                 return Ok(());
+                            }
+                            let Some(view) = app.get_webview(&format!("tab-{id}")) else {
+                                return Ok(());
+                            };
+                            // History changes also cover in-document routing without a page load.
+                            let hidden = &crate::engine::runtime_profile::scope(&app).hidden;
+                            let page = Url::parse(url).ok();
+                            if let Some(script) =
+                                page.as_ref().and_then(|u| hidden.navigation(id, u, false))
+                            {
+                                let _ = view.eval(script);
                             }
                             let adjacent = [
                                 index.checked_sub(1).and_then(|i| entries[i]["id"].as_i64()),
@@ -225,7 +236,9 @@ pub fn attach(
                                     return;
                                 }
                                 h.record(key, url.into(), adjacent);
-                                if safe(url) && h.pending.is_none() {
+                                if h.pending.is_none()
+                                    && page.as_ref().is_some_and(|u| safe_page(u, url))
+                                {
                                     tab.url = url.into();
                                 }
                             });

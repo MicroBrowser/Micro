@@ -1,0 +1,385 @@
+//! Per-profile rules. Web content can only edit the page selected by a shell
+//! command. The page never chooses a storage key or supplies executable CSS.
+use std::{
+    collections::HashMap,
+    fs,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
+use tauri::{AppHandle, Manager, Url, Webview};
+
+use super::layout::tab_label;
+
+type Rules = HashMap<String, Vec<String>>;
+const MAX_RULES: usize = 256;
+const MAX_SELECTOR: usize = 1024;
+
+#[derive(Default)]
+struct View {
+    channel: String,
+    private: bool,
+    applied: Option<String>,
+    edit: Option<(String, String)>,
+}
+
+#[derive(Default)]
+struct State {
+    regular: Rules,
+    private: Rules,
+    views: HashMap<u32, View>,
+}
+
+pub struct Hidden {
+    path: PathBuf,
+    state: Mutex<State>,
+    writer: Mutex<()>,
+}
+
+fn key(url: &Url) -> String {
+    format!("{}{}", url.origin().ascii_serialization(), url.path())
+}
+
+// The picker generates a single path, using only simple identifiers, direct
+// children and numeric positions. No strings, lists, URLs or declarations.
+fn valid(selector: &str) -> bool {
+    if selector.is_empty() || selector.len() > MAX_SELECTOR {
+        return false;
+    }
+    selector.split('>').all(|part| {
+        let name = if let Some((name, position)) = part.split_once(":nth-of-type(") {
+            if !position
+                .strip_suffix(')')
+                .is_some_and(|n| n.parse::<u32>().is_ok_and(|i| i > 0))
+            {
+                return false;
+            }
+            name
+        } else {
+            part
+        };
+        let mut fields = name.split(['.', '#']);
+        let identifier = |s: &str| {
+            let mut bytes = s.bytes();
+            bytes
+                .next()
+                .is_some_and(|c| c.is_ascii_alphabetic() || c == b'_')
+                && bytes.all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+        };
+        identifier(fields.next().unwrap())
+            && fields.next().is_none_or(identifier)
+            && fields.next().is_none()
+    })
+}
+
+fn script(path: &str, rules: &[String]) -> String {
+    let code = include_str!("hidden_rules.js");
+    let args = serde_json::to_string(&(path, rules)).unwrap();
+    format!("({code})(...{args})")
+}
+
+impl Hidden {
+    pub fn open(path: PathBuf) -> Self {
+        let mut regular: Rules = fs::read(&path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        regular.retain(|_, rules| {
+            rules.truncate(MAX_RULES);
+            rules.retain(|rule| valid(rule));
+            !rules.is_empty()
+        });
+        Self {
+            path,
+            state: Mutex::new(State {
+                regular,
+                ..State::default()
+            }),
+            writer: Mutex::new(()),
+        }
+    }
+
+    pub fn connect(&self, id: u32, channel: String, private: bool) {
+        self.state.lock().unwrap().views.insert(
+            id,
+            View {
+                channel,
+                private,
+                ..View::default()
+            },
+        );
+    }
+
+    pub fn navigating(&self, id: u32) {
+        if let Some(view) = self.state.lock().unwrap().views.get_mut(&id) {
+            view.edit = None;
+            view.applied = None;
+        }
+    }
+
+    pub fn disconnect(&self, id: u32) {
+        self.state.lock().unwrap().views.remove(&id);
+    }
+
+    pub fn clear_private(&self) {
+        self.state.lock().unwrap().private.clear();
+    }
+
+    // No injected script on pages with no rules. Recheck after loading for
+    // inline !important styles that arrived after the first navigation event.
+    pub fn navigation(&self, id: u32, url: &Url, finished: bool) -> Option<String> {
+        let mut state = self.state.lock().ok()?;
+        let State {
+            views,
+            regular,
+            private,
+        } = &mut *state;
+        let view = views.get_mut(&id)?;
+        let rules = if view.private { private } else { regular };
+        if rules.is_empty() && view.applied.is_none() && view.edit.is_none() {
+            return None;
+        }
+        let path = key(url);
+        if let Some((_, active)) = &view.edit {
+            if *active == path {
+                return None;
+            }
+            view.edit = None;
+            view.applied = None;
+            if !rules.contains_key(&path) {
+                return Some(script(&path, &[]));
+            }
+        }
+        let found = rules.get(&path);
+        if !finished && view.applied.as_ref() == Some(&path) {
+            return None;
+        }
+        let previous = view.applied.take();
+        view.applied = found.map(|_| path.clone());
+        if found.is_none() && previous.is_none() {
+            return None;
+        }
+        Some(script(&path, found.map(Vec::as_slice).unwrap_or_default()))
+    }
+
+    pub fn picker(&self, id: u32, url: &Url, review: bool) -> Result<String, String> {
+        let mut state = self.state.lock().map_err(|e| e.to_string())?;
+        let State {
+            views,
+            regular,
+            private,
+        } = &mut *state;
+        let view = views.get_mut(&id).ok_or("Page closed")?;
+        let path = key(url);
+        let nonce = uuid::Uuid::new_v4().to_string();
+        view.edit = Some((nonce.clone(), path.clone()));
+        let rules = if view.private { private } else { regular };
+        let initial = script(
+            &path,
+            rules.get(&path).map(Vec::as_slice).unwrap_or_default(),
+        );
+        let picker = include_str!("hide_elements.js");
+        let token = &view.channel;
+        #[cfg(windows)]
+        let transport = include_str!("webview2_transport.js");
+        #[cfg(not(windows))]
+        let transport = "const send = action => window.location.href='https://micro.internal/'+token+'/?action='+encodeURIComponent(action)";
+        Ok(format!(
+            r#"(() => {{
+            const token = "{token}";
+            {transport}
+            const rules = {initial};
+            if (rules) ({picker})({review}, rules, change => send("hide-rule:{nonce}:" + change));
+        }})()"#
+        ))
+    }
+
+    fn change(&self, id: u32, message: &str) -> Option<(bool, Vec<u32>, String)> {
+        let (nonce, change) = message.split_once(':')?;
+        let mut state = self.state.lock().ok()?;
+        let State {
+            views,
+            regular,
+            private,
+        } = &mut *state;
+        let view = views.get_mut(&id)?;
+        let (expected, path) = view.edit.as_ref()?;
+        if expected != nonce {
+            return None;
+        }
+        if change == "done" {
+            view.edit = None;
+            return None;
+        }
+        let path = path.clone();
+        let is_private = view.private;
+        let rules = if is_private { private } else { regular };
+        if change == "clear" {
+            rules.remove(&path)?;
+        } else if let Some(selector) = change.strip_prefix('+') {
+            if !valid(selector) {
+                return None;
+            }
+            let list = rules.entry(path.clone()).or_default();
+            if list.len() >= MAX_RULES || list.iter().any(|s| s == selector) {
+                return None;
+            }
+            list.push(selector.to_string());
+        } else {
+            let selector = change.strip_prefix('-')?;
+            let list = rules.get_mut(&path)?;
+            let index = list.iter().position(|s| s == selector)?;
+            list.remove(index);
+            if list.is_empty() {
+                rules.remove(&path);
+            }
+        }
+        view.applied = rules.contains_key(&path).then(|| path.clone());
+        let others: Vec<_> = views
+            .iter_mut()
+            .filter_map(|(&other, candidate)| {
+                if other != id
+                    && candidate.private == is_private
+                    && candidate.applied.as_ref() == Some(&path)
+                {
+                    candidate.applied = rules.contains_key(&path).then(|| path.clone());
+                    Some(other)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let js = if others.is_empty() {
+            String::new()
+        } else {
+            script(
+                &path,
+                rules.get(&path).map(Vec::as_slice).unwrap_or_default(),
+            )
+        };
+        Some((!is_private, others, js))
+    }
+
+    fn save(&self) -> std::io::Result<()> {
+        let _writer = self.writer.lock().unwrap();
+        let bytes = serde_json::to_vec(&self.state.lock().unwrap().regular)?;
+        let tmp = self.path.with_extension("json.tmp");
+        fs::write(&tmp, bytes)?;
+        fs::rename(tmp, &self.path)
+    }
+
+    pub fn receive(self: &Arc<Self>, app: &AppHandle, id: u32, message: &str) {
+        let Some((save, others, js)) = self.change(id, message) else {
+            return;
+        };
+        if save {
+            let store = self.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Err(error) = store.save() {
+                    eprintln!("Saving hidden elements: {error}");
+                }
+            });
+        }
+        for other in others {
+            if let Some(page) = app.get_webview(&tab_label(other)) {
+                let _ = page.eval(&js);
+            }
+        }
+    }
+
+    pub fn apply(&self, view: &Webview, id: u32, url: &Url) {
+        if let Some(js) = self.navigation(id, url, true) {
+            let _ = view.eval(js);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn start(store: &Hidden, id: u32, private: bool, url: &Url) -> String {
+        store.connect(id, "test".into(), private);
+        store.picker(id, url, false).unwrap();
+        store.state.lock().unwrap().views[&id]
+            .edit
+            .as_ref()
+            .unwrap()
+            .0
+            .clone()
+    }
+
+    #[test]
+    fn hidden_rules_survive_restart_and_restore_by_origin_and_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("hidden-elements.json");
+        let url = Url::parse("https://example.org/post?key=secret#read").unwrap();
+        let store = Hidden::open(file.clone());
+        let token = start(&store, 1, false, &url);
+        let selector = "section#news>div.card:nth-of-type(2)";
+        assert!(store.change(1, &format!("{token}:+{selector}")).unwrap().0);
+        store.save().unwrap();
+        assert!(!fs::read_to_string(&file).unwrap().contains("secret"));
+        let reopened = Hidden::open(file.clone());
+        reopened.connect(2, "test".into(), false);
+        let page = url.join("/post?other").unwrap();
+        assert!(
+            reopened
+                .navigation(2, &page, false)
+                .unwrap()
+                .contains(selector)
+        );
+        assert!(reopened.navigation(2, &page, false).is_none());
+        let other = url.join("/other").unwrap();
+        assert!(
+            !reopened
+                .navigation(2, &other, false)
+                .unwrap()
+                .contains(selector)
+        );
+        assert!(
+            reopened
+                .navigation(2, &url.join("//elsewhere.org/post").unwrap(), true)
+                .is_none()
+        );
+        let token = start(&reopened, 2, false, &page);
+        reopened.change(2, &format!("{token}:-{selector}")).unwrap();
+        reopened.save().unwrap();
+        assert!(Hidden::open(file).state.lock().unwrap().regular.is_empty());
+    }
+
+    #[test]
+    fn hidden_rules_are_private_and_require_an_active_picker() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("hidden-elements.json");
+        let store = Hidden::open(file.clone());
+        let url = Url::parse("https://example.org/").unwrap();
+        let token = start(&store, 7, true, &url);
+        assert!(store.change(7, "bad:+div").is_none());
+        for invalid in [
+            "div,body",
+            "div#1",
+            "div..card",
+            "body{color:red}",
+            "div:nth-of-type(0)",
+            &"a".repeat(1025),
+        ] {
+            assert!(store.change(7, &format!("{token}:+{invalid}")).is_none());
+        }
+        assert!(!store.change(7, &format!("{token}:+div#private")).unwrap().0);
+        store.navigating(7);
+        assert!(store.change(7, &format!("{token}:clear")).is_none());
+        assert!(
+            store
+                .navigation(7, &url, true)
+                .unwrap()
+                .contains("div#private")
+        );
+        store.connect(8, "test".into(), false);
+        assert!(store.navigation(8, &url, true).is_none());
+        store.save().unwrap();
+        assert_eq!(fs::read_to_string(file).unwrap(), "{}");
+        store.clear_private();
+        store.navigating(7);
+        assert!(store.navigation(7, &url, true).is_none());
+    }
+}

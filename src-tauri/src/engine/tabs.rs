@@ -58,6 +58,7 @@ pub fn switch_session(app: &AppHandle, close: bool) -> Result<BrowserState, Stri
     let closed = state::switch_session(app, close)?;
     if close {
         super::media::forget_private(app);
+        super::runtime_profile::scope(app).hidden.clear_private();
     }
     for id in closed {
         webviews::close_webview(app, id)?;

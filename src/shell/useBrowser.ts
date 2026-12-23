@@ -721,6 +721,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       [
         item("bookmark", "Bookmark this page", !isPrivate && webPage && !settings.bookmarks.some(bookmark => bookmark.url === active.url)),
         item("copyLink", "Copy link", webPage),
+        item("hideElements", "Hide page elements", webPage),
+        item("showHidden", "Show hidden elements", webPage),
       ],
       [
         item("split", browserState.split ? "Unsplit tabs" : "Split view", !!browserState.split ||
@@ -776,6 +778,10 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         }
         case "floatVideo":if(floating)return void returnVideo();
           return void video("toggle",activeId).catch(e=>notify(String(e)));
+        case "hideElements":case "showHidden":
+          if (!/^https?:/.test(active.url)) return notify("Open a website first");
+          void pageTool(activeId, action).catch(error => notify(String(error)));
+          return;
         case "capture":case "inspect":
           void pageTool(activeId,action).then(message=>{if(message)notify(message)}).catch(e=>notify(String(e)));
           return;
@@ -850,7 +856,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       }
       const key = chord(event);
       let action = actionNames.find(id => settings.shortcuts[id] === key);
-      if (event.repeat && action?.startsWith("pet")) return;
+      if (event.repeat && (action?.startsWith("pet") || action === "hideElements" || action === "showHidden")) return;
       if (key === "/" && !(event.target as HTMLElement)?.closest("input,textarea,select,[contenteditable]")) action = "address";
       if (action) {
         event.preventDefault();

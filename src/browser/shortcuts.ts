@@ -5,6 +5,8 @@ export const actions = {
   petListening:["Companion listening controls","Ctrl+Alt+M"],
   capture:["Capture visible page","Ctrl+Alt+E"],
   inspect:["Web Inspector","Ctrl+Shift+I"],
+  hideElements:["Hide page elements","Ctrl+Shift+H"],
+  showHidden:["Show hidden elements","Ctrl+Shift+U"],
   keepAwake:["Keep this site awake","Ctrl+Alt+K"],
   floatVideo:["Float video","Ctrl+Shift+P"],
   privateWindow:["Toggle private browsing","Ctrl+Shift+N"],
@@ -65,7 +67,7 @@ export function loadShortcuts(raw?: Partial<Shortcuts>, legacy = false): Shortcu
     if (typeof value === "string" && /^(Ctrl\+(Alt\+)?|Alt\+)(Shift\+)?([A-Z0-9,+-]|Tab|Home|ArrowLeft|ArrowRight)$/.test(value)) result[id] = value;
   }
   // Give older custom bindings precedence over newly introduced defaults.
-  const added:Action[] = ["tab1","tab2","tab3","tab4","tab5","tab6","tab7","tab8","tab9","reopenTab","copyLink","petSearch","petVoice","petHistory","petListening"];
+  const added:Action[] = ["hideElements","showHidden","tab1","tab2","tab3","tab4","tab5","tab6","tab7","tab8","tab9","reopenTab","copyLink","petSearch","petVoice","petHistory","petListening"];
   const used = new Set(actionNames.filter(id => !added.includes(id) || raw?.[id]).map(id => result[id]));
   for (const id of added) {
     if (!raw?.[id] && used.has(result[id])) {

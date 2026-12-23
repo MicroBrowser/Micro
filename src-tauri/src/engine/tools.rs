@@ -199,6 +199,18 @@ pub async fn run(shell: Webview, id: u32, action: String) -> Result<String, Stri
     let page = app
         .get_webview(&tab_label(id))
         .ok_or("Open a website first")?;
+    if matches!(action.as_str(), "hideElements" | "showHidden") {
+        let url = page.url().map_err(|e| e.to_string())?;
+        if !matches!(url.scheme(), "http" | "https") {
+            return Err("Open a website first".into());
+        }
+        // Only load the picker on demand, in the selected page's own document.
+        let script = include_str!("hide_elements.js");
+        let review = action == "showHidden";
+        page.set_focus().map_err(|e| e.to_string())?;
+        page.eval(format!("({script})({review})")).map_err(|e| e.to_string())?;
+        return Ok(String::new());
+    }
     #[cfg(windows)]
     match action.as_str() {
         "inspect" => {

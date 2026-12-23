@@ -117,7 +117,7 @@ export const setPageZoom=(id:number,zoom:number)=>invoke("set_page_zoom",{id,zoo
 
 export const windowGlass = (enabled:boolean) => invoke<void>("window_glass",{enabled});
 
-export function pageTool(id:number,action:"capture"|"inspect"|"pauseMedia"|"resumeMedia"){
+export function pageTool(id:number,action:"capture"|"inspect"|"hideElements"|"showHidden"|"pauseMedia"|"resumeMedia"){
   return invoke<string>("page_tool",{id,action});
 }
 

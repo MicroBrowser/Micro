@@ -29,6 +29,16 @@ test("new tabs and private sessions respect the configured shortcuts",()=>{
   assert.deepEqual(dispatch({key:"n"},{...defaults,newTab:"Ctrl+N"}).sent,["newTab"]);
 });
 
+test("element picker shortcuts are editable and leave normal undo alone", () => {
+  assert.deepEqual(dispatch({key:"h",shiftKey:true}).sent, ["hideElements"]);
+  assert.deepEqual(dispatch({key:"u",shiftKey:true}).sent, ["showHidden"]);
+  assert.deepEqual(dispatch({key:"z"}).sent, []);
+  const custom=loadShortcuts({home:"Ctrl+Shift+H",showHidden:"Ctrl+Alt+U"});
+  assert.deepEqual(dispatch({key:"h",shiftKey:true},custom).sent, ["home"]);
+  assert.deepEqual(dispatch({key:"u",altKey:true},custom).sent, ["showHidden"]);
+  assert.notEqual(custom.hideElements, custom.home);
+});
+
 test("Web Inspector follows the configured shortcut and ignores synthetic input", () => {
   const original = { key: "i", shiftKey: true };
   const custom = loadShortcuts({ inspect: "Ctrl+Shift+Y" });

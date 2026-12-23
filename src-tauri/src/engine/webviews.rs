@@ -277,6 +277,7 @@ fn load_page_with_activation(
     #[cfg(not(windows))]
     let transport = "const send = action => window.location.href='https://micro.internal/'+token+'/?action='+encodeURIComponent(action)";
     let links = include_str!("links.js");
+    let native_link_menu = cfg!(windows);
     let scroll_defaults = include_str!("page_scroll.js");
     let playback = include_str!("playback.js");
     let script = format!(
@@ -286,6 +287,7 @@ fn load_page_with_activation(
         const token = "{token}";
         {transport};
         {KEY_SCRIPT}
+        const nativeLinkMenu = {native_link_menu};
         {links}
         {scroll_defaults}
         {playback}
@@ -408,10 +410,7 @@ fn load_page_with_activation(
     }
     .initialization_script(&script);
     #[cfg(windows)]
-    // Micro owns the configurable inspector shortcut, including in debug builds.
-    let builder = builder
-        .devtools(false)
-        .additional_browser_args(super::WEBVIEW_ARGS);
+    let builder = builder.additional_browser_args(super::WEBVIEW_ARGS);
     // The profile identifier and incognito policy are controller settings.
     // Reuse only the environment, never a page or its controller.
     #[cfg(windows)]
@@ -437,6 +436,9 @@ fn load_page_with_activation(
                 let Ok(core) = view.controller().CoreWebView2() else {
                     return;
                 };
+                if let Err(e) = super::peek::page_menu(&core, view.environment(), &app_keys, id, private) {
+                    eprintln!("Page menu unavailable: {e}");
+                }
                 // Network failures belong to the shell, including during a retry.
                 if let Err(e) = core
                     .Settings()

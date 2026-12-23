@@ -80,7 +80,18 @@ pub(super) fn shortcuts(
             .lock()
             .ok()
             .and_then(|prefs| prefs.bindings.get(&binding).cloned());
-        let Some(action) = action else { return Ok(()) };
+        let Some(action) = action else {
+            // A reassigned inspector shortcut must also retire the native default.
+            if binding == "Ctrl+Shift+I" {
+                use windows::core::Interface;
+                if let Ok(keys) = args.cast::<ICoreWebView2AcceleratorKeyPressedEventArgs2>() {
+                    keys.SetIsBrowserAcceleratorKeyEnabled(false)?;
+                } else {
+                    args.SetHandled(true)?;
+                }
+            }
+            return Ok(());
+        };
         args.SetHandled(true)?;
         // WebView2 blocks synchronous calls during this callback.
         let owner = app.clone();
@@ -100,7 +111,7 @@ fn action(msg: String) -> Option<String> {
     }
     match msg.as_str() {
         "activate" | "storage" | "address" | "petSearch" => Some(msg),
-        _ if msg.starts_with("peek:") || msg.starts_with("link-menu:") => Some(msg),
+        _ if msg.starts_with("peek:") => Some(msg),
         _ if msg.starts_with("playback:") && msg.len() <= 105 => Some(msg),
         _ => None,
     }
@@ -241,7 +252,7 @@ mod tests {
         ] {
             assert_eq!(action(msg.into()).as_deref(), Some(msg));
         }
-        for msg in ["close", "newTab", "privateWindow", "inspect", ""] {
+        for msg in ["close", "newTab", "privateWindow", "inspect", "link-menu:https://example.org/", ""] {
             assert!(action(msg.into()).is_none())
         }
         assert!(action(format!("peek:{}", "x".repeat(MAX_MESSAGE))).is_none());

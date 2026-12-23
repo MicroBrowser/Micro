@@ -18,6 +18,80 @@ pub(super) fn allowed(url: &Url) -> bool {
         && url.password().is_none()
 }
 
+// Keep WebView2's own Inspect command, including its exact hit-test target.
+// Reuse the extra commands for the lifetime of this page.
+#[cfg(windows)]
+pub(super) fn page_menu(
+    core: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2,
+    environment: webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Environment,
+    app: &AppHandle,
+    id: u32,
+    private: bool,
+) -> windows::core::Result<()> {
+    use std::{cell::RefCell, rc::Rc};
+    use webview2_com::{
+        ContextMenuRequestedEventHandler, CustomItemSelectedEventHandler,
+        Microsoft::Web::WebView2::Win32::*, take_pwstr,
+    };
+    use windows::core::{HSTRING, Interface};
+
+    unsafe {
+        let settings = core.Settings()?;
+        settings.SetAreDefaultContextMenusEnabled(true)?;
+        settings.SetAreDevToolsEnabled(true)?;
+        let menus = core.cast::<ICoreWebView2_11>()?;
+        let env = environment.cast::<ICoreWebView2Environment9>()?;
+        let target = Rc::new(RefCell::new(None::<String>));
+        let mut items = Vec::new();
+        let mut token = 0;
+        for (event, label) in [
+            (if private { "private-link" } else { "link-tab" }, "Open link in new tab"),
+            ("peek-request", "Open link in Peek view"),
+        ] {
+            if private && event == "peek-request" {
+                continue;
+            }
+            let item = env.CreateContextMenuItem(
+                &HSTRING::from(label), None, COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
+            )?;
+            let link = target.clone();
+            let owner = app.clone();
+            let selected = CustomItemSelectedEventHandler::create(Box::new(move |_, _| {
+                if super::state::active_id(&owner) == Some(id) {
+                    if let Some(url) = link.borrow_mut().take() {
+                        let _ = owner.emit_shell(event, url);
+                    }
+                }
+                Ok(())
+            }));
+            item.add_CustomItemSelected(&selected, &mut token)?;
+            items.push(item);
+        }
+        let requested = ContextMenuRequestedEventHandler::create(Box::new(move |_, args| {
+            target.borrow_mut().take();
+            let Some(args) = args else { return Ok(()) };
+            let hit = args.ContextMenuTarget()?;
+            let mut has_link = Default::default();
+            hit.HasLinkUri(&mut has_link)?;
+            if !has_link.as_bool() {
+                return Ok(());
+            }
+            let mut href = Default::default();
+            hit.LinkUri(&mut href)?;
+            let href = take_pwstr(href);
+            if Url::parse(&href).is_ok_and(|url| allowed(&url)) {
+                *target.borrow_mut() = Some(href);
+                let menu = args.MenuItems()?;
+                for item in &items {
+                    menu.InsertValueAtIndex(0, item)?;
+                }
+            }
+            Ok(())
+        }));
+        menus.add_ContextMenuRequested(&requested, &mut token)
+    }
+}
+
 pub fn link(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
     let (kind, href) = action.split_once(':').ok_or("Missing link")?;
     let url = Url::parse(href).map_err(|e| e.to_string())?;
@@ -137,6 +211,9 @@ pub fn manage(
         let blocker = super::runtime_profile::scope(app).blocker.clone();
         view.with_webview(move |v| unsafe {
             if let Ok(core) = v.controller().CoreWebView2() {
+                if let Ok(settings) = core.Settings() {
+                    let _ = settings.SetAreDevToolsEnabled(true);
+                }
                 let _ = blocker.attach(&core, v.environment());
             }
         })

@@ -60,8 +60,7 @@ pub async fn run(shell: Webview, id: u32, action: String) -> Result<String, Stri
     #[cfg(windows)]
     match action.as_str() {
         "inspect" => {
-            // Open only the requested inspector. Leave WebView2's built-in
-            // menu and accelerators disabled after the inspector closes.
+            // Open the active page inspector from Micro's configurable shortcut.
             let (tx, mut rx) = tauri::async_runtime::channel(1);
             page.with_webview(move |v| unsafe {
                 let result = v

@@ -78,7 +78,8 @@ test("Peek intercepts trusted Shift clicks and link menus only",()=>{
  class HTMLAnchorElement{}
  const anchor=Object.assign(new HTMLAnchorElement(),{href:"https://example.org/a?q=1#two",protocol:"https:",hasAttribute:()=>false});
  const script=readFileSync(new URL("../src-tauri/src/engine/links.js",import.meta.url),"utf8");
- vm.runInNewContext(script,{window:{addEventListener:(name,fn)=>listeners[name]=fn},HTMLAnchorElement,send:x=>sent.push(x)});
+ const install=nativeLinkMenu=>vm.runInNewContext(script,{nativeLinkMenu,window:{addEventListener:(name,fn)=>listeners[name]=fn},HTMLAnchorElement,send:x=>sent.push(x)});
+ install(false);
  const click={button:0,isTrusted:true,composedPath:()=>[{},anchor],preventDefault(){},stopImmediatePropagation(){}};
  listeners.click(click);
  listeners.click({...click,shiftKey:true,isTrusted:false});
@@ -90,6 +91,12 @@ test("Peek intercepts trusted Shift clicks and link menus only",()=>{
  anchor.protocol="file:";
  listeners.click({...click,shiftKey:true});
  assert.deepEqual(sent,["peek:"+anchor.href,"link-menu:"+anchor.href]);
+ delete listeners.contextmenu;
+ install(true);
+ assert.equal(listeners.contextmenu,undefined);
+ anchor.protocol="https:";
+ listeners.click({...click,shiftKey:true});
+ assert.equal(sent[2],"peek:"+anchor.href);
 });
 
 test("changing hard refresh leaves regular reload intact", () => {

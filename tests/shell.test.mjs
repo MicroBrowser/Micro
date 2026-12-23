@@ -873,8 +873,8 @@ test("rapid swipes distinguish reversals and new gestures from inertia", async (
 });
 
 test("appearance keeps sidebar choices vertical and offers progress and number hints",()=>{
-  const render=tabLayout=>renderToStaticMarkup(createElement(Settings,{
-    request:{page:"Appearance"},profile:{},settings:{...DEFAULT_SETTINGS,tabLayout},
+  const render=(tabLayout,glassStatus="off")=>renderToStaticMarkup(createElement(Settings,{
+    request:{page:"Appearance"},profile:{glassStatus},settings:{...DEFAULT_SETTINGS,tabLayout,glass:glassStatus==="off"?"off":"liquid"},
   }));
   for(const layout of ["expanded","compact"]) {
     assert.match(render(layout),/When the sidebar collapses[\s\S]*Hide completely[\s\S]*Show icons only[\s\S]*Glass[\s\S]*Frosted[\s\S]*Liquid[\s\S]*playing in other tabs/);
@@ -884,6 +884,9 @@ test("appearance keeps sidebar choices vertical and offers progress and number h
     const html=render(layout);
     assert.match(html,/role="radiogroup"[\s\S]*value="left"[\s\S]*value="top"[\s\S]*value="right"/);
   }
+  assert.match(render("horizontal","reduced"),/Transparency effects and Contrast themes/);
+  assert.match(render("expanded","unavailable"),/Glass is unavailable/);
+  assert.match(render("compact","ready"),/Frosted adds more tint than Liquid/);
   assert.match(render("horizontal"),/Show how far[\s\S]*holding Ctrl/);
 });
 

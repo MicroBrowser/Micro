@@ -102,6 +102,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
       <Suspense fallback={null}><Organizer browser={browser} panel={browser.panel}/></Suspense>}</>
   );
   const right = settings.sidebarRight;
+  const glass = browser.glassStatus === "ready" && settings.glass !== "off" ? settings.glass : undefined;
   const { vertical, collapsed, iconRail, sidebarHidden, caption, settingsOpen } = browser;
   const sidebarAction = collapsed ? t("Show sidebar") :
     settings.sidebarCollapse === "icons" ? t("Show icons only") : t("Hide sidebar");
@@ -198,7 +199,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   );
 
   return (
-    <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><LetterIcons.Provider value={settings.letterIcons}><SiteIcons.Provider value={settings.siteIcons && !settings.letterIcons ? browser.icons : {}}><div lang={locale} data-glass={browser.glassReady && settings.glass!=="off" && !settingsOpen ? settings.glass : undefined} data-palette={palette||undefined} style={{fontFamily:settings.font+", system-ui", "--ui-size":settings.fontSize+"px","--space-tone":palette??undefined} as React.CSSProperties} onContextMenu={event => {
+    <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><LetterIcons.Provider value={settings.letterIcons}><SiteIcons.Provider value={settings.siteIcons && !settings.letterIcons ? browser.icons : {}}><div lang={locale} data-glass={glass} data-palette={palette||undefined} style={{fontFamily:settings.font+", system-ui", "--ui-size":settings.fontSize+"px","--space-tone":palette??undefined} as React.CSSProperties} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
     }} className="flex h-screen overflow-hidden browser-chrome text-zinc-900 dark:text-zinc-100">
       {browser.clearSite && !browser.active.private && <Suspense fallback={null}><ClearSiteDialog site={browser.clearSite}
@@ -217,7 +218,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
             className="sidebar-restore absolute inset-0 cursor-pointer" onClick={browser.toggleSidebar}/> :
           <div {...swipe} data-icon-rail={iconRail || undefined} data-expanded
             className="absolute inset-2 flex flex-col rounded-xl browser-chrome sidebar-glass">
-          {!iconRail && !active.url && !active.private && hasWallpaperImage(settings) &&
+          {!glass && !iconRail && !active.url && !active.private && hasWallpaperImage(settings) &&
             <div className="rail-reflection" aria-hidden><div style={wallpaperStyle(settings)}/></div>}
           <div data-tauri-drag-region className="flex h-10 shrink-0 items-center px-2">
             <button aria-label={sidebarAction} aria-expanded={!collapsed} title={sidebarAction+" ("+settings.shortcuts.sidebar+")"}
@@ -303,7 +304,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           </div>
           {!active.private && settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
         </>}
-        <main className={`relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg ${onPage && !browser.split ? "" : "bg-white dark:bg-black"}`}
+        <main className={`relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg ${(onPage && !browser.split) || (settingsOpen && glass) ? "" : "bg-white dark:bg-black"}`}
           style={{
             marginLeft: browser.notesWidth + (!vertical && !settingsOpen ? 8 : 0),
             marginRight: !vertical && !settingsOpen ? 8 : 0,

@@ -495,13 +495,24 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 [data-compact-tabs] .tab-audio svg { width:11px; }
 
 .browser-chrome[lang][data-glass] {
-  background-color: color-mix(in srgb, var(--browser-chrome) 78%, transparent);
+  --glass-tint: 56%;
+  background-color: color-mix(in srgb, var(--browser-chrome) var(--glass-tint), transparent);
+}
+[data-glass] :is(.horizontal-toolbar, .settings-root) {
+  background-color: transparent;
+}
+[data-glass] [data-tab-strip] [role=tab][data-active=true],
+[data-glass] .split-pair [role=tab][data-active=true] {
+  background-color: light-dark(#ffffff85, #ffffff24);
 }
 .browser-chrome[lang][data-glass=liquid] {
-  background-color: color-mix(in srgb, var(--browser-chrome) 57%, transparent);
-  background-image: linear-gradient(130deg,#ffffff26,transparent 30%,transparent 76%,#ffffff12);
+  --glass-tint: 38%;
+  background-image: linear-gradient(130deg,#ffffff14,transparent 30%,transparent 76%,#ffffff0d);
   box-shadow: inset 0 0 0 1px #ffffff45;
 }
+.dark .browser-chrome[lang][data-glass=frosted] { --glass-tint: 48%; }
+.dark .browser-chrome[lang][data-glass=liquid] { --glass-tint: 26%; }
+[data-glass] [role=tab][data-active=false]:not(:hover) { color: inherit; }
 [data-glass=liquid] [role=tab][data-active=true] {
   box-shadow: inset 0 1px 1px #ffffff65, inset 0 -1px 1px #ffffff22, 0 2px 6px #0001;
 }

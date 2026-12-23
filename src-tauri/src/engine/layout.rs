@@ -11,6 +11,13 @@ use std::sync::Mutex;
 pub struct ToolBounds(Mutex<[Option<[u32; 4]>; 2]>);
 
 pub(super) fn reset_for_profile_switch(app: &tauri::AppHandle) {
+    // A replaced shell cannot run its React cleanup on the reused frame.
+    #[cfg(windows)]
+    if app.get_webview("main").is_none() {
+        if let Some(window) = app.get_window("main") {
+            let _ = frame_backdrop(&window, false);
+        }
+    }
     if let Ok(mut bounds) = app.state::<ToolBounds>().0.lock() {
         *bounds = Default::default();
     }
@@ -218,20 +225,71 @@ pub fn resized(window: &Window) -> Result<(), String> {
     apply_browser_bounds(window, &page_layout(app)?)
 }
 
+// Glass belongs to the outer HWND and the trusted shell only. Page controllers
+// keep their opaque backgrounds, including during navigation and split view.
 pub fn window_glass(shell: tauri::Webview, enabled: bool) -> Result<(), String> {
     if shell.label() != "main" {
         return Err("Only the main window supports glass".into());
     }
     #[cfg(windows)]
     {
-        use tauri::window::{Effect, EffectsBuilder, Color};
-        let effect = enabled.then(|| EffectsBuilder::new().effect(Effect::Acrylic).build());
-        shell.window().set_effects(effect).map_err(|e| e.to_string())?;
-        shell.set_background_color(enabled.then_some(Color(0, 0, 0, 0)))
-            .map_err(|e| e.to_string())
+        let window = shell.window();
+        if !enabled {
+            let reset = shell.set_background_color(None).map_err(|e| e.to_string());
+            return frame_backdrop(&window, false).and(reset);
+        }
+        frame_backdrop(&window, true)?;
+        // The host's white erase brush otherwise masks the backdrop even
+        // when WebView2 reports a transparent default background.
+        let clear = Some(Color(0, 0, 0, 0));
+        if let Err(error) = window
+            .set_background_color(clear)
+            .and_then(|_| shell.set_background_color(clear))
+        {
+            let _ = frame_backdrop(&window, false);
+            return Err(error.to_string());
+        }
+        Ok(())
     }
     #[cfg(not(windows))]
     if enabled { Err("Glass requires Windows".into()) } else { Ok(()) }
+}
+
+#[cfg(windows)]
+fn frame_backdrop(window: &Window, enabled: bool) -> Result<(), String> {
+    use windows::Win32::{
+        Foundation::HWND,
+        Graphics::Dwm::{
+            DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWM_SYSTEMBACKDROP_TYPE,
+            DwmExtendFrameIntoClientArea, DwmSetWindowAttribute,
+        },
+        UI::Controls::MARGINS,
+    };
+    let hwnd = HWND(window.hwnd().map_err(|e| e.to_string())?.0);
+    let apply = |material: DWM_SYSTEMBACKDROP_TYPE| unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_SYSTEMBACKDROP_TYPE,
+            std::ptr::from_ref(&material).cast(),
+            std::mem::size_of_val(&material) as u32,
+        )
+    };
+    // Request desktop Acrylic only on systems that support it. Negative
+    // margins extend the compositor's surface through the entire client area.
+    apply(if enabled { DWMSBT_TRANSIENTWINDOW } else { DWMSBT_NONE })
+        .map_err(|e| e.to_string())?;
+    let margins = MARGINS {
+        cxLeftWidth: if enabled { -1 } else { 0 },
+        ..Default::default()
+    };
+    if let Err(error) = unsafe { DwmExtendFrameIntoClientArea(hwnd, &margins) } {
+        let _ = apply(DWMSBT_NONE);
+        return Err(error.to_string());
+    }
+    if !enabled {
+        window.set_background_color(None).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 #[derive(Default, Clone, Copy, PartialEq)]

@@ -165,21 +165,37 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     };
   }, [settings.tabNumbers]);
 
-  const [glassReady,setGlassReady] = useState(false);
+  const [glassStatus, setGlassStatus] = useState<"off" | "ready" | "reduced" | "unavailable">("off");
   const glassEnabled = settings.glass !== "off";
-  const glassRequested = useRef(false);
   useEffect(() => {
-    if (!glassEnabled && !glassRequested.current) return;
-    glassRequested.current = glassEnabled;
-    let current = true;
-    windowGlass(glassEnabled).then(() => {
-      if (current) setGlassReady(glassEnabled);
-    }).catch(() => {
-      if (!current) return;
-      setGlassReady(false);
-      notify("Glass is unavailable. Using a solid frame.");
-    });
-    return () => { current = false; };
+    if (!glassEnabled) {
+      setGlassStatus("off");
+      return;
+    }
+    const reduced = matchMedia("(prefers-reduced-transparency: reduce), (forced-colors: active)");
+    let request = 0;
+    let applied = false;
+    const sync = () => {
+      const current = ++request;
+      if (reduced.matches) {
+        setGlassStatus("reduced");
+        if (applied) void windowGlass(false).catch(() => {});
+        applied = false;
+        return;
+      }
+      applied = true;
+      windowGlass(true).then(
+        () => { if (current === request) setGlassStatus("ready"); },
+        () => { if (current === request) setGlassStatus("unavailable"); },
+      );
+    };
+    sync();
+    reduced.addEventListener("change", sync);
+    return () => {
+      request++;
+      reduced.removeEventListener("change", sync);
+      if (applied) void windowGlass(false).catch(() => {});
+    };
   }, [glassEnabled]);
 
   const [floating,setFloating]=useState(0);
@@ -902,7 +918,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
     collapsed, iconRail, toggleSidebar,
-    glassReady, ctrlHeld, pageTool, palettePreview,previewPalette,allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
+    glassStatus, ctrlHeld, pageTool, palettePreview,previewPalette,allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
     organize: async (action:import("../browser/types").Organization) => {
       applyState(await organizeTabs(action));
       if(action.kind!=="order") setPanel(null);

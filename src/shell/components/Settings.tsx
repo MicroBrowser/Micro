@@ -24,7 +24,7 @@ type Props = {
   focus: FocusControls;
   openTasks?: () => void;
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "companionSearch"|"refreshProfiles"|"space"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData"|"exportBackup"|"restoreBackup">;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "glassStatus"|"companionSearch"|"refreshProfiles"|"space"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData"|"exportBackup"|"restoreBackup">;
   request: {page:"General"|"Privacy"|"Time and Focus"|"Profiles"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
@@ -389,7 +389,11 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </div>
                 <h3 className="general-heading">{t("Browser appearance")}</h3>
                 <div className="settings-card">
-                  <label className={row}><span>{t("Glass")}<small className="block opacity-70">{t("Blur the desktop behind the tabs and frame on Windows.")}</small></span>
+                  <label className={row}><span>{t("Glass")}<small className="block opacity-70">{settings.glass !== "off" && profile.glassStatus === "reduced"
+                    ? t("Windows transparency is reduced. Check Transparency effects and Contrast themes in Accessibility.")
+                    : settings.glass !== "off" && profile.glassStatus === "unavailable"
+                    ? t("Glass is unavailable. Use Windows 11 22H2 or later with Transparency effects on.")
+                    : t("Blur windows behind the tabs and frame. Frosted adds more tint than Liquid.")}</small></span>
                     <select className={field} value={settings.glass} onChange={e=>update({glass:e.target.value as BrowserSettings["glass"]})}>
                       <option value="off">{t("Off")}</option><option value="frosted">{t("Frosted")}</option><option value="liquid">{t("Liquid")}</option>
                     </select>

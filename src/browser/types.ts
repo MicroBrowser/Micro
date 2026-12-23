@@ -96,6 +96,7 @@ export type BrowserSettings = {
   sidebarBookmarks:boolean;
   bookmarkBar: boolean;
   siteIcons: boolean;
+  letterIcons: boolean;
   showFavorites: boolean;
   searchEngine: SearchEngine;
   blockNotifications:boolean;
@@ -150,7 +151,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   searchAliases: { google: "g", bing: "b", duckduckgo: "d", brave: "br", startpage: "sp" },
   autoFloat:true,strictTracking:false,darkenPages:false,siteDarkening:{},sidebarBookmarks:false,
   bookmarkBar: false,
-  siteIcons: true,
+  siteIcons: true, letterIcons: false,
   showFavorites: true,
   searchEngine: "duckduckgo",
   blockNotifications:false,downloadAlerts:true,bookmarkAlerts:true,pinBadges:true,

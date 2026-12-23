@@ -101,6 +101,7 @@ export function loadSettings(): BrowserSettings {
       sidebarBookmarks:parsed.sidebarBookmarks===true,
       bookmarkBar: parsed.bookmarkBar === true,
       siteIcons: parsed.nativeIcons !== false,
+      letterIcons: parsed.nativeIcons !== false && parsed.letterIcons === true,
       showFavorites: parsed.showFavorites !== false,
       sidebarWidth: Number.isInteger(parsed.sidebarWidth)
         ? Math.min(360, Math.max(176, parsed.sidebarWidth)) : DEFAULT_SETTINGS.sidebarWidth,

@@ -455,7 +455,14 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <label className={row}>{t("Float playing videos when switching tabs")}
                   <Toggle checked={settings.autoFloat} onChange={e=>update({autoFloat:e.target.checked})}/>
                 </label>
-                <label className={row}>{t("Show site icons")}<Toggle checked={settings.siteIcons} onChange={e=>update({siteIcons:e.target.checked})}/></label>
+                <label className={row}>{t("Favicons")}
+                  <select className={field} value={!settings.siteIcons ? "off" : settings.letterIcons ? "letters" : "site"}
+                    onChange={e=>update({siteIcons:e.target.value!=="off",letterIcons:e.target.value==="letters"})}>
+                    <option value="site">{t("Site icons")}</option>
+                    <option value="letters">{t("Letters")}</option>
+                    <option value="off">{t("Off")}</option>
+                  </select>
+                </label>
                 <label className={row}>{t("Tab layout")}
                   <select className={field} value={settings.tabLayout} onChange={(e) => update({tabLayout: e.target.value as BrowserSettings["tabLayout"]})}>
                     <option value="horizontal">Horizontal</option><option value="expanded">Vertical</option><option value="compact">{t("Vertical · Auto-hide")}</option>

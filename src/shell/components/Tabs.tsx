@@ -55,16 +55,24 @@ type Props = {
   onOpenSplitMenu: (x: number, y: number, selectedIds: number[], targetId: number) => void;
 };
 
+export const LetterIcons = createContext(false);
 export const SiteIcons=createContext<Record<string,string>>({});
 export function Favicon({url,enabled=true,host}:{url:string;enabled?:boolean;host?:string}) {
   const icons=useContext(SiteIcons);
   const [failed,setFailed]=useState<string>();
   const request=useContext(IconRequests);
-  const origin=enabled && URL.canParse(url) ? new URL(url).origin : "";
+  const letters = useContext(LetterIcons);
+  const parsed = enabled && URL.canParse(url) ? new URL(url) : undefined;
+  const origin = parsed?.origin ?? "";
   const src=icons[origin];
   useLayoutEffect(()=>{
-    if(enabled && !src && (origin || host))request?.(origin,host);
-  },[request,origin,host,enabled,src]);
+    if(enabled && !letters && !src && (origin || host))request?.(origin,host);
+  },[request,origin,host,enabled,src,letters]);
+  if (letters && enabled) {
+    const name = (parsed?.hostname || host || "").replace(/^www\./i, "");
+    const initial = String.fromCodePoint(name.codePointAt(0) ?? 0).toUpperCase();
+    if (name) return <span aria-hidden="true" className="site-icon grid size-4 shrink-0 place-items-center rounded bg-zinc-500/15 text-[11px] font-semibold leading-none">{initial}</span>;
+  }
   if(!src||src===failed)return <GlobeIcon className="site-icon site-globe size-4 shrink-0"/>;
   return <img className="site-icon size-4 shrink-0 object-contain" alt="" src={src} onError={()=>setFailed(src)}/>;
 }

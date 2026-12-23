@@ -15,7 +15,8 @@ import PrivateBar from "./components/PrivateBar";
 import {spacePalette} from "./components/Palette";
 import SpaceBar from "./components/SpaceBar";
 import SiteControls from "./components/SiteControls";
-import Tabs, {SiteIcons} from "./components/Tabs";
+import {useSpaceSwipe} from "./useSpaceSwipe";
+import Tabs, {LetterIcons, SiteIcons} from "./components/Tabs";
 import { hasWallpaperImage, wallpaperStyle } from "./components/Wallpaper";
 import Screen from "./components/Screen";
 import { matchesFocusSite } from "../browser/focus";
@@ -65,6 +66,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
   const closeChromeMenu = useCallback(() => setMenuAt(undefined), []);
   const { active, settings } = browser;
+  const swipe = useSpaceSwipe(browser);
   const locale = resolveLocale(settings.language);
   const t = translator(locale);
 
@@ -193,7 +195,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   );
 
   return (
-    <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><SiteIcons.Provider value={settings.siteIcons ? browser.icons : {}}><div lang={locale} data-compact={autoHide && !settingsOpen || undefined} data-palette={palette||undefined} style={{fontFamily:settings.font+", system-ui", "--ui-size":settings.fontSize+"px","--space-tone":palette??undefined} as React.CSSProperties} onContextMenu={event => {
+    <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><LetterIcons.Provider value={settings.letterIcons}><SiteIcons.Provider value={settings.siteIcons && !settings.letterIcons ? browser.icons : {}}><div lang={locale} data-compact={autoHide && !settingsOpen || undefined} data-palette={palette||undefined} style={{fontFamily:settings.font+", system-ui", "--ui-size":settings.fontSize+"px","--space-tone":palette??undefined} as React.CSSProperties} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
     }} className="flex h-screen overflow-hidden browser-chrome text-zinc-900 dark:text-zinc-100">
       {browser.clearSite && !browser.active.private && <Suspense fallback={null}><ClearSiteDialog site={browser.clearSite}
@@ -214,8 +216,8 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           onBlur={(event) => { if (!event.currentTarget.matches(":hover")) sidebar.onPointerLeave(); }}
           className="relative z-30 flex shrink-0 flex-col transition-[width] duration-200 ease-out motion-reduce:transition-none">
           {autoHide && <button aria-label="Show sidebar" tabIndex={sidebarHidden ? 0 : -1} className="absolute inset-0 cursor-e-resize" onClick={sidebar.onPointerEnter} />}
-          <div ref={browser.cardRef} inert={sidebarHidden}
-            style={{ width: settings.sidebarWidth, transform: sidebarHidden ? "translateX(calc(-100% - 8px))" : "translateX(0)" }}
+          <div ref={browser.cardRef} inert={sidebarHidden} {...swipe}
+            style={{ ...swipe.style, width: settings.sidebarWidth, transform: sidebarHidden ? "translateX(calc(-100% - 8px))" : "translateX(0)" }}
             className="absolute inset-y-2 left-2 flex flex-col rounded-xl browser-chrome sidebar-glass transition-transform duration-200 ease-out data-[overlay]:shadow-xl motion-reduce:transition-none"
             data-expanded={!autoHide || undefined}
             data-overlay={(autoHide && !sidebarHidden) || undefined}>
@@ -396,6 +398,6 @@ export default function App({initialView}:{initialView?:import("../browser/profi
         )}
 
       </div>
-    </div></SiteIcons.Provider></IconRequests.Provider></Locale.Provider>
+    </div></SiteIcons.Provider></LetterIcons.Provider></IconRequests.Provider></Locale.Provider>
   );
 }

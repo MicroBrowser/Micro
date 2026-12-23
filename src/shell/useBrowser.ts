@@ -141,7 +141,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   }, [browserState]);
   const appearance = settings.theme;
   const [palettePreview,previewPalette]=useState<string|null>();
-  const {icons,onIcon,requestIcon}=useSiteIcons(browserState.iconScope,space?.id,isPrivate,settings.siteIcons,hasSites,initialView?.icons);
+  const {icons,onIcon,requestIcon}=useSiteIcons(browserState.iconScope,space?.id,isPrivate,settings.siteIcons && !settings.letterIcons,hasSites,initialView?.icons);
   const activeId = browserState.activeId;
   const [floating,setFloating]=useState(0);
   const previous=useRef(activeId);

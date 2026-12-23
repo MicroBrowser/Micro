@@ -844,3 +844,22 @@ test("shortcut settings include search and an icon for each editable action", as
   assert.equal(list.match(/aria-label="Edit /g)?.length,actionNames.length);
   assert.equal(list.match(/<path d="/g)?.length,actionNames.length);
 });
+
+test("letter favicons use the hostname even with a cached image", async () => {
+  const {Favicon, LetterIcons, SiteIcons}=await vite.ssrLoadModule("/src/shell/components/Tabs.tsx");
+  const html=renderToStaticMarkup(createElement(LetterIcons.Provider,{value:true},
+    createElement(SiteIcons.Provider,{value:{"https://www.example.org":"data:image/png;base64,AAAA"}},
+      createElement(Favicon,{url:"https://www.example.org/path"}),
+      createElement(Favicon,{url:"",host:"news.example.org"}))));
+  assert.match(html,/>E<\/span>/);
+  assert.match(html,/>N<\/span>/);
+  assert.doesNotMatch(html,/<img/);
+});
+
+test("space swipes ignore small movements and vertical scrolling", async () => {
+  const {swipeDirection}=await vite.ssrLoadModule("/src/shell/useSpaceSwipe.ts");
+  assert.equal(swipeDirection(16,0),0);
+  assert.equal(swipeDirection(55,80),0);
+  assert.equal(swipeDirection(80,4),1);
+  assert.equal(swipeDirection(-70,8),-1);
+});

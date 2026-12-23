@@ -20,6 +20,7 @@ const spanish: Record<string,string> = {
   "Appearance": "Apariencia",
   "Tabs": "Pestañas",
   "New tab": "Nueva pestaña",
+  "Show open tabs in split view": "Mostrar pestañas abiertas en la vista dividida",
   "Or bring in an open tab": "O añade una pestaña abierta",
   "Time and Focus": "Tiempo y concentración",
   "Notes": "Notas",

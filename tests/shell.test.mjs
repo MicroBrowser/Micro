@@ -130,15 +130,27 @@ test("new tab can hide all optional text while keeping search",()=>{
   assert.match(html,/Search from new tab/);
 });
 
+test("split picker preference lives with new tab content",()=>{
+  const render=page=>renderToStaticMarkup(createElement(Settings,{
+    request:{page},profile:{},settings:DEFAULT_SETTINGS,
+  }));
+  assert.match(render("New tab"),/Show bookmarks on new tabs[\s\S]*Show open tabs in split view/);
+  assert.doesNotMatch(render("Tabs"),/Show open tabs in split view/);
+});
+
 test("split picker shows compatible pages below search and keeps favorites elsewhere",()=>{
   const blank={id:1,title:"New Tab",url:"",space:0,pinned:false,group:null};
   const page={...blank,id:2,title:"Partner",url:"https://a.test"};
   const choice={...page,id:3,title:"Source",url:"https://b.test"};
-  const render=tabs=>renderToStaticMarkup(createElement(Screen,{
-    focus:idleFocus,preferences:DEFAULT_SETTINGS,sources:{tabs:[],bookmarks:[]},
+  const render=(tabs,showSplitTabs=true)=>renderToStaticMarkup(createElement(Screen,{
+    focus:idleFocus,preferences:{...DEFAULT_SETTINGS,showSplitTabs},sources:{tabs:[],bookmarks:[]},
     showFavorites:true,bookmarks:[{title:"Favorite",url:"https://saved.test"}],siteIcons:true,
     splitPane:{blank,tabs,partnerId:2},
   }));
+  assert.equal(DEFAULT_SETTINGS.showSplitTabs,false);
+  const off=render([blank,page,choice],false);
+  assert.doesNotMatch(off,/split-choices|Source/);
+  assert.match(off,/Favorite/);
   const html=render([blank,page,choice,...[{url:""},{url:"micro://settings"},{pinned:true},
     {space:1},{group:5},{private:true}].map((props,i)=>({...page,...props,id:i+4,title:"Excluded"}))]);
   assert.match(html,/<\/form>.*Or bring in an open tab.*site-icon.*>Source</s);
@@ -919,9 +931,10 @@ test("legacy profiles default to solid left tabs and keep existing number bindin
   assert.equal(settings.sidebarCollapse,"hidden");
   assert.equal(settings.glass,"off");
   assert.equal(settings.readingProgress,false);
+  assert.equal(settings.showSplitTabs,false);
   assert.equal(settings.shortcuts.newTab,"Ctrl+1");
   assert.notEqual(settings.shortcuts.tab1,"Ctrl+1");
-  stored={sidebarRight:true,sidebarCollapse:"icons",glass:"liquid",readingProgress:true,sidebarMedia:false,tabNumbers:false};
+  stored={showSplitTabs:true,sidebarRight:true,sidebarCollapse:"icons",glass:"liquid",readingProgress:true,sidebarMedia:false,tabNumbers:false};
   for(const [key,value] of Object.entries(stored))assert.equal(loadSettings()[key],value);
 });
 

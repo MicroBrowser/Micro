@@ -40,7 +40,7 @@ const descriptions = {
   Pets: "Customize your companion, search providers, voice input, listening, history and suggestions.",
   Appearance: "Tab layout, sidebar position, width and collapse behavior, glass, playing media, favicons, reading progress, tab numbers, font and zoom.",
   Tabs: "Floating video, bookmarks bar and sidebar bookmarks.",
-  "New tab": "Clock, greeting, wordmark, wallpaper, edge dithering and bookmarks.",
+  "New tab": "Clock, greeting, wordmark, wallpaper, bookmarks and open tabs in split view.",
   Search: "Default search engine and search shortcuts.",
   Privacy: "Manage ad and tracker protection, site settings and browsing data.",
   Performance: "Keep the browser responsive with automatic tab sleep and site exceptions.",
@@ -521,6 +521,9 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </>}
                 <label className={row}>{t("Show bookmarks on new tabs")}
                   <Toggle checked={settings.showFavorites} onChange={e => update({showFavorites: e.target.checked})} />
+                </label>
+                <label className={row}>{t("Show open tabs in split view")}
+                  <Toggle checked={settings.showSplitTabs} onChange={e => update({showSplitTabs: e.target.checked})} />
                 </label>
                 </div>
               </>}

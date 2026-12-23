@@ -105,6 +105,7 @@ export type BrowserSettings = {
   siteIcons: boolean;
   letterIcons: boolean;
   showFavorites: boolean;
+  showSplitTabs: boolean;
   searchEngine: SearchEngine;
   blockNotifications:boolean;
   downloadAlerts:boolean;
@@ -161,6 +162,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   bookmarkBar: false,
   siteIcons: true, letterIcons: false,
   showFavorites: true,
+  showSplitTabs: false,
   searchEngine: "duckduckgo",
   blockNotifications:false,downloadAlerts:true,bookmarkAlerts:true,pinBadges:true,
   privacyFeedback:true,

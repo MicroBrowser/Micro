@@ -82,7 +82,7 @@ export default function Screen({ splitPane, companion, focus, openTime, openTask
   const focusMs = overview?.todayFocusMs ?? 0;
   const goal = preferences.focus.goalMinutes * 60_000;
   const figure = "home-figure flex h-[34px] items-center gap-[7px] whitespace-nowrap rounded-full bg-current/[.05] px-3.5 text-[12.5px]";
-  const choices = splitPane && openTabs(splitPane);
+  const choices = preferences.showSplitTabs && splitPane ? openTabs(splitPane) : undefined;
   const showTasks = preferences.tasksEnabled && preferences.showDueToday && !!taskCounts;
 
   return (
@@ -108,16 +108,14 @@ export default function Screen({ splitPane, companion, focus, openTime, openTask
           <div className="split-choices wallpaper-ink mx-auto mt-5 w-full min-w-0 max-w-xl self-start"
             onPointerDown={event => event.stopPropagation()}>
             <h2 className="mb-2 text-[13px] font-medium opacity-80">{t("Or bring in an open tab")}</h2>
-            <div className="flex max-h-44 flex-wrap justify-center gap-1 overflow-y-auto p-1">
+            <div className="max-h-52 overflow-y-auto p-1">
               {choices.map(tab => {
                 const name = tab.title.trim() || (URL.canParse(tab.url) && new URL(tab.url).hostname) || tab.url;
                 return <button key={tab.id} type="button" title={name + "\n" + tab.url}
                   onClick={() => splitPane.choose(splitPane.blank.id, splitPane.partnerId, tab.id)}
-                  className="flex w-[6.5rem] min-w-0 max-w-full flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-current/10 focus-visible:outline-2 motion-safe:transition-colors">
-                  <span className="grid size-10 place-items-center rounded-xl bg-white/90 text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-white">
-                    <Favicon url={tab.url} enabled={siteIcons || preferences.letterIcons}/>
-                  </span>
-                  <span dir="auto" className="w-full truncate text-xs font-medium">{name}</span>
+                  className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left hover:bg-current/10 focus-visible:outline-2 motion-safe:transition-colors">
+                  <Favicon url={tab.url} enabled={siteIcons || preferences.letterIcons}/>
+                  <span dir="auto" className="min-w-0 truncate text-[13px] font-medium">{name}</span>
                 </button>;
               })}
             </div>

@@ -114,6 +114,7 @@ export function loadSettings(): BrowserSettings {
       siteIcons: parsed.nativeIcons !== false,
       letterIcons: parsed.nativeIcons !== false && parsed.letterIcons === true,
       showFavorites: parsed.showFavorites !== false,
+      showSplitTabs: parsed.showSplitTabs === true,
       sidebarRight: parsed.sidebarRight === true,
       sidebarCollapse: parsed.sidebarCollapse === "icons" ? "icons" : "hidden",
       glass: parsed.glass === "frosted" || parsed.glass === "liquid" ? parsed.glass : "off",

@@ -1,6 +1,7 @@
 // Keys are the English interface strings. Missing entries fall back to English.
 export const translations: Record<string, Record<string,string>> = {
   "ar": {
+    "Show open tabs in split view": "إظهار علامات التبويب المفتوحة في العرض المنقسم",
     "Or bring in an open tab": "أو أضف علامة تبويب مفتوحة",
     "Settings": "الإعدادات",
     "General": "عام",
@@ -67,6 +68,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Pin sidebar": "تثبيت الشريط الجانبي"
   },
   "hi": {
+    "Show open tabs in split view": "स्प्लिट व्यू में खुले टैब दिखाएँ",
     "Or bring in an open tab": "या कोई खुला टैब जोड़ें",
     "Settings": "सेटिंग",
     "General": "सामान्य",
@@ -133,6 +135,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Pin sidebar": "साइडबार पिन करें"
   },
   "nl": {
+    "Show open tabs in split view": "Open tabbladen weergeven in gesplitste weergave",
     "Or bring in an open tab": "Of voeg een open tabblad toe",
     "Settings": "Instellingen",
     "General": "Algemeen",
@@ -199,6 +202,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Pin sidebar": "Zijbalk vastzetten"
   },
   "pl": {
+    "Show open tabs in split view": "Pokaż otwarte karty w widoku podzielonym",
     "Or bring in an open tab": "Lub dodaj otwartą kartę",
     "Settings": "Ustawienia",
     "General": "Ogólne",
@@ -265,6 +269,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Pin sidebar": "Przypnij pasek boczny"
   },
   "de": {
+    "Show open tabs in split view": "Offene Tabs in der geteilten Ansicht anzeigen",
     "Or bring in an open tab": "Oder einen offenen Tab hinzufügen",
     "Settings": "Einstellungen",
     "General": "Allgemein",
@@ -323,6 +328,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Suchkürzel"
   },
   "fr": {
+    "Show open tabs in split view": "Afficher les onglets ouverts en vue partagée",
     "Or bring in an open tab": "Ou ajoutez un onglet ouvert",
     "Settings": "Paramètres",
     "General": "Général",
@@ -381,6 +387,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Raccourcis de recherche"
   },
   "it": {
+    "Show open tabs in split view": "Mostra le schede aperte in vista divisa",
     "Or bring in an open tab": "Oppure aggiungi una scheda aperta",
     "Settings": "Impostazioni",
     "General": "Generali",
@@ -439,6 +446,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Scorciatoie di ricerca"
   },
   "pt-BR": {
+    "Show open tabs in split view": "Mostrar abas abertas na visualização dividida",
     "Or bring in an open tab": "Ou adicione uma aba aberta",
     "Settings": "Configurações",
     "General": "Geral",
@@ -497,6 +505,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Atalhos de pesquisa"
   },
   "tr": {
+    "Show open tabs in split view": "Bölünmüş görünümde açık sekmeleri göster",
     "Or bring in an open tab": "Veya açık bir sekme ekleyin",
     "Settings": "Ayarlar",
     "General": "Genel",
@@ -555,6 +564,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Arama kısayolları"
   },
   "ru": {
+    "Show open tabs in split view": "Показывать открытые вкладки в разделённом режиме",
     "Or bring in an open tab": "Или добавьте открытую вкладку",
     "Settings": "Настройки",
     "General": "Основные",
@@ -613,6 +623,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Ярлыки поиска"
   },
   "uk": {
+    "Show open tabs in split view": "Показувати відкриті вкладки в розділеному режимі",
     "Or bring in an open tab": "Або додайте відкриту вкладку",
     "Settings": "Налаштування",
     "General": "Загальні",
@@ -671,6 +682,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Пошукові скорочення"
   },
   "ko": {
+    "Show open tabs in split view": "분할 보기에서 열린 탭 표시",
     "Or bring in an open tab": "또는 열린 탭 가져오기",
     "Settings": "설정",
     "General": "일반",
@@ -729,6 +741,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "검색 단축키"
   },
   "zh-CN": {
+    "Show open tabs in split view": "在拆分视图中显示已打开的标签页",
     "Or bring in an open tab": "或添加已打开的标签页",
     "Settings": "设置",
     "General": "常规",
@@ -787,6 +800,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "搜索快捷方式"
   },
   "zh-TW": {
+    "Show open tabs in split view": "在分割畫面中顯示已開啟的分頁",
     "Or bring in an open tab": "或加入已開啟的分頁",
     "Settings": "設定",
     "General": "一般",
@@ -845,6 +859,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "搜尋捷徑"
   },
   "ja": {
+    "Show open tabs in split view": "分割表示で開いているタブを表示",
     "Or bring in an open tab": "または開いているタブを追加",
     "Settings": "設定",
     "General": "一般",
@@ -903,6 +918,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "検索ショートカット"
   },
   "am": {
+    "Show open tabs in split view": "በተከፈለ እይታ የተከፈቱ ትሮችን አሳይ",
     "Or bring in an open tab": "ወይም የተከፈተ ትር ያክሉ",
     "Startup, languages, bookmarks, history, import, export and downloads.": "ማስጀመሪያ፣ ቋንቋዎች፣ ዕልባቶች፣ ታሪክ፣ ውሂብ ማስገባትና ማውጣት እና ውርዶች።",
     "Make Micro your default browser": "ማይክሮን ነባሪ አሳሽዎ ያድርጉ",

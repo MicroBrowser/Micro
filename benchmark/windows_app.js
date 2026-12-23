@@ -9,7 +9,7 @@
     return fetchResource(url, options);
   };
   if (!localStorage.getItem("micro-settings")) {
-    localStorage.setItem("micro-settings", JSON.stringify({ tabLayout: "horizontal" }));
+    localStorage.setItem("micro-settings", JSON.stringify({ tabLayout: "horizontal", showSplitTabs: true }));
   }
 
   const request = async (kind, data = {}) => {
@@ -157,7 +157,10 @@
     const choice = await until("open tab below search", () =>
       [...document.querySelectorAll(".micro-home form + .split-choices button")]
         .find(button => button.textContent.includes("left-fresh")));
-    assert(choice.querySelector(".site-icon"), "Missing split choice icon");
+    const icon = choice.querySelector(".site-icon").getBoundingClientRect();
+    const title = choice.querySelector("[dir=auto]").getBoundingClientRect();
+    assert(icon.width <= 18 && icon.right < title.left && icon.top < title.bottom &&
+      icon.bottom > title.top, "Expected a small icon to the left of the tab title");
     assert(!document.querySelector(".split-choices").textContent.includes("right-returning"), "Partner offered twice");
     await invoke("reverse_split");
     await invoke("set_split_orientation", {orientation: "stacked"});

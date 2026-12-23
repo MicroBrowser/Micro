@@ -90,7 +90,7 @@ test("long tab strips preserve every accessible row but mount only nearby contro
       vertical, tabs, groups:[], activeId:239, sleeping:[], failed:[], split:null,
     }));
     assert.equal(html.match(/data-tab-id=/g).length, tabs.length);
-    if (vertical) assert.doesNotMatch(html, /scrolling-tabs/);
+    if (vertical) assert.match(html, /pin-grid.*data-tab-id="0".*scrolling-rail.*data-tab-id="1"/s);
     else assert.match(html, /data-tab-id="0".*scrolling-tabs.*data-tab-id="1"/s);
     assert.match(html,/aria-label="Close Tab 239"/);
     assert.match(html,/aria-label="Close Tab 0"/);

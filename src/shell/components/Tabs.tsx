@@ -219,7 +219,7 @@ function Tabs({
     onOpenSplitMenu(event.clientX, event.clientY, menuSelectedIds, tabId);
   }
 
-  const watch = useMemo(() => tabViewport(() => vertical ? strip.current : scrolling.current), [vertical]);
+  const watch = useMemo(() => tabViewport(() => scrolling.current), []);
   const windowed = tabs.length > 64;
   const activeIndex = windowed ? tabs.findIndex(tab => tab.id === activeId) : 0;
   const radius = vertical ? 26 : 56;
@@ -384,21 +384,23 @@ function Tabs({
   });
 
   return (
-    <div ref={strip} className={vertical ? "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]" : "flex h-10 min-w-0 flex-1 items-center"}>
+    <div ref={strip} className={vertical ? "flex min-h-0 flex-1 flex-col" : "flex h-10 min-w-0 flex-1 items-center"}>
       <div role="tablist" aria-multiselectable="true" aria-label={selectedIds.length>1?selectedIds.length+" tabs selected":"Tabs"}
         onKeyDown={event=>{if(event.key==="Escape"){anchorId.current=activeId;setSelectedIds([activeId]);}}} ref={drag.list}
         onWheel={event => {
           const list = scrolling.current;
-          if (list && !event.ctrlKey && !event.deltaX && list.scrollWidth > list.clientWidth)
+          if (!vertical && list && !event.ctrlKey && !event.deltaX && list.scrollWidth > list.clientWidth)
             list.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 32 : 1);
         }} aria-orientation={vertical ? "vertical" : "horizontal"}
         className={vertical
-          ? "flex shrink-0 flex-col gap-0.5 px-0.5 pt-1 pb-2 [scrollbar-width:none]"
+          ? "flex min-h-0 flex-1 flex-col gap-0.5 px-0.5 pt-1 pb-2"
           : "flex min-w-0 items-center gap-0.5 p-1 [scrollbar-width:none]"}>
-        {vertical && pins.length > 0 ? <div className="pin-grid" role="group" aria-label="Pinned tabs">{pins}</div> : pins}
-        {vertical ? regular : <div ref={scrolling} className="scrolling-tabs flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
+        {vertical && pins.length > 0 ? <div className="pin-grid shrink-0" role="group" aria-label="Pinned tabs">{pins}</div> : pins}
+        <div ref={scrolling} className={vertical
+          ? "scrolling-rail flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto [scrollbar-width:none]"
+          : "scrolling-tabs flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"}>
           {regular}
-        </div>}
+        </div>
       </div>
         {!vertical && <button type="button" aria-label={t("New tab")} title={"New tab ("+newTabKey+")"} onClick={onAdd}
           className="ml-1 grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-white/10">

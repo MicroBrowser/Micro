@@ -277,15 +277,15 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   box-shadow:none;
 }
 .sidebar-glass[data-expanded] > .address-field:hover { background:var(--rail-selected); }
-.sidebar-glass[data-expanded] [role=tablist] > [role=tab]:not([data-multi=true]) {
+.sidebar-glass[data-expanded] .scrolling-rail > [role=tab]:not([data-multi=true]) {
   border-radius:12px;
   font-weight:500;
   color:inherit;
 }
-.sidebar-glass[data-expanded] [role=tablist] > [data-active=false]:not([data-multi=true]):hover {
+.sidebar-glass[data-expanded] .scrolling-rail > [data-active=false]:not([data-multi=true]):hover {
   background:var(--rail-fill);
 }
-.sidebar-glass[data-expanded] [role=tablist] > [data-active=true]:not([data-multi=true]) {
+.sidebar-glass[data-expanded] .scrolling-rail > [data-active=true]:not([data-multi=true]) {
   background:var(--rail-selected);
   border-color:color-mix(in srgb,currentColor 9%,transparent);
   font-weight:600;

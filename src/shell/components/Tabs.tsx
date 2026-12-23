@@ -168,13 +168,18 @@ function Tabs({
     }
     const layout = () => {
       const tabs = list.querySelectorAll('[role=tab]:not([data-pin]):not([data-pane])');
-      const fixed = list.querySelectorAll<HTMLElement>('[data-pin], .collection-heading, .split-pair');
+      const fixed = list.querySelectorAll<HTMLElement>('.pin-strip, .collection-heading, .split-pair');
       // Size from the frame between the toolbar controls. The list's width
       // already reflects compaction and can't tell us how much room is free.
       const newTabButton = list.nextElementSibling as HTMLElement;
       let available = frame.clientWidth - newTabButton.offsetWidth - 4 - 8;
       const lane = newTabButton.nextElementSibling;
       if (lane) available -= parseFloat(getComputedStyle(lane).minWidth) || 0;
+      const pins = list.querySelector<HTMLElement>(".pin-strip");
+      if (pins) {
+        const cap = Math.max(0, Math.floor(available * (scrolling.current?.childElementCount ? 0.4 : 1))) + "px";
+        if (pins.style.maxWidth !== cap) pins.style.maxWidth = cap;
+      }
       available -= 2 * Math.max(0, tabs.length + fixed.length - 1);
       fixed.forEach(item => { available -= item.offsetWidth; });
       const ideal = Math.floor(available / Math.max(1, tabs.length));
@@ -388,14 +393,19 @@ function Tabs({
       <div role="tablist" aria-multiselectable="true" aria-label={selectedIds.length>1?selectedIds.length+" tabs selected":"Tabs"}
         onKeyDown={event=>{if(event.key==="Escape"){anchorId.current=activeId;setSelectedIds([activeId]);}}} ref={drag.list}
         onWheel={event => {
-          const list = scrolling.current;
-          if (!vertical && list && !event.ctrlKey && !event.deltaX && list.scrollWidth > list.clientWidth)
-            list.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 32 : 1);
+          if (vertical || event.ctrlKey || event.deltaX) return;
+          const pins = (event.target as Element).closest<HTMLElement>(".pin-strip");
+          const lane = pins && pins.scrollWidth > pins.clientWidth ? pins : scrolling.current;
+          if (lane && lane.scrollWidth > lane.clientWidth)
+            lane.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 32 : 1);
         }} aria-orientation={vertical ? "vertical" : "horizontal"}
         className={vertical
           ? "flex min-h-0 flex-1 flex-col gap-0.5 px-0.5 pt-1 pb-2"
           : "flex min-w-0 items-center gap-0.5 p-1 [scrollbar-width:none]"}>
-        {vertical && pins.length > 0 ? <div className="pin-grid shrink-0" role="group" aria-label="Pinned tabs">{pins}</div> : pins}
+        {pins.length > 0 && <div className={vertical ? "pin-grid" : "pin-strip"}
+          data-mixed={pins.length < tabs.length || undefined} role="group" aria-label="Pinned tabs">
+          {pins}
+        </div>}
         <div ref={scrolling} className={vertical
           ? "scrolling-rail flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto [scrollbar-width:none]"
           : "scrolling-tabs flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"}>

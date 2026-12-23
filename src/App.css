@@ -381,15 +381,19 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 }
 [aria-orientation=vertical] .rail, .rail .collection-tabs { gap:2px; }
 [aria-orientation=horizontal] :is(.tab-collection,.collection-tabs) { gap:2px; }
-/* Join consecutive pins across the 2px strip gap without changing drag targets. */
-[aria-orientation=horizontal] > [role=tab][data-pin] {
+/* Reserve space for ordinary tabs and scroll excess pins independently. */
+.pin-grid, .pin-strip { flex:none; scrollbar-width:none; overscroll-behavior:contain; }
+.pin-grid { max-height:100%; overflow-y:auto; grid-auto-rows:36px; }
+.pin-grid[data-mixed] { max-height:40%; }
+.pin-strip { display:flex; gap:2px; overflow-x:auto; max-width:40%; border-radius:10px; }
+.pin-strip > [role=tab][data-pin] {
   width:38px;
   isolation:isolate;
 }
-[aria-orientation=horizontal] > [data-pin][data-active=false]:not(:hover,[data-multi=true]) {
+.pin-strip > [data-pin][data-active=false]:not(:hover,[data-multi=true]) {
   background:transparent;
 }
-[aria-orientation=horizontal] > [data-pin]::before {
+.pin-strip > [data-pin]::before {
   content:"";
   position:absolute;
   pointer-events:none;
@@ -398,12 +402,12 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   background:#7772;
   border-block:1px solid #8883;
 }
-[aria-orientation=horizontal] > [data-pin]:not([data-pin] + [data-pin])::before {
+.pin-strip > [data-pin]:not([data-pin] + [data-pin])::before {
   border-left:1px solid #8883;
   border-top-left-radius:10px;
   border-bottom-left-radius:10px;
 }
-[aria-orientation=horizontal] > [data-pin]:not(:has(+ [data-pin]))::before {
+.pin-strip > [data-pin]:not(:has(+ [data-pin]))::before {
   right:-1px;
   border-right:1px solid #8883;
   border-top-right-radius:10px;

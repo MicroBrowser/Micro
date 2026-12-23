@@ -83,15 +83,15 @@ test("a fresh profile writes defaults once and legacy data is saved before rende
 
 test("long tab strips preserve every accessible row but mount only nearby controls", () => {
   const tabs = Array.from({length:240}, (_, id) => ({
-    id, title:"Tab "+id, url:"", pinned:id===0, group:null, space:0,
+    id, title:"Tab "+id, url:"", pinned:id<5, group:null, space:0,
   }));
   for (const vertical of [true, false]) {
     const html = renderToStaticMarkup(createElement(Tabs, {
       vertical, tabs, groups:[], activeId:239, sleeping:[], failed:[], split:null,
     }));
     assert.equal(html.match(/data-tab-id=/g).length, tabs.length);
-    if (vertical) assert.match(html, /pin-grid.*data-tab-id="0".*scrolling-rail.*data-tab-id="1"/s);
-    else assert.match(html, /data-tab-id="0".*scrolling-tabs.*data-tab-id="1"/s);
+    if (vertical) assert.match(html, /pin-grid.*data-tab-id="4".*scrolling-rail.*data-tab-id="5"/s);
+    else assert.match(html, /pin-strip.*data-tab-id="4".*scrolling-tabs.*data-tab-id="5"/s);
     assert.match(html,/aria-label="Close Tab 239"/);
     assert.match(html,/aria-label="Close Tab 0"/);
     assert.match(html,/aria-label="Tab 120"/);

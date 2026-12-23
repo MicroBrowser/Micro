@@ -46,7 +46,7 @@ function destination(list:HTMLElement, vertical:boolean, x:number, y:number) {
   if(unit)return {node:unit,side:dropSide(pos,...bounds(unit)),outside:false};
 
   // Gaps and empty space below the last tab are valid insertion points.
-  const children=(group?.querySelector(".collection-tabs")??hit.closest(".scrolling-tabs, .scrolling-rail")??list).children;
+  const children=(group?.querySelector(".collection-tabs")??hit.closest(".pin-strip, .scrolling-tabs, .scrolling-rail")??list).children;
   let nearest:HTMLElement|undefined;
   let distance=Infinity;
   for(const node of Array.from(children)){
@@ -54,7 +54,7 @@ function destination(list:HTMLElement, vertical:boolean, x:number, y:number) {
     const delta=Math.min(Math.abs(pos-start),Math.abs(pos-start-size));
     if(delta<distance){nearest=node as HTMLElement;distance=delta;}
   }
-  if(nearest?.matches(".pin-grid, .scrolling-tabs, .scrolling-rail"))return;
+  if(nearest?.matches(".pin-grid, .pin-strip, .scrolling-tabs, .scrolling-rail"))return;
   if(nearest)return {node:nearest,side:dropSide(pos,...bounds(nearest)),outside:!group};
 }
 
@@ -93,7 +93,9 @@ export function useTabDrag(vertical:boolean, selected:number[],
     if(!list.current||!drag.preview)return;
     const {x,y}=drag;
     drag.split?.preview(edgeAt(x,y));
-    const viewport=list.current.lastElementChild!;
+    const pins=list.current.firstElementChild;
+    const viewport=pins?.matches(".pin-strip, .pin-grid") && pins.contains(document.elementFromPoint(x,y))
+      ? pins : list.current.lastElementChild!;
     const rect=viewport.getBoundingClientRect();
     if(x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom){
       const edge=vertical?[y-rect.top,rect.bottom-y]:[x-rect.left,rect.right-x];

@@ -412,6 +412,9 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                       <option value="off">{t("Off")}</option>
                     </select>
                   </label>
+                  <label className={row}>{t("Show the Add button for split view")}
+                    <Toggle checked={settings.showAddButton} onChange={e=>update({showAddButton:e.target.checked})}/>
+                  </label>
                   <label className={row}>{t("Show how far you’ve read")}
                     <Toggle checked={settings.readingProgress} onChange={e=>update({readingProgress:e.target.checked})}/>
                   </label>

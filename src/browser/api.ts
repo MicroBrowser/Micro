@@ -46,6 +46,11 @@ export async function splitTabs(firstId: number, secondId: number): Promise<Brow
   return invoke("split_tabs", { firstId, secondId });
 }
 
+export type SplitTarget = "webpage" | "notes" | "tasks" | { tab: number };
+export function addSplit(source: number, target: SplitTarget): Promise<BrowserState> {
+  return invoke("add_split", { source, target });
+}
+
 export function fillSplit(blankId: number, partnerId: number, id: number): Promise<BrowserState> {
   return invoke("fill_split", { blankId, partnerId, id });
 }

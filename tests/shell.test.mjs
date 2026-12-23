@@ -913,6 +913,7 @@ test("appearance keeps sidebar choices vertical and offers progress and number h
   assert.doesNotMatch(render("horizontal"),/When the sidebar collapses|playing in other tabs/);
   for(const layout of ["horizontal","expanded","compact"]) {
     const html=render(layout);
+    assert.match(html,/Show the Add button for split view/);
     assert.match(html,/role="radiogroup"[\s\S]*value="left"[\s\S]*value="top"[\s\S]*value="right"/);
   }
   assert.match(render("horizontal","reduced"),/Transparency effects and Contrast themes/);
@@ -932,9 +933,11 @@ test("legacy profiles default to solid left tabs and keep existing number bindin
   assert.equal(settings.glass,"off");
   assert.equal(settings.readingProgress,false);
   assert.equal(settings.showSplitTabs,false);
+  assert.equal(DEFAULT_SETTINGS.showAddButton,true);
+  assert.equal(settings.showAddButton,true);
   assert.equal(settings.shortcuts.newTab,"Ctrl+1");
   assert.notEqual(settings.shortcuts.tab1,"Ctrl+1");
-  stored={showSplitTabs:true,sidebarRight:true,sidebarCollapse:"icons",glass:"liquid",readingProgress:true,sidebarMedia:false,tabNumbers:false};
+  stored={showAddButton:false,showSplitTabs:true,sidebarRight:true,sidebarCollapse:"icons",glass:"liquid",readingProgress:true,sidebarMedia:false,tabNumbers:false};
   for(const [key,value] of Object.entries(stored))assert.equal(loadSettings()[key],value);
 });
 

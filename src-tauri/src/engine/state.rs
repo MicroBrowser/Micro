@@ -58,6 +58,15 @@ pub struct BrowserState {
     pub split: Option<SplitView>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SplitTarget {
+    Webpage,
+    Notes,
+    Tasks,
+    Tab(u32),
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SplitView {
@@ -423,8 +432,8 @@ impl BrowserInner {
             && first.private == second.private
             && first.group == second.group
             && first.pinned == second.pinned
-            && !first.url.starts_with("micro://")
-            && !second.url.starts_with("micro://")
+            && first.url != "micro://settings"
+            && second.url != "micro://settings"
     }
 
     fn split_tabs(&mut self, first_id: u32, second_id: u32) -> bool {
@@ -441,6 +450,49 @@ impl BrowserInner {
         });
         self.active_id = second_id;
         true
+    }
+
+    // Create and pair in one snapshot so the current page never disappears.
+    fn add_split(&mut self, source: u32, target: SplitTarget) -> Option<u32> {
+        if self.active_id != source || self.split.is_some() {
+            return None;
+        }
+        let current = self.tabs.iter().find(|t| t.id == source)?;
+        if current.url == "micro://settings" {
+            return None;
+        }
+        let (space, group, pinned) = (current.space, current.group, current.pinned);
+        let second = match target {
+            SplitTarget::Tab(id) => id,
+            other => {
+                let (title, url) = match other {
+                    SplitTarget::Webpage => ("New Tab", ""),
+                    SplitTarget::Notes if !current.private => ("Notes", "micro://notes"),
+                    SplitTarget::Tasks if !current.private => ("Tasks", "micro://tasks"),
+                    _ => return None,
+                };
+                if !url.is_empty() && current.url == url {
+                    return None;
+                }
+                let existing = self.tabs.iter().find(|t| {
+                    !url.is_empty() && t.space == space && t.url == url
+                        && t.group == group && t.pinned == pinned
+                });
+                if let Some(tab) = existing {
+                    tab.id
+                } else {
+                    let id = self.add_tab(title.into(), url.into());
+                    let tab = self.tab_mut(id)?;
+                    tab.group = group;
+                    tab.pinned = pinned;
+                    if pinned || group.is_some() {
+                        self.pack_groups();
+                    }
+                    id
+                }
+            }
+        };
+        self.split_tabs(source, second).then_some(second)
     }
 
     fn fill_split(&mut self, blank_id: u32, partner_id: u32, id: u32) -> bool {
@@ -771,6 +823,10 @@ pub fn split_tabs(app: &AppHandle, first_id: u32, second_id: u32) -> Result<bool
     with_browser_store(app, |store| store.split_tabs(first_id, second_id))
 }
 
+pub fn add_split(app: &AppHandle, source: u32, target: SplitTarget) -> Result<Option<u32>, String> {
+    with_browser_store(app, |store| store.add_split(source, target))
+}
+
 pub fn fill_split(app: &AppHandle, blank_id: u32, partner_id: u32, id: u32) -> Result<bool, String> {
     with_browser_store(app, |store| store.fill_split(blank_id, partner_id, id))
 }
@@ -856,6 +912,46 @@ pub fn tabs(app: &AppHandle) -> Result<Vec<TabState>, String> {
 
 #[cfg(test)]
 mod session_tests {
+    #[test]
+    fn add_split_pairs_tools_and_reuses_open_notes_without_replacing_a_split() {
+        use super::SplitTarget::*;
+        let mut b = BrowserInner::initial();
+        let blank = b.active_id;
+        let notes = b.add_split(blank, Notes).unwrap();
+        assert_eq!(b.tab_mut(notes).unwrap().url, "micro://notes");
+        assert!(b.add_split(notes, Tasks).is_none());
+        assert_eq!(b.tabs.len(), 2);
+        b.unsplit();
+        let page = b.add_tab("Page".into(), "https://example.org".into());
+        assert!(b.add_split(blank, Webpage).is_none());
+        assert_eq!(b.add_split(page, Notes), Some(notes));
+        assert_eq!(b.tabs.len(), 3);
+        b.unsplit();
+        assert_eq!(b.add_split(notes, Tab(page)), Some(page));
+        b.unsplit();
+        let tasks = b.add_split(page, Tasks).unwrap();
+        b.close_tab(tasks);
+        assert_eq!(b.active_id, page);
+        assert!(b.split.is_none());
+        b.tab_mut(page).unwrap().pinned = true;
+        let next = b.add_split(page, Webpage).unwrap();
+        assert!(b.tab_mut(next).unwrap().pinned);
+        assert!(b.is_valid());
+    }
+
+    #[test]
+    fn add_split_keeps_private_browsing_separate() {
+        use super::SplitTarget::*;
+        let mut b = BrowserInner::initial();
+        b.private_window = true;
+        let id = b.add_tab("Private".into(), String::new());
+        assert!(b.add_split(id, Notes).is_none());
+        assert!(b.add_split(id, Tasks).is_none());
+        assert!(b.add_split(id, Tab(1)).is_none());
+        let next = b.add_split(id, Webpage).unwrap();
+        assert!(b.tab_mut(next).unwrap().private);
+    }
+
     #[test]
     fn fill_split_preserves_layout_and_consumes_only_the_placeholder() {
         for reversed in [false, true] {

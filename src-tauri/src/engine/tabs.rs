@@ -185,6 +185,15 @@ pub fn split(app: &AppHandle, first_id: u32, second_id: u32) -> Result<BrowserSt
     finish(app)
 }
 
+pub fn add_split(
+    app: &AppHandle,
+    source: u32,
+    target: state::SplitTarget,
+) -> Result<BrowserState, String> {
+    let id = state::add_split(app, source, target)?.ok_or("This split is no longer available.")?;
+    activate(app, id)
+}
+
 pub fn fill_split(
     app: &AppHandle,
     blank_id: u32,

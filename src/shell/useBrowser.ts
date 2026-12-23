@@ -14,7 +14,7 @@ import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
-  noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, fillSplit, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, addSplit, type SplitTarget, fillSplit, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,privateTab,privateWindow,
   navigate as navigateEngine,
@@ -113,12 +113,16 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const [narrowExpanded, setNarrowExpanded] = useState(false);
   useEffect(() => { if (!narrow) setNarrowExpanded(false); }, [narrow]);
   const caption = useEdgeReveal();
+  const sidebarReveal = useEdgeReveal();
   const [panel,setPanel] = useState<{kind:"downloads"|"history"|"bookmarks"|"spaces"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const {vertical,collapsed,iconRail,sidebarHidden,sidebarWidth} =
-    sidebarLayout(settings,narrow,!!panel || (narrow && narrowExpanded));
+    sidebarLayout(settings,narrow,(narrow && narrowExpanded) || (!!panel && settings.sidebarCollapse === "icons"));
+  const overlay = sidebarHidden && (sidebarReveal.shown || !!panel || toolsOpen)
+    ? (narrow ? 176 : settings.sidebarWidth) + 8 : 0;
   function toggleSidebar() {
     if (!vertical) return;
+    sidebarReveal.hide();
     setPanel(null);
     setToolsOpen(false);
     if (narrow) setNarrowExpanded(collapsed);
@@ -222,13 +226,18 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const [noteMode, setNoteMode] = useState<BrowserSettings["notesView"] | null>(null);
   const [newNote, requestNote] = useState(false);
   const canDock = !narrow;
-  const notesView = !settings.notesEnabled || isPrivate || active.url === "micro://notes" ? null
+  const notesInSplit = !!browserState.split && tabs.some(tab => tab.url === "micro://notes" &&
+    (tab.id === browserState.split?.firstId || tab.id === browserState.split?.secondId));
+  const notesView = !settings.notesEnabled || isPrivate || notesInSplit || active.url === "micro://notes" ? null
     : noteMode === "side" && !canDock ? "preview" : noteMode;
   const notesWidth = notesView === "side" ? 348 : 0;
   useEffect(() => {
     if (isPrivate || !settings.notesEnabled || active.url === "micro://notes") setNoteMode(null);
   }, [isPrivate, settings.notesEnabled, active.url]);
   const settingsOpen = active.url === "micro://settings";
+  useEffect(() => {
+    sidebarReveal.hide();
+  }, [sidebarHidden, settings.sidebarRight, settingsOpen]);
   const [dropEdge,setDropEdge]=useState<import("./components/useTabDrag").Edge>(null);
   // Child webviews sit above the React surface. Update only on zone changes.
   const dragPage=useRef<number|null>(null);
@@ -245,8 +254,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const split = browserState.split;
   useEffect(()=>{setPanel(null);},[activeId, active.url]);
   const hasPage = split
-    ? tabs.some(tab => tab.url && (tab.id === split.firstId || tab.id === split.secondId))
-    : Boolean(active.url);
+    ? tabs.some(tab => (tab.id === split.firstId || tab.id === split.secondId) && tab.url && !tab.url.startsWith("micro://"))
+    : Boolean(active.url) && !active.url.startsWith("micro://");
   const [blocked,setBlocked]=useState(0);
   const newTabVisible=!active.url || !!split && tabs.some(t=>!t.url&&(t.id===split.firstId||t.id===split.secondId));
   const showBlockedCount = settings.showBlockedCount && newTabVisible;
@@ -300,7 +309,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   }, [appearance]);
 
   const headerRef=useRef<HTMLElement>(null);
-  const slidePage = vertical && !active.url.startsWith("micro://") && !findOpen && hasPage;
+  const slidePage = vertical && !findOpen && hasPage;
   const headerHeight = !vertical ? (!isPrivate && settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 8;
   useLayoutEffect(() => {
     let frame = 0;
@@ -310,13 +319,13 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       const top = slidePage && header ? Math.round(header.getBoundingClientRect().height) : headerHeight;
       if (top !== lastTop) {
         lastTop = top;
-        setInsets(vertical ? sidebarWidth : 8,top,0,slidePage && top>8,notesWidth,vertical && settings.sidebarRight).catch(console.error);
+        setInsets(vertical ? sidebarWidth : 8,top,overlay,slidePage && top>8,notesWidth,vertical && settings.sidebarRight).catch(console.error);
       }
       if (slidePage && header?.getAnimations().length) frame = requestAnimationFrame(sync);
     };
     sync();
     return () => cancelAnimationFrame(frame);
-  }, [notesWidth, sidebarWidth, headerHeight, vertical, slidePage, settings.sidebarRight, settingsOpen]);
+  }, [notesWidth, sidebarWidth, overlay, headerHeight, vertical, slidePage, settings.sidebarRight, settingsOpen]);
 
   useLayoutEffect(() => {
     if (!searchOpen) return;
@@ -517,6 +526,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const toggleNotes = (alternate = false) => {
     if (!settings.notesEnabled || isPrivate) return;
     if (active.url === "micro://notes") { closeTabAt(active.id); return; }
+    if (notesInSplit) { openLibrary("notes"); return; }
     if (alternate) setNoteMode(notesView === "full" ? "side" : "full");
     else if (notesView) closeNotes();
     else openNotes();
@@ -528,6 +538,24 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     if (active.url !== "micro://tasks") setCapturedTaskPage(url ? { title: active.title, url } : null);
     openLibrary("tasks");
   };
+  async function addPane(target: SplitTarget) {
+    if (split || (target === "notes" && (!settings.notesEnabled || isPrivate)) ||
+        (target === "tasks" && (!settings.tasksEnabled || isPrivate))) return;
+    closeNotes();
+    setPanel(null);
+    setToolsOpen(false);
+    sidebarReveal.hide();
+    if (target === "tasks") {
+      setTaskStartScope("inbox");
+      setCapturedTaskPage(taskLink(active.url) ? { title: active.title, url: active.url } : null);
+    }
+    try {
+      applyState(await addSplit(active.id, target));
+    } catch (error) {
+      notify("Could not open split view. Try another tab.");
+      console.error(error);
+    }
+  }
   const openPrivacy=()=>{openSettings();setSettingsRequest({page:"Privacy"});};
   const openTimeSettings=()=>{openSettings();setSettingsRequest({page:"Time and Focus"});};
   const savePages=(selection: Tab[])=>{
@@ -735,7 +763,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         case "newNote":
           if (!isPrivate && settings.notesEnabled) {
             requestNote(true);
-            if (!notesView && active.url !== "micro://notes") openNotes();
+            if (!notesView && !notesInSplit && active.url !== "micro://notes") openNotes();
           }
           return;
         case "zoomIn": case "zoomOut": case "zoomReset": {
@@ -917,7 +945,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
-    collapsed, iconRail, toggleSidebar,
+    collapsed, iconRail, toggleSidebar, sidebarReveal, overlay, addPane,
     glassStatus, ctrlHeld, pageTool, palettePreview,previewPalette,allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
     organize: async (action:import("../browser/types").Organization) => {
       applyState(await organizeTabs(action));

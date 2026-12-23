@@ -74,8 +74,8 @@ export function sectionDate(time?:number){
 
 type Row={url:string;title:string;time?:number;status?:string;index?:number};
 
-export default function Library({browser:b}:{browser:Browser}){
-  const {url,title}=b.active;
+export default function Library({browser:b, tab=b.active}:{browser:Browser; tab?:Browser["active"]}){
+  const {url,title}=tab;
   const history=url==="micro://history", downloads=url==="micro://downloads";
   const visits=useHistory(b,history);
   const [query,search]=useState("");

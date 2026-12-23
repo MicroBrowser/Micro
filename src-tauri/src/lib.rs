@@ -398,6 +398,15 @@ async fn split_tabs(app: AppHandle, first_id: u32, second_id: u32) -> Result<Bro
 }
 
 #[tauri::command]
+async fn add_split(
+    app: AppHandle,
+    source: u32,
+    target: engine::SplitTarget,
+) -> Result<BrowserState, String> {
+    engine::add_split(&app, source, target)
+}
+
+#[tauri::command]
 async fn fill_split(
     app: AppHandle,
     blank_id: u32,
@@ -853,6 +862,7 @@ pub fn run() {
                 reopen_tab,
                 activate_tab,
                 split_tabs,
+                add_split,
                 fill_split,
                 unsplit_tabs,
                 reverse_split,

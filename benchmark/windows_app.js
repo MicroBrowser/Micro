@@ -264,6 +264,13 @@
     assert(dialog.textContent.includes("localhost"), "Confirmation omitted the tab host");
     find("dialog button", "Cancel").click();
     await until("dismiss site confirmation", () => !document.querySelector("dialog[open]"));
+    document.querySelector(".split-add").click();
+    (await until("Add Tasks", () => find(".split-add-menu button", "Tasks"))).click();
+    await until("task pane beside website", () => document.querySelector(".tasks-page input[aria-label='New task']"));
+    const paired = await state();
+    assert(paired.split?.firstId === right.id && !document.querySelector(".split-add"), "Add replaced the page or stayed visible");
+    await invoke("close_tab", {id: paired.activeId});
+    await until("return to website", () => document.querySelector(".split-add") && tab(right.id)?.dataset.active === "true");
     rightClick(tab(left.id));
     await request("menu", { label: "Open in Split View" });
     await until("both split panes shown", () => document.querySelectorAll(".split-pair [role=tab]").length === 2);

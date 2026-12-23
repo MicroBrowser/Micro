@@ -43,9 +43,9 @@ pub mod url;
 pub mod video;
 pub(crate) mod webviews;
 
-pub use state::{BrowserState, BrowserStore, Organization, SplitOrientation, organize, snapshot};
+pub use state::{BrowserState, BrowserStore, Organization, SplitOrientation, SplitTarget, organize, snapshot};
 pub use tabs::{
-    TabMenu, activate, close, create, navigate, open_url, private_tab, reopen, restore,
+    TabMenu, activate, add_split, close, create, navigate, open_url, private_tab, reopen, restore,
     fill_split, reverse_split, set_split_orientation, show_split_menu, split, switch_session, unsplit,
 };
 pub use webviews::{

@@ -1,4 +1,5 @@
 import {Locale,resolveLocale,translator} from "./locale";
+import AddMenu from "./components/AddMenu";
 import ToolMenu from "./components/ToolMenu";
 import ChromeMenu from "./components/ChromeMenu";
 import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
@@ -67,7 +68,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   const browser = useBrowser(initialView);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
   const closeChromeMenu = useCallback(() => setMenuAt(undefined), []);
-  const { active, settings } = browser;
+  const { active, settings, split } = browser;
   const swipe = useSpaceSwipe(browser);
   const locale = resolveLocale(settings.language);
   const t = translator(locale);
@@ -88,7 +89,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           companion={active.url ? companion : null}
           onAssign={(ids,group)=>void browser.organize({kind:"assign",ids,group}).catch(console.error)}
           onNewInGroup={id=>void browser.organize({kind:"newInGroup",id}).catch(console.error)}
-          onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
+          onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden && !browser.overlay}
           tabs={browser.tabs}
           activeId={browser.activeId}
           onSelect={browser.selectTab}
@@ -103,15 +104,13 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   );
   const right = settings.sidebarRight;
   const glass = browser.glassStatus === "ready" && settings.glass !== "off" ? settings.glass : undefined;
-  const { vertical, collapsed, iconRail, sidebarHidden, caption, settingsOpen } = browser;
+  const { vertical, collapsed, iconRail, sidebarHidden, caption, settingsOpen, sidebarReveal, overlay } = browser;
+  const add = settings.showAddButton && !browser.split && !settingsOpen &&
+    <AddMenu key={active.id} browser={browser} compact={vertical && !!active.url && (iconRail || browser.narrow || settings.sidebarWidth < 210)}/>;
   const sidebarAction = collapsed ? t("Show sidebar") :
     settings.sidebarCollapse === "icons" ? t("Show icons only") : t("Hide sidebar");
-  const library=/^micro:\/\/(history|bookmarks|downloads)$/.test(active.url);
-  const timePage = active.url === "micro://time";
-  const notesPage = active.url === "micro://notes";
-  const tasksPage = active.url === "micro://tasks";
   const taskCounts = dueSummary(browser.tasks.store.tasks, browser.tasks.today);
-  const page = Boolean(active.url) && !settingsOpen && !library && !timePage && !notesPage && !tasksPage;
+  const page = Boolean(active.url) && !active.url.startsWith("micro://");
   const button = "grid size-8 shrink-0 place-items-center rounded-lg text-zinc-600 hover:bg-black/5 disabled:opacity-35 dark:text-zinc-300 dark:hover:bg-white/10";
   function contextMenu(event: MouseEvent) {
     if (event.defaultPrevented || (event.target as HTMLElement).closest("input,textarea,[contenteditable]")) return;
@@ -213,10 +212,15 @@ export default function App({initialView}:{initialView?:import("../browser/profi
       {browser.panel?.kind!=="site"&&<Notices notices={browser.notices}/>}
       {vertical && !settingsOpen && (
         <aside aria-label={t("Tabs")} onContextMenu={contextMenu} style={{ width: browser.sidebarWidth, order:right ? 1 : 0 }}
+          onPointerEnter={sidebarHidden ? event => { if (event.pointerType !== "touch") sidebarReveal.onPointerEnter(); } : undefined}
+          onPointerLeave={sidebarHidden ? sidebarReveal.onPointerLeave : undefined}
+          onKeyDown={event => { if (overlay && event.key === "Escape") sidebarReveal.hide(); }}
           className="relative z-30 flex shrink-0 flex-col">
-          {sidebarHidden ? <button aria-label={t("Show sidebar")} title={t("Show sidebar")+" ("+settings.shortcuts.sidebar+")"}
-            className="sidebar-restore absolute inset-0 cursor-pointer" onClick={browser.toggleSidebar}/> :
-          <div {...swipe} data-icon-rail={iconRail || undefined} data-expanded
+          {sidebarHidden && <button aria-label={t("Show sidebar")} title={t("Show sidebar")+" ("+settings.shortcuts.sidebar+")"}
+            className="sidebar-restore absolute inset-0 cursor-pointer" onClick={browser.toggleSidebar}/>}
+          {(!sidebarHidden || !!overlay) && <div {...swipe} data-icon-rail={iconRail || undefined} data-expanded
+            data-overlay={overlay ? (right ? "right" : "left") : undefined}
+            style={overlay ? {width: overlay - 8, left: right ? "auto" : 8, right: right ? 8 : "auto"} : undefined}
             className="absolute inset-2 flex flex-col rounded-xl browser-chrome sidebar-glass">
           {!glass && !iconRail && !active.url && !active.private && hasWallpaperImage(settings) &&
             <div className="rail-reflection" aria-hidden><div style={wallpaperStyle(settings)}/></div>}
@@ -227,9 +231,10 @@ export default function App({initialView}:{initialView?:import("../browser/profi
                 <rect x="1" y="2" width="18" height="16" rx="3" /><path d="M7 2v16" />
               </svg>
             </button>
-            {!iconRail && <><div className="h-full flex-1" data-tauri-drag-region />{navigation}</>}
+            {!iconRail && <><div className="h-full flex-1" data-tauri-drag-region />{active.url && add}{navigation}</>}
           </div>
           {iconRail ? <div className="flex shrink-0 flex-col items-center gap-0.5">
+            {!!active.url && add}
             <button className={button} aria-label={t("Search or edit address")} title={t("Search or edit address")} onClick={browser.focusSearch}><SearchIcon className="size-4"/></button>
             <button className={button} aria-label={t("New tab")} title={t("New tab")+" ("+settings.shortcuts.newTab+")"} onClick={browser.addTab}><PlusIcon className="size-4"/></button>
           </div> : <div className="address-field relative z-40 mx-2 mb-2 mt-1 flex h-[34px] shrink-0 items-center gap-1 rounded-[10px] bg-black/5 pl-2.5 pr-1 shadow-[inset_0_0_0_1px_#80808012] hover:bg-black/[.08] dark:bg-white/10 dark:hover:bg-white/15">
@@ -252,7 +257,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           {!active.private&&<div className="sidebar-tools relative mx-2 flex shrink-0 items-center justify-between gap-0.5 border-t border-black/10 py-1.5 dark:border-white/10">
             {tools}
           </div>}</>}</footer>
-          {!iconRail && !browser.narrow && <SidebarGrip right={right} width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
+          {!overlay && !iconRail && !browser.narrow && <SidebarGrip right={right} width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
           </div>}
         </aside>
       )}
@@ -265,6 +270,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           className={"group flex shrink-0 items-center bg-transparent pl-2 "+(settingsOpen?"absolute inset-x-0 top-0 ":"relative ")+(browser.panel&&!vertical?"z-50":"z-20")}>
           {settingsOpen ? null : !vertical ? <>{sessionBar}{spaces}{tabList}</> : browser.findOpen ? findBar : null}
           <div className={"h-full min-w-8 " + (vertical || settingsOpen ? "flex-1" : "w-8 shrink-0")} data-tauri-drag-region />
+          {!vertical && add}
         <div inert={(vertical || settingsOpen) && !caption.shown}
           className={"window-actions flex h-10 shrink-0 overflow-hidden rounded-bl-lg bg-transparent " +
             (vertical || settingsOpen ? "absolute right-0 top-0 "+(caption.shown?"":"concealed"):"relative")}>
@@ -315,46 +321,56 @@ export default function App({initialView}:{initialView?:import("../browser/profi
                 browser.split.ratio + "fr " + (1 - browser.split.ratio) + "fr",
             }),
           }}>
+          {vertical && !active.url && add && <div className="absolute right-3 top-3 z-20">{add}</div>}
           {settingsOpen && <Suspense fallback={<SettingsSurface />}><Settings focus={browser.focus} openTasks={() => browser.openTasks()} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} /></Suspense>}
-          {library && <Library browser={browser} key={active.id}/>}
-          {timePage && !settings.timeEnabled && <p className="m-auto text-sm">{t("Time is turned off in Settings > Features.")}</p>}
-          {timePage && settings.timeEnabled && <Suspense fallback={null}><TimePage focus={browser.focus} settings={settings.focus} isPrivate={!!active.private}
-            openSettings={browser.openTimeSettings} updateFocus={patch => browser.setSettings(current => ({
-              ...current, focus: { ...current.focus, ...patch },
-            }))} /></Suspense>}
-          {notesPage && (settings.notesEnabled && !active.private
-            ? <Suspense fallback={<p role="status" className="p-5 text-sm opacity-65">Loading notes...</p>}>
-                <NotesPage requestNew={browser.newNote} consumed={() => browser.requestNote(false)} shortcut={settings.shortcuts.newNote}
-                  source={null} close={() => browser.closeTab(active.id)} openLink={browser.openBookmark} />
-              </Suspense>
-            : <div className="grid h-full place-content-center justify-items-center gap-3 text-sm">
-                <p>{active.private ? "Notes are unavailable in private browsing." : "Notes are turned off."}</p>
-                {!active.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
-              </div>)}
-          {tasksPage && (settings.tasksEnabled && !active.private
-            ? <Suspense fallback={<p role="status" className="p-5 text-sm opacity-65">Loading tasks…</p>}>
-                <TasksPage key={browser.taskStartScope} startScope={browser.taskStartScope} workspace={browser.tasks}
-                  captured={browser.capturedTaskPage} close={() => browser.closeTab(active.id)} openLink={browser.openBookmark} />
-              </Suspense>
-            : <div className="grid h-full place-content-center justify-items-center gap-3 text-sm">
-                <p>{active.private ? "Tasks are unavailable in private browsing." : "Tasks are turned off."}</p>
-                {!active.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
-              </div>)}
-          {!settingsOpen && !library && !timePage && !notesPage && !tasksPage && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
+          {!settingsOpen && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
             const tab = browser.tabs.find(item => item.id === id);
-            return <div key={id} data-leaving-home={!tab?.url && browser.loadingTabs[id] || undefined} className="min-h-0 min-w-0 overflow-hidden rounded-lg"
+            if (!tab) return null;
+            const notesPage = tab.url === "micro://notes";
+            const tasksPage = tab.url === "micro://tasks";
+            const timePage = tab.url === "micro://time";
+            const library = /^micro:\/\/(history|bookmarks|downloads)$/.test(tab.url);
+            const partner = split && (notesPage || tasksPage) ? browser.tabs.find(item =>
+              item.id === (id === split.firstId ? split.secondId : split.firstId)) : null;
+            const source = partner && /^https?:/.test(partner.url) ? {title:partner.title, url:partner.url} : null;
+            return <div key={id} data-leaving-home={!tab.url && browser.loadingTabs[id] || undefined}
+              className={"min-h-0 min-w-0 overflow-hidden rounded-lg" + (library || timePage ? " grid" : "")}
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
+              {library && <Library browser={browser} tab={tab} key={id}/>}
+              {timePage && !settings.timeEnabled && <p className="m-auto text-sm">{t("Time is turned off in Settings > Features.")}</p>}
+              {timePage && settings.timeEnabled && <Suspense fallback={null}><TimePage focus={browser.focus} settings={settings.focus} isPrivate={!!tab.private}
+                openSettings={browser.openTimeSettings} updateFocus={patch => browser.setSettings(current => ({
+                  ...current, focus: { ...current.focus, ...patch },
+                }))} /></Suspense>}
+              {notesPage && (settings.notesEnabled && !tab.private
+                ? <Suspense fallback={null}>
+                    <NotesPage requestNew={browser.newNote} consumed={() => browser.requestNote(false)} shortcut={settings.shortcuts.newNote}
+                      source={source} close={() => browser.closeTab(id)} openLink={browser.openBookmark} />
+                  </Suspense>
+                : <div className="grid h-full place-content-center justify-items-center gap-3 text-sm">
+                    <p>{tab.private ? "Notes are unavailable in private browsing." : "Notes are turned off."}</p>
+                    {!tab.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
+                  </div>)}
+              {tasksPage && (settings.tasksEnabled && !tab.private
+                ? <Suspense fallback={null}>
+                    <TasksPage key={browser.taskStartScope} startScope={browser.taskStartScope} workspace={browser.tasks}
+                      captured={browser.split ? source : browser.capturedTaskPage} close={() => browser.closeTab(id)} openLink={browser.openBookmark} />
+                  </Suspense>
+                : <div className="grid h-full place-content-center justify-items-center gap-3 text-sm">
+                    <p>{tab.private ? "Tasks are unavailable in private browsing." : "Tasks are turned off."}</p>
+                    {!tab.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
+                  </div>)}
               {browser.searchOpen && browser.backdrop[id] && <img alt="" draggable={false}
                 className="pointer-events-none size-full select-none object-fill" src={browser.backdrop[id]}/>}
               {browser.floating===id&&<div className="grid h-full place-content-center gap-3 text-center text-sm"><p>Playing in a floating window</p>
                 <button className="rounded-lg bg-zinc-500/15 px-4 py-2 hover:bg-zinc-500/25" onClick={browser.returnVideo}>Bring video back</button></div>}
-              {tab && matchesFocusSite(tab.url, browser.focus.session) ? (
+              {matchesFocusSite(tab.url, browser.focus.session) ? (
                 <div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
                   <h2 className="text-lg font-semibold">Site blocked during Focus</h2>
                   <p className="text-sm opacity-70">{new URL(tab.url).hostname} is available again when this focus round ends.</p>
                   <FocusActions focus={browser.focus} settings={settings.focus} />
                 </div>
-              ) : tab&&browser.failed.includes(id)&&<div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
+              ) : browser.failed.includes(id)&&<div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
                 <img src="/micro-icon.png" alt="Micro" className="mb-1 size-10" />
                 <h2 className="text-lg font-semibold">Micro couldn’t load this page</h2>
                 <p className="max-w-md break-all text-sm opacity-70">{URL.canParse(tab.url) && ["localhost","127.0.0.1","[::1]"].includes(new URL(tab.url).hostname)
@@ -366,7 +382,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
                   <ReloadIcon className="size-3.5"/>{browser.loadingTabs[id]?"Retrying…":"Try again"}
                 </button>
               </div>}
-              {tab && !tab.url && <Screen focus={browser.focus} openTime={() => browser.openLibrary("time")} openTasks={() => browser.openTasks("today")} taskCounts={taskCounts}
+              {!tab.url && <Screen focus={browser.focus} openTime={() => browser.openLibrary("time")} openTasks={() => browser.openTasks("today")} taskCounts={taskCounts}
                 splitPane={browser.split ? {
                   blank: tab, tabs: browser.tabs, choose: browser.bringIntoSplit,
                   partnerId: id === browser.split.firstId ? browser.split.secondId : browser.split.firstId,

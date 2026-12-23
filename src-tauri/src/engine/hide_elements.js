@@ -39,9 +39,13 @@ function elementPicker(review, rules, save) {
       node.firstChild?.nodeValue?.trim() || node.getAttribute("role"));
     return {selector, label:(label || selector.split(">").pop()).slice(0,90)};
   }
-  const hidden = rules.selectors.map(selector => describe(document.querySelector(selector), selector));
-  function sync() {
-    rules.apply(hidden.map(item => item.selector));
+  const items = rules.selectors.map(rule => {
+    const move = typeof rule === "string" ? null : rule;
+    const selector = move ? move.selector : rule;
+    return {...describe(document.querySelector(selector), selector), move};
+  });
+  function sync(preview = false) {
+    rules.apply(items.filter(item => !preview || item.move).map(item => item.move || item.selector));
   }
   function open(reviewing) {
     const priorFocus = document.activeElement;
@@ -54,7 +58,7 @@ function elementPicker(review, rules, save) {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(`
       * { box-sizing:border-box; font:500 13px/1.4 system-ui,sans-serif; }
-      .shield { position:fixed; inset:0; cursor:crosshair; }
+      .shield { position:fixed; inset:0; cursor:crosshair; touch-action:none; }
       .target { position:fixed; pointer-events:none; outline:2px solid #578afa; outline-offset:-2px;
         background:#578afa20; border-radius:5px; }
       .restore { outline-color:#23b275; background:#23b27520; }
@@ -96,7 +100,7 @@ function elementPicker(review, rules, save) {
     box.hidden = true;
     const panel = make("div", root, "panel");
     panel.setAttribute("role","dialog");
-    panel.setAttribute("aria-label", reviewing ? "Hidden elements" : "Hide page elements");
+    panel.setAttribute("aria-label", reviewing ? "Restore hidden or moved elements" : "Hide or move page elements");
     const bar = make("div", panel, "bar");
     const status = make("span", bar, "status");
     status.setAttribute("role","status");
@@ -108,7 +112,7 @@ function elementPicker(review, rules, save) {
     }
     const action = button(bar, reviewing ? "Restore all" : "Undo", () => {
       if (reviewing) {
-        hidden.length = 0;
+        items.length = 0;
         save("clear");
         close();
       } else undo();
@@ -121,41 +125,49 @@ function elementPicker(review, rules, save) {
     const done = button(bar, "Done", close, "done");
     done.title = "Exit (Esc)";
     const list = make("div", panel, "list");
+    const undoStack = [];
     let frame = 0, point;
     function close() {
       if (signal.aborted) return;
+      endDrag(false);
       events.abort();
       cancelAnimationFrame(frame);
       if (reviewing) sync();
       host.remove();
       delete window[key];
       save("done");
-      if (!hidden.length) rules.dispose();
+      if (!items.length) rules.dispose();
       if (priorFocus?.isConnected) priorFocus.focus({preventScroll:true});
     }
     window[key] = close;
-    function restore(item) {
-      const index = hidden.indexOf(item);
+    function restore(item, previous) {
+      const index = items.indexOf(item);
       if (index < 0) return;
-      hidden.splice(index, 1);
-      save("-" + item.selector);
-      if (!reviewing) sync();
+      items.splice(index, 1);
+      if (previous) {
+        items.push(previous);
+        save("@" + JSON.stringify(previous.move));
+      } else save((item.move ? "~" : "-") + item.selector);
+      sync(reviewing);
       update();
     }
     function undo() {
-      if (hidden.length) restore(hidden[hidden.length - 1]);
+      if (press) return endDrag(false);
+      const last = undoStack.pop();
+      if (last) restore(last.item, last.previous);
+      else if (items.length) restore(items[items.length - 1]);
     }
     function update() {
       box.hidden = true;
-      const count = hidden.length;
+      const count = items.length;
       action.disabled = !count;
-      status.textContent = reviewing ? (count ? "Click to restore · Esc to exit" : "No hidden elements")
-        : (count ? count + " hidden · Ctrl+Z to undo" : "Click to hide · Esc to exit");
+      status.textContent = reviewing ? (count ? "Click to restore · Esc to exit" : "No hidden or moved elements")
+        : "Click to hide · Hold to move" + (count ? " · Ctrl+Z to undo" : " · Esc to exit");
       if (!reviewing) return;
       list.replaceChildren();
-      for (const item of hidden) {
+      for (const item of items) {
         const row = button(list, "", () => restore(item));
-        make("span", row, "", item.label);
+        make("span", row, "", (item.move ? "Moved · " : "Hidden · ") + item.label);
         make("b", row, "", "Restore");
         row.onpointerenter = row.onfocus = () => highlight(document.querySelector(item.selector));
       }
@@ -165,7 +177,7 @@ function elementPicker(review, rules, save) {
         el !== host && el !== document.body && el !== document.documentElement && el.style);
       if (!node) return;
       if (reviewing) {
-        const selected = hidden.find(item => node.closest(item.selector));
+        const selected = items.find(item => !item.move && node.closest(item.selector)) || items.find(item => node.closest(item.selector));
         return selected && node.closest(selected.selector);
       }
       return node.closest("svg") || node;
@@ -176,30 +188,115 @@ function elementPicker(review, rules, save) {
       const r = node.getBoundingClientRect();
       Object.assign(box.style, {left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});
     }
+    // A short tap still hides. After a hold, capture keeps the drag alive
+    // across frames and over the toolbar. Only the final drop goes to Micro.
+    let press, suppressClick = false;
+    function startDrag() {
+      const {node} = press;
+      suppressClick = true;
+      if (!node.isConnected) return;
+      const previous = items.find(item => item.move && node.matches(item.selector));
+      const selector = previous?.selector || selectorFor(node);
+      if (!selector || (!previous && items.length >= 256)) {
+        status.textContent = selector ? "Page limit reached. Restore an item first." : "Choose a smaller element";
+        return;
+      }
+      const style = getComputedStyle(node);
+      const inline = previous?.move.inline ?? (style.display === "inline" && style.position === "static");
+      const origin = previous?.move || {selector, x:0, y:0, inline};
+      const preview = new CSSStyleSheet();
+      preview.replaceSync(selector + "{}");
+      document.adoptedStyleSheets.push(preview);
+      Object.assign(press, {previous, origin, preview, fixed:style.position === "fixed", sx:scrollX, sy:scrollY});
+      shield.style.cursor = "grabbing";
+      status.textContent = "Release to place · Esc to cancel";
+      highlight(node);
+      schedule();
+    }
+    function position() {
+      const {origin, x, y, fixed, sx, sy} = press;
+      const limit = n => Math.max(-100000, Math.min(100000, Math.round(n)));
+      return {...origin,
+        x:limit(origin.x + point.x - x + (fixed ? 0 : scrollX - sx)),
+        y:limit(origin.y + point.y - y + (fixed ? 0 : scrollY - sy))};
+    }
+    function endDrag(commit) {
+      if (!press) return;
+      clearTimeout(press.timer);
+      const {id, node, previous, preview, origin} = press;
+      const drop = preview && commit && node.isConnected ? position() : null;
+      press = null;
+      if (shield.hasPointerCapture(id)) shield.releasePointerCapture(id);
+      if (!preview) return;
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== preview);
+      shield.style.cursor = "";
+      box.style.translate = "";
+      if (drop && (drop.x !== origin.x || drop.y !== origin.y)) {
+        const item = {...describe(node, drop.selector), move:drop};
+        if (previous) items.splice(items.indexOf(previous), 1);
+        items.push(item);
+        undoStack.push({item, previous});
+        sync();
+        save("@" + JSON.stringify(drop));
+      }
+      update();
+    }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(() => {
         frame = 0;
-        highlight(point && pick(point.x, point.y));
+        if (press?.preview) {
+          const move = position();
+          press.preview.cssRules[0].style.cssText = rules.moveStyle(move) + ";transition:none!important";
+          box.style.translate = (point.x - press.x) + "px " + (point.y - press.y) + "px";
+        } else highlight(point && pick(point.x, point.y));
       });
     }
-    shield.onpointermove = event => { point = {x:event.clientX,y:event.clientY}; schedule(); };
-    shield.onpointerleave = () => { point = null; highlight(); };
+    const coords = event => ({x:event.clientX, y:event.clientY});
+    shield.onpointerdown = event => {
+      if (reviewing || press || !event.isPrimary || event.button !== 0) return;
+      suppressClick = false;
+      point = coords(event);
+      const node = pick(point.x, point.y);
+      if (!node) return;
+      shield.setPointerCapture(event.pointerId);
+      press = {node, id:event.pointerId, ...point, timer:setTimeout(startDrag, 220)};
+    };
+    shield.onpointermove = event => {
+      if (press && event.pointerId !== press.id) return;
+      point = coords(event);
+      if (press && !press.preview && Math.hypot(point.x - press.x, point.y - press.y) > 5) {
+        suppressClick = true;
+      }
+      schedule();
+    };
+    shield.onpointerup = event => {
+      if (event.pointerId !== press?.id) return;
+      point = coords(event);
+      endDrag(true);
+    };
+    shield.onpointercancel = shield.onlostpointercapture = event => {
+      if (event.pointerId === press?.id) endDrag(false);
+    };
+    shield.onpointerleave = () => { if (!press) { point = null; highlight(); } };
     // Keep controls in a separate top layer, including over links and embedded frames.
     shield.onclick = event => {
       event.preventDefault();
       event.stopPropagation();
+      if (suppressClick) { suppressClick = false; return; }
       const node = pick(event.clientX, event.clientY);
       if (!node) return;
       if (reviewing) {
-        restore(hidden.find(item => node.matches(item.selector)));
+        restore(items.find(item => !item.move && node.matches(item.selector)) || items.find(item => node.matches(item.selector)));
       } else {
         const selector = selectorFor(node);
-        if (!selector || hidden.length >= 256) {
+        if (!selector || items.length >= 256) {
           status.textContent = selector ? "Page limit reached. Restore an item first." : "Choose a smaller element";
           return;
         }
-        if (hidden.some(item => item.selector === selector)) return;
-        hidden.push(describe(node, selector));
+        if (items.some(item => !item.move && item.selector === selector)) return;
+        const item = describe(node, selector);
+        items.push(item);
+        undoStack.push({item});
         sync();
         save("+" + selector);
         update();
@@ -223,7 +320,7 @@ function elementPicker(review, rules, save) {
     window.addEventListener("scroll", schedule, {capture:true, passive:true, signal});
     window.addEventListener("pagehide", close, {signal});
     document.addEventListener("visibilitychange", () => { if (document.hidden) close(); }, {signal});
-    if (reviewing) rules.apply([]);
+    if (reviewing) sync(true);
     update();
     document.documentElement.append(host);
     host.showPopover();

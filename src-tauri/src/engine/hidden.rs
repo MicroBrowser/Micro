@@ -10,7 +10,32 @@ use tauri::{AppHandle, Manager, Url, Webview};
 
 use super::layout::tab_label;
 
-type Rules = HashMap<String, Vec<String>>;
+type Rules = HashMap<String, Vec<Rule>>;
+
+// Keep existing hidden selectors as plain strings in the profile. A move is
+// independent so hiding and unhiding a moved element preserves its position.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+enum Rule {
+    Hide(String),
+    Move {
+        selector: String,
+        x: i32,
+        y: i32,
+        inline: bool,
+    },
+}
+
+impl Rule {
+    fn valid(&self) -> bool {
+        match self {
+            Self::Hide(selector) => valid(selector),
+            Self::Move { selector, x, y, .. } => {
+                valid(selector) && x.unsigned_abs() <= 100_000 && y.unsigned_abs() <= 100_000
+            }
+        }
+    }
+}
 const MAX_RULES: usize = 256;
 const MAX_SELECTOR: usize = 1024;
 
@@ -71,7 +96,7 @@ fn valid(selector: &str) -> bool {
     })
 }
 
-fn script(path: &str, rules: &[String]) -> String {
+fn script(path: &str, rules: &[Rule]) -> String {
     let code = include_str!("hidden_rules.js");
     let args = serde_json::to_string(&(path, rules)).unwrap();
     format!("({code})(...{args})")
@@ -85,7 +110,7 @@ impl Hidden {
             .unwrap_or_default();
         regular.retain(|_, rules| {
             rules.truncate(MAX_RULES);
-            rules.retain(|rule| valid(rule));
+            rules.retain(Rule::valid);
             !rules.is_empty()
         });
         Self {
@@ -215,19 +240,39 @@ impl Hidden {
         let rules = if is_private { private } else { regular };
         if change == "clear" {
             rules.remove(&path)?;
+        } else if let Some(json) = change.strip_prefix('@') {
+            let item = serde_json::from_str::<Rule>(json).ok()?;
+            let Rule::Move { selector, .. } = &item else {
+                return None;
+            };
+            if !item.valid() {
+                return None;
+            }
+            let list = rules.entry(path.clone()).or_default();
+            list.retain(|r| !matches!(r, Rule::Move { selector: old, .. } if old == selector));
+            if list.len() >= MAX_RULES {
+                return None;
+            }
+            list.push(item);
         } else if let Some(selector) = change.strip_prefix('+') {
             if !valid(selector) {
                 return None;
             }
             let list = rules.entry(path.clone()).or_default();
-            if list.len() >= MAX_RULES || list.iter().any(|s| s == selector) {
+            if list.len() >= MAX_RULES
+                || list
+                    .iter()
+                    .any(|r| matches!(r, Rule::Hide(s) if s == selector))
+            {
                 return None;
             }
-            list.push(selector.to_string());
+            list.push(Rule::Hide(selector.to_string()));
         } else {
-            let selector = change.strip_prefix('-')?;
             let list = rules.get_mut(&path)?;
-            let index = list.iter().position(|s| s == selector)?;
+            let index = list.iter().position(|rule| match rule {
+                Rule::Hide(s) => change.strip_prefix('-') == Some(s.as_str()),
+                Rule::Move { selector, .. } => change.strip_prefix('~') == Some(selector.as_str()),
+            })?;
             list.remove(index);
             if list.is_empty() {
                 rules.remove(&path);
@@ -345,6 +390,36 @@ mod tests {
         reopened.change(2, &format!("{token}:-{selector}")).unwrap();
         reopened.save().unwrap();
         assert!(Hidden::open(file).state.lock().unwrap().regular.is_empty());
+    }
+
+    #[test]
+    fn moving_twice_replaces_the_position_and_restores_independently_of_hiding() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("hidden-elements.json");
+        let url = Url::parse("https://example.org/").unwrap();
+        fs::write(&file, r#"{"https://example.org/":["div#banner"]}"#).unwrap();
+        let store = Hidden::open(file.clone());
+        let token = start(&store, 2, false, &url);
+        let edit = |data: &str| store.change(2, &format!("{token}:@{data}"));
+        assert!(edit(r#"{"selector":"div,body","x":0,"y":1,"inline":false}"#).is_none());
+        assert!(edit(r#"{"selector":"div","x":100001,"y":1,"inline":true}"#).is_none());
+        for x in [40, -12] {
+            let data = serde_json::json!({"selector":"div#banner", "x":x, "y":27, "inline":false});
+            assert!(edit(&data.to_string()).unwrap().0);
+        }
+        store.save().unwrap();
+        let reopened = Hidden::open(file.clone());
+        let token = start(&reopened, 2, false, &url);
+        assert!(matches!(
+            reopened.state.lock().unwrap().regular[url.as_str()].as_slice(),
+            [Rule::Hide(_), Rule::Move { x: -12, y: 27, .. }]
+        ));
+        reopened.change(2, &format!("{token}:~div#banner")).unwrap();
+        reopened.save().unwrap();
+        assert_eq!(
+            fs::read_to_string(file).unwrap(),
+            r#"{"https://example.org/":["div#banner"]}"#
+        );
     }
 
     #[test]

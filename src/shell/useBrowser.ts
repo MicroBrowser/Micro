@@ -721,8 +721,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       [
         item("bookmark", "Bookmark this page", !isPrivate && webPage && !settings.bookmarks.some(bookmark => bookmark.url === active.url)),
         item("copyLink", "Copy link", webPage),
-        item("hideElements", "Hide page elements", webPage),
-        item("showHidden", "Show hidden elements", webPage),
+        item("hideElements", "Hide or move page elements", webPage),
+        item("showHidden", "Restore hidden or moved elements", webPage),
       ],
       [
         item("split", browserState.split ? "Unsplit tabs" : "Split view", !!browserState.split ||

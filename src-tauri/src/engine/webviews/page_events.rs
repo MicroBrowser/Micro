@@ -113,7 +113,7 @@ fn action(msg: String) -> Option<String> {
         "ctrl-down" | "ctrl-up" => Some(msg),
         _ if msg.starts_with("read:") && msg.len() <= 8 && msg[5..].parse::<u8>().is_ok_and(|p| p <= 100) => Some(msg),
         "activate" | "storage" | "address" | "petSearch" => Some(msg),
-        _ if msg.starts_with("hide-rule:") && msg.len() <= 1100 => Some(msg),
+        _ if msg.starts_with("hide-rule:") && msg.len() <= 1200 => Some(msg),
         _ if msg.starts_with("peek:") => Some(msg),
         _ if msg.starts_with("playback:") && msg.len() <= 105 => Some(msg),
         _ => None,
@@ -262,7 +262,7 @@ mod tests {
             assert!(action(msg.into()).is_none())
         }
         assert!(action(format!("peek:{}", "x".repeat(MAX_MESSAGE))).is_none());
-        assert!(action(format!("hide-rule:{}", "x".repeat(1100))).is_none());
+        assert!(action(format!("hide-rule:{}", "x".repeat(1200))).is_none());
         assert!(action("bad".into()).is_none());
     }
     #[test]

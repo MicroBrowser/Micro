@@ -173,7 +173,7 @@ test("search settings put the default engine before shortcuts and custom setup",
   const html=renderToStaticMarkup(createElement(Settings,{
     request:{page:"Search"},profile:{},settings:DEFAULT_SETTINGS,
   }));
-  assert.match(html,/New tab<\/button>[\s\S]*Search<\/button>[\s\S]*Privacy &amp; security<\/button>[\s\S]*Performance<\/button>[\s\S]*Time and Focus<\/button>[\s\S]*Features<\/button>[\s\S]*About<\/button>/);
+  assert.match(html,/Tabs<\/button>[\s\S]*Browsing<\/button>[\s\S]*Spaces &amp; Pins<\/button>[\s\S]*Passwords<\/button>[\s\S]*Privacy<\/button>[\s\S]*Extensions<\/button>[\s\S]*Keyboard &amp; Mouse<\/button>[\s\S]*About<\/button>/);
   assert.doesNotMatch(html,/Separate keywords with spaces/);
   assert.match(html,/Default search engine[\s\S]*Search shortcuts[\s\S]*Custom search engine/);
 });
@@ -862,4 +862,38 @@ test("space swipes ignore small movements and vertical scrolling", async () => {
   assert.equal(swipeDirection(55,80),0);
   assert.equal(swipeDirection(80,4),1);
   assert.equal(swipeDirection(-70,8),-1);
+});
+
+test("rapid swipes distinguish reversals and new gestures from inertia", async () => {
+  const {wheelGesture}=await vite.ssrLoadModule("/src/shell/useSpaceSwipe.ts");
+  const wheel=wheelGesture();
+  assert.deepEqual([60,40,10,4,60,-65,-22,-5].map((x,i)=>wheel(x,0,i*12)),[1,0,0,0,1,-1,0,0]);
+  assert.equal(wheel(0,100,240),0);
+  assert.equal(wheel(62,0,272),1);
+});
+
+test("appearance keeps sidebar choices vertical and offers progress and number hints",()=>{
+  const render=tabLayout=>renderToStaticMarkup(createElement(Settings,{
+    request:{page:"Appearance"},profile:{},settings:{...DEFAULT_SETTINGS,tabLayout},
+  }));
+  for(const layout of ["expanded","compact"]) {
+    assert.match(render(layout),/Sidebar position[\s\S]*Glass[\s\S]*Frosted[\s\S]*Liquid[\s\S]*playing in other tabs/);
+  }
+  assert.doesNotMatch(render("horizontal"),/Sidebar position<|playing in other tabs/);
+  assert.match(render("horizontal"),/Show how far[\s\S]*holding Ctrl/);
+});
+
+test("legacy profiles default to solid left tabs and keep existing number bindings",t=>{
+  let stored={shortcuts:{newTab:"Ctrl+1"}};
+  const previous=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
+  Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:()=>JSON.stringify(stored)}});
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,"localStorage",previous);else delete globalThis.localStorage;});
+  const settings=loadSettings();
+  assert.equal(settings.sidebarRight,false);
+  assert.equal(settings.glass,"off");
+  assert.equal(settings.readingProgress,false);
+  assert.equal(settings.shortcuts.newTab,"Ctrl+1");
+  assert.notEqual(settings.shortcuts.tab1,"Ctrl+1");
+  stored={sidebarRight:true,glass:"liquid",readingProgress:true,sidebarMedia:false,tabNumbers:false};
+  for(const [key,value] of Object.entries(stored))assert.equal(loadSettings()[key],value);
 });

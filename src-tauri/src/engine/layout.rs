@@ -218,6 +218,22 @@ pub fn resized(window: &Window) -> Result<(), String> {
     apply_browser_bounds(window, &page_layout(app)?)
 }
 
+pub fn window_glass(shell: tauri::Webview, enabled: bool) -> Result<(), String> {
+    if shell.label() != "main" {
+        return Err("Only the main window supports glass".into());
+    }
+    #[cfg(windows)]
+    {
+        use tauri::window::{Effect, EffectsBuilder, Color};
+        let effect = enabled.then(|| EffectsBuilder::new().effect(Effect::Acrylic).build());
+        shell.window().set_effects(effect).map_err(|e| e.to_string())?;
+        shell.set_background_color(enabled.then_some(Color(0, 0, 0, 0)))
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    if enabled { Err("Glass requires Windows".into()) } else { Ok(()) }
+}
+
 #[derive(Default, Clone, Copy, PartialEq)]
 struct ChromeInsets {
     left: u32,
@@ -225,6 +241,7 @@ struct ChromeInsets {
     overlay: u32,
     controls: bool,
     panel: u32,
+    sidebar_right: bool,
 }
 
 pub fn set_insets(
@@ -234,6 +251,7 @@ pub fn set_insets(
     overlay: u32,
     controls: bool,
     panel: u32,
+    sidebar_right: bool,
 ) -> Result<(), String> {
     let inset = window.state::<Insets>();
     let resized = {
@@ -244,6 +262,7 @@ pub fn set_insets(
             overlay: overlay.min(376),
             controls,
             panel: panel.min(480),
+            sidebar_right,
         };
         if *value == next {
             return Ok(());
@@ -279,6 +298,7 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
         left,
         top,
         panel,
+        sidebar_right,
         controls: caption,
         ..
     } = *window
@@ -287,12 +307,13 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
         .lock()
         .map_err(|e| e.to_string())?;
     let edge = if left > 0 { 8.0 } else { 0.0 };
-    let left = (left + panel) as f64;
+    let rail = left as f64;
+    let left = panel as f64 + if sidebar_right { edge } else { rail };
     let top = if top == 0 { CHROME_HEIGHT } else { top as f64 };
     // Translate the entire split together without changing either viewport.
     let reserved = if caption && top >= 8.0 { 8.0 } else { top };
     let height = (size.height as f64 / scale - reserved - edge).max(1.0);
-    Ok((left, top, (width - left - edge).max(1.0), height))
+    Ok((left, top, (width - rail - panel as f64 - edge).max(1.0), height))
 }
 
 pub fn apply_bounds(window: &Window, id: u32) -> Result<(), String> {
@@ -407,6 +428,7 @@ fn clip_pages(window: &Window, state: &PageLayout) -> Result<(), String> {
     let ChromeInsets {
         left,
         overlay,
+        sidebar_right,
         controls: caption,
         ..
     } = *window
@@ -503,7 +525,12 @@ fn clip_pages(window: &Window, state: &PageLayout) -> Result<(), String> {
                         exclude(px(l), px(t), px(r), px(b), px(24));
                     }
                     if overlay > 8 {
-                        exclude(px(8), px(8), px(overlay), frame.bottom - px(8), px(16));
+                        let (start, end) = if sidebar_right {
+                            (frame.right - px(overlay), frame.right - px(8))
+                        } else {
+                            (px(8), px(overlay))
+                        };
+                        exclude(start, px(8), end, frame.bottom - px(8), px(16));
                     }
                     // Changing a region invalidates the child even if its shape is
                     // identical. Compare the actual region, including any cutouts.

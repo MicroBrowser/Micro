@@ -178,8 +178,8 @@ fn apply_theme(page: &tauri::Webview, url: &tauri::Url, loaded: bool) {
     }
 }
 
-fn apply_preferences(page: &tauri::Webview) -> Result<(), String> {
-    let (bindings, zoom, options) = {
+fn apply_preferences(page: &tauri::Webview, turn_off_reading: bool) -> Result<(), String> {
+    let (bindings, zoom, options, progress) = {
         let state = page.state::<PagePreferences>();
         let config = state.0.lock().map_err(|e| e.to_string())?;
         (
@@ -190,9 +190,14 @@ fn apply_preferences(page: &tauri::Webview) -> Result<(), String> {
                 .copied()
                 .unwrap_or(config.zoom),
             config.options.strict,
+            config.options.reading_progress,
         )
     };
     super::tools::apply(page, options);
+    if progress || turn_off_reading {
+        page.eval(format!("window.dispatchEvent(new CustomEvent('micro-reading',{{detail:{progress}}}))"))
+            .map_err(|e| e.to_string())?;
+    }
     if bindings {
         #[cfg(not(windows))]
         {
@@ -214,7 +219,7 @@ pub fn configure_pages(
     zoom: u32,
     options: super::tools::Options,
 ) -> Result<(), String> {
-    {
+    let turn_off_reading = {
         let state = app.state::<PagePreferences>();
         let mut config = state.0.lock().map_err(|e| e.to_string())?;
         if config.zoom != zoom {
@@ -222,15 +227,17 @@ pub fn configure_pages(
         }
         config.zoom = zoom.clamp(50, 200);
         config.bindings = bindings;
+        let disabled = config.options.reading_progress && !options.reading_progress;
         config.options = options;
-    }
+        disabled
+    };
     for (label, page) in app.webviews() {
         if label.starts_with("tab-") {
             #[cfg(windows)]
             if let Ok(url) = page.url() {
                 apply_theme(&page, &url, true);
             }
-            apply_preferences(&page)?;
+            apply_preferences(&page, turn_off_reading)?;
         }
     }
     Ok(())
@@ -259,6 +266,18 @@ fn page_signal(app: &AppHandle, id: u32, action: &str) {
     match action {
         status if status.starts_with("playback:") => super::video::report(app, id, &status[9..]),
         "storage" => super::profile::record(app, id),
+        "ctrl-down" | "ctrl-up" => {
+            if state::active_id(app) == Some(id) {
+                let _ = app.emit_shell("tab-hints", action == "ctrl-down");
+            }
+        }
+        value if value.starts_with("read:") => {
+            if let Ok(percent @ 0..=100) = value[5..].parse::<u8>() {
+                if state::active_id(app) == Some(id) {
+                    let _ = app.emit_shell("reading", (id, percent));
+                }
+            }
+        }
         "activate" => {
             if state::active_id(app) != Some(id)
                 && state::snapshot(app).is_ok_and(|s| {
@@ -336,6 +355,7 @@ fn load_page_with_activation(
     let native_link_menu = cfg!(windows);
     let scroll_defaults = include_str!("page_scroll.js");
     let playback = include_str!("playback.js");
+    let indicators = include_str!("indicators.js");
     let script = format!(
         r#"
       (() => {{
@@ -347,6 +367,7 @@ fn load_page_with_activation(
         {links}
         {scroll_defaults}
         {playback}
+        {indicators}
         window.addEventListener('click', event => {{
           if (event.isTrusted && event[Symbol.for('micro.pet.click')]) send('petSearch');
         }});
@@ -436,7 +457,7 @@ fn load_page_with_activation(
                         .blocker
                         .clone()
                         .hide_banners(&webview, payload.url());
-                    let _ = apply_preferences(&webview);
+                    let _ = apply_preferences(&webview, false);
                     let _ = app_nav.emit_shell("tab-load-state", (id, false));
                 }
             }
@@ -630,7 +651,7 @@ fn load_page_with_activation(
         }
         #[cfg(windows)]
         apply_theme(&webview, &parsed, false);
-        apply_preferences(&webview)?;
+        apply_preferences(&webview, false)?;
         #[cfg(windows)]
         webview.navigate(parsed).map_err(|e| e.to_string())?;
         // Restores run inside sync_visible. Let that pass finish both panes

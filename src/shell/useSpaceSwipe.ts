@@ -5,11 +5,35 @@ export function swipeDirection(dx: number, dy: number) {
   return Math.abs(dx) >= 52 && Math.abs(dx) > Math.abs(dy) * 1.6 ? Math.sign(dx) : 0;
 }
 
+export function wheelGesture() {
+  let x = 0, y = 0, last = -Infinity, previous = 0, switched = false;
+  return (dx:number, dy:number, time:number) => {
+    const gap = time - last;
+    // Momentum decays. A reversal or renewed acceleration starts another gesture.
+    const restart = switched && Math.abs(dx) >= 8 &&
+      (dx * x < 0 || (Math.abs(previous) < 10 && Math.abs(dx) > Math.abs(previous) * 2.5));
+    if (gap > 95 || restart || (Math.abs(dx) > Math.abs(dy)*2 && Math.abs(y) > Math.abs(x))) {
+      x = y = 0;
+      switched = false;
+    }
+    previous = dx;
+    last = time;
+    if (switched) return 0;
+    x += dx;
+    y += dy;
+    const direction = swipeDirection(x,y);
+    switched = !!direction;
+    return direction;
+  };
+}
+
 export function useSpaceSwipe(browser: Browser): HTMLAttributes<HTMLDivElement> {
   const {space, spaces, active, panel, sidebarHidden, searchOpen, organize, notify} = browser;
-  const wheel = useRef({x:0, y:0, last:0, switched:false});
+  const wheel = useRef(wheelGesture());
   const touch = useRef<{id:number; x:number; y:number; horizontal:boolean} | null>(null);
   const pending = useRef<{id:number; direction:number; list:Element|null} | null>(null);
+  const queued = useRef<number | null>(null);
+  const animation = useRef<Animation | null>(null);
   const suppress = useRef(false);
   const enabled = !active.private && !panel && !searchOpen && !sidebarHidden && spaces.length > 1;
 
@@ -17,19 +41,37 @@ export function useSpaceSwipe(browser: Browser): HTMLAttributes<HTMLDivElement> 
     const move = pending.current;
     if (!move) return;
     pending.current = null;
-    if (move.id !== space?.id || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    move.list?.animate([
-      {transform:"translateX("+move.direction*28+"px)", opacity:.55},
+    const next = queued.current;
+    queued.current = null;
+    animation.current?.cancel();
+    if (move.id !== space?.id || !enabled) return;
+    if (next != null && next !== move.id && spaces.some(item => item.id === next)) {
+      start(next, Math.sign(spaces.findIndex(item=>item.id===next) - spaces.findIndex(item=>item.id===move.id)), move.list);
+      return;
+    }
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    animation.current = move.list?.animate([
+      {transform:"translateX("+move.direction*20+"px)", opacity:.8},
       {transform:"translateX(0)", opacity:1}
-    ], {duration:190, easing:"cubic-bezier(.2,.7,.2,1)"});
+    ], {duration:155, easing:"cubic-bezier(.2,.7,.2,1)"}) ?? null;
   }, [space?.id]);
 
   function switchBy(direction:number, card:HTMLElement) {
-    const index = spaces.findIndex(item=>item.id===space?.id);
+    const from = queued.current ?? pending.current?.id ?? space?.id;
+    const index = spaces.findIndex(item=>item.id===from);
     const target = spaces[index + direction];
-    if (index < 0 || !target || pending.current) return;
-    pending.current = {id:target.id, direction, list:card.querySelector('[role="tablist"]')};
-    void organize({kind:"switch", id:target.id}).catch(()=>{
+    if (index < 0 || !target) return;
+    if (pending.current) {
+      queued.current = target.id;
+      return;
+    }
+    start(target.id,direction,card.querySelector('[role="tablist"]'));
+  }
+
+  function start(id:number, direction:number, list:Element|null) {
+    pending.current = {id, direction, list};
+    void organize({kind:"switch",id}).catch(()=>{
+      queued.current = null;
       pending.current = null;
       notify("Could not switch spaces.");
     });
@@ -43,21 +85,9 @@ export function useSpaceSwipe(browser: Browser): HTMLAttributes<HTMLDivElement> 
     style: enabled ? {touchAction:"pan-y pinch-zoom"} : undefined,
     onWheel(event) {
       if (!enabled || event.ctrlKey || event.shiftKey || excluded(event.target)) return;
-      const state = wheel.current;
-      if (event.timeStamp - state.last > 180) {
-        state.x = state.y = 0;
-        state.switched = false;
-      }
-      state.last = event.timeStamp;
-      if (state.switched) return;
       const scale = event.deltaMode === 1 ? 16 : 1;
-      state.x += event.deltaX * scale;
-      state.y += event.deltaY * scale;
-      const direction = swipeDirection(state.x,state.y);
-      if (direction) {
-        state.switched = true;
-        switchBy(direction,event.currentTarget);
-      }
+      const direction = wheel.current(event.deltaX * scale,event.deltaY * scale,event.timeStamp);
+      if (direction) switchBy(direction,event.currentTarget);
     },
     onPointerDownCapture(event) {
       suppress.current = false;

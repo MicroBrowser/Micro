@@ -103,6 +103,11 @@ export function loadSettings(): BrowserSettings {
       siteIcons: parsed.nativeIcons !== false,
       letterIcons: parsed.nativeIcons !== false && parsed.letterIcons === true,
       showFavorites: parsed.showFavorites !== false,
+      sidebarRight: parsed.sidebarRight === true,
+      glass: parsed.glass === "frosted" || parsed.glass === "liquid" ? parsed.glass : "off",
+      sidebarMedia: parsed.sidebarMedia !== false,
+      readingProgress: parsed.readingProgress === true,
+      tabNumbers: parsed.tabNumbers !== false,
       sidebarWidth: Number.isInteger(parsed.sidebarWidth)
         ? Math.min(360, Math.max(176, parsed.sidebarWidth)) : DEFAULT_SETTINGS.sidebarWidth,
       searchEngine:

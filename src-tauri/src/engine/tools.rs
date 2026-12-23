@@ -7,6 +7,8 @@ pub struct Options {
     darken: bool,
     pub strict: bool,
     #[serde(default)]
+    pub reading_progress: bool,
+    #[serde(default)]
     site_darkening: std::collections::HashMap<String, Override>,
     #[serde(default)]
     pub block_notifications: bool,
@@ -148,6 +150,49 @@ pub async fn run(shell: Webview, id: u32, action: String) -> Result<String, Stri
         return Err("Use the browser toolbar".into());
     }
     let app = shell.app_handle();
+    #[cfg(windows)]
+    if matches!(action.as_str(), "pauseMedia" | "resumeMedia") {
+        let snapshot = super::state::snapshot(app)?;
+        if !snapshot.tabs.iter().any(|tab| tab.id == id) {
+            return Err("Tab closed".into());
+        }
+        let page = app.get_webview(&tab_label(id)).ok_or("Page unavailable")?;
+        let script = if action == "pauseMedia" {
+            r#"(() => {
+                const media = [...document.querySelectorAll('audio,video')].find(m => !m.paused && !m.ended);
+                if (!media) return false;
+                window[Symbol.for('micro.pausedMedia')] = new WeakRef(media);
+                media.pause();
+                return true;
+            })()"#
+        } else {
+            r#"(() => {
+                const media = window[Symbol.for('micro.pausedMedia')]?.deref();
+                if (!media?.isConnected) return false;
+                media.play().catch(() => {});
+                return true;
+            })()"#
+        };
+        let (tx, mut rx) = tauri::async_runtime::channel(1);
+        page.with_webview(move |view| unsafe {
+            use webview2_com::ExecuteScriptCompletedHandler;
+            use windows::core::HSTRING;
+            if let Ok(core) = view.controller().CoreWebView2() {
+                let _ = core.ExecuteScript(
+                    &HSTRING::from(script),
+                    &ExecuteScriptCompletedHandler::create(Box::new(move |result, value| {
+                        let _ = tx.try_send(result.is_ok() && value == "true");
+                        Ok(())
+                    })),
+                );
+            }
+        }).map_err(|e| e.to_string())?;
+        return if rx.recv().await == Some(true) {
+            Ok(String::new())
+        } else {
+            Err("Open the tab to control this player.".into())
+        };
+    }
     if super::state::active_id(app) != Some(id) {
         return Err("Tab changed".into());
     }

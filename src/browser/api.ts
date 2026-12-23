@@ -84,8 +84,8 @@ export async function setSearchOpen(open: boolean): Promise<void> {
   await invoke("set_search_open", { open });
 }
 
-export async function setInsets(left: number, top: number, overlay: number, controls: boolean, panel = 0): Promise<void> {
-  await invoke("set_insets", { left, top, overlay, controls, panel });
+export async function setInsets(left: number, top: number, overlay: number, controls: boolean, panel = 0, sidebarRight = false): Promise<void> {
+  await invoke("set_insets", { left, top, overlay, controls, panel, sidebarRight });
 }
 
 export async function reloadPage(id: number, hard = false): Promise<void> {
@@ -106,13 +106,15 @@ export async function webviewHistory(id: number, delta: -1 | 1): Promise<void> {
 
 export const setPageZoom=(id:number,zoom:number)=>invoke("set_page_zoom",{id,zoom});
 
-export function pageTool(id:number,action:"capture"|"inspect"){
+export const windowGlass = (enabled:boolean) => invoke<void>("window_glass",{enabled});
+
+export function pageTool(id:number,action:"capture"|"inspect"|"pauseMedia"|"resumeMedia"){
   return invoke<string>("page_tool",{id,action});
 }
 
-export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean,strict:boolean,blockNotifications:boolean,siteDarkening: BrowserSettings["siteDarkening"]) {
+export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean,strict:boolean,blockNotifications:boolean,siteDarkening: BrowserSettings["siteDarkening"],readingProgress=false) {
   const bindings = Object.fromEntries(Object.entries(shortcuts).map(([id, key]) => [key, id]));
-  return invoke("configure_pages", { bindings, zoom, options:{darken,strict,blockNotifications,siteDarkening} });
+  return invoke("configure_pages", { bindings, zoom, options:{darken,strict,blockNotifications,siteDarkening,readingProgress} });
 }
 
 // Native menus stay above child webviews even when both split panes are visible.

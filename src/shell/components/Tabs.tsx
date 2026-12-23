@@ -31,6 +31,8 @@ type SplitView = {
 };
 
 type Props = {
+  readingProgress?: boolean;
+  numberBindings?: import("../../browser/shortcuts").Shortcuts;
   companion?: React.ReactNode;
   failed?:number[];
   splitDrag:import("./useTabDrag").SplitDrag;
@@ -128,7 +130,7 @@ function TabContents({id, initial, active, watch, elements, children}: {
 
 function Tabs({
   companion,
-  pinBadges=true,onMute,failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
+  numberBindings,readingProgress,pinBadges=true,onMute,failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs,
   activeId,
   onSelect,
@@ -242,6 +244,13 @@ function Tabs({
   const selectedSet = new Set(selectedIds);
   const failedSet = new Set(failed);
   const sleepingSet = new Set(sleeping);
+  const hints = new Map<number,number>();
+  if (numberBindings) {
+    for (const n of [1,2,3,4,5,6,7,8,9] as const) {
+      const target = tabs[n===9 ? tabs.length-1 : n-1];
+      if (target && !hints.has(target.id) && numberBindings[`tab${n}`]===`Ctrl+${n}`) hints.set(target.id,n);
+    }
+  }
   function renderTab(tab: Tab, position?: string) {
           const count=pinBadges&&tab.pinned&&unreadCount(tab.title);
           const active = tab.id === activeId;
@@ -269,6 +278,7 @@ function Tabs({
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 9h4l5-4v14l-5-4H3Z"/><path d={tab.muted?"m16 10 5 5m0-5-5 5":"M16 9q3 3 0 6M19 6q6 6 0 12"}/>
                 </svg></button></span>}
+              {hints.has(tab.id) && <kbd aria-hidden className="tab-hint">{hints.get(tab.id)}</kbd>}
               {count&&<span aria-label={count+" unread"} className="pointer-events-none absolute right-0 top-0 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-4 text-white ring-1 ring-white group-hover:opacity-0 dark:ring-zinc-800">{count}</span>}
               <span className="tab-name truncate">{!tab.url ? t(tab.title) : tab.title}</span>
               {active&&selectedIds.length>1&&<span className="tab-name shrink-0 rounded-full bg-black/10 px-1.5 text-[11px] font-medium tabular-nums dark:bg-white/15" title={selectedIds.length+" tabs selected"}>{selectedIds.length}</span>}
@@ -322,6 +332,7 @@ function Tabs({
                   : "border-transparent bg-transparent text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-[#303034] dark:hover:text-zinc-100"
               }`}
             >
+              {active && readingProgress && /^https?:/.test(tab.url) && <span aria-hidden className="reading-fill"/>}
               {initialIds && !tab.pinned && !inSplit
                 ? <TabContents id={tab.id} active={active} initial={initialIds.has(tab.id)} watch={watch} elements={tabElements.current}>
                     {contents}

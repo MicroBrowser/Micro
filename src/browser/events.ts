@@ -40,6 +40,8 @@ export type BrowserEventHandlers = {
 
   onDownloadResult:(result:[string,boolean])=>void;
   onDownloads: (value: import("./api").Downloads) => void;
+  onTabHints?: (held:boolean) => void;
+  onReading?: (id:number, percent:number) => void;
   onShortcut: (action: Action) => void;
   onOrganizer: (value:["group",number[]])=>void;
   onCopyLink: (tab: Tab) => void;
@@ -63,6 +65,8 @@ export type ShellAction =
   | ["organizer", ["group", number[]]]
   | ["copy-tab-link" | "clear-tab-site" | "bookmark-tab", Tab]
   | ["bookmark-selection", Tab[]]
+  | ["tab-hints", boolean]
+  | ["reading", [number, number]]
   | ["tab-open-request", OpenTabPayload]
   | ["tab-load-state", [number, boolean]];
 
@@ -79,6 +83,8 @@ export function dispatchShellAction(handlers: BrowserEventHandlers, [kind, data]
     case "link-copy": return navigator.clipboard.writeText(data).catch(console.error);
     case "download-result": return handlers.onDownloadResult(data);
     case "downloads-changed": return handlers.onDownloads(data);
+    case "tab-hints": return handlers.onTabHints?.(data);
+    case "reading": return handlers.onReading?.(...data);
     case "browser-shortcut": return handlers.onShortcut(data);
     case "organizer": return handlers.onOrganizer(data);
     case "copy-tab-link": return handlers.onCopyLink(data);

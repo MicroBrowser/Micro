@@ -33,9 +33,12 @@ type Props = {
 
 const descriptions = {
   General: "Theme, startup, languages, bookmarks, history, import, export and downloads.",
+  "Spaces & Pins": "Space colors and unread badges on pinned tabs.",
+  Passwords: "Micro does not have a built-in password manager.",
+  Extensions: "Coming soon. Installing browser extensions is not available yet.",
   Profiles: "Keep sign-ins, tabs, bookmarks, history, notes and tasks separate on this device.",
   Pets: "Customize your companion, search providers, voice input, listening, history and suggestions.",
-  Appearance: "Browser font, space colors and default page zoom.",
+  Appearance: "Sidebar position, glass, playing media, favicons, reading progress, tab numbers, font and zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
   "New tab": "Clock, greeting, wordmark, wallpaper, edge dithering and bookmarks.",
   Search: "Default search engine and search shortcuts.",
@@ -48,6 +51,9 @@ const descriptions = {
   About:"Micro version, browser engine and open source license.",
 };
 const icons: Record<keyof typeof descriptions,string> = {
+  "Spaces & Pins":"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  Passwords:"M14 10a5 5 0 1 0-4 4l7 7h4v-4h-3v-3z",
+  Extensions:"M4 4h6a3 3 0 1 1 6 0h4v6a3 3 0 1 1 0 6v4H4z",
   Features:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   Notifications:"M6 9a6 6 0 1 1 12 0v4l2 4H4l2-4V9M10 20a2 2 0 0 0 4 0",
   About:"M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v6m0-10v1",
@@ -63,7 +69,11 @@ const icons: Record<keyof typeof descriptions,string> = {
   Performance:"M3 18a10 10 0 1 1 18 0ZM12 15l5-6",
   Shortcuts:"M2 5h20v14H2zM6 9h1m4 0h1m4 0h1M8 15h8",
 };
-const sections = Object.keys(descriptions) as (keyof typeof descriptions)[];
+const sections: (keyof typeof descriptions)[] = [
+  "General", "Appearance", "Tabs", "Search", "Spaces & Pins", "New tab", "Profiles",
+  "Passwords", "Privacy", "Extensions", "Shortcuts", "Performance", "Notifications",
+  "Features", "Pets", "Time and Focus", "About"
+];
 const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-zinc-800";
 const row = "flex flex-wrap items-center justify-between gap-3 border-b border-black/10 py-4 text-sm last:border-0 dark:border-white/10 [&_input]:accent-indigo-500";
 
@@ -146,7 +156,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
 
     const [drawer,setDrawer]=useState(false);
     const enabled = (name: string) => name!=="Time and Focus" || settings.timeEnabled;
-    const titleFor = (name:typeof sections[number]) => t(name==="Privacy" ? "Privacy & security" : name);
+    const titleFor = (name:typeof sections[number]) => t(name==="Search" ? "Browsing" : name==="Shortcuts" ? "Keyboard & Mouse" : name);
     const filter = shortcutQuery.trim().toLocaleLowerCase();
     const shortcutRows = category === "Shortcuts" ? actionNames.filter(id => {
       if (id === "time" && !settings.timeEnabled || id === "tasks" && !settings.tasksEnabled ||
@@ -195,7 +205,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
             {!matches.length && <p className="px-2 text-sm opacity-70">{t("No matching settings")}</p>}
             {matches.map(name => (
                 <Fragment key={name}>
-                {!search && (name === "Privacy" || name === (settings.timeEnabled ? "Time and Focus" : "Features") || name === "About") && <hr className="my-2 w-full border-black/10 dark:border-white/10"/>}
+                {!search && (name === "Passwords" || name === "Features" || name === "About") && <hr className="my-2 w-full border-black/10 dark:border-white/10"/>}
                 <button aria-current={category === name ? "page" : undefined}
                   onClick={() => {
                     setDrawer(false);setCategory(name);
@@ -247,7 +257,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </div>
                 <h3 className="general-heading">{t("Browser notifications")}</h3>
                 <div className="settings-card">
-                {([["pinBadges","Unread counts on pinned tabs"],["downloadAlerts","Download completion and failure alerts"],["bookmarkAlerts","Bookmark confirmations with Undo"],["privacyFeedback","Protection and permission confirmations"]] as const).map(([key,label])=>
+                {([["downloadAlerts","Download completion and failure alerts"],["bookmarkAlerts","Bookmark confirmations with Undo"],["privacyFeedback","Protection and permission confirmations"]] as const).map(([key,label])=>
                   <label key={key} className={row}>{t(label)}<Toggle checked={settings[key]} onChange={e=>update({[key]:e.target.checked})}/></label>)}
                 </div>
               </>}
@@ -339,11 +349,46 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <CompanionPreferences settings={settings} search={profile.companionSearch}
                   update={patch=>update({companion:{...settings.companion,...patch}})}/>
               </>}
+              {category === "Spaces & Pins" && <div className="settings-card">
+                  <label className={row}>{t("Use each space’s palette across the window")}
+                    <Toggle checked={settings.tintSpaces} onChange={e=>update({tintSpaces:e.target.checked})}/>
+                  </label>
+                <label className={row}>{t("Unread counts on pinned tabs")}
+                  <Toggle checked={settings.pinBadges} onChange={e=>update({pinBadges:e.target.checked})}/>
+                </label>
+              </div>}
               {category === "Appearance" && <>
                 <h3 className="general-heading">{t("Browser appearance")}</h3>
                 <div className="settings-card">
-                  <label className={row}>{t("Use each space’s palette across the window")}
-                    <Toggle checked={settings.tintSpaces} onChange={e=>update({tintSpaces:e.target.checked})}/>
+                  {settings.tabLayout !== "horizontal" && <label className={row}>{t("Sidebar position")}
+                    <select className={field} value={settings.sidebarRight?"right":"left"} onChange={e=>update({sidebarRight:e.target.value==="right"})}>
+                      <option value="left">{t("Left")}</option><option value="right">{t("Right")}</option>
+                    </select>
+                  </label>}
+                  <label className={row}><span>{t("Glass")}<small className="block opacity-70">{t("Blur the desktop behind the tabs and frame on Windows.")}</small></span>
+                    <select className={field} value={settings.glass} onChange={e=>update({glass:e.target.value as BrowserSettings["glass"]})}>
+                      <option value="off">{t("Off")}</option><option value="frosted">{t("Frosted")}</option><option value="liquid">{t("Liquid")}</option>
+                    </select>
+                  </label>
+                  {settings.tabLayout !== "horizontal" && <label className={row}>{t("Show what’s playing in other tabs")}
+                    <Toggle checked={settings.sidebarMedia} onChange={e=>update({sidebarMedia:e.target.checked})}/>
+                  </label>}
+                </div>
+                <h3 className="general-heading">{t("Tabs show")}</h3>
+                <div className="settings-card">
+                  <label className={row}><span>{t("Favicons")}<small className="block opacity-70">{t("Beside the title and on pinned squares")}</small></span>
+                    <select className={field} value={!settings.siteIcons ? "off" : settings.letterIcons ? "letters" : "site"}
+                      onChange={e=>update({siteIcons:e.target.value!=="off",letterIcons:e.target.value==="letters"})}>
+                      <option value="site">{t("Site icons")}</option>
+                      <option value="letters">{t("Letters")}</option>
+                      <option value="off">{t("Off")}</option>
+                    </select>
+                  </label>
+                  <label className={row}>{t("Show how far you’ve read")}
+                    <Toggle checked={settings.readingProgress} onChange={e=>update({readingProgress:e.target.checked})}/>
+                  </label>
+                  <label className={row}><span>{t("Show tab numbers while holding Ctrl")}<small className="block opacity-70">{t("Ctrl+1 to Ctrl+8 select a tab. Ctrl+9 selects the last tab.")}</small></span>
+                    <Toggle checked={settings.tabNumbers} onChange={e=>update({tabNumbers:e.target.checked})}/>
                   </label>
                 </div>
                 <h3 className="general-heading">{t("Interface text")}</h3>
@@ -454,14 +499,6 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
               {category === "Tabs" && <>
                 <label className={row}>{t("Float playing videos when switching tabs")}
                   <Toggle checked={settings.autoFloat} onChange={e=>update({autoFloat:e.target.checked})}/>
-                </label>
-                <label className={row}>{t("Favicons")}
-                  <select className={field} value={!settings.siteIcons ? "off" : settings.letterIcons ? "letters" : "site"}
-                    onChange={e=>update({siteIcons:e.target.value!=="off",letterIcons:e.target.value==="letters"})}>
-                    <option value="site">{t("Site icons")}</option>
-                    <option value="letters">{t("Letters")}</option>
-                    <option value="off">{t("Off")}</option>
-                  </select>
                 </label>
                 <label className={row}>{t("Tab layout")}
                   <select className={field} value={settings.tabLayout} onChange={(e) => update({tabLayout: e.target.value as BrowserSettings["tabLayout"]})}>

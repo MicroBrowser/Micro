@@ -470,3 +470,29 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 
 [data-compact-tabs] .tab-audio button { width:14px; height:14px; }
 [data-compact-tabs] .tab-audio svg { width:11px; }
+
+.browser-chrome[lang][data-glass] {
+  background-color: color-mix(in srgb, var(--browser-chrome) 78%, transparent);
+}
+.browser-chrome[lang][data-glass=liquid] {
+  background-color: color-mix(in srgb, var(--browser-chrome) 57%, transparent);
+  background-image: linear-gradient(130deg,#ffffff26,transparent 30%,transparent 76%,#ffffff12);
+  box-shadow: inset 0 0 0 1px #ffffff45;
+}
+[data-glass=liquid] [role=tab][data-active=true] {
+  box-shadow: inset 0 1px 1px #ffffff65, inset 0 -1px 1px #ffffff22, 0 2px 6px #0001;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .browser-chrome[lang][data-glass] {background:var(--browser-chrome);box-shadow:none}
+}
+.reading-fill {
+  position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background:linear-gradient(to right,#8884 var(--read,0%),transparent var(--read,0%));
+}
+.tab-hint {
+  position:absolute; inset-inline-start:5px; top:50%; transform:translateY(-50%);
+  display:grid; place-items:center; z-index:4; width:20px; height:20px; pointer-events:none;
+  border-radius:6px; color:var(--browser-chrome); background:#202020; font:bold 12px system-ui;
+}
+.dark .tab-hint {background:#fafafa}
+[data-pin] .tab-hint {inset-inline-start:50%; transform:translate(-50%,-50%)}

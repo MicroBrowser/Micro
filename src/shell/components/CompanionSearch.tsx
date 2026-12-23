@@ -66,7 +66,7 @@ export function CompanionPreferences({search,settings,update}:Props & {update:(p
           <button className={link} onClick={()=>search.clear(key==="history"?"recent":"frequent")}>{t(key==="history"?"Clear history":"Clear suggestions")}</button>
         </div>)}
         <p className="pb-3 text-xs opacity-75">{t("This profile keeps up to 50 recent searches and 50 frequent searches separately. Clear both to remove all companion searches. Browser history is separate.")}</p>
-        <details className="pb-3 text-sm"><summary className="cursor-pointer">{t("Edit keys in Settings > Shortcuts")}</summary>
+        <details className="pb-3 text-sm"><summary className="cursor-pointer">{t("Edit keys in Settings > Keyboard & Mouse")}</summary>
           {(["petSearch","petVoice","petHistory","petListening"] as const).map((key,i)=>
             <div className={row} key={key}>{t(["Search","Microphone","History","Listening controls"][i])}<kbd>{settings.shortcuts[key]}</kbd></div>)}
         </details>

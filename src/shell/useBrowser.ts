@@ -21,7 +21,7 @@ import {
   openUrl,
   reloadPage,
   showSplitMenu, showBookmarkMenu, reopenTab,
-  setWebviewBackground,
+  setWebviewBackground, windowGlass,
   setInsets,
   peek,splitGuide,searchBackdrop,setSearchOpen,setSplitOrientation,
   webviewHistory,
@@ -143,6 +143,40 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const [palettePreview,previewPalette]=useState<string|null>();
   const {icons,onIcon,requestIcon}=useSiteIcons(browserState.iconScope,space?.id,isPrivate,settings.siteIcons && !settings.letterIcons,hasSites,initialView?.icons);
   const activeId = browserState.activeId;
+  const [ctrlHeld,setCtrlHeld] = useState(false);
+  useEffect(() => {
+    if (!settings.tabNumbers) return;
+    const down = (e:KeyboardEvent) => { if (e.key === "Control") setCtrlHeld(true); };
+    const reset = () => setCtrlHeld(false);
+    const up = (e:KeyboardEvent) => { if (e.key === "Control") reset(); };
+    window.addEventListener("keydown",down,true);
+    window.addEventListener("keyup",up,true);
+    window.addEventListener("blur",reset);
+    return () => {
+      window.removeEventListener("keydown",down,true);
+      window.removeEventListener("keyup",up,true);
+      window.removeEventListener("blur",reset);
+      reset();
+    };
+  }, [settings.tabNumbers]);
+
+  const [glassReady,setGlassReady] = useState(false);
+  const glassEnabled = settings.glass !== "off";
+  const glassRequested = useRef(false);
+  useEffect(() => {
+    if (!glassEnabled && !glassRequested.current) return;
+    glassRequested.current = glassEnabled;
+    let current = true;
+    windowGlass(glassEnabled).then(() => {
+      if (current) setGlassReady(glassEnabled);
+    }).catch(() => {
+      if (!current) return;
+      setGlassReady(false);
+      notify("Glass is unavailable. Using a solid frame.");
+    });
+    return () => { current = false; };
+  }, [glassEnabled]);
+
   const [floating,setFloating]=useState(0);
   const previous=useRef(activeId);
   const playerSource=useRef(0);
@@ -256,7 +290,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     const header=headerRef.current;
     const sync = () => {
       const right = autoHide && nativeOverlay && card
-        ? Math.max(0, Math.round(card.getBoundingClientRect().right)) : 0;
+        ? Math.max(0, Math.round(settings.sidebarRight ? innerWidth - card.getBoundingClientRect().left : card.getBoundingClientRect().right)) : 0;
       const rail = card?.parentElement;
       const width = rail ? Math.round(rail.getBoundingClientRect().width) : sidebarWidth;
       const top = slidePage && header ? Math.round(header.getBoundingClientRect().height) : headerHeight;
@@ -264,7 +298,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         lastTop=top;
         lastWidth = width;
         previous = right;
-        setInsets(vertical ? width : 8,top,right,slidePage && top>8,notesWidth).catch(console.error);
+        setInsets(vertical ? width : 8,top,right,slidePage && top>8,notesWidth,vertical && settings.sidebarRight).catch(console.error);
       }
       // Only track the card while its CSS transition is actually running.
       if ((slidePage && header?.getAnimations().length) || rail?.getAnimations().length || (autoHide && nativeOverlay && card?.getAnimations().length)) {
@@ -273,7 +307,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     };
     sync();
     return () => cancelAnimationFrame(frame);
-  }, [notesWidth, sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth]);
+  }, [notesWidth, sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth, settings.sidebarRight]);
 
   useLayoutEffect(() => {
     if (!searchOpen) return;
@@ -346,8 +380,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   },[preview,endPreview]);
 
   useEffect(() => {
-    configurePages(settings.shortcuts, settings.zoom, dark&&settings.darkenPages,settings.strictTracking,settings.blockNotifications,settings.siteDarkening).catch(console.error);
-  }, [settings.shortcuts, settings.zoom,dark,settings.darkenPages,settings.strictTracking,settings.blockNotifications,settings.siteDarkening]);
+    configurePages(settings.shortcuts, settings.zoom, dark&&settings.darkenPages,settings.strictTracking,settings.blockNotifications,settings.siteDarkening,settings.readingProgress).catch(console.error);
+  }, [settings.shortcuts, settings.zoom,dark,settings.darkenPages,settings.strictTracking,settings.blockNotifications,settings.siteDarkening,settings.readingProgress]);
 
   function openEngineMenu(button: HTMLButtonElement) {
     const rect = button.getBoundingClientRect();
@@ -686,6 +720,12 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       if (searchOpen && action !== "address") dismissSearch();
       const index = tabs.findIndex(tab => tab.id === activeId);
       if(isPrivate&&["settings","bookmark","bookmarkAll","bookmarks","downloads","downloadPanel","history","keepAwake"].includes(action))return;
+      if (/^tab[1-9]$/.test(action)) {
+        const n = Number(action[3]);
+        const target = tabs[n === 9 ? tabs.length - 1 : n - 1];
+        if (target) selectTab(target.id);
+        return;
+      }
       switch (action) {
         case "notes": return toggleNotes();
         case "tasks": if (!isPrivate && settings.tasksEnabled) { closeNotes(); openTasks(); } return;
@@ -827,7 +867,16 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         openUrl(url, dark, openLinksInNewTab).then(applyState).catch(console.error);
       },
       onShortcut: action => run.current(action),
+      onTabHints: held => setCtrlHeld(settings.tabNumbers && held),
+      onReading: (id,percent) => {
+        if (settings.readingProgress && id === activeId) {
+          document.querySelector<HTMLElement>(`[role=tab][data-tab-id="${id}"]`)?.style.setProperty("--read",percent+"%");
+        }
+      },
       onTabLoading: (id, isLoading) => {
+        if (isLoading && settings.readingProgress) {
+          document.querySelector<HTMLElement>(`[role=tab][data-tab-id="${id}"]`)?.style.removeProperty("--read");
+        }
 
         setLoadingTabs((current) => ({ ...current, [id]: isLoading }));
       },
@@ -867,7 +916,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
     autoHide,
-    palettePreview,previewPalette,allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
+    glassReady, ctrlHeld, pageTool, palettePreview,previewPalette,allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
     organize: async (action:import("../browser/types").Organization) => {
       applyState(await organizeTabs(action));
       if(action.kind!=="order") setPanel(null);

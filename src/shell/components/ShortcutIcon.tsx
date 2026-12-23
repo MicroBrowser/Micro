@@ -3,6 +3,16 @@ import { paths } from "./ToolIcon";
 
 const icons: Record<Action, string> = {
   ...paths,
+  tab1: "M3 5h18v14H3zM3 10h18M9 5v5",
+  tab2: "M3 5h18v14H3zM3 10h18M9 5v5",
+  tab3: "M3 5h18v14H3zM3 10h18M9 5v5",
+  tab4: "M3 5h18v14H3zM3 10h18M9 5v5",
+  tab5: "M3 5h18v14H3zM3 10h18M9 5v5",
+  tab6: "M3 5h18v14H3zM3 10h18M9 5v5",
+  tab7: "M3 5h18v14H3zM3 10h18M9 5v5",
+  tab8: "M3 5h18v14H3zM3 10h18M9 5v5",
+  tab9: "M3 5h18v14H3zM3 10h18M9 5v5",
+
   petSearch: "M15 9a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-2 4 8 8M18 4h4m-2-2v4",
   petVoice: "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10a7 7 0 0 0 14 0M12 17v5",
   petHistory: "M16 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 7 7M9 6v4l3 2",

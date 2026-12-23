@@ -231,6 +231,11 @@ async fn default_browser(webview: tauri::Webview) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn window_glass(webview: tauri::Webview, enabled: bool) -> Result<(), String> {
+    engine::layout::window_glass(webview, enabled)
+}
+
+#[tauri::command]
 async fn page_tool(webview: tauri::Webview, id: u32, action: String) -> Result<String, String> {
     engine::tools::run(webview, id, action).await
 }
@@ -279,6 +284,7 @@ fn set_insets(
     overlay: u32,
     controls: bool,
     panel: Option<u32>,
+    sidebar_right: Option<bool>,
 ) -> Result<(), String> {
     engine::layout::set_insets(
         &window,
@@ -287,6 +293,7 @@ fn set_insets(
         overlay,
         controls,
         panel.unwrap_or_default(),
+        sidebar_right.unwrap_or_default(),
     )
 }
 
@@ -816,6 +823,7 @@ pub fn run() {
                 is_default_browser,
                 login_start,
                 default_browser,
+                window_glass,
                 page_tool,
                 video,
                 configure_pages,

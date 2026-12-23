@@ -1,0 +1,53 @@
+.pet-walk { display:none; }
+.pet-buddy, .pet-buddy:hover, .pet-buddy:active {
+  background: transparent;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pet-buddy:hover > span { filter: drop-shadow(0 1px 2px #38204938); }
+.pet-buddy:focus-visible { outline: 2px solid #8881fb; }
+.pet-route {
+  position: relative;
+  min-width: 0;
+  pointer-events: none;
+}
+.pet-route > div {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: max-content;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* A single cropped layer replaces the moving joints only for ordinary walks. */
+  .pet-buddy[data-walking=true] [data-pose=idle] > .pet-walk[data-ready=true] {
+    display:block;
+    position:absolute;
+    inset:0;
+    overflow:hidden;
+    pointer-events:none;
+    & + .pet-rig { display:none; }
+    & img {
+      width:1200%;
+      max-width:none;
+      height:100%;
+      animation:pet-stride var(--cycle) steps(12) infinite;
+    }
+  }
+  .pet-buddy[data-motion=true] > span[data-playing=false] {
+    animation: pet-breathe 4s ease-in-out infinite;
+    transform-origin: bottom;
+  }
+  .pet-buddy[data-motion=true][data-loading=true] > span[data-playing=false] {
+    animation: pet-look 1.3s ease-in-out infinite;
+  }
+  .pet-buddy[data-motion=true] > span[data-playing=false][data-happy=true] {
+    animation: pet-hop .68s ease-out;
+  }
+}
+@keyframes pet-stride { to { transform:translateX(-100%); } }
+@keyframes pet-breathe { 50% { transform: scaleY(.94); } }
+@keyframes pet-look { 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+@keyframes pet-hop { 20%,65% { transform: scaleY(.86); } 40% { transform: translateY(-4px); } }

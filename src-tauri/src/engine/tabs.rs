@@ -1,5 +1,6 @@
+use super::ShellEmitter;
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, Manager,
+    AppHandle, LogicalPosition, Manager,
     menu::{ContextMenu, MenuBuilder, MenuItemBuilder, SubmenuBuilder},
 };
 
@@ -253,7 +254,7 @@ pub fn show_split_menu(
     let menu_app = app.clone();
     let group = MenuItemBuilder::with_id("group", "Add tabs to group…")
         .handler(move |_, _| {
-            let _ = menu_app.emit("organizer", ("group", &selected));
+            let _ = menu_app.emit_shell("organizer", ("group", &selected));
         })
         .build(app)
         .map_err(|e| e.to_string())?;
@@ -432,7 +433,7 @@ pub fn show_split_menu(
             let action = MenuItemBuilder::new(label)
                 .enabled(enabled)
                 .handler(move |_, _| {
-                    let _ = owner.emit(event, &tab);
+                    let _ = owner.emit_shell(event, &tab);
                 })
                 .build(app)
                 .map_err(|e| e.to_string())?;
@@ -449,7 +450,7 @@ pub fn show_split_menu(
         let save = MenuItemBuilder::new(format!("Bookmark {} Tabs", pages.len()))
             .enabled(!pages.is_empty())
             .handler(move |_, _| {
-                let _ = owner.emit("bookmark-selection", &pages);
+                let _ = owner.emit_shell("bookmark-selection", &pages);
             })
             .build(app)
             .map_err(|e| e.to_string())?;
@@ -629,14 +630,15 @@ pub fn activate(app: &AppHandle, id: u32) -> Result<BrowserState, String> {
 }
 
 pub fn restore(app: &AppHandle) -> Result<(), String> {
-    let tabs = state::tabs(app)?;
-    let active_id = state::active_id(app).ok_or_else(|| "no active tab".to_string())?;
+    let store = &super::runtime_profile::scope(app).browser;
+    let Some((active_id, pages)) = store.restore_targets()? else {
+        if let Some(main) = app.get_webview("main") {
+            main.set_focus().map_err(|e| e.to_string())?;
+        }
+        return Ok(());
+    };
 
     // Restore the active page and its split partner on demand in sync_visible.
-    for tab in tabs {
-        if tab.url.starts_with("https://") || tab.url.starts_with("http://") {
-            super::sleep::mark(app, tab.id);
-        }
-    }
+    super::sleep::mark_restored(app, pages);
     webviews::activate(app, active_id)
 }

@@ -1,6 +1,6 @@
 import {IconRequests} from "../useSiteIcons";
 import {useTranslate} from "../locale";
-import { createContext,useContext,memo, useLayoutEffect, useEffect, useRef, useState } from "react";
+import { createContext,useContext,memo, useMemo, useLayoutEffect, useEffect, useRef, useState } from "react";
 import { useTabDrag } from "./useTabDrag";
 import type { MouseEvent } from "react";
 import { CloseIcon, FolderIcon, GlobeIcon, PlusIcon, SettingsIcon } from "./Icons";
@@ -31,6 +31,7 @@ type SplitView = {
 };
 
 type Props = {
+  companion?: React.ReactNode;
   failed?:number[];
   splitDrag:import("./useTabDrag").SplitDrag;
   groups:Collection[];
@@ -68,7 +69,57 @@ export function Favicon({url,enabled=true,host}:{url:string;enabled?:boolean;hos
   return <img className="site-icon size-4 shrink-0 object-contain" alt="" src={src} onError={()=>setFailed(src)}/>;
 }
 
+// Keep the row itself for drag targets, range selection and keyboard navigation.
+// Only the contents crossing the overscan boundary need to render on scroll.
+function tabViewport(root: () => Element | null) {
+  const rows = new Map<Element, (visible: boolean) => void>();
+  let observer: IntersectionObserver | undefined;
+  return (row: HTMLElement, update: (visible: boolean) => void) => {
+    observer ??= new IntersectionObserver(entries => {
+      for (const entry of entries) rows.get(entry.target)?.(entry.isIntersecting);
+    }, {root: root(), rootMargin: "304px"});
+    rows.set(row, update);
+    observer.observe(row);
+    return () => {
+      observer?.unobserve(row);
+      rows.delete(row);
+      if (!rows.size) {
+        observer?.disconnect();
+        observer = undefined;
+      }
+    };
+  };
+}
+
+function TabContents({id, initial, active, watch, elements, children}: {
+  id: number;
+  initial: boolean;
+  active: boolean;
+  watch: ReturnType<typeof tabViewport>;
+  elements: Map<number, HTMLDivElement>;
+  children: () => React.ReactNode;
+}) {
+  const [visible, setVisible] = useState(initial);
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    const row = elements.get(id);
+    if (!row) return;
+    const stop = watch(row, setVisible);
+    const focus = () => setFocused(true);
+    const blur = () => setFocused(false);
+    row.addEventListener("focusin", focus);
+    row.addEventListener("focusout", blur);
+    return () => {
+      stop();
+      row.removeEventListener("focusin", focus);
+      row.removeEventListener("focusout", blur);
+    };
+  }, [watch, elements, id]);
+  return active || visible || focused ? children() : null;
+}
+
 function Tabs({
+  companion,
   pinBadges=true,onMute,failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs,
   activeId,
@@ -121,6 +172,8 @@ function Tabs({
       // already reflects compaction and can't tell us how much room is free.
       const newTabButton = list.nextElementSibling as HTMLElement;
       let available = frame.clientWidth - newTabButton.offsetWidth - 4 - 8;
+      const lane = newTabButton.nextElementSibling;
+      if (lane) available -= parseFloat(getComputedStyle(lane).minWidth) || 0;
       available -= 2 * Math.max(0, tabs.length + fixed.length - 1);
       fixed.forEach(item => { available -= item.offsetWidth; });
       const ideal = Math.floor(available / Math.max(1, tabs.length));
@@ -139,7 +192,7 @@ function Tabs({
     const observer = new ResizeObserver(layout);
     observer.observe(frame);
     return () => observer.disconnect();
-  }, [vertical, hidden, stripLayout, activeRegular, drag.list]);
+  }, [vertical, hidden, stripLayout, activeRegular, drag.list, !!companion]);
 
   useLayoutEffect(() => {
     if (!hidden) tabElements.current.get(activeId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -165,6 +218,13 @@ function Tabs({
     onOpenSplitMenu(event.clientX, event.clientY, menuSelectedIds, tabId);
   }
 
+  const watch = useMemo(() => tabViewport(() => vertical ? strip.current : drag.list.current), [vertical, drag.list]);
+  const windowed = tabs.length > 64;
+  const activeIndex = windowed ? tabs.findIndex(tab => tab.id === activeId) : 0;
+  const radius = vertical ? 26 : 56;
+  const initialIds = windowed
+    ? new Set(tabs.slice(Math.max(0, activeIndex - radius), activeIndex + radius + 1).map(tab => tab.id))
+    : undefined;
   const selectedSet = new Set(selectedIds);
   const failedSet = new Set(failed);
   const sleepingSet = new Set(sleeping);
@@ -175,42 +235,7 @@ function Tabs({
           const error = failedSet.has(tab.id);
           const asleep = sleepingSet.has(tab.id);
           const inSplit = position !== undefined;
-          return (
-            <div
-              key={tab.id}
-              role="tab" data-tab-id={tab.id}
-              data-pane={position} data-pin={tab.pinned && !inSplit || undefined}
-              data-asleep={asleep||undefined}
-              aria-selected={selected} data-active={active} data-multi={selected && selectedIds.length>1}
-              aria-current={active?"page":undefined}
-              aria-label={`${tab.title}${tab.pinned?", pinned":""}${asleep?", sleeping":""}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
-              title={(error?"Page failed to load · Reload to retry · ":"")+(asleep ?  "Sleeping · Select to wake · " : "") + tab.title + (position ? " - " + position : "")}
-              tabIndex={0}
-              {...drag.handlers(tab.id)}
-              onClick={event=>{if(!drag.suppressClick.current || event.detail===0)selectTab(tab.id,event);}}
-              onAuxClick={(event) => {
-                if (event.button === 1) {
-                  event.preventDefault();
-                  onClose(tab.id);
-                }
-              }}
-              onContextMenu={(event) => openTabMenu(tab.id, event)}
-              ref={(element) => {
-                if (element) tabElements.current.set(tab.id, element);
-                else tabElements.current.delete(tab.id);
-              }}
-              onKeyDown={(event) => {
-                if (event.target===event.currentTarget && (event.key === "Enter" || event.key === " ")) {
-                  event.preventDefault();
-                  selectTab(tab.id,event);
-                }
-              }}
-              className={`group relative flex select-none ${vertical ? "h-9 w-full gap-2.5 px-2" : "h-8 gap-2 px-3"} shrink-0 cursor-pointer items-center rounded-[9px] border text-[13px] transition-colors duration-150 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-500 ${
-                active
-                  ? "border-zinc-300 bg-white shadow-sm text-zinc-900 dark:border-[#414145] dark:bg-[#3b3b3f] dark:text-white"
-                  : "border-transparent bg-transparent text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-[#303034] dark:hover:text-zinc-100"
-              }`}
-            >
+          const contents = () => <>
               {position && <svg aria-label={position} viewBox="0 0 16 16" className="size-3.5 shrink-0 opacity-70"
                 style={{transform: split?.orientation === "stacked" ? "rotate(90deg)" : undefined}}>
                 <rect x="1" y="2" width="14" height="12" rx="2" stroke="currentColor" fill="none"/>
@@ -246,6 +271,48 @@ function Tabs({
               >
                 <CloseIcon className="size-3.5" />
               </button>
+          </>;
+          return (
+            <div
+              key={tab.id}
+              role="tab" data-tab-id={tab.id}
+              data-pane={position} data-pin={tab.pinned && !inSplit || undefined}
+              data-asleep={asleep||undefined}
+              aria-selected={selected} data-active={active} data-multi={selected && selectedIds.length>1}
+              aria-current={active?"page":undefined}
+              aria-label={`${tab.title}${tab.pinned?", pinned":""}${asleep?", sleeping":""}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
+              title={(error?"Page failed to load · Reload to retry · ":"")+(asleep ?  "Sleeping · Select to wake · " : "") + tab.title + (position ? " - " + position : "")}
+              tabIndex={0}
+              {...drag.handlers(tab.id)}
+              onClick={event=>{if(!drag.suppressClick.current || event.detail===0)selectTab(tab.id,event);}}
+              onAuxClick={(event) => {
+                if (event.button === 1) {
+                  event.preventDefault();
+                  onClose(tab.id);
+                }
+              }}
+              onContextMenu={(event) => openTabMenu(tab.id, event)}
+              ref={(element) => {
+                if (element) tabElements.current.set(tab.id, element);
+                else tabElements.current.delete(tab.id);
+              }}
+              onKeyDown={(event) => {
+                if (event.target===event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                  event.preventDefault();
+                  selectTab(tab.id,event);
+                }
+              }}
+              className={`group relative flex select-none ${vertical ? "h-9 w-full gap-2.5 px-2" : "h-8 gap-2 px-3"} shrink-0 cursor-pointer items-center rounded-[9px] border text-[13px] motion-safe:hover:transition-colors motion-safe:hover:duration-150 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-500 ${
+                active
+                  ? "border-zinc-300 bg-white shadow-sm text-zinc-900 dark:border-[#414145] dark:bg-[#3b3b3f] dark:text-white"
+                  : "border-transparent bg-transparent text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-[#303034] dark:hover:text-zinc-100"
+              }`}
+            >
+              {initialIds && !tab.pinned && !inSplit
+                ? <TabContents id={tab.id} active={active} initial={initialIds.has(tab.id)} watch={watch} elements={tabElements.current}>
+                    {contents}
+                  </TabContents>
+                : contents()}
             </div>
           );
   }
@@ -331,7 +398,7 @@ function Tabs({
           className="ml-1 grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-white/10">
           <PlusIcon className="size-4"/>
         </button>}
-        {!vertical && <div className="h-full flex-1" data-tauri-drag-region />}
+        {!vertical && <div className={`grid h-full flex-1 items-end ${companion?"min-w-[clamp(60px,14vw,180px)]":""}`} data-tauri-drag-region>{companion}</div>}
       </div>
 
   );

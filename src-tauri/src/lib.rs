@@ -154,10 +154,10 @@ async fn video(webview: tauri::Webview, id: u32, action: String) -> Result<(), S
     }
     let app = webview.app_handle().clone();
     if webview.label() == "player" && action == "return" {
-        use tauri::Emitter;
+        use engine::ShellEmitter;
         // Keep the IPC caller alive until the command has been acknowledged.
         return app
-            .emit_to("main", "return-video", ())
+            .emit_shell("return-video", ())
             .map_err(|e| e.to_string());
     }
     tauri::async_runtime::spawn_blocking(move || engine::video::control(&app, id, &action))
@@ -166,11 +166,13 @@ async fn video(webview: tauri::Webview, id: u32, action: String) -> Result<(), S
 }
 
 #[tauri::command]
-fn page_icons(
+async fn page_icons(
     app: AppHandle,
     request: engine::media::IconRequest,
 ) -> Result<std::collections::BTreeMap<String, String>, String> {
-    engine::media::icons(&app, request)
+    tauri::async_runtime::spawn_blocking(move || engine::media::icons(&app, request))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -671,9 +673,13 @@ pub fn run() {
             engine::browsing_time::schedule(app.handle().clone());
             if cfg!(windows) && !private && benchmark_url.is_none() {
                 // Keep the native frame independent of its replaceable browser shell.
-                let window =
-                    tauri::window::WindowBuilder::from_config(app, &app.config().app.windows[0])?
-                        .build()?;
+                let config = &app.config().app.windows[0];
+                let frame = tauri::window::WindowBuilder::from_config(app, config)?;
+                // The standalone Windows frame has a separate OLE drop target
+                // from the WebView2 child. Honor the same policy on both.
+                #[cfg(windows)]
+                let frame = frame.drag_and_drop(config.drag_drop_enabled);
+                let window = frame.build()?;
                 engine::profiles::attach_shell(app.handle(), &window, storage).map_err(io_error)?;
             } else {
                 let window =
@@ -725,6 +731,14 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() == engine::desktop_pet::LABEL {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    use tauri::Emitter;
+                    api.prevent_close();
+                    let _ = window.emit_to("main", "desktop-pet-dismiss", ());
+                }
+                return;
+            }
             if window.label() == "player" {
                 match event {
                     WindowEvent::Resized(_) => engine::video::resize(window),
@@ -746,6 +760,11 @@ pub fn run() {
                 engine::browsing_time::foreground(window.app_handle(), *active);
             }
             if matches!(event, WindowEvent::Destroyed) {
+                #[cfg(windows)]
+                engine::profiles::release_environment();
+                if let Some(pet) = window.get_window(engine::desktop_pet::LABEL) {
+                    let _ = pet.destroy();
+                }
                 if let Some(player) = window.get_window("player") {
                     let _ = player.destroy();
                 }
@@ -761,14 +780,18 @@ pub fn run() {
                 }
             }
             if matches!(event, WindowEvent::Resized(_)) {
-                let app = window.app_handle();
-                if let Ok(state) = engine::snapshot(app) {
-                    let _ = engine::layout::apply_browser_bounds(window, &state);
+                if let Err(error) = engine::layout::resized(window) {
+                    eprintln!("Resizing browser panes: {error}");
                 }
             }
         })
         .invoke_handler({
             let handle: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![
+                engine::desktop_pet::desktop_pet,
+                engine::desktop_pet::desktop_pet_ready,
+                engine::webviews::page_pet,
+                engine::speech::pet_speech,
+                engine::desktop_pet::desktop_pet_search,
                 shell_profile,
                 organize_tabs,
                 get_browser_state,

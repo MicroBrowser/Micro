@@ -96,9 +96,15 @@ pub fn sleeping(app: &AppHandle) -> Result<Vec<u32>, String> {
 }
 
 pub fn mark(app: &AppHandle, id: u32) {
+    mark_restored(app, [id]);
+}
+
+pub(super) fn mark_restored(app: &AppHandle, ids: impl IntoIterator<Item = u32>) {
     if let Ok(mut tracker) = app.state::<Activity>().0.lock() {
-        tracker.deferred.insert(id);
-        tracker.asleep.insert(id);
+        for id in ids {
+            tracker.deferred.insert(id);
+            tracker.asleep.insert(id);
+        }
     }
 }
 

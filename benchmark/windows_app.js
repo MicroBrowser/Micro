@@ -153,6 +153,18 @@
     await frame();
     await frame();
     await checkSleepingIcon("at startup");
+    async function checkWindowing(strip) {
+      const middle = tab(Math.floor(count / 2));
+      const selected = strip.querySelector('[data-active="true"]');
+      await until("offscreen controls released", () => !middle.querySelector(".tab-name"));
+      middle.scrollIntoView({block:"center", inline:"center"});
+      await until("scrolled tab controls", () => middle.querySelector('button[aria-label^="Close "]'));
+      assert(selected.querySelector(".tab-name"), "The selected tab lost its contents");
+      assert(strip.querySelectorAll('[data-tab-id] .tab-name').length < count / 2, "Too many mounted tabs");
+      selected.scrollIntoView({block:"nearest", inline:"nearest"});
+      await until("offscreen controls released again", () => !middle.querySelector(".tab-name"));
+    }
+    await checkWindowing(document.querySelector('[role=tablist]'));
     const metrics = await measure(count);
     await checkSleepingIcon("after ordinary tab switches");
     const initial = await state();
@@ -181,6 +193,7 @@
     enableVertical.click();
     const sidebar = await until("vertical sidebar", () => document.querySelector('aside[aria-label="Tabs"]'));
     const rows = sidebar.querySelectorAll('[role=tab]:not([data-pin])');
+    await checkWindowing(sidebar.querySelector('[role=tablist]'));
     assert(rows[0].offsetHeight === 36 && rows[1].offsetTop - rows[0].offsetTop === 38,
       "Vertical tabs should have 36px rows with 2px gaps");
     const verticalActive = active(await state());

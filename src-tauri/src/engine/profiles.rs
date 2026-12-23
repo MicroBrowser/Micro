@@ -163,6 +163,33 @@ pub struct WebStorage {
     pub identifier: Option<[u8; 16]>,
 }
 
+// WebView2 objects belong to the shell's UI thread. Other threads, private
+// pages and legacy directories fall back to Wry's normal environment creation.
+#[cfg(windows)]
+type Environment = webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Environment;
+
+#[cfg(windows)]
+thread_local! {
+    static SHELL_ENVIRONMENT: std::cell::RefCell<Option<(PathBuf, Environment)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(windows)]
+pub(super) fn page_environment(directory: &Path, private: bool) -> Option<Environment> {
+    if private {
+        return None;
+    }
+    SHELL_ENVIRONMENT.with_borrow(|entry| {
+        let (owner, environment) = entry.as_ref()?;
+        (owner == directory).then(|| environment.clone())
+    })
+}
+
+#[cfg(windows)]
+pub fn release_environment() {
+    SHELL_ENVIRONMENT.take();
+}
+
 fn web_storage(local: &Path, id: &str, named_storage: bool) -> Result<WebStorage, String> {
     if id == ORIGINAL {
         return Ok(WebStorage {
@@ -720,6 +747,10 @@ fn switch_in_window(
     // This dispatch runs after the close messages queued above.
     let (sender, receiver) = std::sync::mpsc::sync_channel(1);
     app.run_on_main_thread(move || {
+        #[cfg(windows)]
+        if replace_shell {
+            release_environment();
+        }
         let _ = sender.send(());
     })
     .map_err(|error| error.to_string())?;
@@ -785,33 +816,42 @@ pub fn attach_shell(
         .find(|p| p.id == roster.active)
         .ok_or("Missing profile")?;
     let scope = super::runtime_profile::scope(app);
-    let imported = shell_profile(&scope.data, profile)?.data.is_some();
-    let owner = if imported {
-        ORIGINAL.to_string()
+    // The original profile always hosts the shell in its own WebView2
+    // directory. Only other profiles need the legacy storage check.
+    let (owner, web) = if profile.id == ORIGINAL {
+        (profile.id.clone(), web)
+    } else if scope
+        .data
+        .join("shell-data.json")
+        .try_exists()
+        .map_err(|e| e.to_string())?
+        || shell_profile(&scope.data, profile)?.data.is_some()
+    {
+        let local = profiles.root.parent().ok_or("Missing profile root")?;
+        (ORIGINAL.to_string(), web_storage(local, ORIGINAL, false)?)
     } else {
-        profile.id.clone()
-    };
-    let web = if imported {
-        web_storage(
-            profiles.root.parent().ok_or("Missing profile root")?,
-            ORIGINAL,
-            false,
-        )?
-    } else {
-        web
+        (profile.id.clone(), web)
     };
     drop(roster);
     let size = window.inner_size().map_err(|error| error.to_string())?;
     let builder = tauri::webview::WebviewBuilder::from_config(&app.config().app.windows[0])
-        .data_directory(web.directory)
-        .auto_resize();
+        .data_directory(web.directory.clone());
+    // Windows sizes the shell and page controllers in the same layout pass.
+    #[cfg(not(windows))]
+    let builder = builder.auto_resize();
     let builder = match web.identifier {
         Some(identifier) => builder.profile_identifier(identifier),
         None => builder,
     };
-    window
+    let shell = window
         .add_child(builder, tauri::PhysicalPosition::new(0, 0), size)
         .map_err(|error| error.to_string())?;
+    #[cfg(windows)]
+    let _ = shell.with_webview(move |native| {
+        SHELL_ENVIRONMENT.set(Some((web.directory, native.environment())));
+    });
+    #[cfg(not(windows))]
+    let _ = shell;
     *profiles.shell_owner.lock().map_err(|e| e.to_string())? = owner;
     Ok(())
 }

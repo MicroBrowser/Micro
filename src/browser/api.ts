@@ -6,6 +6,18 @@ import type { Shortcuts } from "./shortcuts";
 import { invoke } from "@tauri-apps/api/core";
 import type { BrowserState } from "./types";
 
+// Serialize window creation and teardown across rapid toggles and profile remounts.
+let petWindow = Promise.resolve();
+export function setDesktopPet(enabled: boolean) {
+  petWindow = petWindow.catch(() => {}).then(() => invoke<void>("desktop_pet", {enabled}));
+  return petWindow;
+}
+
+export const desktopPetReady = () => invoke<void>("desktop_pet_ready");
+export const desktopPetSearch = () => invoke<void>("desktop_pet_search");
+export const petSpeech = (mode:"wake"|"dictate"|"stop", id:string) =>
+  invoke<string>("pet_speech",{mode,id});
+
 export function organizeTabs(action:import("./types").Organization) {
   return invoke<BrowserState>("organize_tabs",{action});
 }
@@ -168,6 +180,13 @@ export function peek(action:"open"|"resize"|"close",url?:string,bounds?:number[]
 
 export function splitGuide(id:number,edge:string|null){
   return invoke<void>("split_guide",{id,edge});
+}
+
+export type PetArt = [string, [string,string][], PetArt[]];
+export function placePagePet(id:number,config:{
+  art:PetArt; size:number; motion:boolean; follow:boolean; search:boolean; gait:[number,number][];
+}|null) {
+  return invoke<void>("page_pet",{id,config});
 }
 
 export const video=(action:"auto"|"toggle"|"return"|"back"|"pause"|"skip"|"mute"|"status",id=0)=>invoke<void>("video",{action,id});

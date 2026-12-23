@@ -19,6 +19,101 @@ const {displayUrl}=await vite.ssrLoadModule("/src/shell/components/AddressInput.
 const {loadSettings}=await vite.ssrLoadModule("/src/shell/settings.ts");
 const {default:Tabs,selectIds,unreadCount}=await vite.ssrLoadModule("/src/shell/components/Tabs.tsx");
 const idleFocus = { session: null, pending: false, deadline: 0 };
+test("startup uses one state listener and replays only the latest update before mount", async t => {
+  const events = await vite.ssrLoadModule("/src/browser/events.ts?startup");
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else delete globalThis.window;
+  });
+  const listeners = new Map();
+  const calls = [];
+  const initial = {iconScope:1, activeId:4};
+  const bridge = {
+    transformCallback: callback => callback,
+    async invoke(command, args) {
+      calls.push(args?.event ?? command);
+      if (command === "get_browser_state") return initial;
+      if (command === "plugin:event|listen") listeners.set(args.event, args.handler);
+      if (command === "plugin:event|unlisten") listeners.delete(args.event);
+    },
+  };
+  Object.defineProperty(globalThis, "window", {configurable:true, value:{
+    __TAURI_INTERNALS__:bridge, __TAURI_EVENT_PLUGIN_INTERNALS__:{unregisterListener(){}},
+  }});
+  assert.deepEqual(await events.prepareBrowserState(), initial);
+  const update = activeId => listeners.get("browser-state")({payload:{...initial, activeId}});
+  update(5);
+  update(6);
+  const selected = [];
+  const stop = await events.listenBrowserEvents(() => ({onBrowserState:state => selected.push(state.activeId)}));
+  update(7);
+  assert.deepEqual(selected, [6,7]);
+  assert.deepEqual(calls, ["browser-state", "get_browser_state", "shell-action"]);
+  stop();
+  assert.equal(listeners.size, 0);
+});
+
+test("a fresh profile writes defaults once and legacy data is saved before rendering", async t => {
+  const profiles = await vite.ssrLoadModule("/src/browser/profiles.ts?firstRun");
+  const values = new Map();
+  const writes = [];
+  const storage = {getItem: key => values.get(key) ?? null};
+  const bridge = {invoke: async (cmd, args) => writes.push([cmd, args])};
+  for (const [key, value] of Object.entries({localStorage:storage, sessionStorage:storage, window:{__TAURI_INTERNALS__:bridge}})) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {configurable:true, value});
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous);
+      else delete globalThis[key];
+    });
+  }
+  assert.equal(profiles.setShellProfile({id:"new", data:null}), undefined);
+  const defaults = JSON.stringify(DEFAULT_SETTINGS);
+  profiles.writeShell(profiles.shellStorage(), "settings", defaults);
+  await profiles.flushShell();
+  assert.deepEqual(writes, [["shell_profile", {id:"new", data:{settings:defaults, tasks:'{"tasks":[],"lists":[]}'}}]]);
+  const settings = '{"tabLayout":"horizontal"}';
+  const tasks = '{"tasks":[{"title":"Draft"}],"lists":[]}';
+  values.set("micro-settings", settings);
+  values.set("micro-tasks-v1", tasks);
+  await profiles.setShellProfile({id:"existing", data:null});
+  assert.deepEqual(writes[1], ["shell_profile", {id:"existing", data:{settings, tasks}}]);
+});
+
+test("long tab strips preserve every accessible row but mount only nearby controls", () => {
+  const tabs = Array.from({length:240}, (_, id) => ({
+    id, title:"Tab "+id, url:"", pinned:id===0, group:null, space:0,
+  }));
+  for (const vertical of [true, false]) {
+    const html = renderToStaticMarkup(createElement(Tabs, {
+      vertical, tabs, groups:[], activeId:239, sleeping:[], failed:[], split:null,
+    }));
+    assert.equal(html.match(/data-tab-id=/g).length, tabs.length);
+    assert.match(html,/aria-label="Close Tab 239"/);
+    assert.match(html,/aria-label="Close Tab 0"/);
+    assert.match(html,/aria-label="Tab 120"/);
+    assert.doesNotMatch(html,/aria-label="Close Tab 120"/);
+    assert.ok(html.match(/aria-label="Close Tab /g).length < 64);
+  }
+});
+
+test("shell actions retain structured payloads and dispatch to the current handler", async () => {
+  const {dispatchShellAction} = await vite.ssrLoadModule("/src/browser/events.ts");
+  const calls = [];
+  const handlers = {
+    onTabLoading: (...values) => calls.push(values),
+    onIcon: icon => calls.push(icon),
+    onShortcut: action => calls.push(action),
+    onPreview: url => calls.push(url),
+  };
+  const icon = ["https://example.test", "data:image/png;base64,AA", false, 77];
+  dispatchShellAction(handlers, ["tab-load-state", [3, false]]);
+  dispatchShellAction(handlers, ["page-icon", icon]);
+  dispatchShellAction(handlers, ["browser-shortcut", "newTab"]);
+  dispatchShellAction(handlers, ["peek-dismiss", null]);
+  assert.deepEqual(calls, [[3,false], icon, "newTab", null]);
+});
 function home(overrides) {
   return renderToStaticMarkup(createElement(Screen,{
     focus:idleFocus,blocked:42,wallpaperMode:overrides.wallpaperMode,wallpaperImage:overrides.wallpaperImage,wallpaperColor:overrides.wallpaperColor,preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
@@ -320,6 +415,166 @@ test("solid colors keep their original paint and use contrasting text without a 
     assert.ok(html.includes('data-ink="'+ink+'"'));
     assert.doesNotMatch(html,/wallpaper-shade|edge-dither|background-image/);
   }
+});
+
+test("companion search uses selected sites, speech patterns and profile shortcuts", async () => {
+  const {companionQuery,companionSites}=await vite.ssrLoadModule("/src/browser/companion.ts");
+  const settings={...DEFAULT_SETTINGS,searchSites:[...DEFAULT_SETTINGS.searchSites,
+    {name:"Research",keys:"rx",url:"https://example.org/search?q={query}",enabled:true}]};
+  const search=input=>companionQuery(input,settings).url;
+  assert.equal(search("Search GitHub for rust & wasm"),search("gh rust & wasm"));
+  assert.equal(search("Find rust on GitHub"),search("rust !gh"));
+  assert.equal(search("play foxes on YouTube"),search("yt foxes"));
+  assert.equal(search("x micro browser"),"https://x.com/search?q=micro%20browser");
+  assert.equal(search("rx cats"),"https://example.org/search?q=cats");
+  assert.throws(()=>search("!missing cats"),/Unknown/);
+  const sites=companionSites(settings);
+  assert.equal(new Set(sites.map(site=>site.keys)).size,sites.length);
+  for (const site of sites) {
+    assert.equal(companionQuery("cats",settings,site.url).url,site.url.replace("{query}","cats"));
+  }
+  settings.companion={...settings.companion,excluded:sites.map(site=>site.url)};
+  assert.throws(()=>search("gh rust"),/disabled/);
+  assert.throws(()=>search("Search GitHub for rust"),/disabled/);
+  assert.throws(()=>search("abc"),/disabled/);
+});
+
+test("history and frequent companion searches can be disabled independently", async () => {
+  const {recordSearch,readLog,frequentSites}=await vite.ssrLoadModule("/src/browser/companion.ts");
+  const prefs=DEFAULT_SETTINGS.companion;
+  let log=readLog(null);
+  for(let i=0;i<60;i++) log=recordSearch(log,prefs,"rust","github");
+  assert.equal(log.recent.length,50);
+  assert.equal(log.frequent[0].count,60);
+  assert.deepEqual(frequentSites(log.frequent,[{url:"github"},{url:"youtube"}]),[{url:"github"}]);
+  assert.deepEqual(frequentSites(log.frequent,[{url:"youtube"}]),[]);
+  log=recordSearch(log,{...prefs,history:false},"cats","youtube");
+  assert.equal(log.recent[0].query,"rust");
+  assert.equal(log.frequent.length,2);
+  log=recordSearch(log,{...prefs,recommend:false},"dogs","youtube");
+  assert.equal(log.frequent.length,2);
+  assert.equal(log.recent[0].query,"dogs");
+  assert.deepEqual(readLog('{"recent":[null,{}]}'),{recent:[],frequent:[]});
+});
+
+test("companion shortcuts preserve an existing custom binding",async()=>{
+  const {loadShortcuts}=await vite.ssrLoadModule("/src/browser/shortcuts.ts");
+  const keys=loadShortcuts({home:"Ctrl+Alt+P"});
+  assert.equal(keys.home,"Ctrl+Alt+P");
+  assert.notEqual(keys.petSearch,keys.home);
+});
+
+test("pets respond to added tabs and new active page failures only once", async () => {
+  const {tabReaction} = await vite.ssrLoadModule("/src/shell/usePetEvents.ts");
+  const initial = {tabs:[{id:1}],activeId:1,failed:[]};
+  const added = {...initial,tabs:[...initial.tabs,{id:2}],activeId:2};
+  const failed = {...added,failed:[2]};
+  assert.equal(tabReaction(initial, added), "newTab");
+  assert.equal(tabReaction(added, failed), "failure");
+  assert.equal(tabReaction(failed, {...failed}), undefined);
+  assert.equal(tabReaction(added, {...added,activeId:1}), undefined);
+  assert.equal(tabReaction(added, initial), undefined);
+});
+
+test("each Masko canvas has local clips for every browser reaction", async () => {
+  const {readFile} = await import("node:fs/promises");
+  const {petNames} = await vite.ssrLoadModule("/src/browser/types.ts");
+  const {petCanvas} = await vite.ssrLoadModule("/src/shell/components/petCanvas.ts");
+  const {Portrait}=await vite.ssrLoadModule("/src/shell/components/Pets.tsx");
+  for (const name of petNames) {
+    const svg=renderToStaticMarkup(createElement(Portrait,{name,size:72,full:true}));
+    for(const joint of ["pet-head","pet-arm","pet-foot","pet-tail","pet-spine"]) assert.ok(svg.includes(joint));
+    const strip=await readFile(new URL(`../public/pets/walk/${name}.svg`,import.meta.url),"utf8");
+    assert.match(strip,/viewBox="0 0 1200 100"/);
+    const poses=strip.split("\n").filter(line=>line.startsWith('<svg x='));
+    assert.equal(poses.length,12);
+    for(const part of [2,3,4,5]) {
+      const matrices=poses.map(p=>p.match(new RegExp(`href="#part${part}" transform="([^"]+)"`))?.[1]);
+      assert.ok(!matrices.includes(undefined) && new Set(matrices).size>=4, name);
+    }
+    const {edges} = petCanvas(name).runtimeGraph;
+    assert.deepEqual(edges.map(edge => edge.conditions[0]?.input),
+      [undefined, "action::click", "action::newTab", "action::download", "action::failure", "behavior::working", "sleeping"]);
+    for (const edge of edges) {
+      assert.equal(edge.videos.webm, `/pets/${name}-${edge.id}.webm`);
+      const clip = await readFile(new URL(`../public${edge.videos.webm}`, import.meta.url));
+      assert.equal(clip.readUInt32BE(), 0x1a45dfa3);
+      assert.ok(clip.includes("V_VP9"));
+      // A short WebM makes Masko report clip_failed and drop the animation.
+      const duration = clip.toString("latin1").match(/00:00:(\d{2}\.\d{3})/);
+      assert.equal(Number(duration?.[1]), edge.duration, edge.videos.webm);
+    }
+  }
+});
+
+test("throws rebound, lean with travel and settle upright on a scaled monitor", async () => {
+  const {petFlight} = await vite.ssrLoadModule("/src/browser/petFlight.js");
+  const bounds = {left:-1920,right:-120,top:-200,bottom:800};
+  for (const direction of [-1,1]) {
+    const edge = direction > 0 ? bounds.right : bounds.left;
+    const frames = petFlight({x:edge-direction*180,y:100},{x:direction*3,y:-2},bounds,1.5);
+    const impact = frames.findIndex(p=>p.x===edge);
+    assert.ok(impact>0 && (frames[impact+1].x-edge)*direction<0);
+    assert.ok(frames.some(p=>p.angle>0) && frames.some(p=>p.angle<0));
+    assert.ok(frames.some(p=>p.squash<1));
+    assert.ok(frames.every(p=>p.x>=bounds.left && p.x<=bounds.right && p.y>=bounds.top && p.y<=bounds.bottom));
+    const last=frames.at(-1);
+    assert.deepEqual([last.y,last.angle,last.squash],[bounds.bottom,0,1]);
+  }
+});
+
+test("desktop pets take distinct paths within the monitor work area", async () => {
+  const {trip,perch,landing} = await vite.ssrLoadModule("/src/shell/petMotion.ts");
+  const {petNames} = await vite.ssrLoadModule("/src/browser/types.ts");
+  const bounds = {left:-1920,right:-120,top:-200,bottom:800,x:-120,y:800,scale:1.5,width:120,height:120};
+  const edge = {left:-1600,right:-200,top:350};
+  assert.equal(perch(bounds,edge),bounds);
+  const air={...bounds,x:-900,y:0};
+  assert.deepEqual(landing(air,edge),{x:-900,y:230});
+  assert.deepEqual(landing(air,null),{x:-900,y:800});
+  const docked = perch({...bounds,x:-350,y:240},edge);
+  assert.equal(docked.y,230);
+  assert.equal(docked.right,-320);
+  assert.equal(docked.left,-1600);
+  const paths = new Set();
+  for (const name of petNames) {
+    const step = trip(name,bounds,1);
+    const points = Array.from({length:101},(_,i)=>step(i/100));
+    paths.add(JSON.stringify(points));
+    assert.ok(points.at(-1).x < bounds.x);
+    assert.equal(Math.round(points.at(-1).y),bounds.bottom);
+    for (const {x,y} of points) {
+      assert.ok(x>=bounds.left && x<=bounds.right && y>=bounds.top && y<=bounds.bottom);
+    }
+    assert.equal(trip(name,{...bounds,y:bounds.top},-1)(.25).y,bounds.top);
+  }
+  assert.equal(paths.size,13);
+});
+
+test("pets are opt-in, validate saved preferences and show all free choices",t=>{
+  let stored={};
+  const previous=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
+  Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:()=>JSON.stringify(stored)}});
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,"localStorage",previous);else delete globalThis.localStorage;});
+  assert.equal(loadSettings().pet.enabled,false);
+  stored.pet={enabled:"yes",character:"unknown",size:150,nickname:10};
+  assert.deepEqual(loadSettings().pet,DEFAULT_SETTINGS.pet);
+  const render=()=>renderToStaticMarkup(createElement(Settings,{
+    request:{page:"Pets"}, profile:{}, settings:loadSettings(),
+  }));
+  const catalog=render();
+  assert.doesNotMatch(catalog,/pet-buddy/);
+  assert.equal((catalog.match(/aria-label="Preview /g)??[]).length,13);
+  assert.match(catalog,/Full body/);
+  assert.match(catalog,/Follow cursor/);
+  assert.match(catalog,/Classic desktop/);
+  stored.pet={enabled:true,character:"Volt",nickname:"Flash",size:30,motion:false};
+  assert.deepEqual(loadSettings().pet,{...stored.pet,desktop:false,follow:false,fullBody:{Rusty:true}});
+  stored.pet.fullBody={Maple:true,Volt:"no",Rusty:false};
+  assert.deepEqual(loadSettings().pet.fullBody,{Maple:true,Rusty:false});
+  stored.pet.desktop=true;
+  assert.equal(loadSettings().pet.desktop,true);
+  assert.match(render(),/aria-label="Pet companion · Flash"[^>]+data-motion="false"/);
 });
 
 test("legacy branding defaults change once and later opt-ins are remembered",t=>{

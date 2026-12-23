@@ -8,6 +8,8 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: [react(), tailwindcss()],
+  // Keep the player's relative WebAssembly URL beside its module in dev.
+  optimizeDeps: { exclude: ["@masko/player"] },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

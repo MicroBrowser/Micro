@@ -2,13 +2,13 @@ import {useTranslate,resolveLocale} from "../locale";
 import { Favicon } from "./Tabs";
 import { hasWallpaperImage, solidInk, wallpaperStyle, EdgeDither } from "./Wallpaper";
 import AddressInput,{type Sources} from "./AddressInput";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import type { FocusControls } from "./Focus";
-import { formatTime, useTimeOverview } from "./TimePage";
+import { formatTime, useTimeOverview } from "../useTimeOverview";
 import { TasksIcon } from "./Icons";
 import type { Bookmark, WallpaperMode, BrowserSettings } from "../../browser/types";
 
-function Clock({ language, wordmark,greeting,greetingName,showTime,clock, clockStyle, showDate }: BrowserSettings) {
+const Clock = memo(function Clock({ language, wordmark,greeting,greetingName,showTime,clock, clockStyle, showDate }: BrowserSettings) {
   const t=useTranslate();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -17,7 +17,7 @@ function Clock({ language, wordmark,greeting,greetingName,showTime,clock, clockS
       setNow(new Date());
       timer = window.setTimeout(tick, 60000 - Date.now() % 60000);
     };
-    tick();
+    timer = window.setTimeout(tick, 60000 - Date.now() % 60000);
     return () => clearTimeout(timer);
   }, []);
   return <div className="wallpaper-ink">
@@ -36,9 +36,10 @@ function Clock({ language, wordmark,greeting,greetingName,showTime,clock, clockS
       </span>}
     </div>}
   </div>;
-}
+});
 
 type Props = {
+  companion?: React.ReactNode;
   focus: FocusControls;
   openTime: () => void;
   openTasks?: () => void;
@@ -58,7 +59,7 @@ type Props = {
   onNavigate: (url: string) => void;
 };
 
-export default function Screen({ focus, openTime, openTasks, taskCounts, isPrivate, blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
+export default function Screen({ companion, focus, openTime, openTasks, taskCounts, isPrivate, blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
   const t=useTranslate();
   const image = hasWallpaperImage({wallpaperMode,wallpaperImage});
   const background = wallpaperStyle({wallpaperMode,wallpaperColor,wallpaperImage,wallpaperPreset:preferences.wallpaperPreset});
@@ -72,8 +73,9 @@ export default function Screen({ focus, openTime, openTasks, taskCounts, isPriva
     <div data-paper={image ? wallpaperMode : "flat"} data-ink={wallpaperMode==="color" ? solidInk(wallpaperColor) : undefined} className="micro-home relative grid size-full min-w-0 place-items-center overflow-auto bg-cover bg-center" style={background}>
       {image && <EdgeDither edgeTexture={preferences.edgeTexture} edgeStrength={preferences.edgeStrength}/>}
       <section className="relative z-10 grid has-[form_input[aria-expanded=true]]:[&_footer]:invisible min-h-full min-w-0 w-full max-w-[45rem] p-6 grid-rows-[1fr_auto_1fr_auto] text-center">
-        <div className="self-end pb-7">
+        <div className={companion ? "self-end" : "self-end pb-7"}>
           <Clock {...preferences} greetingName={isPrivate?"":preferences.greetingName} />
+          {companion && <div className="relative z-20 mx-auto max-w-xl px-3 translate-y-1">{companion}</div>}
         </div>
         <form onSubmit={(event) => {
           event.preventDefault();

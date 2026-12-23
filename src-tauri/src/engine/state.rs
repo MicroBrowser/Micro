@@ -503,26 +503,31 @@ impl BrowserStore {
     pub fn open_resuming(session_path: PathBuf, resume: bool) -> Result<Self, String> {
         let fresh =
             !resume && fs::read(session_path.with_file_name("startup")).is_ok_and(|v| v == b"new");
-        let mut inner = {
-            match fs::read(&session_path) {
-                Ok(bytes) => serde_json::from_slice::<BrowserInner>(&bytes)
-                    .ok()
-                    .filter(BrowserInner::is_valid)
-                    .unwrap_or_else(BrowserInner::initial),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                    BrowserInner::initial()
-                }
-                Err(error) => return Err(format!("read browser session: {error}")),
-            }
+        let saved = match fs::read(&session_path) {
+            Ok(bytes) => Some(bytes),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => return Err(format!("read browser session: {error}")),
         };
+        let mut inner = saved
+            .as_deref()
+            .and_then(|bytes| serde_json::from_slice::<BrowserInner>(bytes).ok())
+            .filter(BrowserInner::is_valid)
+            .unwrap_or_else(BrowserInner::initial);
         if fresh {
             let space = inner.space();
             inner.tabs.retain(|tab| tab.pinned);
             inner.blank(space);
         }
-        inner
-            .journeys
-            .retain(|id, h| inner.tabs.iter().any(|t| t.id == *id && h.valid(&t.url)));
+        if !inner.journeys.is_empty() {
+            let urls: std::collections::HashMap<_, _> = inner
+                .tabs
+                .iter()
+                .map(|tab| (tab.id, tab.url.as_str()))
+                .collect();
+            inner
+                .journeys
+                .retain(|id, h| urls.get(id).is_some_and(|url| h.valid(url)));
+        }
         for tab in &mut inner.tabs {
             if let Some(title) = super::tabs::internal(&tab.url) {
                 tab.title = title.into();
@@ -537,7 +542,7 @@ impl BrowserStore {
         Ok(Self {
             inner: Mutex::new(inner),
             session_path,
-            last_saved: Mutex::default(),
+            last_saved: Mutex::new(saved),
         })
     }
 
@@ -581,11 +586,34 @@ impl BrowserStore {
     }
 
     pub fn set_startup(&self, fresh: bool) -> Result<(), String> {
-        fs::write(
-            self.session_path.with_file_name("startup"),
-            if fresh { "new" } else { "restore" },
-        )
-        .map_err(|e| e.to_string())
+        let path = self.session_path.with_file_name("startup");
+        let value = if fresh { "new" } else { "restore" };
+        match fs::read(&path) {
+            Ok(old) if old == value.as_bytes() => return Ok(()),
+            // A missing preference already means restore on startup.
+            Err(error) if !fresh && error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            _ => {}
+        }
+        fs::write(path, value).map_err(|e| e.to_string())
+    }
+
+    pub(super) fn restore_targets(&self) -> Result<Option<(u32, Vec<u32>)>, String> {
+        let state = self.inner.lock().map_err(|e| e.to_string())?;
+        // A first-run blank tab is already selected and has no native page.
+        // A saved session may still need migration or a startup policy applied.
+        if state.tabs.len() == 1
+            && state.tabs[0].url.is_empty()
+            && self.last_saved.lock().map_err(|e| e.to_string())?.is_none()
+        {
+            return Ok(None);
+        }
+        let pages = state
+            .tabs
+            .iter()
+            .filter(|tab| tab.url.starts_with("https://") || tab.url.starts_with("http://"))
+            .map(|tab| tab.id)
+            .collect();
+        Ok(Some((state.active_id, pages)))
     }
 
     fn persist(&self, inner: &BrowserInner) -> Result<bool, String> {
@@ -647,6 +675,19 @@ fn read_browser_store<R>(
     let state = super::runtime_profile::scope(app).browser.clone();
     let store = state.inner.lock().map_err(|error| error.to_string())?;
     Ok(action(&store))
+}
+
+// Resize and clipping need just the visible pane IDs and their split geometry.
+pub(super) struct PageLayout {
+    pub active_id: u32,
+    pub split: Option<SplitView>,
+}
+
+pub(super) fn page_layout(app: &AppHandle) -> Result<PageLayout, String> {
+    read_browser_store(app, |store| PageLayout {
+        active_id: store.active_id,
+        split: store.split.clone(),
+    })
 }
 
 pub fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
@@ -876,6 +917,8 @@ mod session_tests {
         let mut session = BrowserInner::initial();
         assert!(store.persist(&session).unwrap());
         assert!(!store.persist(&session).unwrap());
+        let reopened = BrowserStore::open(path.clone()).unwrap();
+        assert!(!reopened.persist(&reopened.inner.lock().unwrap()).unwrap());
         session.set_title(1, "Changed".into());
         let blocked = path.with_extension("json.tmp");
         fs::create_dir(&blocked).unwrap();
@@ -946,6 +989,25 @@ mod session_tests {
     }
 
     use super::*;
+    #[test]
+    fn first_launch_keeps_defaults_in_memory_until_a_change() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("browser-session.json");
+        let store = BrowserStore::open(path.clone()).unwrap();
+        assert_eq!(store.restore_targets().unwrap(), None);
+        store.set_startup(false).unwrap();
+        assert!(!dir.path().join("startup").exists());
+        assert!(!path.exists());
+        store.set_startup(true).unwrap();
+        assert_eq!(fs::read(dir.path().join("startup")).unwrap(), b"new");
+        store.set_startup(false).unwrap();
+        let mut state = BrowserInner::initial();
+        let page = state.add_tab("Saved".into(), "https://example.org".into());
+        store.persist(&state).unwrap();
+        let saved = BrowserStore::open(path).unwrap();
+        assert_eq!(saved.restore_targets().unwrap(), Some((page, vec![page])));
+    }
+
     #[test]
     fn fresh_start_keeps_only_pins_and_a_blank_tab() {
         let path = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());

@@ -134,8 +134,11 @@ mod suite {
         use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
         use windows::core::HSTRING;
         let (tx, rx) = mpsc::channel();
-        let listener = app.listen("peek-request", move |event| {
-            let _ = tx.send(event.payload().to_string());
+        let shell = app.get_webview("main").ok_or("Missing shell")?;
+        let listener = shell.listen("shell-action", move |event| {
+            if let Ok(("peek-request", url)) = serde_json::from_str::<(&str, String)>(event.payload()) {
+                let _ = tx.send(url);
+            }
         });
         page(app, id)?
             .with_webview(move |v| unsafe {
@@ -158,7 +161,7 @@ mod suite {
             })
             .map_err(|e| e.to_string())?;
         let result = rx.recv_timeout(Duration::from_secs(3));
-        app.unlisten(listener);
+        shell.unlisten(listener);
         if !result.is_ok_and(|s| s.contains("/test-peek")) {
             return Err(format!("Missing Peek event on {id}"));
         }

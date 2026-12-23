@@ -14,7 +14,7 @@ type RequestIcon = (origin:string, host?:string)=>void;
 export const IconRequests = createContext<RequestIcon | undefined>(undefined);
 
 // Coalesce tab previews, history, bookmarks and Time into one local read per render.
-export function useSiteIcons(scope:number, space:number|undefined, isPrivate:boolean, enabled:boolean, seed?:Images) {
+export function useSiteIcons(scope:number, space:number|undefined, isPrivate:boolean, enabled:boolean, hasSites:boolean, seed?:Images) {
   const [icons,setIcons]=useState<Images>(seed ?? {});
   const cache=useRef(icons);
   const owner=useRef({scope,isPrivate});
@@ -66,9 +66,9 @@ export function useSiteIcons(scope:number, space:number|undefined, isPrivate:boo
       setIcons(cache.current);
     }
     batch.live=true;
-    batch.start();
+    if (hasSites) batch.start();
     return ()=>{batch.live=false;};
-  },[batch,scope,isPrivate,enabled]);
+  },[batch,scope,isPrivate,enabled,hasSites]);
 
   const onIcon=useCallback<BrowserEventHandlers["onIcon"]>(([origin,png,privateIcon,source])=>{
     if(!enabled || owner.current.scope!==source || owner.current.isPrivate!==privateIcon)return;

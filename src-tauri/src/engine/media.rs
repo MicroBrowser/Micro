@@ -1,11 +1,11 @@
 //! WebView2 already downloads the document icon and knows which tab is audible.
-use super::{layout::tab_label, state};
+use super::{ShellEmitter, layout::tab_label, state};
 use std::{
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
     path::PathBuf,
-    sync::{Arc, Mutex, mpsc},
+    sync::{Arc, Mutex, OnceLock, mpsc},
 };
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 const LIMIT: usize = 512;
 const MAX_CACHE: usize = 4 * 1024 * 1024;
@@ -49,35 +49,97 @@ impl Cache {
         true
     }
 }
+
+// The existing writer also warms the cache while WebView2 starts. Live icons
+// can arrive before the disk read finishes, and a clear must win over that read.
+#[derive(Default)]
+struct Regular {
+    cache: Mutex<Cache>,
+    ready: OnceLock<()>,
+}
+
+impl Regular {
+    fn finish(&self, mut saved: Cache) {
+        if let Ok(mut current) = self.cache.lock() {
+            if self.ready.get().is_some() {
+                return;
+            }
+            for (key, value) in current.0.drain(..) {
+                saved.insert(key, value);
+            }
+            *current = saved;
+        }
+        let _ = self.ready.set(());
+    }
+}
+
 // Every newly opened store has a distinct identity, including A -> B -> A.
 pub struct Icons {
     pub(super) scope: u32,
-    regular: Arc<Mutex<Cache>>,
+    regular: Arc<Regular>,
     private: Mutex<Cache>,
-    save: mpsc::SyncSender<()>,
+    path: PathBuf,
+    writer: OnceLock<mpsc::SyncSender<()>>,
 }
 
 impl Icons {
-    pub fn open(path: PathBuf) -> Self {
+    fn load(path: &std::path::Path) -> Cache {
         let mut cache = Cache::default();
-        if let Ok(bytes) = std::fs::read(&path) {
-            if bytes.len() <= MAX_CACHE {
-                if let Ok(rows) = serde_json::from_slice::<Vec<(String, String)>>(&bytes) {
-                    for (k, v) in rows.into_iter().take(LIMIT) {
-                        if v.starts_with("data:image/png;base64,") && v.len() < 88000 {
-                            cache.insert(k, v);
-                        }
-                    }
+        if let Ok(text) = std::fs::read_to_string(path)
+            && text.len() <= MAX_CACHE
+            && let Ok(rows) = serde_json::from_str::<Vec<(String, String)>>(&text)
+        {
+            // Each row in the file already accounts for its JSON delimiters.
+            // Keep the newest value per origin without rescanning every prefix.
+            let mut seen = HashSet::new();
+            for (k, v) in rows.into_iter().take(LIMIT).rev() {
+                if v.starts_with("data:image/png;base64,")
+                    && v.len() < 88000
+                    && seen.insert(k.clone())
+                {
+                    cache.0.push_front((k, v));
                 }
             }
         }
-        let regular = Arc::new(Mutex::new(cache));
+        cache
+    }
+
+    pub fn open(path: PathBuf) -> Self {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static NEXT_SCOPE: AtomicU32 = AtomicU32::new(1);
+        let store = Self {
+            scope: NEXT_SCOPE.fetch_add(1, Ordering::Relaxed),
+            regular: Arc::default(),
+            private: Mutex::default(),
+            path,
+            writer: OnceLock::new(),
+        };
+        // A new profile has nothing to hydrate. Don't keep an idle thread
+        // until a regular page actually supplies an icon.
+        if matches!(store.path.try_exists(), Ok(false)) {
+            let _ = store.regular.ready.set(());
+        } else {
+            store.writer.get_or_init(|| store.start_writer(true));
+        }
+        store
+    }
+
+    fn save(&self) {
+        let writer = self.writer.get_or_init(|| self.start_writer(false));
+        let _ = writer.try_send(());
+    }
+
+    fn start_writer(&self, hydrate: bool) -> mpsc::SyncSender<()> {
         let (save, rx) = mpsc::sync_channel(1);
-        let disk = regular.clone();
+        let path = self.path.clone();
+        let disk = self.regular.clone();
         // Only regular browsing reaches this writer. Coalesce bursts during restore.
         std::thread::spawn(move || {
+            if hydrate {
+                disk.finish(Self::load(&path));
+            }
             while rx.recv().is_ok() {
-                let Ok(cache) = disk.lock() else { break };
+                let Ok(cache) = disk.cache.lock() else { break };
                 let Ok(bytes) = serde_json::to_vec(&cache.0) else {
                     continue;
                 };
@@ -90,20 +152,13 @@ impl Icons {
                 }
             }
         });
-        use std::sync::atomic::{AtomicU32, Ordering};
-        static NEXT_SCOPE: AtomicU32 = AtomicU32::new(1);
-        Self {
-            scope: NEXT_SCOPE.fetch_add(1, Ordering::Relaxed),
-            regular,
-            private: Mutex::default(),
-            save,
-        }
+        save
     }
     fn cache(&self, private: bool) -> &Mutex<Cache> {
         if private {
             &self.private
         } else {
-            &self.regular
+            &self.regular.cache
         }
     }
 }
@@ -135,6 +190,12 @@ pub fn icons(app: &AppHandle, request: IconRequest) -> Result<BTreeMap<String, S
     let mut keys = request.origins;
     if request.sidebar {
         keys.extend(sidebar_origins(&tabs, request.space, request.private));
+    }
+    if keys.is_empty() && request.hosts.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    if !request.private {
+        store.regular.ready.wait();
     }
     let cache = store
         .cache(request.private)
@@ -211,6 +272,9 @@ pub(super) fn sidebar_icons(
     if scope.icons.scope != state.icon_scope {
         return BTreeMap::new();
     }
+    if !active.private && !keys.is_empty() {
+        scope.icons.regular.ready.wait();
+    }
     let Ok(cache) = scope.icons.cache(active.private).lock() else {
         return BTreeMap::new();
     };
@@ -226,11 +290,14 @@ fn clear(app: &AppHandle, private: bool) {
     let store = super::runtime_profile::scope(app).icons.clone();
     if let Ok(mut cache) = store.cache(private).lock() {
         cache.0.clear();
+        if !private {
+            let _ = store.regular.ready.set(());
+        }
     }
     if !private {
-        let _ = store.save.try_send(());
+        store.save();
     }
-    let _ = app.emit_to("main", "page-icon", ("", "", private, store.scope));
+    let _ = app.emit_shell("page-icon", ("", "", private, store.scope));
 }
 pub fn forget_private(app: &AppHandle) {
     clear(app, true)
@@ -270,9 +337,9 @@ fn icon(app: &AppHandle, id: u32, url: &str, png: &[u8], fallback: bool) {
     }
     drop(cache);
     if !private {
-        let _ = store.save.try_send(());
+        store.save();
     }
-    let _ = app.emit_to("main", "page-icon", (origin, data, private, store.scope));
+    let _ = app.emit_shell("page-icon", (origin, data, private, store.scope));
 }
 
 #[cfg(windows)]
@@ -330,6 +397,64 @@ fn discover(app: AppHandle, id: u32, url: String) {
             );
         });
     });
+}
+
+#[test]
+fn live_icons_and_clears_take_priority_over_a_pending_read() {
+    let regular = Regular::default();
+    regular
+        .cache
+        .lock()
+        .unwrap()
+        .insert("site".into(), "live".into());
+    let mut disk = Cache::default();
+    disk.insert("site".into(), "old".into());
+    disk.insert("other".into(), "cached".into());
+    regular.finish(disk);
+    let cache = regular.cache.lock().unwrap();
+    assert_eq!(cache.0.len(), 2);
+    assert_eq!(cache.0.back().unwrap().1, "live");
+    let cleared = Regular::default();
+    cleared.ready.set(()).unwrap();
+    let mut disk = Cache::default();
+    disk.insert("site".into(), "old".into());
+    cleared.finish(disk);
+    assert!(cleared.cache.lock().unwrap().0.is_empty());
+}
+
+#[test]
+fn empty_icon_store_is_ready_without_a_writer_until_first_save() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("icons.json");
+    let store = Icons::open(path.clone());
+    assert!(store.regular.ready.get().is_some());
+    assert!(store.writer.get().is_none());
+    let mut cache = store.regular.cache.lock().unwrap();
+    cache.insert("site".into(), "data:image/png;base64,AAA=".into());
+    drop(cache);
+    store.save();
+    assert!(store.writer.get().is_some());
+    for _ in 0..100 {
+        if path.is_file() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(Icons::load(&path).0.len(), 1);
+}
+
+#[test]
+fn saved_icons_are_filtered_and_deduplicated() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("icons.json");
+    std::fs::write(
+        &path,
+        r#"[["a","data:image/png;base64,AAA="],["b","bad"],["a","data:image/png;base64,BBB="]]"#,
+    )
+    .unwrap();
+    let cache = Icons::load(&path);
+    assert_eq!(cache.0.len(), 1);
+    assert_eq!(cache.0[0].1, "data:image/png;base64,BBB=");
 }
 
 #[test]

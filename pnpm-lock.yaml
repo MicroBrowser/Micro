@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@masko/player':
+        specifier: 0.1.25
+        version: 0.1.25(react@19.3.1)
       '@tauri-apps/api':
         specifier: ^2
         version: 2.13.0
@@ -75,6 +78,14 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@masko/player@0.1.25':
+    resolution: {integrity: sha512-3yw26qNgegINO4WFkf0Dkd1fj/KwEAHt+3aECNhjXVu6aFfT0FgBailaV2kZPro26GrxJ/oDOtRb7lzameO0ow==}
+    peerDependencies:
+      react: '>=17'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   '@oxc-project/types@0.161.0':
     resolution: {integrity: sha512-9vJdwWhmlmA/bqykS4fdREI7aDvCjoYucXAB8ARsIZWFLx/1NeNXhTPgQab6ZuDp99exJXBlY1mY/oJf7rXYqg==}
@@ -802,6 +813,10 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@masko/player@0.1.25(react@19.3.1)':
+    optionalDependencies:
+      react: 19.3.1
 
   '@oxc-project/types@0.161.0': {}
 

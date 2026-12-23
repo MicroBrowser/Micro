@@ -1,4 +1,8 @@
+import {afterPaint} from "./afterPaint";
 import {useSiteIcons} from "./useSiteIcons";
+import {usePetEvents} from "./usePetEvents";
+import {useDesktopPet} from "./useDesktopPet";
+import {useCompanionSearch} from "./useCompanionSearch";
 import { shellStorage, transfer } from "../browser/profiles";
 import {loginStart} from "../browser/api";
 import { resolveLocale } from "./locale";
@@ -8,12 +12,11 @@ import { protectBackup, type BackupSection } from "../browser/backup";
 import { mergeBookmarks, readBookmarks, bookmarkHTML, historyCSV, parseHistory } from "../browser/migration";
 import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,privateTab,privateWindow,
-  getBrowserState,
   navigate as navigateEngine,
   openUrl,
   reloadPage,
@@ -25,7 +28,7 @@ import {
   stopPage,
   findInPage,
 } from "../browser/api";
-import { listenBrowserEvents } from "../browser/events";
+import { listenBrowserEvents, type BrowserEventHandlers } from "../browser/events";
 import { stepZoom, actionNames, chord, type Action } from "../browser/shortcuts";
 import { useFocus } from "./useFocus";
 import { useTasks } from "./useTasks";
@@ -127,12 +130,18 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     initialResolvedTheme(settings.theme),
   );
 
-  const space = browserState.spaces.find(s=>s.id===browserState.tabs.find(t=>t.id===browserState.activeId)?.space);
+  const {space, tabs, groups, hasSites} = useMemo(() => {
+    const current = browserState.tabs.find(tab => tab.id === browserState.activeId);
+    const space = browserState.spaces.find(item => item.id === current?.space);
+    const tabs = browserState.tabs.filter(tab => tab.space === (space?.id ?? 0));
+    const groupIds = new Set(tabs.map(tab => tab.group));
+    const groups = browserState.groups.filter(group => groupIds.has(group.id));
+    const hasSites = browserState.tabs.some(tab => /^https?:/.test(tab.url));
+    return {space, tabs, groups, hasSites};
+  }, [browserState]);
   const appearance = settings.theme;
   const [palettePreview,previewPalette]=useState<string|null>();
-  const {icons,onIcon,requestIcon}=useSiteIcons(browserState.iconScope,space?.id,isPrivate,settings.siteIcons,initialView?.icons);
-  const tabs = browserState.tabs.filter(t=>t.space===(space?.id ?? 0));
-  const groups = browserState.groups.filter(g=>tabs.some(t=>t.group===g.id));
+  const {icons,onIcon,requestIcon}=useSiteIcons(browserState.iconScope,space?.id,isPrivate,settings.siteIcons,hasSites,initialView?.icons);
   const activeId = browserState.activeId;
   const [floating,setFloating]=useState(0);
   const previous=useRef(activeId);
@@ -175,7 +184,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     if(id!==null)void splitGuide(id,dropEdge).catch(console.error);
   },[activeId,active.url,dropEdge]);
   useEffect(()=>()=>{if(dragPage.current!==null)void splitGuide(dragPage.current,null).catch(console.error)},[]);
-  const searchOpen = !panel && !preview && editing && Boolean(active.url);
+  const companionSearch=useCompanionSearch(settings,isPrivate,notify);
+  const searchOpen = !!companionSearch.view || (!panel && !preview && editing && Boolean(active.url));
   const [backdrop,setBackdrop]=useState<Record<number,string>>({});
   const split = browserState.split;
   useEffect(()=>{setPanel(null);},[activeId, active.url]);
@@ -202,16 +212,38 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       next.setHours(24,0,0,0);
       midnight=window.setTimeout(refresh,Math.max(1,next.getTime()-Date.now()));
     };
-    refresh();
+    const cancel = afterPaint(() => { if (!generation) refresh(); });
     document.addEventListener("visibilitychange",refresh);
     window.addEventListener("focus",refresh);
     return ()=>{
+      cancel();
       generation++;
       window.clearTimeout(midnight);
       document.removeEventListener("visibilitychange",refresh);
       window.removeEventListener("focus",refresh);
     };
   },[showBlockedCount,activeId,loadingTabs]);
+  // Apply the theme before measuring the rail and native page insets.
+  useLayoutEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const resolved =
+        appearance === "system"
+          ? media.matches
+            ? "dark"
+            : "light"
+          : appearance;
+      setResolvedTheme(resolved);
+      document.documentElement.classList.toggle("dark", resolved === "dark");
+      document.documentElement.style.colorScheme = resolved;
+    };
+    apply();
+    if (appearance === "system") {
+      media.addEventListener("change", apply);
+      return () => media.removeEventListener("change", apply);
+    }
+  }, [appearance]);
+
   const headerRef=useRef<HTMLElement>(null);
   const slidePage = vertical && !active.url.startsWith("micro://") && !findOpen && hasPage;
   const headerHeight = !vertical ? (!isPrivate && settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 8;
@@ -260,7 +292,12 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       setBackdrop(urls);
       await setSearchOpen(true);
     };
-    show().catch(()=>setEditing(false));
+    show().catch(error=>{
+      if (cancelled) return;
+      setEditing(false);
+      companionSearch.close();
+      notify("Could not open search. "+String(error));
+    });
     return () => {
       cancelled=true;
       setBackdrop({});
@@ -309,14 +346,6 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   },[preview,endPreview]);
 
   useEffect(() => {
-    getBrowserState()
-      .then((state) => {
-        applyState(state);
-      })
-      .catch(console.error);
-  }, [applyState]);
-
-  useEffect(() => {
     configurePages(settings.shortcuts, settings.zoom, dark&&settings.darkenPages,settings.strictTracking,settings.blockNotifications).catch(console.error);
   }, [settings.shortcuts, settings.zoom,dark,settings.darkenPages,settings.strictTracking,settings.blockNotifications]);
 
@@ -335,34 +364,16 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
 
   useEffect(() => {
     if (!navigator.userAgent.includes("Windows")) return;
-    checkInactiveTabs(settings.sleep).catch(console.error);
-    const timer = window.setInterval(() => {
-      checkInactiveTabs(settings.sleep).catch(console.error);
-    }, 30000);
-    return () => window.clearInterval(timer);
+    const check = () => checkInactiveTabs(settings.sleep).catch(console.error);
+    const cancel = afterPaint(check);
+    const timer = window.setInterval(check, 30000);
+    return () => {
+      cancel();
+      window.clearInterval(timer);
+    };
   }, [settings.sleep]);
 
   useEffect(() => saveSettings(settings, storage), [settings, storage]);
-
-  useLayoutEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const apply = () => {
-      const resolved =
-        appearance === "system"
-          ? media.matches
-            ? "dark"
-            : "light"
-          : appearance;
-      setResolvedTheme(resolved);
-      document.documentElement.classList.toggle("dark", resolved === "dark");
-      document.documentElement.style.colorScheme = resolved;
-    };
-    apply();
-    if (appearance === "system") {
-      media.addEventListener("change", apply);
-      return () => media.removeEventListener("change", apply);
-    }
-  }, [appearance]);
 
   useEffect(() => {
     setWebviewBackground(dark).catch(console.error);
@@ -383,6 +394,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   }, [vertical,preview]);
 
   const dismissSearch = useCallback(() => {
+    companionSearch.close();
     setEditing(false);
     setAddress(active.url);
   }, [active.url]);
@@ -537,6 +549,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   }, [active.url, activeId]);
 
   const loading = Boolean(loadingTabs[activeId]);
+  const petEvents = usePetEvents(settings.pet.enabled, browserState, loading);
+  useDesktopPet(settings.pet, loading, companionSearch.enabled, companionSearch.listening, petEvents, setSettings, notify);
   const stopLoading = useCallback(() => stopPage(activeId).catch(console.error), [activeId]);
   const openFind = useCallback(() => {
     const state = latest.current;
@@ -662,6 +676,12 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   }
   useLayoutEffect(() => {
     run.current = (action) => {
+      if (action==="petSearch" || action==="petVoice" || action==="petHistory" || action==="petListening") {
+        setEditing(false);
+        setPanel(null);
+        if (action==="petSearch" && companionSearch.view==="search") return companionSearch.close();
+        return companionSearch.open(action==="petHistory"?"history":action==="petListening"?"listening":"search",action==="petVoice");
+      }
       if (searchOpen && action !== "address") dismissSearch();
       const index = tabs.findIndex(tab => tab.id === activeId);
       if(isPrivate&&["settings","bookmark","bookmarkAll","bookmarks","downloads","downloadPanel","history","keepAwake"].includes(action))return;
@@ -751,7 +771,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         setPanel(null);
         return;
       }
-      if (panel || (event.target instanceof HTMLInputElement && event.target.getAttribute("role")==="combobox" && event.key==="Escape")) return;
+      if ((panel && !companionSearch.view) || (event.target instanceof HTMLInputElement && event.target.getAttribute("role")==="combobox" && event.key==="Escape")) return;
       if (searchOpen && event.key === "Escape") {
         event.preventDefault();
         dismissSearch();
@@ -759,6 +779,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       }
       const key = chord(event);
       let action = actionNames.find(id => settings.shortcuts[id] === key);
+      if (event.repeat && action?.startsWith("pet")) return;
       if (key === "/" && !(event.target as HTMLElement)?.closest("input,textarea,select,[contenteditable]")) action = "address";
       if (action) {
         event.preventDefault();
@@ -767,12 +788,11 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [settings.shortcuts, searchOpen, dismissSearch,panel]);
+  }, [settings.shortcuts, searchOpen, dismissSearch,panel,companionSearch.view]);
 
-  useEffect(() => {
-    let disposed = false;
-    let unlisten: (() => void) | undefined;
-    void listenBrowserEvents({
+  const handlers = useRef<BrowserEventHandlers | null>(null);
+  useLayoutEffect(() => {
+    handlers.current = {
       onPreview:url=>{
         setPreviewLocation("");
         setPreview(url);
@@ -786,6 +806,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       onLink:url=>{openUrl(url,dark,true).then(applyState).catch(console.error)},
 
       onDownloadResult:([name,success])=>{
+        if (preferences.current.pet.enabled) petEvents.downloadResult(success);
         if(preferences.current.downloadAlerts)notify((success?"Downloaded ":"Download failed · ")+name,
           {label:"Downloads",run:openDownloads},"download:"+name);
       },
@@ -809,15 +830,19 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
 
         setLoadingTabs((current) => ({ ...current, [id]: isLoading }));
       },
-    }).then((stop) => {
-      if (disposed) stop();
-      else unlisten = stop;
-    });
+    };
+  });
+
+  // Keep subscriptions stable when theme, shortcut or tab callbacks change.
+  useEffect(() => {
+    let disposed = false;
+    const subscription = listenBrowserEvents(() => disposed ? null : handlers.current);
+    void subscription.catch(console.error);
     return () => {
       disposed = true;
-      unlisten?.();
+      void subscription.then(stop => stop(), () => {});
     };
-  }, [returnVideo,openBookmark,bookmarkTab, addTab, applyState, closeTabAt, dark, focusSearch, openFind, openLinksInNewTab, selectTab]);
+  }, []);
 
   return {
     switchSession,privateCount:browserState.privateCount,canReturn:browserState.canReturn,
@@ -852,7 +877,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     cardRef,
     headerRef,headerHeight,
     slidePage,
-    searchOpen,backdrop,
+    searchOpen,backdrop,companionSearch,
+    submitCompanion:()=>companionSearch.submit(async url=>applyState(await openUrl(url,dark,true))),
     dismissSearch,
     homeRef,
     openEngineMenu,
@@ -882,7 +908,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     navigate,
     navigation:browserState.navigation[activeId]??[!nativeOverlay,!nativeOverlay],goHistory,
     reload,
-    loading, loadingTabs,
+    loading, loadingTabs, petEvents,
     stopLoading,
     findOpen,
     findQuery,

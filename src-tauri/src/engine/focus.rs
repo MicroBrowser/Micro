@@ -1,3 +1,4 @@
+use super::ShellEmitter;
 use std::{sync::Mutex, time::Duration};
 
 use tauri::{AppHandle, Emitter, Manager, Url};
@@ -209,7 +210,7 @@ fn publish(app: &AppHandle) -> Result<(), String> {
     if let Some(view) = app.get_webview("peek") {
         if view.url().is_ok_and(|url| blocked(app, &url)) {
             view.close().map_err(|e| e.to_string())?;
-            let _ = app.emit("peek-dismiss", ());
+            let _ = app.emit_shell("peek-dismiss", ());
         }
     }
     super::webviews::sync_visible(app)?;

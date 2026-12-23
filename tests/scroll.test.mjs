@@ -30,8 +30,7 @@ test("viewport defaults preserve existing site styles and forced colors", () => 
   assert.equal(adoptedStyleSheets[0], existing);
   const {css} = adoptedStyleSheets[1];
   assert.match(css, /:root \{ overscroll-behavior-y: none !important/);
-  assert.match(css, /@media \(forced-colors: none\)/);
-  assert.match(css, /:root::-webkit-scrollbar-thumb/);
+  assert.doesNotMatch(css, /scrollbar|forced-color-adjust/);
 });
 
 test("older webviews retain horizontal gestures", () => {

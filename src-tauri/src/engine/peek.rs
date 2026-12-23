@@ -1,3 +1,4 @@
+use super::ShellEmitter;
 use super::constants::INTERNAL_HOST;
 use tauri::{
     AppHandle, Emitter, Manager, Url, WebviewUrl,
@@ -26,12 +27,12 @@ pub fn link(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
     let private = super::state::private(app, id);
     if private && kind == "peek" {
         return app
-            .emit("private-link", url.as_str())
+            .emit_shell("private-link", url.as_str())
             .map_err(|e| e.to_string());
     }
     if kind == "peek" {
         return app
-            .emit("peek-request", url.as_str())
+            .emit_shell("peek-request", url.as_str())
             .map_err(|e| e.to_string());
     }
     let mut builder = MenuBuilder::new(app);
@@ -52,7 +53,7 @@ pub fn link(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
         let target = href.to_string();
         let item = MenuItemBuilder::with_id(event, label)
             .handler(move |_, _| {
-                let _ = owner.emit(event, &target);
+                let _ = owner.emit_shell(event, &target);
             })
             .build(app)
             .map_err(|e| e.to_string())?;
@@ -88,8 +89,10 @@ pub fn manage(
     let size = tauri::LogicalSize::new(w.max(1) as f64, h.max(1) as f64);
     if action == "resize" {
         if let Some(view) = app.get_webview("peek") {
-            view.set_position(position).map_err(|e| e.to_string())?;
-            view.set_size(size).map_err(|e| e.to_string())?;
+            view.set_bounds(tauri::Rect {
+                position: position.into(),
+                size: size.into(),
+            }).map_err(|e| e.to_string())?;
         }
         return Ok(None);
     }
@@ -110,14 +113,14 @@ pub fn manage(
     let builder=WebviewBuilder::new("peek",WebviewUrl::External("about:blank".parse().unwrap())).data_directory(storage.directory)
  .initialization_script("if (window===top) addEventListener('keydown',e=>{if(e.isTrusted&&e.key==='Escape')location.href='https://micro.internal/close-peek'},true)")
  .on_navigation(move|url|{
- if url.as_str()=="https://micro.internal/close-peek"{let _=owner.emit("peek-dismiss",());return false;}
+ if url.as_str()=="https://micro.internal/close-peek"{let _=owner.emit_shell("peek-dismiss",());return false;}
  if super::focus::blocked(&owner, url) {let _=owner.emit("focus-blocked",());return false;}
  allowed(url)||url.as_str()=="about:blank"
  })
  .on_new_window(|_,_|NewWindowResponse::Deny)
  .on_page_load(|view,load|{if matches!(load.event(),tauri::webview::PageLoadEvent::Finished){
  super::runtime_profile::scope(view.app_handle()).blocker.clone().hide_banners(&view,load.url());
- let _=view.app_handle().emit("peek-location",load.url().as_str());
+ let _=view.app_handle().emit_shell("peek-location",load.url().as_str());
  }});
     let builder = match storage.identifier {
         Some(id) => builder.profile_identifier(id),

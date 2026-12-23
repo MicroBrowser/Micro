@@ -1,10 +1,11 @@
+use super::ShellEmitter;
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
     path::{Path, PathBuf},
     sync::Mutex,
 };
-use tauri::{AppHandle, Emitter, Manager, webview::DownloadEvent};
+use tauri::{AppHandle, Manager, webview::DownloadEvent};
 use tauri_plugin_opener::OpenerExt;
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -92,7 +93,7 @@ fn save(app: &AppHandle, store: &Store, data: &Downloads) -> Result<(), String> 
         .map_err(|e| e.to_string())?;
     fs::rename(tmp, path).map_err(|e| e.to_string())?;
     if std::ptr::eq(store, super::runtime_profile::scope(app).downloads.as_ref()) {
-        let _ = app.emit("downloads-changed", data);
+        let _ = app.emit_shell("downloads-changed", data);
     }
     Ok(())
 }
@@ -189,8 +190,7 @@ pub fn event(
             }) {
                 entry.status = if success { "Completed" } else { "Failed" }.into();
                 entry.source.clear();
-                let _ = app.emit_to(
-                    "main",
+                let _ = app.emit_shell(
                     "download-result",
                     (
                         entry.path.file_name().unwrap_or_default().to_string_lossy(),

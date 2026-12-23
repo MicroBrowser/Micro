@@ -1,4 +1,8 @@
 export const actions = {
+  petSearch:["Companion search","Ctrl+Alt+P"],
+  petVoice:["Companion microphone","Ctrl+Shift+M"],
+  petHistory:["Companion search history","Ctrl+Alt+H"],
+  petListening:["Companion listening controls","Ctrl+Alt+M"],
   capture:["Capture visible page","Ctrl+Alt+E"],
   inspect:["Web Inspector","Ctrl+Shift+I"],
   keepAwake:["Keep this site awake","Ctrl+Alt+K"],
@@ -52,8 +56,9 @@ export function loadShortcuts(raw?: Partial<Shortcuts>, legacy = false): Shortcu
     if (typeof value === "string" && /^(Ctrl\+(Alt\+)?|Alt\+)(Shift\+)?([A-Z0-9,+-]|Tab|Home|ArrowLeft|ArrowRight)$/.test(value)) result[id] = value;
   }
   // Give older custom bindings precedence over newly introduced defaults.
-  const used = new Set(actionNames.filter(id => id !== "reopenTab" && id !== "copyLink").map(id => result[id]));
-  for (const id of ["reopenTab", "copyLink"] as const) {
+  const added:Action[] = ["reopenTab","copyLink","petSearch","petVoice","petHistory","petListening"];
+  const used = new Set(actionNames.filter(id => !added.includes(id) || raw?.[id]).map(id => result[id]));
+  for (const id of added) {
     if (!raw?.[id] && used.has(result[id])) {
       for (const key of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
         const candidate = "Ctrl+Alt+Shift+" + key;

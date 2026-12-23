@@ -46,10 +46,10 @@ export function setShellProfile(profile: ShellProfile) {
     } catch { /* Keep the fallback when old storage is malformed. */ }
     return fallback;
   };
+  const isSettings = (value: unknown) => !!value && typeof value === "object" && !Array.isArray(value);
   const data = profile.data ?? {
-    settings: validJson("micro-settings", validJson("mordo-settings", "{}", value => !!value && typeof value === "object" && !Array.isArray(value)),
-      value => !!value && typeof value === "object" && !Array.isArray(value)),
-    tasks: validJson("micro-tasks-v1", '{"tasks":[],"lists":[]}', value => {
+    settings: validJson("micro-settings", "", isSettings) || validJson("mordo-settings", "", isSettings),
+    tasks: validJson("micro-tasks-v1", "", value => {
       const tasks = value as {tasks?:unknown; lists?:unknown} | null;
       return Array.isArray(tasks?.tasks) && Array.isArray(tasks?.lists);
     }),
@@ -67,8 +67,14 @@ export function setShellProfile(profile: ShellProfile) {
       } catch { /* The original value is still available in its legacy shell. */ }
     }
   }
-  activeShell = {id:profile.id, data};
-  if (!profile.data) return persistShell(activeShell);
+  // On a first run saveSettings writes the normalized defaults on mount.
+  // Only a legacy import needs a durable copy before the shell can render.
+  const importing = !profile.data && !!(data.settings || data.tasks);
+  activeShell = {id:profile.id, data: profile.data ?? {
+    settings: data.settings || "{}",
+    tasks: data.tasks || '{"tasks":[],"lists":[]}',
+  }};
+  if (importing) return persistShell(activeShell);
 }
 
 function persistShell(storage: ShellStorage) {

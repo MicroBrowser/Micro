@@ -99,7 +99,7 @@ fn action(msg: String) -> Option<String> {
         return None;
     }
     match msg.as_str() {
-        "activate" | "storage" | "address" => Some(msg),
+        "activate" | "storage" | "address" | "petSearch" => Some(msg),
         _ if msg.starts_with("peek:") || msg.starts_with("link-menu:") => Some(msg),
         _ if msg.starts_with("playback:") && msg.len() <= 105 => Some(msg),
         _ => None,

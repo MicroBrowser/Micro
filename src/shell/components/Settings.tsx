@@ -1,3 +1,5 @@
+import { PetGallery } from "./Pets";
+import { CompanionPreferences } from "./CompanionSearch";
 import Palette, {spacePalette} from "./Palette";
 import Profiles from "./Profiles";
 import Startup from "./Startup";
@@ -22,7 +24,7 @@ type Props = {
   focus: FocusControls;
   openTasks?: () => void;
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "refreshProfiles"|"space"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData"|"exportBackup"|"restoreBackup">;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "companionSearch"|"refreshProfiles"|"space"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData"|"exportBackup"|"restoreBackup">;
   request: {page:"General"|"Privacy"|"Time and Focus"|"Profiles"};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
@@ -32,6 +34,7 @@ type Props = {
 const descriptions = {
   General: "Theme, startup, languages, bookmarks, history, import, export and downloads.",
   Profiles: "Keep sign-ins, tabs, bookmarks, history, notes and tasks separate on this device.",
+  Pets: "Customize your companion, search providers, voice input, listening, history and suggestions.",
   Appearance: "Browser font, space colors and default page zoom.",
   Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
   "New tab": "Clock, greeting, wordmark, wallpaper, edge dithering and bookmarks.",
@@ -50,6 +53,7 @@ const icons: Record<keyof typeof descriptions,string> = {
   About:"M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v6m0-10v1",
   Profiles:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M17 4a4 4 0 0 1 0 7m5 10v-2a4 4 0 0 0-3-4",
   General:"M3 6h4m4 0h10M3 18h10m4 0h4M7 3h4v6H7zM13 15h4v6h-4z",
+  Pets:"M5 17Q5 14 12 9Q19 14 19 17Q19 22 12 20Q5 22 5 17ZM5 9a2 2 0 1 1-4 0a2 2 0 1 1 4 0M11 5a2 2 0 1 1-4 0a2 2 0 1 1 4 0M17 5a2 2 0 1 1-4 0a2 2 0 1 1 4 0M23 9a2 2 0 1 1-4 0a2 2 0 1 1 4 0",
   Appearance:"M12 3a9 9 0 1 0 9 9A9 9 0 0 1 12 3Z",
   Tabs:"M3 5h18v14H3zM3 10h18M10 5v5",
   "New tab":"M4 4h16v16H4zM8 12h8m-4-4v8",
@@ -319,6 +323,11 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <section className="settings-card mt-6">
                   <ProviderForm provider={settings.provider} save={provider=>update({provider})}/>
                 </section>
+              </>}
+              {category === "Pets" && <>
+                <PetGallery pet={settings.pet} onChange={pet=>update({pet})}/>
+                <CompanionPreferences settings={settings} search={profile.companionSearch}
+                  update={patch=>update({companion:{...settings.companion,...patch}})}/>
               </>}
               {category === "Appearance" && <>
                 <h3 className="general-heading">{t("Browser appearance")}</h3>

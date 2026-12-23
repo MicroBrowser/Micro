@@ -1,18 +1,24 @@
 import React from "react";
+import { prepareBrowserState } from "./browser/events";
 import { loadShellProfile, onShellProfileChanged, setShellProfile, type ShellProfile } from "./browser/profiles";
 import ReactDOM from "react-dom/client";
-import Player from "./shell/components/Player";
 import App from "./shell/App";
 import "./App.css";
 
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
 
-function render(profile?: ShellProfile | null) {
-  root.render(<React.StrictMode><App key={profile?.id ?? "default"} initialView={profile?.browser && profile.icons ? {browser:profile.browser,icons:profile.icons} : undefined}/></React.StrictMode>);
+function render(profile?: ShellProfile | null, browser = profile?.browser) {
+  root.render(<React.StrictMode><App key={profile?.id ?? "default"} initialView={browser ? {browser, icons:profile?.icons ?? {}} : undefined}/></React.StrictMode>);
 }
 
 async function start() {
+  if (location.hash === "#desktop-pet") {
+    const {default: DesktopPet} = await import("./shell/components/DesktopPet");
+    root.render(<DesktopPet/>);
+    return;
+  }
   if (location.hash === "#player") {
+    const {default: Player} = await import("./shell/components/Player");
     root.render(<Player/>);
     return;
   }
@@ -20,13 +26,22 @@ async function start() {
     render();
     return;
   }
-  await onShellProfileChanged(profile => {
-    setShellProfile(profile);
-    render(profile);
-  });
-  const profile = await loadShellProfile();
+  let switched = false;
+  const [, profile, browser] = await Promise.all([
+    onShellProfileChanged(next => {
+      switched = true;
+      setShellProfile(next);
+      render(next);
+    }),
+    loadShellProfile(),
+    prepareBrowserState().catch(error => {
+      // The mounted shell can retry with its normal event subscription.
+      console.error("Could not read initial tabs", error);
+    }),
+  ]);
+  if (switched) return;
   if (profile) await setShellProfile(profile);
-  render(profile);
+  if (!switched) render(profile, browser || undefined);
 }
 
 void start().catch(error => {

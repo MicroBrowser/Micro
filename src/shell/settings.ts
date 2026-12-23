@@ -3,7 +3,7 @@ import {readLanguage,validHome} from "../browser/languages";
 import { readProvider, readSites } from "../browser/search";
 import { loadShortcuts, zoomLevels } from "../browser/shortcuts";
 import type { BrowserSettings, SearchEngine, Theme } from "../browser/types";
-import { browserFonts, DEFAULT_SETTINGS, SEARCH_URLS, WALLPAPERS } from "../browser/types";
+import { petNames, browserFonts, DEFAULT_SETTINGS, SEARCH_URLS, WALLPAPERS } from "../browser/types";
 
 export { DEFAULT_SETTINGS, SEARCH_URLS };
 
@@ -21,6 +21,26 @@ export function loadSettings(): BrowserSettings {
     const oldTexture = !parsed.textureVersion && parsed.edgeTexture==="bold" && parsed.edgeStrength===65;
     const themes: Theme[] = ["light", "dark", "system"];
     return {
+      companion: {
+        enabled: parsed.companion?.enabled !== false,
+        voice: parsed.companion?.voice !== false,
+        history: parsed.companion?.history !== false,
+        recommend: parsed.companion?.recommend !== false,
+        excluded: Array.isArray(parsed.companion?.excluded)
+          ? parsed.companion.excluded.filter((s:unknown)=>typeof s==="string").slice(0,129) : [],
+      },
+      pet: {
+        enabled: parsed.pet?.enabled === true,
+        desktop: parsed.pet?.desktop === true && parsed.pet?.enabled === true,
+        character: petNames.includes(parsed.pet?.character) ? parsed.pet.character : DEFAULT_SETTINGS.pet.character,
+        nickname: typeof parsed.pet?.nickname === "string" ? parsed.pet.nickname.slice(0,32) : "",
+        size: [24,30,36].includes(parsed.pet?.size) ? parsed.pet.size : DEFAULT_SETTINGS.pet.size,
+        motion: parsed.pet?.motion !== false,
+        follow: parsed.pet?.follow === true,
+        fullBody: {...DEFAULT_SETTINGS.pet.fullBody, ...Object.fromEntries(petNames
+          .filter(name => typeof parsed.pet?.fullBody?.[name] === "boolean")
+          .map(name => [name, parsed.pet.fullBody[name]]))},
+      },
       focus: {
         showOnNewTab: parsed.focus?.showOnNewTab !== false,
         minutes: [25, 50, 90].includes(parsed.focus?.minutes) ? parsed.focus.minutes : 25,

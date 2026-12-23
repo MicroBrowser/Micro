@@ -38,10 +38,11 @@ function orderedMask() {
   const tile='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges">'+cells.join("")+'</svg>';
   return 'url("data:image/svg+xml,'+encodeURIComponent(tile)+'")';
 }
-const threshold=orderedMask();
+let threshold: string | undefined;
 
 export function EdgeDither({edgeTexture,edgeStrength}: Texture) {
   if (edgeTexture==="off" || edgeStrength<=0) return null;
+  threshold ??= orderedMask();
   return <div aria-hidden="true" className="edge-dither pointer-events-none" data-texture={edgeTexture} style={{opacity:edgeStrength/100}}>
     <span style={{maskImage:threshold}}/>
   </div>;

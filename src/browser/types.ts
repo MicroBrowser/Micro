@@ -51,7 +51,12 @@ export const WALLPAPERS = {
 export type WallpaperMode = "theme" | "color" | "image" | "gallery";
 
 export const browserFonts = ["system-ui","Segoe UI","Arial","Calibri","Georgia","Verdana","Tahoma","Consolas"] as const;
+export const petNames = ["Maple","Mochi","Volt","Orbit","Bit","Pip","Dot","Mac","Fern","Jelly","Wisp","Sunny","Rusty"] as const;
+export type PetName = typeof petNames[number];
 export type BrowserSettings = {
+  companion: {enabled:boolean; voice:boolean; history:boolean; recommend:boolean; excluded:string[]};
+  pet: { enabled: boolean; desktop: boolean; character: PetName; nickname: string; size: number; motion: boolean;
+    follow: boolean; fullBody: Partial<Record<PetName,boolean>> };
   focus: import("./focus").FocusSettings;
   showBlockedCount: boolean;
   notesView: "side" | "preview" | "full";
@@ -114,6 +119,9 @@ export type BrowserSettings = {
 export type Bookmark = { title: string; url: string };
 
 export const DEFAULT_SETTINGS: BrowserSettings = {
+  companion: {enabled:true,voice:true,history:true,recommend:true,excluded:[]},
+  pet: { enabled: false, desktop: false, character: "Maple", nickname: "", size: 36, motion: true,
+    follow:false, fullBody:{Rusty:true} },
   focus: {
     showOnNewTab: true, minutes: 25, repeat: false, sites: "",
     goalMinutes: 120, trackTime: true, retentionDays: 90,

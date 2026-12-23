@@ -296,7 +296,7 @@ fn page_signal(app: &AppHandle, id: u32, action: &str) {
             }
         }
         _ if state::active_id(app) == Some(id) => {
-            if matches!(action, "address" | "find" | "newTab") {
+            if matches!(action, "address" | "find" | "newTab" | "siteStyle") {
                 if let Some(main) = app.get_webview("main") {
                     let _ = main.set_focus();
                 }
@@ -400,6 +400,7 @@ fn load_page_with_activation(
     let scope = super::runtime_profile::scope(app);
     let downloads = scope.downloads.clone();
     let hidden = scope.hidden.clone();
+    let styles = scope.styles.clone();
     let channel = token.clone();
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(initial))
         .data_directory(storage.directory)
@@ -457,6 +458,7 @@ fn load_page_with_activation(
                     }
                 }
                 PageLoadEvent::Finished => {
+                    styles.apply(&webview, payload.url(), private);
                     hidden.apply(&webview, id, payload.url());
                     #[cfg(windows)]
                     apply_theme(&webview, payload.url(), true);

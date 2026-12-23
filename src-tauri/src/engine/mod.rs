@@ -36,6 +36,7 @@ pub mod recent;
 pub mod runtime_profile;
 pub mod search;
 pub mod sleep;
+pub mod site_styles;
 pub mod speech;
 mod state;
 mod tabs;

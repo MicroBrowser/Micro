@@ -18,12 +18,14 @@ function adjust(box: Box, edge: string, dx: number, dy: number, area: Box): Box 
     height: (edge.includes("s") ? clamp(y + dy, top + h, bottom) : y) - top };
 }
 
-export default function NoteSurface({ browser, children, pageId }: {
+export default function NoteSurface({ browser, children, pageId, tool = "Notes" }: {
+  tool?: "Notes" | "Site style";
   browser: ReturnType<typeof useBrowser>; children: ReactNode; pageId: number | string;
 }) {
-  const { notesView, vertical, settingsOpen, headerHeight, sidebarWidth, slidePage } = browser;
+  const { vertical, settingsOpen, headerHeight, sidebarWidth, slidePage } = browser;
+  const notesView = tool === "Notes" ? browser.notesView : browser.canDock ? "side" : "preview";
   const floating = notesView === "preview";
-  const ref = useToolRect<HTMLElement>(false, !browser.notesWidth,
+  const ref = useToolRect<HTMLElement>(false, !browser.dockWidth,
     [notesView, headerHeight, sidebarWidth, pageId, vertical].join(":"));
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [saved, setSaved] = useState<Box>();
@@ -52,8 +54,8 @@ export default function NoteSurface({ browser, children, pageId }: {
   }
   function stop() { drag.current = undefined; }
 
-  return <aside aria-label="Notes panel" ref={ref} className="note-surface" data-mode={notesView}
-    style={floating ? normal : { top, left: vertical ? 0 : gap, bottom, right: browser.notesWidth ? undefined : gap }}
+  return <aside aria-label={tool + " panel"} ref={ref} className="note-surface" data-mode={notesView}
+    style={floating ? normal : { top, left: vertical ? 0 : gap, bottom, right: browser.dockWidth ? undefined : gap }}
     onPointerDown={event => {
       const target = event.target as Element;
       if (floating && target.closest("header") && !target.closest("a, input, summary, [role=button]")) start(event);
@@ -65,7 +67,7 @@ export default function NoteSurface({ browser, children, pageId }: {
     <div className="note-content">{children}</div>
     {floating && edges.map(edge => <div key={edge} data-edge={edge}
       tabIndex={edge === "n" ? 0 : undefined}
-      aria-label={edge === "n" ? "Move Notes with arrow keys, hold Shift to resize" : undefined}
+      aria-label={edge === "n" ? "Move " + tool + " with arrow keys, hold Shift to resize" : undefined}
       onKeyDown={event => {
         if (!event.key.startsWith("Arrow")) return;
         event.preventDefault();

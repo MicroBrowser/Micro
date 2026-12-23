@@ -236,6 +236,17 @@ fn window_glass(webview: tauri::Webview, enabled: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn site_style(
+    webview: tauri::Webview,
+    id: u32,
+    site: String,
+    private: bool,
+    edit: engine::site_styles::Edit,
+) -> Result<String, String> {
+    engine::site_styles::edit(webview, id, site, private, edit).await
+}
+
+#[tauri::command]
 async fn page_tool(webview: tauri::Webview, id: u32, action: String) -> Result<String, String> {
     engine::tools::run(webview, id, action).await
 }
@@ -844,6 +855,7 @@ pub fn run() {
                 default_browser,
                 window_glass,
                 page_tool,
+                site_style,
                 video,
                 configure_pages,
                 set_startup,

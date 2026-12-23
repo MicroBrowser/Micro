@@ -117,6 +117,12 @@ export const setPageZoom=(id:number,zoom:number)=>invoke("set_page_zoom",{id,zoo
 
 export const windowGlass = (enabled:boolean) => invoke<void>("window_glass",{enabled});
 
+export type StyleTarget = { id: number; site: string; private: boolean };
+export type StyleEdit = { action: "read" | "cancel" } | { action: "preview" | "save"; css: string };
+export function siteStyle(target: StyleTarget, edit: StyleEdit) {
+  return invoke<string>("site_style", { ...target, edit });
+}
+
 export function pageTool(id:number,action:"capture"|"inspect"|"hideElements"|"showHidden"|"pauseMedia"|"resumeMedia"){
   return invoke<string>("page_tool",{id,action});
 }

@@ -19,6 +19,7 @@ const icons: Record<Action, string> = {
   petListening: "M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4",
   capture: "M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
   hideElements: "M3 3l18 18M9 5a10 10 0 0 1 13 7l-3 4M5 7l-3 5q7 11 15 6M9 9a4 4 0 0 0 6 6",
+  siteStyle: "M8 3H5v6l-3 3 3 3v6h3M16 3h3v6l3 3-3 3v6h-3M14 7l-4 10",
   showHidden: "M2 12q10-15 20 0Q12 27 2 12Zm13 0a3 3 0 1 0-6 0 3 3 0 1 0 6 0",
   inspect: "M8 6l-6 6 6 6m8-12 6 6-6 6M14 3l-4 18",
   keepAwake: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2",

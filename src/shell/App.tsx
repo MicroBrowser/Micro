@@ -38,6 +38,7 @@ import {
 import {IconRequests} from "./useSiteIcons";
 import { useBrowser } from "./useBrowser";
 
+const SiteStyleEditor = lazy(() => import("./components/SiteStyleEditor"));
 const NoteSurface = lazy(() => import("./components/NoteSurface"));
 const ClearSiteDialog = lazy(() => import("./components/ClearSiteDialog"));
 const Peek = lazy(() => import("./components/Peek"));
@@ -312,7 +313,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
         </>}
         <main className={`relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg ${(onPage && !browser.split) || (settingsOpen && glass) ? "" : "bg-white dark:bg-black"}`}
           style={{
-            marginLeft: browser.notesWidth + (!vertical && !settingsOpen ? 8 : 0),
+            marginLeft: browser.dockWidth + (!vertical && !settingsOpen ? 8 : 0),
             marginRight: !vertical && !settingsOpen ? 8 : 0,
             outline: !settingsOpen ? "1px solid #8884" : undefined,
             marginBottom: browser.slidePage ? 8 - browser.headerHeight : !vertical && !settingsOpen ? 8 : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
@@ -398,6 +399,12 @@ export default function App({initialView}:{initialView?:import("../browser/profi
             <div><span>{browser.dropEdge==="center"?"Move to an edge to split":"Split "+browser.dropEdge}</span></div>
           </div>}
         </main>
+        {browser.styleTarget && <Suspense fallback={null}>
+          <NoteSurface browser={browser} pageId={active.id} tool="Site style">
+            <SiteStyleEditor target={browser.styleTarget} edit={browser.siteStyle}
+              loading={browser.loading} close={browser.closeStyle} />
+          </NoteSurface>
+        </Suspense>}
         {browser.notesView && <Suspense fallback={null}><NoteSurface browser={browser} pageId={active.id}>
           <Suspense fallback={<p role="status">Loading notes...</p>}>
             <NotesPage source={page ? { title: active.title, url: active.url } : null} close={browser.closeNotes}

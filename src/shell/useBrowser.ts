@@ -14,6 +14,7 @@ import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
+  siteStyle, type StyleTarget,
   noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, addSplit, type SplitTarget, fillSplit, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,privateTab,privateWindow,
@@ -230,7 +231,13 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     (tab.id === browserState.split?.firstId || tab.id === browserState.split?.secondId));
   const notesView = !settings.notesEnabled || isPrivate || notesInSplit || active.url === "micro://notes" ? null
     : noteMode === "side" && !canDock ? "preview" : noteMode;
-  const notesWidth = notesView === "side" ? 348 : 0;
+  const [editor, setEditor] = useState<StyleTarget | null>(null);
+  const styleTarget = editor && editor.id === activeId && editor.private === isPrivate && !notesView
+    && (active.url === editor.site || active.url.startsWith(editor.site + "/")) ? editor : null;
+  useEffect(() => {
+    if (editor && !styleTarget) setEditor(null);
+  }, [editor, styleTarget]);
+  const dockWidth = notesView === "side" || (styleTarget && canDock) ? 348 : 0;
   useEffect(() => {
     if (isPrivate || !settings.notesEnabled || active.url === "micro://notes") setNoteMode(null);
   }, [isPrivate, settings.notesEnabled, active.url]);
@@ -319,13 +326,13 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       const top = slidePage && header ? Math.round(header.getBoundingClientRect().height) : headerHeight;
       if (top !== lastTop) {
         lastTop = top;
-        setInsets(vertical ? sidebarWidth : 8,top,overlay,slidePage && top>8,notesWidth,vertical && settings.sidebarRight).catch(console.error);
+        setInsets(vertical ? sidebarWidth : 8,top,overlay,slidePage && top>8,dockWidth,vertical && settings.sidebarRight).catch(console.error);
       }
       if (slidePage && header?.getAnimations().length) frame = requestAnimationFrame(sync);
     };
     sync();
     return () => cancelAnimationFrame(frame);
-  }, [notesWidth, sidebarWidth, overlay, headerHeight, vertical, slidePage, settings.sidebarRight, settingsOpen]);
+  }, [dockWidth, sidebarWidth, overlay, headerHeight, vertical, slidePage, settings.sidebarRight, settingsOpen]);
 
   useLayoutEffect(() => {
     if (!searchOpen) return;
@@ -723,6 +730,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         item("copyLink", "Copy link", webPage),
         item("hideElements", "Hide or move page elements", webPage),
         item("showHidden", "Restore hidden or moved elements", webPage),
+        item("siteStyle", "Edit site style", webPage),
       ],
       [
         item("split", browserState.split ? "Unsplit tabs" : "Split view", !!browserState.split ||
@@ -778,6 +786,12 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         }
         case "floatVideo":if(floating)return void returnVideo();
           return void video("toggle",activeId).catch(e=>notify(String(e)));
+        case "siteStyle":
+          if (!/^https?:/.test(active.url)) return notify("Open a website first");
+          closeNotes();
+          setPanel(null);
+          setEditor(styleTarget ? null : { id:activeId, site:new URL(active.url).origin, private:isPrivate });
+          return;
         case "hideElements":case "showHidden":
           if (!/^https?:/.test(active.url)) return notify("Open a website first");
           void pageTool(activeId, action).catch(error => notify(String(error)));
@@ -856,7 +870,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       }
       const key = chord(event);
       let action = actionNames.find(id => settings.shortcuts[id] === key);
-      if (event.repeat && (action?.startsWith("pet") || action === "hideElements" || action === "showHidden")) return;
+      if (event.repeat && (action?.startsWith("pet") || action === "hideElements" || action === "showHidden" || action === "siteStyle")) return;
       if (key === "/" && !(event.target as HTMLElement)?.closest("input,textarea,select,[contenteditable]")) action = "address";
       if (action) {
         event.preventDefault();
@@ -932,7 +946,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
 
   return {
     switchSession,privateCount:browserState.privateCount,canReturn:browserState.canReturn,
-    toolsOpen,setToolsOpen,notesView,setNoteMode,closeNotes,notesWidth,toggleNotes,canDock,newNote,requestNote,focus,tasks,openNotes,openTasks,taskStartScope,capturedTaskPage,icons,requestIcon,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
+    styleTarget,siteStyle,closeStyle:()=>setEditor(null),
+    toolsOpen,setToolsOpen,notesView,setNoteMode,closeNotes,dockWidth,toggleNotes,canDock,newNote,requestNote,focus,tasks,openNotes,openTasks,taskStartScope,capturedTaskPage,icons,requestIcon,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       preview:setDropEdge,
       eligible:(id:number)=>!split && id!==activeId && !active.url.startsWith("micro://") &&

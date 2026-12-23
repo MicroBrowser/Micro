@@ -1,0 +1,52 @@
+.site-style {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  padding: 16px;
+  overflow: auto;
+  color: #212124;
+  background: #fafafa;
+  font-size: 13px;
+}
+.dark .site-style { color: #f4f4f5; background: #171717; color-scheme: dark; }
+.site-style :is(header, footer, .style-options, .style-options label) { display: flex; align-items: center; gap: 7px; }
+.site-style header strong { font-size: 15px; font-weight: 600; }
+.site-style button { border-radius: 8px; padding: 7px 11px; font-weight: 500; }
+.site-style header button { margin-left: auto; font: 20px/1 system-ui; padding: 4px 8px; }
+.site-style button:disabled { opacity: .4; }
+.site-style button:enabled:hover { background: #8882; }
+.site-style .style-origin {
+  white-space: nowrap;
+  overflow: hidden;
+  flex-shrink: 0;
+  text-overflow: ellipsis;
+  opacity: .7;
+  margin-top: -10px;
+}
+.site-style .style-options { justify-content: space-between; font-size: 12px; margin-top: 6px; }
+.site-style .style-options label:first-child { font-weight: 600; letter-spacing: .05em; }
+.site-style input { accent-color: #3873df; }
+.site-style textarea {
+  flex: 1;
+  min-height: 95px;
+  resize: none;
+  padding: 12px;
+  font: 13px/1.65 Consolas, monospace;
+  tab-size: 2;
+  border-radius: 10px;
+  border: 1px solid #8884;
+  background: white;
+  color: inherit;
+  scrollbar-width: thin;
+}
+.dark .site-style textarea { background: #0a0a0a; }
+.site-style textarea:focus { outline: 2px solid #4886ff88; outline-offset: 1px; }
+.site-style p { font-size: 12px; line-height: 1.5; opacity: .75; overflow-wrap: anywhere; }
+.site-style :is([role=alert], .confirm-reset) { color: #c03935; opacity: 1; }
+.dark .site-style :is([role=alert], .confirm-reset) { color: #ff948a; }
+.site-style footer { flex-wrap: wrap; }
+.site-style footer button:first-child { margin-right: auto; }
+.site-style button.save-style { background: #202020; color: white; padding-inline: 16px; }
+.dark .site-style button.save-style { background: #fafafa; color: #111; }
+.site-style button.save-style:enabled:hover { background: #3064cf; color: white; }

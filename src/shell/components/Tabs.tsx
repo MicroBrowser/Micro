@@ -202,7 +202,7 @@ function Tabs({
 
   useLayoutEffect(() => {
     if (!hidden) tabElements.current.get(activeId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [activeId, vertical, hidden, stripLayout]);
+  }, [activeId, activeTab?.pinned, vertical, hidden, stripLayout, collapsedActive]);
 
   function selectTab(tabId: number, event: Pick<MouseEvent,"ctrlKey"|"metaKey"|"shiftKey">) {
     const toggle=event.ctrlKey||event.metaKey;

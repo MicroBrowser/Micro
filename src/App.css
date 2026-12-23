@@ -386,6 +386,28 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 .pin-grid { max-height:100%; overflow-y:auto; grid-auto-rows:36px; }
 .pin-grid[data-mixed] { max-height:40%; }
 .pin-strip { display:flex; gap:2px; overflow-x:auto; max-width:40%; border-radius:10px; }
+/* An inactive scroll timeline leaves a fitting set of pins unmasked. */
+@supports (animation-timeline:scroll(self x)) {
+  .pin-strip, .pin-grid {
+    --pin-edge: min(14px, 18%);
+    animation: pin-edges auto linear both;
+  }
+  .pin-strip {
+    --pin-direction: to right;
+    animation-timeline: scroll(self x);
+    scroll-padding-inline: var(--pin-edge);
+  }
+  .pin-grid {
+    --pin-direction: to bottom;
+    animation-timeline: scroll(self y);
+    scroll-padding-block: var(--pin-edge);
+  }
+  @keyframes pin-edges {
+    from { mask-image:linear-gradient(var(--pin-direction), black calc(100% - var(--pin-edge)), #0004); }
+    0.01%, 99.99% { mask-image:linear-gradient(var(--pin-direction), #0004, black var(--pin-edge), black calc(100% - var(--pin-edge)), #0004); }
+    to { mask-image:linear-gradient(var(--pin-direction), #0004, black var(--pin-edge)); }
+  }
+}
 .pin-strip > [role=tab][data-pin] {
   width:38px;
   isolation:isolate;

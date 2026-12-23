@@ -286,6 +286,21 @@ fn page_signal(app: &AppHandle, id: u32, action: &str) {
                 }
             }
         }
+        "petMenu" if state::active_id(app) == Some(id) => {
+            if let Some(window) = app.get_window("main") {
+                let _ = super::desktop_pet::show_menu(&window);
+            }
+        }
+        value if value.starts_with("pet-at:") && state::active_id(app) == Some(id) => {
+            if let Some((x, y)) = value[7..].split_once(',') {
+                if let (Ok(x @ 0..=1000), Ok(y @ 0..=1000)) = (x.parse::<u16>(), y.parse::<u16>()) {
+                    if let Some(main) = app.get_webview("main") {
+                        let _ = main.set_focus();
+                    }
+                    let _ = app.emit_shell("pet-at", (id, x, y));
+                }
+            }
+        }
         "activate" => {
             if state::active_id(app) != Some(id)
                 && state::snapshot(app).is_ok_and(|s| {
@@ -377,7 +392,13 @@ fn load_page_with_activation(
         {playback}
         {indicators}
         window.addEventListener('click', event => {{
-          if (event.isTrusted && event[Symbol.for('micro.pet.click')]) send('petSearch');
+          if (event.isTrusted && event[Symbol.for('micro.pet.click')]) {{
+            const point = event[Symbol.for('micro.pet.click')];
+            send('pet-at:' + point[0] + ',' + point[1]);
+          }}
+        }});
+        window.addEventListener('contextmenu', event => {{
+          if (event.isTrusted && event[Symbol.for('micro.pet.menu')]) send('petMenu');
         }});
         window.addEventListener('pointerdown', event => {{ if (event.isTrusted) send('activate'); }}, true);
         window.addEventListener('load', async () => {{

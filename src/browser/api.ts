@@ -14,6 +14,7 @@ export function setDesktopPet(enabled: boolean) {
 }
 
 export const desktopPetReady = () => invoke<void>("desktop_pet_ready");
+export const petMenu = () => invoke<void>("pet_menu");
 export const desktopPetSearch = () => invoke<void>("desktop_pet_search");
 export const petSpeech = (mode:"wake"|"dictate"|"stop", id:string) =>
   invoke<string>("pet_speech",{mode,id});
@@ -214,6 +215,18 @@ export const video=(action:"auto"|"toggle"|"return"|"back"|"pause"|"skip"|"mute"
 
 export const isDefaultBrowser=()=>invoke<boolean>("is_default_browser");
 export const defaultBrowser=()=>invoke<void>("default_browser");
+export interface UpdateStatus {
+  automatic: boolean;
+  checking: boolean;
+  checked: boolean;
+  version: string | null;
+  error: string | null;
+}
+
+export function browserUpdates(action: "status" | "enable" | "disable" | "check") {
+  return invoke<UpdateStatus | null>("browser_updates", { action });
+}
+
 export {getVersion as appVersion} from "@tauri-apps/api/app";
 export const seekVideo=(position:number)=>invoke<void>("video",{action:"seek:"+Math.round(position),id:0});
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { desktopPetReady, desktopPetSearch } from "../../browser/api";
+import { desktopPetReady, desktopPetSearch, petMenu } from "../../browser/api";
 import { browserEdge, desktopBounds, dismissPet, petCursor, movePet, showPet } from "../../browser/desktopPet";
 import { listenDesktopPet, type DesktopPetState } from "../../browser/events";
 import { gaits, landing, perch, trip, type Point } from "../petMotion";
@@ -149,7 +149,7 @@ export default function DesktopPet() {
   if (!state) return null;
   return <div ref={stage} className="size-full select-none" onContextMenu={e => {
     e.preventDefault();
-    void dismissPet().catch(console.error);
+    void petMenu().catch(console.error);
   }} onPointerEnter={() => setHover(true)}
     onPointerLeave={() => setHover(false)}
     onClickCapture={e=>{if(dragged.current) e.stopPropagation()}}

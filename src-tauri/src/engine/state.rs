@@ -144,6 +144,7 @@ pub(super) fn portable_session(raw: serde_json::Value) -> Result<serde_json::Val
     let spaces: HashSet<_> = session.spaces.iter().map(|s| s.id).collect();
     let groups: HashSet<_> = session.groups.iter().map(|s| s.id).collect();
     if !session.is_valid()
+        || !session.valid_hierarchy()
         || session.next_id > u32::MAX / 2
         || session.tabs.len() > 10000
         || session
@@ -430,8 +431,15 @@ impl BrowserInner {
         }
         self.active_id = id;
         if let Some(group) = self.tabs.iter().find(|t| t.id == id).and_then(|t| t.group) {
-            if let Some(g) = self.groups.iter_mut().find(|g| g.id == group) {
-                g.collapsed = false;
+            let parent = self
+                .groups
+                .iter()
+                .find(|g| g.id == group)
+                .and_then(|g| g.parent);
+            for g in &mut self.groups {
+                if g.id == group || Some(g.id) == parent {
+                    g.collapsed = false;
+                }
             }
         }
     }

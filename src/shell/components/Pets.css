@@ -51,3 +51,73 @@
 @keyframes pet-breathe { 50% { transform: scaleY(.94); } }
 @keyframes pet-look { 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
 @keyframes pet-hop { 20%,65% { transform: scaleY(.86); } 40% { transform: translateY(-4px); } }
+
+.pet-summary, .pet-summary label, .pet-option { display:flex; align-items:center; gap:12px; min-width:0; }
+.settings-card.pet-summary { padding-block:14px; }
+.pet-summary label { flex:1; }
+.pet-summary .pet-portrait { background:#8881; }
+.pet-catalog { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(192px,100%),1fr)); gap:6px; }
+.pet-option { position:relative; padding:7px; border-radius:12px; font-size:13px; }
+.pet-option[aria-pressed=true], .pet-option:hover { background:#8882; }
+.pet-option[aria-pressed=true] { box-shadow:inset 0 0 0 1px #8886; }
+.pet-check { width:6px; height:10px; margin-inline-start:auto; margin-inline-end:8px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); }
+.pet-portrait { flex:none; display:grid; place-items:center; width:62px; height:62px; border-radius:10px; }
+.settings-card.pet-preview { padding-block:18px; }
+.pet-preview .pet-portrait { width:132px; height:132px; }
+.pet-options > :not(:last-child) { border-bottom:1px solid #8882; }
+@media(prefers-reduced-motion:no-preference) {
+  .pet-option { transition:background-color 110ms; }
+}
+
+.pet-chat {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(386px, 100vw - 24px);
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  background: transparent;
+  color: inherit;
+  padding-bottom: 52px;
+  font-size: 13px;
+}
+.pet-chat::backdrop { background: transparent }
+.pet-bubble {
+  --surface: color-mix(in srgb, var(--browser-chrome, Canvas) 94%, transparent);
+  max-height: calc(100dvh - 80px);
+  overflow: auto;
+  border: 1px solid color-mix(in srgb,currentColor 13%,transparent);
+  border-radius: 23px;
+  padding: 12px;
+  background: var(--surface);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 12px 42px #0002, 0 2px 6px #0001;
+}
+.pet-speaker { position:absolute; bottom:0; left:var(--head); transform:translateX(-50%) }
+.pet-speaker::before {
+  content:""; position:absolute; left:14px; top:-9px; width:16px; height:9px;
+  background:var(--browser-chrome, Canvas); clip-path:polygon(0 0,100% 0,42% 100%);
+}
+.pet-chat button {
+  display:flex; align-items:center; gap:6px; padding:7px; border-radius:14px; font-size:12px;
+}
+.pet-chat button:is(:hover,:focus-visible,[aria-pressed=true]) { background:color-mix(in srgb,currentColor 10%,transparent) }
+.pet-chat button:disabled { opacity:.45 }
+.pet-providers {
+  display:flex; gap:5px; overflow-x:auto; overscroll-behavior:contain; scrollbar-width:none;
+  padding:2px 2px 9px;
+}
+.pet-providers button { border:1px solid color-mix(in srgb,currentColor 12%,transparent); flex:none; padding:6px 10px }
+.pet-providers button[aria-pressed=true] { border-color:currentColor }
+.pet-composer { display:flex; align-items:center; gap:4px; border-radius:22px; padding:5px 5px 5px 14px; background:color-mix(in srgb,currentColor 6%,transparent) }
+.pet-composer:focus-within { box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 35%,transparent) }
+.pet-composer button[aria-pressed=true] { color:#e34b49 }
+.pet-composer button[type=submit] { background:CanvasText; color:Canvas; border-radius:50% }
+@media (prefers-reduced-transparency: reduce), (forced-colors:active) {
+  .pet-bubble { background:Canvas; color:CanvasText; backdrop-filter:none }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .pet-chat[open] .pet-bubble { animation:pet-rise .14s ease-out; transform-origin:var(--head) bottom }
+  @keyframes pet-rise { from { opacity:0; transform:translateY(6px) scale(.96) } }
+}

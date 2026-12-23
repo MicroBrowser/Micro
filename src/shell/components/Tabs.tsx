@@ -165,7 +165,7 @@ function Tabs({
   const activeRegular = !!activeTab && !activeTab.pinned && activeId !== split?.firstId && activeId !== split?.secondId;
   const stripLayout = vertical ? "" : [
     ...tabs.map(t => [t.id,t.pinned,t.group].join(":")),
-    ...groups.map(g => [g.id,g.name,g.collapsed].join(":")),
+    ...groups.map(g => [g.id,g.name,g.collapsed,g.parent].join(":")),
     split?.firstId,split?.secondId,collapsedActive
   ].join("|");
   useLayoutEffect(() => {
@@ -365,15 +365,19 @@ function Tabs({
   const members=new Map<number,Tab[]>();
   for(const tab of tabs){
     if(tab.group===null)continue;
-    if(!members.has(tab.group))members.set(tab.group,[]);
-    members.get(tab.group)!.push(tab);
+    for(const id of [tab.group,collections.get(tab.group)?.parent]) {
+      if(id==null)continue;
+      if(!members.has(id))members.set(id,[]);
+      members.get(id)!.push(tab);
+    }
   }
 
   const pins = tabs.filter(tab => tab.pinned && !inPair(tab)).map(renderUnit);
-  const regular = tabs.map(tab=>{
+  function renderMember(tab:Tab,parent?:number):React.ReactNode {
     if(tab.pinned&&!inPair(tab))return null;
-    const group=tab.group===null?undefined:collections.get(tab.group);
-    if(!group)return renderUnit(tab);
+    const direct=tab.group===null?undefined:collections.get(tab.group);
+    if(!direct || direct.id===parent)return renderUnit(tab);
+    const group=parent===undefined && direct.parent!=null ? collections.get(direct.parent)??direct : direct;
     const items=members.get(group.id)!;
     if(tab!==items[0])return null;
     const visible=group.collapsed?items.filter(item=>item.id===activeId || inPair(item)):items;
@@ -404,9 +408,10 @@ function Tabs({
         <button type="button" className="collection-action" title={t("Group options")}
           aria-label={"Edit "+group.name} aria-haspopup="dialog" onClick={()=>onGroup(group.id,true)}>⋯</button>
       </div>
-      {visible.length>0&&<div className="collection-tabs">{visible.map(renderUnit)}</div>}
+      {visible.length>0&&<div className="collection-tabs">{visible.map(item=>group.collapsed || group.parent!=null ? renderUnit(item) : renderMember(item,group.id))}</div>}
     </div>;
-  });
+  }
+  const regular=tabs.map(tab=>renderMember(tab));
 
   return (
     <div ref={strip} className={vertical ? "flex min-h-0 flex-1 flex-col" : "flex h-10 min-w-0 flex-1 items-center"}>

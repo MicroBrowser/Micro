@@ -197,7 +197,9 @@ test("Appearance owns the theme and palette while General keeps startup and data
     assert.ok(label.includes('data-mode="'+value+'"'));
     assert.ok(label.includes('>'+mode+'</span>'));
   }
-  assert.match(general,/Import or restore[\s\S]*Encrypted backup[\s\S]*Unencrypted exports[\s\S]*Reset preferences/);
+  assert.match(general,/Reset preferences/);
+  assert.doesNotMatch(general,/Import or restore/);
+  assert.match(render("Import & export"),/Import or restore.*HTML or CSV/s);
   assert.doesNotMatch(theme,/Default page zoom|Tint the browser/);
   assert.match(general,/>Privacy<\/button>/);
 });
@@ -207,18 +209,18 @@ test("search settings put the default engine before shortcuts and custom setup",
   const html=renderToStaticMarkup(createElement(Settings,{
     request:{page:"Search"},profile:{},settings:DEFAULT_SETTINGS,
   }));
-  assert.match(html,/Tabs<\/button>[\s\S]*Search<\/button>[\s\S]*Spaces &amp; Pins<\/button>[\s\S]*Passwords<\/button>[\s\S]*Privacy<\/button>[\s\S]*Extensions<\/button>[\s\S]*Shortcuts<\/button>[\s\S]*About<\/button>/);
+  assert.match(html,/Tabs<\/button>.*Search<\/button>.*Shortcuts<\/button>.*Privacy<\/button>.*About<\/button>/s);
   assert.doesNotMatch(html,/Separate keywords with spaces/);
   assert.match(html,/Default search engine[\s\S]*Search shortcuts[\s\S]*Custom search engine/);
 });
 
-test("new tab settings expose the same Tasks footer preference as Features", () => {
+test("new tab settings expose the same Tasks footer preference as Tasks", () => {
   const settings = { ...DEFAULT_SETTINGS, tasksEnabled: true, showDueToday: false };
   const render = (page, overrides = {}) => renderToStaticMarkup(createElement(Settings, {
     request: { page }, profile: {}, settings: { ...settings, ...overrides },
   }));
   assert.match(render("New tab"), /New tab footer[\s\S]*Show ads and trackers blocked[\s\S]*Show focused time[\s\S]*Show tasks due today/);
-  assert.match(render("Features"), /Show tasks due today/);
+  assert.match(render("Tasks"), /Show tasks due today/);
   assert.doesNotMatch(render("New tab", { tasksEnabled: false }), /Show tasks due today/);
 
   const screen = showDueToday => renderToStaticMarkup(createElement(Screen, {
@@ -454,7 +456,7 @@ test("solid colors keep their original paint and use contrasting text without a 
 });
 
 test("companion search uses selected sites, speech patterns and profile shortcuts", async () => {
-  const {companionQuery,companionSites}=await vite.ssrLoadModule("/src/browser/companion.ts");
+  const {companionQuery,companionSites,typedSite}=await vite.ssrLoadModule("/src/browser/companion.ts");
   const settings={...DEFAULT_SETTINGS,searchSites:[...DEFAULT_SETTINGS.searchSites,
     {name:"Research",keys:"rx",url:"https://example.org/search?q={query}",enabled:true}]};
   const search=input=>companionQuery(input,settings).url;
@@ -465,6 +467,10 @@ test("companion search uses selected sites, speech patterns and profile shortcut
   assert.equal(search("rx cats"),"https://example.org/search?q=cats");
   assert.throws(()=>search("!missing cats"),/Unknown/);
   const sites=companionSites(settings);
+  assert.equal(typedSite("  YT",sites)?.name,"YouTube");
+  assert.equal(typedSite("!r jazz",sites)?.name,"Reddit");
+  assert.equal(typedSite("rx cats",sites)?.name,"Research");
+  assert.equal(typedSite("yesterday",sites),undefined);
   assert.equal(new Set(sites.map(site=>site.keys)).size,sites.length);
   for (const site of sites) {
     assert.equal(companionQuery("cats",settings,site.url).url,site.url.replace("{query}","cats"));
@@ -698,12 +704,8 @@ test("settings expose native keyboard-operable switches",t=>{
   for(const page of ["General","New tab","Tabs","Performance","Search"]){
     const html=renderToStaticMarkup(createElement(Settings,{request:{page},profile:{downloadList:{entries:[]}},settings:DEFAULT_SETTINGS}));
     assert.match(html,/role="switch"/,page);
-    // Export categories select file contents, unlike persistent browser preferences.
-    const preferences=html.replace(/<fieldset class="backup-choices"[\s\S]*?<\/fieldset>/,"");
-    if(page==="General") {
-      assert.equal((html.match(/type="checkbox"[^>]*class="import-check"[^>]*checked=""/g)??[]).length,7);
-      assert.match(html,/Deselect all/);
-    }
+    const preferences=html;
+    assert.doesNotMatch(html,/backup-choices/);
     assert.doesNotMatch(preferences,/type="checkbox"(?! role="switch")/);
   }
 });
@@ -764,34 +766,28 @@ test("audio is scoped to tabs and icons come from the local origin cache",async(
  }
 });
 
-test("Features groups optional tools and keeps their details out of the sidebar",()=>{
-  const render=enabled=>renderToStaticMarkup(createElement(Settings,{
-    request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,notesEnabled:enabled,tasksEnabled:enabled,timeEnabled:enabled},
-  }));
-  const html=render(true);
-  assert.match(html,/Features[\s\S]+About/);
-  assert.doesNotMatch(html.split("</nav>")[0],/>Pets<|>Time and Focus</);
-  assert.match(html,/>Pets<.*aria-label="Enable browser companion".*>Time and Focus<.*aria-label="Enable Time and Focus"/s);
-  assert.equal((html.match(/role="switch"/g)||[]).length,5);
-  assert.doesNotMatch(html,/Preview Rusty|Focus length/);
-  assert.match(html,/Enable Notes.*Open Notes in.*Enable Tasks.*Show tasks due today/s);
-  assert.doesNotMatch(html,/>Open Notes<|<nav[^>]*>[\s\S]*?>Notes<\/button>/);
-  assert.doesNotMatch(render(false),/Open Notes in|Show tasks due today/);
-  assert.doesNotMatch(render(false).split("</nav>")[0],/Notes|Tasks|Time and Focus/);
+test("About explains the upgrade channel and exposes the automatic update preference",()=>{
+  const html=renderToStaticMarkup(createElement(Settings,{request:{page:"About"},profile:{},settings:DEFAULT_SETTINGS}));
+  assert.match(html,/Browser updates.*Upgrade.*Update automatically.*role="switch"/s);
+  assert.match(html.split("Update automatically")[1], /<input[^>]+disabled/);
 });
 
-test("feature detail pages keep Features selected and preserve direct navigation",()=>{
-  for (const page of ["Pets","Time and Focus"]) {
-    const html=renderToStaticMarkup(createElement(Settings,{
-      request:{page},profile:{},focus:idleFocus,settings:{...DEFAULT_SETTINGS,timeEnabled:true},
-    }));
-    const [nav, body] = html.split("</nav>");
-    assert.match(nav,/aria-current="page"[^>]*><svg[^>]*><path[^>]*><\/path><\/svg>Features<\/button>/);
-    assert.doesNotMatch(nav,/>Pets<|>Time and Focus</);
-    assert.match(body,/Features<\/button><h2/);
-    assert.ok(body.includes(">"+page+"</h2>"));
-    assert.match(body,page==="Pets" ? /Enable browser companion/ : /Focus length.*Count time on websites/s);
+test("Features separates individual tool pages while Pets stays in the main list",()=>{
+  const render=(page,enabled=true)=>renderToStaticMarkup(createElement(Settings,{
+    request:{page},profile:{},focus:idleFocus,
+    settings:{...DEFAULT_SETTINGS,notesEnabled:enabled,tasksEnabled:enabled,timeEnabled:enabled},
+  }));
+  for (const [page,label] of [["Pets","Enable browser companion"],["Notes","Open Notes in"],["Tasks","Show tasks due today"],["Time and Focus","Focus length"]]) {
+    const [nav,body]=render(page).split("</nav>");
+    assert.match(nav,/>Pets<.*>Features<.*>Notes<.*>Tasks<.*>Time and Focus</s);
+    assert.doesNotMatch(nav,/Spaces &amp; Pins|Passwords|Extensions|Features<\/button>/);
+    assert.ok(nav.split('aria-current="page"')[1].split("</button>")[0].includes(">"+page));
+    assert.ok(body.includes(label));
   }
+  assert.doesNotMatch(render("Notes",false),/Open Notes in/);
+  assert.doesNotMatch(render("Tasks",false),/Show tasks due today/);
+  assert.match(render("Tabs"),/Unread counts on pinned tabs/);
+  assert.match(render("Appearance"),/Use each space/);
 });
 
 test("interface language follows the operating system unless explicitly selected",async()=>{
@@ -805,13 +801,13 @@ test("interface language follows the operating system unless explicitly selected
   assert.equal(resolveLocale("system","zz-ZZ"),"en");
   assert.equal(resolveLocale("en","es-ES"),"en");
   const html=renderToStaticMarkup(createElement(Locale.Provider,{value:"es"},createElement(Settings,{
-    request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,language:"es"},
+    request:{page:"Notes"},profile:{},settings:{...DEFAULT_SETTINGS,language:"es"},
   })));
   assert.match(html,/Funciones/);
   assert.match(html,/Notas/);
   assert.match(html,/Tareas/);
   const arabic=renderToStaticMarkup(createElement(Locale.Provider,{value:"ar"},createElement(Settings,{
-    request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,language:"ar"},
+    request:{page:"Notes"},profile:{},settings:{...DEFAULT_SETTINGS,language:"ar"},
   })));
   assert.match(arabic,/dir="rtl"/);
   assert.match(arabic,/الإعدادات/);
@@ -892,6 +888,8 @@ test("shortcut settings include search and an icon for each editable action", as
   }));
   const list=html.split('aria-label="Search shortcuts"')[1]?.split("Restore default shortcuts")[0];
   assert.ok(list);
+  assert.match(list,/Tabs and windows.*Jump to a tab.*Navigation.*Page tools.*Bookmarks and history/s);
+  assert.equal(new Set([...list.matchAll(/aria-label="Edit ([^"]+)"/g)].map(m=>m[1])).size,actionNames.length);
   assert.equal(list.match(/aria-label="Edit /g)?.length,actionNames.length);
   assert.equal(list.match(/<path d="/g)?.length,actionNames.length);
 });
@@ -953,7 +951,9 @@ test("legacy profiles default to solid left tabs and keep existing number bindin
   assert.equal(settings.sidebarRight,false);
   assert.equal(settings.sidebarCollapse,"hidden");
   assert.equal(settings.glass,"off");
-  assert.equal(settings.readingProgress,false);
+  assert.equal(settings.readingProgress,true);
+  stored.readingProgress=false;
+  assert.equal(loadSettings().readingProgress,false);
   assert.equal(settings.showSplitTabs,false);
   assert.equal(DEFAULT_SETTINGS.showAddButton,true);
   assert.equal(settings.showAddButton,true);

@@ -1,6 +1,47 @@
 use super::ShellEmitter;
 use tauri::{Emitter, Manager, Webview};
 
+#[derive(Default)]
+pub struct PetMenu(std::sync::Mutex<Option<tauri::menu::Menu<tauri::Wry>>>);
+
+#[tauri::command]
+pub fn pet_menu(webview: Webview) -> Result<(), String> {
+    if !matches!(webview.label(), "main" | LABEL) {
+        return Err("Expected the browser or desktop pet".into());
+    }
+    show_menu(&webview.window()).map_err(|err| err.to_string())
+}
+
+pub fn show_menu(window: &tauri::Window) -> tauri::Result<()> {
+    use tauri::menu::{ContextMenu, MenuBuilder, MenuItemBuilder};
+    let main = window
+        .get_window("main")
+        .ok_or(tauri::Error::WindowNotFound)?;
+    let owner = main.clone();
+    let settings = MenuItemBuilder::with_id("pet-settings", "Pet settings")
+        .handler(move |_, _| {
+            let _ = owner.unminimize();
+            let _ = owner.show();
+            let _ = owner.set_focus();
+            let _ = owner.emit_shell("pet-command", "settings");
+        })
+        .build(window)?;
+    let hide = MenuItemBuilder::with_id("pet-hide", "Hide pet")
+        .handler(move |_, _| {
+            let _ = main.emit_shell("pet-command", "hide");
+        })
+        .build(window)?;
+    let menu = MenuBuilder::new(window)
+        .item(&settings)
+        .item(&hide)
+        .build()?;
+    menu.popup(window.clone())?;
+    if let Ok(mut slot) = window.state::<PetMenu>().0.lock() {
+        *slot = Some(menu);
+    }
+    Ok(())
+}
+
 pub const LABEL: &str = "desktop-pet";
 
 #[tauri::command]

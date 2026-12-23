@@ -1,13 +1,15 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {petSpeech} from "../browser/api";
 import {shellStorageKey} from "../browser/profiles";
-import {companionQuery,readLog,recordSearch,type SearchLog} from "../browser/companion";
+import {companionQuery,companionSites,typedSite,readLog,recordSearch,type SearchLog} from "../browser/companion";
 import type {BrowserSettings} from "../browser/types";
 
 type View="search"|"history"|"listening";
 export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,notify:(text:string)=>void) {
   const prefs=settings.companion;
   const enabled=settings.pet.enabled && prefs.enabled;
+  const [anchor,setAnchor]=useState<{x:number;y:number}>();
+  const [sent,setSent]=useState<{query:string;provider:string}>();
   const [view,setView]=useState<View>();
   const [query,setQuery]=useState("");
   const [provider,setProvider]=useState("");
@@ -46,16 +48,24 @@ export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,
     } catch {notify("Could not update companion history. Check storage space and profile access.")}
   }
   const close=useCallback(()=>{
-    setView(undefined);setDictating(false);setQuery("");setProvider("");setError("");
+    setView(undefined);setSent(undefined);setAnchor(undefined);setDictating(false);setQuery("");setProvider("");setError("");
   },[]);
   useEffect(()=>{close();setAlways(false)},[privateMode,enabled,close]);
   useEffect(()=>{if(!prefs.voice){setAlways(false);setDictating(false)}},[prefs.voice]);
 
-  function open(page:View="search", voice=false) {
-    if (!enabled) {notify("Enable your pet and companion search in Settings > Features > Pets.");return}
+  useEffect(()=>{
+    if(!sent) return;
+    const timer=window.setTimeout(close,1400);
+    return ()=>window.clearTimeout(timer);
+  },[sent,close]);
+
+  function open(page:View="search", voice=false, at?:{x:number;y:number}) {
+    if(at) setAnchor(at);
+    setSent(undefined);
+    if (!enabled) {notify("Enable your pet and companion search in Settings > Pets.");return}
     setError("");
     show(page);
-    if (voice && !prefs.voice) setError("Voice input is turned off in Settings > Features > Pets.");
+    if (voice && !prefs.voice) setError("Voice input is turned off in Settings > Pets.");
     setDictating(voice && prefs.voice && !dictating);
   }
 
@@ -100,17 +110,19 @@ export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,
     if (pending || dictating) return;
     setError("");
     try {
-      const target=companionQuery(query,settings,provider);
+      const typed=typedSite(query,companionSites(settings));
+      if (typed && !/\s/.test(query.trim())) throw Error("Add a search after the provider name.");
+      const target=companionQuery(query,settings,typed ? "" : provider);
       if (!navigator.onLine) throw Error("You appear to be offline. Reconnect and retry your search.");
       setPending(true);
       await navigate(target.url);
       if (!privateMode && (prefs.history || prefs.recommend)) save(recordSearch(log,prefs,target.query,target.provider));
-      close();
+      setSent({query:target.query,provider:target.provider});setQuery("");setProvider("");
     } catch(cause) {
       setError(cause instanceof Error ? cause.message : "Could not open the search. "+String(cause));
     } finally {setPending(false)}
   }
-  return {view,open,close,enabled,query,setQuery,provider,setProvider,error,setError,pending,submit,
+  return {view,sent,anchor,open,close,enabled,query,setQuery,provider,setProvider,error,setError,pending,submit,
     dictating,always:awake,setAlways,listening,privateMode,log,clear:(part:keyof SearchLog)=>{
       const current=loadLog();
       if (current) save({...current,[part]:[]});

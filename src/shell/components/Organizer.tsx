@@ -21,7 +21,10 @@ export default function Organizer({browser,panel}:{browser:Browser;panel:NonNull
   const [color,setColor]=useState(edit?.color??colors.find(c=>!groups.some(g=>g.color===c))??colors[0]);
   const [draft,setDraft]=useState(edit?.name??"");
   const suggested=availableGroupName(groups);
-  const count=edit?tabs.filter(t=>t.group===edit.id).length:ids.length;
+  const children=new Set(groups.filter(g=>g.parent===edit?.id && edit).map(g=>g.id));
+  const parents=groups.filter(g=>g.parent==null && g.id!==edit?.id);
+  const [parent,setParent]=useState<number|null>(edit?.parent??null);
+  const count=edit?tabs.filter(t=>t.group===edit.id || (t.group!==null && children.has(t.group))).length:ids.length;
   const submit=(action:Organization)=>browser.organize(action).catch(e=>setError(String(e)));
   const title=edit?"Edit group":"New group";
   const anchor=edit?'[data-group-id="'+edit.id+'"]':'[data-tab-id="'+ids[0]+'"]';
@@ -43,7 +46,7 @@ export default function Organizer({browser,panel}:{browser:Browser;panel:NonNull
     <form className="collection-editor group-editor" onSubmit={event=>{
       event.preventDefault();
       const name=draft.trim()||suggested;
-      void submit(edit?{kind:"rename",id:edit.id,name,color}:{kind:"group",ids,name,color});
+      void submit(edit?{kind:"rename",id:edit.id,name,color,parent}:{kind:"group",ids,name,color,parent});
     }}>
       <label className="name">
         <span className="size-2.5 shrink-0 rounded-full" style={{backgroundColor:color}}/>
@@ -51,6 +54,14 @@ export default function Organizer({browser,panel}:{browser:Browser;panel:NonNull
           onFocus={e=>e.target.select()} placeholder={suggested} aria-label="Group name"/>
         <span className="text-xs opacity-60">{count} {count===1?"tab":"tabs"}</span>
       </label>
+      {!children.size && parents.length>0 && <label className="flex items-center gap-2 px-1 py-1.5 text-xs">
+        <span className="shrink-0">Parent group</span>
+        <select className="min-w-0 flex-1 rounded-md bg-zinc-500/10 p-1" value={parent??""}
+          onChange={event=>setParent(event.target.value?Number(event.target.value):null)}>
+          <option value="">Top level</option>
+          {parents.map(group=><option key={group.id} value={group.id}>{group.name}</option>)}
+        </select>
+      </label>}
       <ColorPicker value={color} onChange={setColor}/>
       {edit&&<div className="border-y border-zinc-500/15 py-0.5">
         <button type="button" className={row} onClick={()=>submit({kind:"newInGroup",id:edit.id})}>

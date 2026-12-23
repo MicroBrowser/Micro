@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mergeBookmarks, bookmarkHTML, historyCSV } from "../src/browser/migration.ts";
+import { mergeBookmarks, bookmarkHTML, historyCSV, parseHistory } from "../src/browser/migration.ts";
 
 test("bookmark migration preserves existing titles and rejects unsafe schemes and credentials",()=>{
   const saved = [{url:"https://example.com/",title:"Keep"}];
@@ -21,4 +21,14 @@ test("browser bookmark exports escape titles and URL attributes",()=>{
 test("CSV exports quote spreadsheet formulas, commas and double quotes",()=>{
   const csv=historyCSV([{url:'https://a.test/',title:'=SUM(1,2)"',time:1700000000000,visits:4}]);
   assert.equal(csv.split("\r\n")[1],`2023-11-14T22:13:20.000Z,"'=SUM(1,2)""","https://a.test/",4`);
+});
+
+test("history CSV can be imported again with visit counts, dates and escaped titles",()=>{
+  const items=[
+    {url:"https://a.test/",title:'  =SUM(1,2)"',time:1700000000000,visits:4},
+    {url:"https://b.test/",title:"first\nsecond",time:0,visits:2},
+  ];
+  const {rows,total}=parseHistory(historyCSV(items));
+  assert.equal(total,items.length);
+  assert.deepEqual(rows,items.map(item=>[item.url,item.title,item.time,item.visits]));
 });

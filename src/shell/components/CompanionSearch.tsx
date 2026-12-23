@@ -1,6 +1,6 @@
-import {useEffect,useRef} from "react";
+import {useEffect,useLayoutEffect,useRef} from "react";
 import type {BrowserSettings} from "../../browser/types";
-import {companionSites,frequentSites} from "../../browser/companion";
+import {companionSites,frequentSites,typedSite} from "../../browser/companion";
 import type {CompanionSearch} from "../useCompanionSearch";
 import Toggle from "./Toggle";
 import {Portrait} from "./Pets";
@@ -8,7 +8,6 @@ import {useTranslate} from "../locale";
 
 type Props={settings:BrowserSettings;search:CompanionSearch};
 const row="flex items-center justify-between gap-4 py-3 text-sm";
-const button="rounded-lg bg-zinc-500/10 px-3 py-2 text-xs hover:bg-zinc-500/20 disabled:opacity-50";
 const link="text-xs font-medium text-indigo-600 dark:text-indigo-300 hover:underline";
 
 function Listening({search,settings}:Props) {
@@ -54,7 +53,7 @@ export function CompanionPreferences({search,settings,update}:Props & {update:(p
             {sites.map(site=><label key={site.keys+site.url} className="flex items-center gap-2 py-1">
               <input type="checkbox" checked={!prefs.excluded.includes(site.url)} onChange={e=>update({excluded:e.target.checked?
                 prefs.excluded.filter(url=>url!==site.url):[...prefs.excluded,site.url]})}/>
-              <span className="truncate">{site.name}</span><small className="opacity-60">{site.keys.split(" ")[0]}</small>
+              <ProviderIcon site={site}/><span className="truncate">{site.name}</span><small className="opacity-60">{site.keys.split(" ")[0]}</small>
             </label>)}
           </div>
         </details>
@@ -84,65 +83,109 @@ export default function CompanionDialog({settings,search:s,submit}:Props & {subm
   const available=sites.filter(site=>site.enabled && !prefs.excluded.includes(site.url));
   const suggestions=prefs.recommend && !s.privateMode ? frequentSites(s.log.frequent,available) : [];
   const history=s.view==="history";
-  const entries=history?s.log.recent:s.log.frequent.filter(entry=>entry.count>1 && available.some(site=>site.url===entry.provider)).slice(0,4);
-  useEffect(()=>{
+  const listening=s.view==="listening";
+  const typed=typedSite(s.query,sites);
+  const selected=typed?.url || s.provider;
+  const entries=history?s.log.recent:[];
+  const frequent=!s.privateMode && prefs.recommend && !s.query && !s.dictating
+    ? s.log.frequent.filter(item=>item.count>1 && available.some(site=>site.url===item.provider)).slice(0,3) : [];
+  useLayoutEffect(()=>{
     const node=dialog.current!;
     node.showModal();
-    return ()=>node.close();
-  },[]);
-  useEffect(()=>{if (!s.dictating) input.current?.focus()},[s.view,s.dictating]);
+    const position=()=>{
+      const x=s.anchor?.x ?? window.innerWidth-65;
+      const y=s.anchor?.y ?? window.innerHeight-64;
+      const left=Math.max(12,Math.min(x-node.offsetWidth/2,window.innerWidth-node.offsetWidth-12));
+      node.style.left=left+"px";
+      node.style.top=Math.max(12,Math.min(y-node.offsetHeight+46,window.innerHeight-node.offsetHeight-12))+"px";
+      node.style.setProperty("--head",Math.max(38,Math.min(x-left,node.offsetWidth-38))+"px");
+    };
+    position();
+    const observer=new ResizeObserver(position);
+    observer.observe(node);
+    window.addEventListener("resize",position);
+    return ()=>{observer.disconnect();window.removeEventListener("resize",position);node.close()};
+  },[s.anchor]);
+  useEffect(()=>{if (!s.dictating) input.current?.focus()},[s.view,s.dictating,s.sent]);
+  useEffect(()=>{
+    dialog.current?.querySelector(".pet-providers [aria-pressed=true]")?.scrollIntoView({block:"nearest",inline:"nearest"});
+  },[selected,s.view]);
   return <dialog ref={dialog} aria-label={t("Companion search")} onCancel={s.close}
-    onClick={e=>{if(e.target===dialog.current)s.close()}}
-    className="m-auto w-[min(92vw,480px)] rounded-3xl bg-white text-zinc-900 shadow-xl backdrop:bg-black/20 dark:bg-zinc-900 dark:text-white">
-    <div className="p-5 text-sm">
-      <div className="mb-4 flex items-center gap-3">
-        <Portrait name={pet.character} size={48} full={pet.fullBody[pet.character]}/>
-        <strong className="min-w-0 flex-1 truncate">{pet.nickname || pet.character}</strong>
-        <button className={link} onClick={()=>s.open(history?"search":"history")}>{t(history?"Search":"History")}</button>
-        {prefs.voice && <button className={link} onClick={()=>s.open(s.view==="listening"?"search":"listening")}>{t(s.view==="listening"?"Back":s.always?"Voice on":"Voice")}</button>}
-        <button className={button} aria-label={t("Close")} onClick={s.close}>×</button>
+    onClick={e=>{if(e.target===dialog.current)s.close()}} className="pet-chat">
+    <div className="pet-bubble">
+      <div className="mb-3 flex items-center gap-1 pl-1">
+        <strong className="min-w-0 flex-1 truncate">{history?t("Search history"):listening?t("Voice input"):pet.nickname || pet.character}</strong>
+        <button type="button" aria-pressed={history} onClick={()=>s.open(history?"search":"history")}>
+          <Glyph path="M3 4v6h6 M4 9a9 9 0 1 1 0 6 M12 7v5l3 2"/>{t(history?"Back":"History")}
+        </button>
+        {prefs.voice && <button aria-label={t("Listening controls")} title={t("Listening controls")} aria-pressed={listening} onClick={()=>s.open(listening?"search":"listening")}><Glyph path="M4 8v8m4-12v16m4-10v4m4-8v12m4-10v8"/></button>}
+        <button aria-label={t("Close")} onClick={s.close}><Glyph path="M6 6l12 12M18 6 6 18"/></button>
       </div>
-      {s.view==="listening" ? <Listening search={s} settings={settings}/> : <>
-        {!history && <form onSubmit={e=>{e.preventDefault();void submit()}}>
-          <input ref={input} className="w-full rounded-xl bg-zinc-500/10 p-3 text-base" maxLength={512}
-            aria-label={t("Search with companion")} placeholder={t("Try gh rust or search YouTube for jazz")}
-            value={s.query} onChange={e=>{s.setQuery(e.target.value);s.setError("")}} readOnly={s.dictating}/>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <select aria-label={t("Search provider")} className="min-w-0 flex-1 rounded-lg bg-zinc-100 p-2 dark:bg-zinc-800"
-              value={s.provider} onChange={e=>{s.setProvider(e.target.value);s.setError("")}}>
-              <option value="">{t("Auto · use shortcuts")}</option>
-              {available.map(site=><option key={site.keys+site.url} value={site.url}>{site.name}</option>)}
-            </select>
-            {prefs.voice && <button type="button" aria-pressed={s.dictating} className={button+" aria-pressed:bg-red-500/20"}
-              title={settings.shortcuts.petVoice} onClick={()=>s.open("search",true)}>{t(s.dictating?"Stop":"Speak")}</button>}
-            <button className="rounded-lg bg-indigo-600 px-3 py-2 text-white disabled:opacity-50" disabled={s.pending || s.dictating || !available.length}>{t("Search")}</button>
-          </div>
-          {s.dictating && <p role="status" className="mt-2">{t("Listening locally. Speak now, then review your search.")}</p>}
-          {!available.length && <p role="alert">{t("Enable at least one provider in Settings > Features > Pets.")}</p>}
-        </form>}
-        {(history || suggestions.length>0 || (prefs.recommend && entries.length>0)) && <section className="mt-4">
-          <div className="flex justify-between gap-3"><strong>{t(history?"Search history":"Frequently used")}</strong>
-            {(entries.length>0 || (!history && suggestions.length>0)) && <button className={link} onClick={()=>s.clear(history?"recent":"frequent")}>{t("Clear")}</button>}
-          </div>
-          {!history && <div className="my-2 flex flex-wrap gap-1">
-            {suggestions.map(site=><button key={site.keys+site.url} className={button+" aria-pressed:ring-2 aria-pressed:ring-indigo-500"}
-              aria-pressed={site.url===s.provider} onClick={()=>{s.setProvider(site.url===s.provider?"":site.url);input.current?.focus()}}>{site.name}</button>)}
-          </div>}
-          {s.privateMode ? <p>{t("Companion history is unavailable in private browsing.")}</p>
-            : history && !entries.length && <p>{t("No saved searches.")}</p>}
-          <div className="max-h-[38vh] overflow-auto">
+      {listening ? <Listening search={s} settings={settings}/> : history ? <>
+        {s.privateMode ? <p>{t("Companion history is unavailable in private browsing.")}</p>
+          : !entries.length ? <p>{t(prefs.history?"No saved searches.":"Search history is off in Settings > Pets.")}</p>
+          : <><div className="max-h-[38vh] overflow-auto">
             {entries.map((entry,i)=>{
-              const site=sites.find(site=>site.url===entry.provider);
-              const allowed=available.some(item=>item.url===entry.provider);
-              return <button key={i} disabled={!allowed} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-zinc-500/10 disabled:opacity-50"
-                onClick={()=>{s.setProvider(entry.provider);s.setQuery(entry.query);s.open()}}>
-                <span className="flex-1 truncate">{entry.query}</span><small>{site?.name} · {allowed?(history?new Date(entry.time).toLocaleDateString():entry.count+"×"):t("Unavailable")}</small>
-              </button>
+              const site=available.find(item=>item.url===entry.provider);
+              return <button key={i} disabled={!site} className="w-full text-left" onClick={()=>{s.setProvider(entry.provider);s.setQuery(entry.query);s.open()}}>
+                {site && <ProviderIcon site={site}/>}<span className="flex-1 truncate">{entry.query}</span><small>{site?.name ?? t("Unavailable")} · {new Date(entry.time).toLocaleDateString()}</small>
+              </button>;
             })}
+          </div><button onClick={()=>s.clear("recent")}>{t("Clear history")}</button></>}
+      </> : s.sent ? <div role="status">
+        <p className="ml-auto mb-3 w-fit max-w-[85%] truncate rounded-2xl rounded-br-sm bg-zinc-500/15 px-3 py-2">{s.sent.query}</p>
+        <p>{t("Opened in")} {sites.find(site=>site.url===s.sent?.provider)?.name}</p>
+      </div> : <form onSubmit={e=>{e.preventDefault();void submit()}}>
+        {frequent.length>0 && <section className="mb-2">
+          <div className="flex items-center justify-between pl-2 text-xs">
+            <span className="opacity-70">{t("Frequently used")}</span>
+            <button type="button" onClick={()=>s.clear("frequent")}>{t("Clear suggestions")}</button>
           </div>
+          {frequent.map((entry,index)=>{
+            const site=available.find(item=>item.url===entry.provider)!;
+            return <button type="button" key={index} className="w-full text-left" onClick={()=>{
+              s.setProvider(entry.provider);s.setQuery(entry.query);input.current?.focus();
+            }}>
+              <ProviderIcon site={site}/><span className="flex-1 truncate">{entry.query}</span><small>{site.name}</small>
+            </button>;
+          })}
         </section>}
-      </>}
-      {s.error && <p className="mt-3 text-sm text-red-600 dark:text-red-300" role="alert">{s.error}</p>}
+        <div className="pet-providers" aria-label={t("Search providers")} role="group" onWheel={e=>{
+          if(!e.deltaX&&!e.ctrlKey&&!e.shiftKey)e.currentTarget.scrollLeft+=e.deltaY;
+        }}>
+          {[...suggestions,...available.filter(site=>!suggestions.includes(site))].map(site=>
+            <button type="button" key={site.url+site.keys} aria-label={site.name} title={site.name+" "+site.keys} aria-pressed={selected===site.url}
+              onClick={()=>{
+                if(typed)s.setQuery(s.query.trimStart().replace(/^\S+\s*/,""));
+                s.setProvider(selected===site.url?"":site.url);s.setError("");input.current?.focus();
+              }}>
+              <ProviderIcon site={site}/>{selected===site.url ? site.name : site.keys.split(" ")[0] || site.name}
+            </button>)}
+        </div>
+        <div className="pet-composer">
+          <input ref={input} className="min-w-0 flex-1 bg-transparent outline-none" maxLength={512}
+            aria-label={t("Search with companion")} placeholder={t(s.dictating?"Listening…":"Search or type a shortcut…")}
+            value={s.query} onChange={e=>{s.setQuery(e.target.value);s.setError("")}} readOnly={s.dictating||s.pending}/>
+          {prefs.voice && <button type="button" aria-label={t(s.dictating?"Stop listening":"Start voice input")} aria-pressed={s.dictating}
+            title={settings.shortcuts.petVoice} onClick={()=>s.open("search",true)}><Glyph path={s.dictating?"M6 6h12v12H6z":"M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4M9 22h6"}/></button>}
+          <button type="submit" aria-label={t("Search")} disabled={s.pending||s.dictating||!available.length||!s.query.trim()}><Glyph path="M5 11l7-7 7 7M12 4v16"/></button>
+        </div>
+        {s.dictating && <p role="status" className="mt-2">{t("Listening locally. Speak now, then review your search.")}</p>}
+        {!available.length && <p role="alert">{t("Enable at least one provider in Settings > Pets.")}</p>}
+      </form>}
+      {s.error && <p className="mt-3 text-red-600 dark:text-red-300" role="alert">{s.error}</p>}
     </div>
+    <div className="pet-speaker"><Portrait name={pet.character} size={44} full={pet.fullBody[pet.character]}/></div>
   </dialog>;
+}
+
+function Glyph({path}:{path:string}) {
+  return <svg aria-hidden width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg>;
+}
+
+function ProviderIcon({site}:{site:BrowserSettings["searchSites"][number]}) {
+  if (site.icon) return <img alt="" src={"/"+site.icon+".png"} className="size-4"/>;
+  if (!site.custom && site.name==="YouTube") return <svg aria-hidden width="17" height="16" viewBox="0 0 24 24"><rect y="4" width="24" height="16" rx="5" fill="#f03"/><path fill="white" d="M10 8l6 4-6 4z"/></svg>;
+  if (!site.custom && site.name==="Reddit") return <svg aria-hidden width="17" height="17" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#ff4500"/><path stroke="white" fill="none" d="M12 10l1-5 4 1"/><g fill="white"><circle cx="18" cy="6" r="1.5"/><ellipse cx="12" cy="14" rx="8" ry="5"/><circle cx="5" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g><g fill="#ff4500"><circle cx="9" cy="13" r="1.3"/><circle cx="15" cy="13" r="1.3"/></g><path stroke="#ff4500" fill="none" d="M9 16q3 2 6 0"/></svg>;
+  return <span aria-hidden className="grid size-4 place-items-center rounded bg-zinc-500/15 text-[10px] font-bold">{site.name==="GitHub"?"GH":site.name[0]}</span>;
 }

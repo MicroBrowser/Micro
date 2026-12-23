@@ -10,6 +10,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
 import SplitGrip from "./components/SplitGrip";
 import SidebarGrip from "./components/SidebarGrip";
+import {TimerOverlay} from "./components/Focus";
 import {Notices} from "./components/Notices";
 import Library from "./components/Library";
 import BookmarkButton from "./components/BookmarkButton";
@@ -77,10 +78,11 @@ export default function App({initialView}:{initialView?:import("../browser/profi
 
   const onPage = /^https?:/.test(active.url) && !browser.loading && !browser.failed.includes(active.id)
     && !browser.sleeping.includes(active.id) && browser.floating!==active.id && !browser.searchOpen && !browser.dropEdge;
-  const buddy = settings.pet.enabled && !settings.pet.desktop && <Suspense fallback={null}><RoamingPet
+  const buddy = settings.pet.enabled && !browser.companionSearch.view && !settings.pet.desktop && <Suspense fallback={null}><RoamingPet
     pageId={onPage ? active.id : undefined}
     listening={browser.companionSearch.listening}
-    onSearch={browser.companionSearch.enabled?()=>browser.companionSearch.open():undefined}
+    onMenu={browser.showPetMenu}
+    onSearch={browser.companionSearch.enabled?rect=>browser.companionSearch.open("search",false,{x:rect.left+rect.width/2,y:rect.top}):undefined}
     pet={active.url ? settings.pet : {...settings.pet,size:settings.pet.size*2}}
     loading={browser.loading} sleeping={browser.petEvents.sleeping} event={browser.petEvents.event}/></Suspense>;
   const companion = !onPage && buddy;
@@ -108,7 +110,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   const glass = browser.glassStatus === "ready" && settings.glass !== "off" ? settings.glass : undefined;
   const { vertical, collapsed, iconRail, sidebarHidden, caption, settingsOpen, sidebarReveal, overlay } = browser;
   const add = settings.showAddButton && !browser.split && !settingsOpen &&
-    <AddMenu key={active.id} browser={browser} compact={vertical && !!active.url && (iconRail || browser.narrow || settings.sidebarWidth < 210)}/>;
+    <AddMenu key={active.id} browser={browser} compact={!vertical && browser.narrow}/>;
   const sidebarAction = collapsed ? t("Show sidebar") :
     settings.sidebarCollapse === "icons" ? t("Show icons only") : t("Hide sidebar");
   const taskCounts = dueSummary(browser.tasks.store.tasks, browser.tasks.today);
@@ -165,6 +167,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
     <>
       {vertical && <ToolMenu browser={browser}/>}
       <div className="ml-auto flex items-center gap-1">
+        {!vertical && add}
         <BookmarkButton browser={browser}/>
         <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label={t("Find in page")} className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
         <button className={button} title={t("Settings")+" ("+settings.shortcuts.settings+")"} aria-label={t("Settings")}
@@ -179,7 +182,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
       className="max-w-36 shrink-0 truncate rounded-md px-2 py-1 text-xs hover:bg-black/5 dark:hover:bg-white/10">{item.title}</button>
   ));
   const findBar = (
-          <div className={"ml-auto flex min-w-0 max-w-lg flex-1 items-center gap-2 px-2" + (vertical ? " pr-36" : "")}>
+          <div className={"ml-auto flex min-w-0 max-w-lg flex-1 items-center gap-2 px-2" + (vertical ? " pr-56" : "")}>
             <SearchIcon className="size-4 shrink-0 text-zinc-500" />
             <input
               ref={browser.findRef}
@@ -211,7 +214,13 @@ export default function App({initialView}:{initialView?:import("../browser/profi
         }}/></Suspense>}
       {menuAt && <ChromeMenu point={menuAt} groups={browser.chromeMenuItems()} close={closeChromeMenu}/>}
       {browser.preview&&<Suspense fallback={null}><Peek browser={browser}/></Suspense>}
-      {browser.panel?.kind!=="site"&&<Notices notices={browser.notices}/>}
+      {browser.panel?.kind!=="site"&&<Notices notices={browser.notices}
+        timer={browser.focus.session && settings.timeEnabled && active.url!=="micro://time" && !browser.searchOpen ?
+          <TimerOverlay focus={browser.focus} onOpen={()=>{
+            const time=browser.tabs.find(tab=>tab.url==="micro://time");
+            if(time) browser.selectTab(time.id);
+            else browser.openLibrary("time");
+          }}/> : null}/>}
       {vertical && !settingsOpen && (
         <aside aria-label={t("Tabs")} onContextMenu={contextMenu} style={{ width: browser.sidebarWidth, order:right ? 1 : 0 }}
           onPointerEnter={sidebarHidden ? event => { if (event.pointerType !== "touch") sidebarReveal.onPointerEnter(); } : undefined}
@@ -246,10 +255,9 @@ export default function App({initialView}:{initialView?:import("../browser/profi
                 <rect x="1" y="2" width="18" height="16" rx="3" /><path d="M7 2v16" />
               </svg>
             </button>
-            {!iconRail && <><div className="h-full flex-1" data-tauri-drag-region />{active.url && add}{navigation}</>}
+            {!iconRail && <><div className="h-full flex-1" data-tauri-drag-region />{navigation}</>}
           </div>
           {iconRail ? <div className="flex shrink-0 flex-col items-center gap-0.5">
-            {!!active.url && add}
             <button className={button} aria-label={t("Search or edit address")} title={t("Search or edit address")} onClick={browser.focusSearch}><SearchIcon className="size-4"/></button>
             <button className={button} aria-label={t("New tab")} title={t("New tab")+" ("+settings.shortcuts.newTab+")"} onClick={browser.addTab}><PlusIcon className="size-4"/></button>
           </div> : <div className="address-field relative z-40 mx-2 mb-2 mt-1 flex h-[34px] shrink-0 items-center gap-1 rounded-[10px] bg-black/5 pl-2.5 pr-1 shadow-[inset_0_0_0_1px_#80808012] hover:bg-black/[.08] dark:bg-white/10 dark:hover:bg-white/15">
@@ -278,17 +286,19 @@ export default function App({initialView}:{initialView?:import("../browser/profi
       )}
       <div className={vertical && !settingsOpen ? "relative flex min-w-0 flex-1 flex-col pb-2 "+(right?"pl-2":"pr-2") : "relative flex min-w-0 flex-1 flex-col"}>
         <header data-tab-strip={!vertical && !settingsOpen || undefined} ref={browser.headerRef} onContextMenu={settingsOpen?undefined:contextMenu} data-tauri-drag-region
-          onPointerEnter={caption.onPointerEnter} onPointerLeave={caption.onPointerLeave}
+          onPointerEnter={caption.onPointerEnter} onPointerLeave={event => {
+            if (!event.currentTarget.querySelector(".split-add-menu:popover-open")) caption.onPointerLeave();
+          }}
           onPointerDown={caption.onPointerDown} onFocus={caption.onPointerEnter}
-          onBlur={(event) => { if (!event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
+          onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
           style={{ height: settingsOpen ? 6 : vertical ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen && !right ? -8 : 0, transition: browser.slidePage ? "height 180ms ease-out" : undefined }}
           className={"group flex shrink-0 items-center bg-transparent pl-2 "+(settingsOpen?"absolute inset-x-0 top-0 ":"relative ")+(browser.panel&&!vertical?"z-50":"z-20")}>
           {settingsOpen ? null : !vertical ? <>{sessionBar}{spaces}{tabList}</> : browser.findOpen ? findBar : null}
           <div className={"h-full min-w-8 " + (vertical || settingsOpen ? "flex-1" : "w-8 shrink-0")} data-tauri-drag-region />
-          {!vertical && add}
         <div inert={(vertical || settingsOpen) && !caption.shown}
           className={"window-actions flex h-10 shrink-0 overflow-hidden rounded-bl-lg bg-transparent " +
             (vertical || settingsOpen ? "absolute right-0 top-0 "+(caption.shown?"":"concealed"):"relative")}>
+          {vertical && !!active.url && add && <div className="caption-add">{add}</div>}
           <button
             aria-label={t("Minimize")} title={t("Minimize")}
             onClick={() => getCurrentWindow().minimize()}
@@ -320,7 +330,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
               <div className="horizontal-address flex min-w-0">{browser.searchOpen
               ? <div className="min-w-0 flex-1 truncate rounded-lg bg-black/5 px-3 py-2 text-[13px] dark:bg-white/10">{displayUrl(active.url)}</div>
               : address}</div>
-              <div className="relative flex flex-1 items-center justify-end gap-1">{tools}</div>
+              <div className="relative flex flex-1 items-center justify-end gap-1">{active.private && add}{tools}</div>
             </>}
           </div>
           {!active.private && settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
@@ -349,11 +359,11 @@ export default function App({initialView}:{initialView?:import("../browser/profi
             const partner = split && (notesPage || tasksPage) ? browser.tabs.find(item =>
               item.id === (id === split.firstId ? split.secondId : split.firstId)) : null;
             const source = partner && /^https?:/.test(partner.url) ? {title:partner.title, url:partner.url} : null;
-            return <div key={id} data-leaving-home={!tab.url && browser.loadingTabs[id] || undefined}
+            return <div key={id} data-content-id={id} data-leaving-home={!tab.url && browser.loadingTabs[id] || undefined}
               className={"min-h-0 min-w-0 overflow-hidden rounded-lg" + (library || timePage ? " grid" : "")}
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
               {library && <Library browser={browser} tab={tab} key={id}/>}
-              {timePage && !settings.timeEnabled && <p className="m-auto text-sm">{t("Time is turned off in Settings > Features.")}</p>}
+              {timePage && !settings.timeEnabled && <p className="m-auto text-sm">{t("Time is turned off in Settings > Time and Focus.")}</p>}
               {timePage && settings.timeEnabled && <Suspense fallback={null}><TimePage focus={browser.focus} settings={settings.focus} isPrivate={!!tab.private}
                 openSettings={browser.openTimeSettings} updateFocus={patch => browser.setSettings(current => ({
                   ...current, focus: { ...current.focus, ...patch },

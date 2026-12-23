@@ -1,12 +1,12 @@
 import { defaultSites, type SearchSite } from "./search";
 import { defaults, type Shortcuts } from "./shortcuts";
-export type Collection = {id:number;theme?:string|null;icon?:string|null;name:string;color:string;collapsed:boolean};
+export type Collection = {id:number;parent?:number|null;theme?:string|null;icon?:string|null;name:string;color:string;collapsed:boolean};
 export type Organization =
   | {kind:"pin";ids:number[];pinned:boolean}
   | {kind:"order";id:number;index:number}
   | {kind:"space";theme?:string|null;icon?:string;name:string;color:string}
-  | {kind:"group";ids:number[];name:string;color:string}
-  | {kind:"rename";theme?:string|null;icon?:string;id:number;name:string;color:string}
+  | {kind:"group";parent?:number|null;ids:number[];name:string;color:string}
+  | {kind:"rename";parent?:number|null;theme?:string|null;icon?:string;id:number;name:string;color:string}
   | {kind:"toggle"|"remove"|"switch"|"newInGroup"|"closeGroup";id:number}
   | {kind:"move";ids:number[];target:number;after:boolean;outside:boolean}
   | {kind:"assign";ids:number[];group:number|null};
@@ -144,7 +144,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   tasksEnabled: true,
   showDueToday: true,
   tabLayout: "expanded",
-  sidebarRight: false, sidebarCollapse: "hidden", glass: "off", sidebarMedia: true, readingProgress: false, tabNumbers: true,
+  sidebarRight: false, sidebarCollapse: "hidden", glass: "off", sidebarMedia: true, readingProgress: true, tabNumbers: true,
   sidebarWidth: 224,
   shortcuts: defaults,
   zoom: 100,

@@ -41,6 +41,8 @@ export type BrowserEventHandlers = {
   onDownloadResult:(result:[string,boolean])=>void;
   onDownloads: (value: import("./api").Downloads) => void;
   onTabHints?: (held:boolean) => void;
+  onPetCommand?: (command:"settings"|"hide")=>void;
+  onPetAt?: (id:number,x:number,y:number)=>void;
   onReading?: (id:number, percent:number) => void;
   onShortcut: (action: Action) => void;
   onOrganizer: (value:["group",number[]])=>void;
@@ -66,6 +68,8 @@ export type ShellAction =
   | ["copy-tab-link" | "clear-tab-site" | "bookmark-tab", Tab]
   | ["bookmark-selection", Tab[]]
   | ["tab-hints", boolean]
+  | ["pet-command", "settings"|"hide"]
+  | ["pet-at", [number,number,number]]
   | ["reading", [number, number]]
   | ["tab-open-request", OpenTabPayload]
   | ["tab-load-state", [number, boolean]];
@@ -84,6 +88,8 @@ export function dispatchShellAction(handlers: BrowserEventHandlers, [kind, data]
     case "download-result": return handlers.onDownloadResult(data);
     case "downloads-changed": return handlers.onDownloads(data);
     case "tab-hints": return handlers.onTabHints?.(data);
+    case "pet-command": return handlers.onPetCommand?.(data);
+    case "pet-at": return handlers.onPetAt?.(...data);
     case "reading": return handlers.onReading?.(...data);
     case "browser-shortcut": return handlers.onShortcut(data);
     case "organizer": return handlers.onOrganizer(data);

@@ -476,8 +476,10 @@
     }
     const preview=panel.querySelector(".theme-previews label > span");
     assert(preview.offsetWidth>=preview.parentElement.clientWidth-1 && preview.offsetHeight>=96 && preview.offsetHeight<=150,"Theme preview did not fill its column");
-    find(".settings-category","General").click();
+    find(".settings-category","Import & export").click();
     const area=await until("browser data",()=>panel.querySelector('[aria-label="Browser data"]'));
+    find(".transfer-switch button","Export").click();
+    await until("backup form",()=>area.querySelector('[aria-label="Profiles to back up"]'));
     await until("profile roster ready",()=>area.querySelector('[aria-label="Profiles to back up"]').options.length===3);
     const pass="fixture password";
     const typePassword=(input,value)=>{
@@ -502,6 +504,11 @@
     await until("only notes selected",()=>checked().join()==="notes" && !save.disabled);
     choices.querySelector("button").click();
     await until("all categories restored",()=>checked().length===7);
+    area.querySelector('input[name="transfer-format"]:not(:checked)').click();
+    await until("plain export choices",()=>find(".general-card button","Export CSV…") && find(".general-card button","Export HTML…"));
+    assert(!area.querySelector('input[type="password"]'),"Password retained in plain export");
+    find(".transfer-switch button","Import").click();
+    await until("import sources",()=>area.querySelector(".browser-choices"));
     async function importFile(label,name,contents,expected){
       find(".browser-choices button",label).click();
       await frame();

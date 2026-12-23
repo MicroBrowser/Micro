@@ -8,14 +8,13 @@ import {loginStart} from "../browser/api";
 import { resolveLocale } from "./locale";
 import { migrationProfiles, importProfile, exportDataFile, type MigrationProfile } from "../browser/api";
 import { flushNotes } from "../browser/notes";
-import { protectBackup, type BackupSection } from "../browser/backup";
-import { mergeBookmarks, readBookmarks, bookmarkHTML, historyCSV, parseHistory } from "../browser/migration";
+import type { BackupSection } from "../browser/backup";
 import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   siteStyle, type StyleTarget,
-  noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, addSplit, type SplitTarget, fillSplit, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,browserUpdates,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, addSplit, type SplitTarget, fillSplit, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,privateTab,privateWindow,
   navigate as navigateEngine,
@@ -24,7 +23,7 @@ import {
   showSplitMenu, showBookmarkMenu, reopenTab,
   setWebviewBackground, windowGlass,
   setInsets,
-  peek,splitGuide,searchBackdrop,setSearchOpen,setSplitOrientation,resizeSplit,
+  peek,splitGuide,searchBackdrop,setSearchOpen,setSplitOrientation,resizeSplit,petMenu,
   webviewHistory,
   stopPage,
   findInPage,
@@ -145,6 +144,9 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     const space = browserState.spaces.find(item => item.id === current?.space);
     const tabs = browserState.tabs.filter(tab => tab.space === (space?.id ?? 0));
     const groupIds = new Set(tabs.map(tab => tab.group));
+    for (const group of browserState.groups) {
+      if (group.parent!=null && groupIds.has(group.id)) groupIds.add(group.parent);
+    }
     const groups = browserState.groups.filter(group => groupIds.has(group.id));
     const hasSites = browserState.tabs.some(tab => /^https?:/.test(tab.url));
     return {space, tabs, groups, hasSites};
@@ -477,6 +479,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   },[settings.language]);
   async function bringData(source:MigrationProfile|undefined,bookmarks:boolean,history:boolean,file?:File) {
     if (isPrivate) throw Error("Import is unavailable in private browsing.");
+    const {mergeBookmarks,readBookmarks,parseHistory}=await import("../browser/migration");
     if(!source && file?.name.toLowerCase().endsWith(".csv")){
       if(!storage || file.size>32*1024*1024)throw Error("Choose a CSV under 32 MB in a regular profile.");
       const {rows,total}=parseHistory(await file.text());
@@ -498,6 +501,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   }
   async function exportBackup(id:string|null,password:string,sections:readonly BackupSection[]){
     if(isPrivate||!storage)throw Error("Open a regular profile first.");
+    const {protectBackup}=await import("../browser/backup");
     if(sections.includes("notes")) await flushNotes();
     const content=await transfer(storage.id,{kind:"export",id,sections});
     return await exportDataFile("backup",await protectBackup(content,password))?"Encrypted Micro backup saved.":"";
@@ -510,11 +514,12 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   }
   async function exportData(kind:"bookmarks"|"history") {
     if (isPrivate) throw Error("Export is unavailable in private browsing.");
+    const {bookmarkHTML,historyCSV}=await import("../browser/migration");
     const content=kind==="bookmarks" ? bookmarkHTML(settings.bookmarks) : historyCSV(await recentVisits());
     return await exportDataFile(kind,content) ? "Export saved." : "";
   }
   const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
-  const [settingsRequest, setSettingsRequest] = useState<{page:"General"|"Privacy"|"Time and Focus"|"Profiles"}>({page:"General"});
+  const [settingsRequest, setSettingsRequest] = useState<{page:"General"|"Pets"|"Privacy"|"Time and Focus"|"Profiles"}>({page:"General"});
   const openSettings = useCallback(() => {
     void import("./components/Settings").catch(console.error);
     setSettingsRequest({page:"General"});
@@ -918,6 +923,18 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       },
       onShortcut: action => run.current(action),
       onTabHints: held => setCtrlHeld(settings.tabNumbers && held),
+      onPetCommand: command=>{
+        if (!settings.pet.enabled) return;
+        companionSearch.close();
+        if (command === "hide") setSettings(current=>({...current,pet:{...current.pet,enabled:false,desktop:false}}));
+        else if(!isPrivate) { openSettings(); setSettingsRequest({page:"Pets"}); }
+        else notify("Open a regular window to change pet settings.");
+      },
+      onPetAt: (id,x,y)=>{
+        if (id!==activeId || !companionSearch.enabled) return;
+        const pane=document.querySelector<HTMLElement>(`[data-content-id="${id}"]`)?.getBoundingClientRect();
+        companionSearch.open("search",false,pane ? {x:pane.left+pane.width*x/1000,y:pane.top+pane.height*y/1000} : undefined);
+      },
       onReading: (id,percent) => {
         if (settings.readingProgress && id === activeId) {
           document.querySelector<HTMLElement>(`[role=tab][data-tab-id="${id}"]`)?.style.setProperty("--read",percent+"%");
@@ -961,7 +978,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         }catch(error){console.error(error);}
       }
     },
-    loginStart,migrationProfiles,bringData,exportData,exportBackup,restoreBackup,isDefaultBrowser,defaultBrowser,appVersion,openLibrary,openPrivacy,openTimeSettings,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
+    loginStart,migrationProfiles,bringData,exportData,exportBackup,restoreBackup,isDefaultBrowser,defaultBrowser,appVersion,browserUpdates,openLibrary,openPrivacy,openTimeSettings,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
     suggestions: { recentVisits:isPrivate?async()=>[]:recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:isPrivate?[]:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,
@@ -976,7 +993,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     sidebarHidden,
     headerRef,headerHeight,
     slidePage,
-    searchOpen,backdrop,companionSearch,
+    searchOpen,backdrop,companionSearch,showPetMenu:()=>void petMenu().catch(error=>notify(String(error))),
     submitCompanion:()=>companionSearch.submit(async url=>applyState(await openUrl(url,dark,true))),
     dismissSearch,
     homeRef,

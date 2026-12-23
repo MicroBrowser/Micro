@@ -170,9 +170,18 @@
     } else schedule(750);
   });
   actor.addEventListener("pointercancel",()=>{drag=null;schedule(750)});
+  actor.addEventListener("contextmenu",e=>{
+    if (!e.isTrusted) return;
+    e.preventDefault();
+    e[Symbol.for("micro.pet.menu")]=true;
+  });
   actor.addEventListener("click",e=>{
     if(!e.isTrusted || thrown || (moved && e.detail))return;
-    if(search) e[Symbol.for("micro.pet.click")]=true;
+    if(search) {
+      const r=actor.getBoundingClientRect();
+      const scale=(p,total)=>Math.round(1000*Math.max(0,Math.min(1,p/total)));
+      e[Symbol.for("micro.pet.click")]=[scale(r.left+r.width/2,innerWidth),scale(r.top,innerHeight)];
+    }
     wake();
     pose.dataset.pose="click";
     setTimeout(()=>pose.dataset.pose="idle",800);

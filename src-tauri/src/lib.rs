@@ -1,5 +1,16 @@
 mod engine;
 
+#[cfg(all(windows, feature = "signed-updates", not(debug_assertions)))]
+mod updates;
+#[cfg(all(windows, feature = "signed-updates", not(debug_assertions)))]
+use updates::browser_updates;
+
+#[cfg(not(all(windows, feature = "signed-updates", not(debug_assertions))))]
+#[tauri::command]
+fn browser_updates() -> Option<()> {
+    None
+}
+
 use std::io;
 
 use tauri::{
@@ -675,6 +686,7 @@ pub fn run() {
         .manage(engine::PagePreferences::default())
         .manage(engine::peek::LinkMenu::default())
         .manage(engine::TabMenu::default())
+        .manage(engine::desktop_pet::PetMenu::default())
         .manage(engine::layout::SuggestionBounds::default())
         .manage(engine::layout::Insets::default())
         .plugin(tauri_plugin_opener::init())
@@ -689,6 +701,8 @@ pub fn run() {
                 };
             let mut resume = false;
             if !private && benchmark_url.is_none() {
+                #[cfg(all(windows, feature = "signed-updates", not(debug_assertions)))]
+                updates::init(app.handle(), &app_data_dir)?;
                 let profiles = engine::profiles::Profiles::open(
                     app_data_dir.clone(),
                     app.path().app_local_data_dir()?,
@@ -833,6 +847,8 @@ pub fn run() {
         })
         .invoke_handler({
             let handle: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![
+                browser_updates,
+                engine::desktop_pet::pet_menu,
                 engine::desktop_pet::desktop_pet,
                 engine::desktop_pet::desktop_pet_ready,
                 engine::webviews::page_pet,
@@ -915,6 +931,8 @@ pub fn run() {
         .run_return(move |_app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 drop(root.take());
+                #[cfg(all(windows, feature = "signed-updates", not(debug_assertions)))]
+                updates::install_on_exit(_app);
             }
         });
     if exit_code == 73 {

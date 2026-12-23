@@ -57,30 +57,46 @@ function elementPicker(review, rules, save) {
     const root = host.attachShadow({mode:"closed"});
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(`
-      * { box-sizing:border-box; font:500 13px/1.4 system-ui,sans-serif; }
+      * { box-sizing:border-box; font:400 13px/1.4 "Segoe UI",system-ui,sans-serif; }
       .shield { position:fixed; inset:0; cursor:crosshair; touch-action:none; }
-      .target { position:fixed; pointer-events:none; outline:2px solid #578afa; outline-offset:-2px;
-        background:#578afa20; border-radius:5px; }
-      .restore { outline-color:#23b275; background:#23b27520; }
-      .restore::before { content:"Restore"; position:absolute; top:0; left:0; padding:3px 8px;
-        background:#126a47; color:white; border-radius:4px; font-size:12px; }
-      .panel { position:fixed; bottom:16px; left:50%; transform:translateX(-50%);
-        width:max-content; max-width:calc(100% - 16px); max-height:calc(100% - 32px); overflow:auto;
-        color:#fafafa; background:#191919fa; border:1px solid #ffffff24; border-radius:16px;
-        box-shadow:0 6px 28px #0003; padding:6px; }
-      .top { bottom:auto; top:16px; }
-      .bar { display:flex; align-items:center; flex-wrap:wrap; justify-content:center; gap:4px; }
-      .status { padding:0 9px; }
-      button { color:inherit; border:0; background:#ffffff12; padding:7px 10px; border-radius:10px; cursor:pointer; }
-      button:hover { background:#ffffff23; }
-      button:focus-visible { outline:2px solid #8bb1ff; outline-offset:-2px; }
-      button:disabled { opacity:.45; cursor:default; }
-      .done { background:white; color:#171717; }
-      .done:hover { background:#ddd; }
-      .list { max-height:35vh; overflow:auto; }
-      .list button { display:flex; align-items:center; width:100%; gap:16px; margin-top:4px; text-align:left; }
-      .list span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:260px; }
-      .list b { color:#7be7bc; }
+      .target { position:fixed; pointer-events:none; outline:2px solid #397ce8; outline-offset:-1px;
+        background:#397ce814; border-radius:3px; }
+      .restore { outline-style:dashed; }
+      .panel {
+        position:fixed; bottom:18px; left:50%; transform:translateX(-50%);
+        width:max-content; max-width:calc(100% - 20px); max-height:calc(100% - 36px); overflow:auto;
+        color-scheme:light dark; color:light-dark(#242424,#f4f4f4);
+        background:light-dark(#fcfcfc,#222); border:1px solid light-dark(#0002,#fff2);
+        border-radius:12px; box-shadow:0 2px 5px #0001,0 10px 30px #0002; padding:6px;
+        --line:light-dark(#0002,#fff2); --hover:light-dark(#0000000e,#ffffff14);
+      }
+      .panel:has(.list:not(:empty)) { width:min(390px,calc(100% - 20px)); }
+      .top { bottom:auto; top:18px; }
+      .bar { display:flex; align-items:center; gap:3px; }
+      .status { flex:1; padding-inline:8px 16px; font-weight:600; }
+      .hint { display:block; font-size:12px; opacity:.75; }
+      button { display:inline-flex; align-items:center; justify-content:center; gap:7px; color:inherit;
+        font-weight:500; border:0; background:transparent; min-height:32px; padding:5px 10px;
+        border-radius:7px; cursor:pointer; white-space:nowrap; }
+      button:enabled:hover { background:var(--hover); }
+      button:focus-visible { outline:2px solid #4685e6; outline-offset:-2px; }
+      button:disabled { opacity:.4; cursor:default; }
+      .move { width:30px; padding:0; margin-inline-end:4px; }
+      .move::before { content:""; width:7px; height:7px; border:solid currentColor; border-width:1.5px 1.5px 0 0; transform:translateY(2px) rotate(-45deg); }
+      .top .move::before { transform:translateY(-2px) rotate(135deg); }
+      button.done { background:light-dark(#252525,#eee); color:light-dark(#fff,#151515); padding-inline:14px; }
+      button.done:enabled:hover { background:light-dark(#444,#ddd); }
+      .list:not(:empty) { margin-top:6px; padding-top:4px; border-top:1px solid var(--line);
+        max-height:36vh; overflow:auto; overscroll-behavior:contain; }
+      .list button { display:flex; width:100%; gap:12px; padding:8px; text-align:start; }
+      .list span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .list small { font-size:11px; opacity:.7; min-width:42px; }
+      .list b { font-size:12px; font-weight:600; }
+      @media(max-width:420px) {
+        .bar { flex-wrap:wrap; justify-content:flex-end; }
+        .status { flex:1 0 100%; padding-block:3px; }
+      }
+      @media(forced-colors:active) { .target { outline-color:Highlight; } button { border:1px solid ButtonText; } }
       @media (prefers-reduced-motion:no-preference) {
         .panel { animation:enter 120ms ease-out; }
         button { transition:background-color 100ms; }
@@ -118,9 +134,10 @@ function elementPicker(review, rules, save) {
       } else undo();
     });
     if (!reviewing) action.title = "Undo (Ctrl+Z)";
-    const move = button(bar, "↑", () => {
-      move.textContent = panel.classList.toggle("top") ? "↓" : "↑";
-    });
+    const move = button(bar, "", () => {
+      move.title = panel.classList.toggle("top") ? "Move toolbar down" : "Move toolbar up";
+    }, "move");
+    move.title = "Move toolbar up";
     move.setAttribute("aria-label", "Move toolbar");
     const done = button(bar, "Done", close, "done");
     done.title = "Exit (Esc)";
@@ -161,13 +178,23 @@ function elementPicker(review, rules, save) {
       box.hidden = true;
       const count = items.length;
       action.disabled = !count;
-      status.textContent = reviewing ? (count ? "Click to restore · Esc to exit" : "No hidden or moved elements")
-        : "Click to hide · Hold to move" + (count ? " · Ctrl+Z to undo" : " · Esc to exit");
+      status.textContent = reviewing ? (count ? "Page changes (" + count + ")" : "No page changes") : "Edit page";
+      make("span", status, "hint", reviewing
+        ? (count ? "Choose an item to restore" : "Nothing to restore here")
+        : "Click to hide or hold to move");
       if (!reviewing) return;
       list.replaceChildren();
       for (const item of items) {
-        const row = button(list, "", () => restore(item));
-        make("span", row, "", (item.move ? "Moved · " : "Hidden · ") + item.label);
+        const row = button(list, "", () => {
+          const focused = root.activeElement === row;
+          const index = items.indexOf(item);
+          restore(item);
+          if (focused) (list.children[index] || list.lastElementChild || done).focus();
+        });
+        make("small", row, "", item.move ? "Moved" : "Hidden");
+        make("span", row, "", item.label);
+        row.title = item.label;
+        row.onpointerleave = row.onblur = () => { box.hidden = true; };
         make("b", row, "", "Restore");
         row.onpointerenter = row.onfocus = () => highlight(document.querySelector(item.selector));
       }

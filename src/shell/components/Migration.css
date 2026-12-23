@@ -154,3 +154,78 @@
 .backup-choices > div:last-of-type { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr)); gap:3px 14px; margin-top:8px; }
 .backup-choices label { cursor:pointer; min-height:32px; }
 .backup-choices .import-check { flex:none; }
+
+.settings-nav-heading {
+  margin:12px 12px 3px;
+  font-size:12px;
+  font-weight:600;
+  color:color-mix(in srgb,currentColor 65%,transparent);
+}
+.settings-nav .settings-category { min-height:34px; height:auto; padding-block:6px; line-height:1.25; }
+.settings-category svg { flex:none; }
+.shortcut-filter {
+  display:flex; gap:9px; padding:6px 12px; align-items:center;
+  background:color-mix(in srgb,currentColor 5%,transparent);
+  border:1px solid #8883; border-radius:10px;
+}
+.shortcut-filter:focus-within { outline:2px solid var(--space-tone,#6485cd); }
+.shortcut-filter input:focus-visible { box-shadow:none; outline:0; }
+.settings-groups .shortcut-group {
+  margin-block-start:20px; padding:0;
+  border-radius:14px; border:1px solid #8882;
+}
+.shortcut-group h3 {
+  border-radius:13px 13px 0 0; padding:11px 17px;
+  font-size:13px; font-weight:600;
+  background:color-mix(in srgb,currentColor 5%,transparent);
+  border-bottom:1px solid #8882;
+}
+.shortcut-row {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+  min-height:47px; margin-inline:16px; padding-block:8px;
+  border-bottom:1px solid #8882; font-size:var(--ui-size,14px);
+}
+.shortcut-row > span svg { flex:none; opacity:.7; }
+.shortcut-row > div { margin-inline-start:auto; }
+.shortcut-key {
+  min-width:104px; padding:4px 10px; border-radius:6px;
+  border:1px solid #8884; box-shadow:0 1px 0 #8883;
+  font:500 12px/1.5 "Segoe UI",system-ui,sans-serif;
+  background:color-mix(in srgb,currentColor 4%,transparent);
+}
+.shortcut-key:hover { background:color-mix(in srgb,currentColor 9%,transparent); }
+.shortcut-key:focus-visible, .shortcut-key[aria-pressed=true] { outline:2px solid var(--space-tone,#6485cd); }
+@media not (forced-colors: active) {
+  @media not (prefers-reduced-transparency: reduce) {
+    [data-glass] .settings-frame:not([data-drawer]) .settings-nav { background:transparent; }
+    [data-glass] .settings-body {
+      background:color-mix(in srgb,var(--home-paper) 87%,transparent);
+      border:1px solid #8882;
+    }
+    [data-glass] .settings-groups :is(.settings-card,.general-card),
+    [data-glass] .horizontal-toolbar .address-field:not(:focus-within),
+    [data-glass] .sidebar-glass .address-field:not(:focus-within) {
+      background-color:color-mix(in srgb,var(--surface,light-dark(white,#191919)) 76%,transparent);
+      box-shadow:inset 0 0 0 1px #8882;
+    }
+    [data-glass=liquid] .settings-body { background:color-mix(in srgb,var(--home-paper) 73%,transparent); }
+    [data-glass] .split-add-menu:popover-open, [data-glass] .sidebar-glass[data-overlay] {
+      background-color:color-mix(in srgb,var(--browser-chrome) 88%,transparent);
+    }
+  }
+}
+
+.update-row { display:flex; align-items:center; gap:16px; padding-block:16px; font-size:var(--ui-size,14px); }
+.update-row + .update-row { border-top:1px solid #8883; }
+.update-row small { display:block; opacity:.72; margin-top:4px; }
+.upgrade-button { background:light-dark(#1a1a1a,#eee); color:light-dark(white,black); padding:7px 15px; font-weight:550; border-radius:8px; }
+.upgrade-button:enabled:hover { opacity:.88; }
+.upgrade-button:disabled { opacity:.6; }
+
+.transfer-switch { display:flex; padding:3px; border-radius:10px; background:#8882; max-width:360px; }
+.transfer-switch button { flex:1; padding:7px; font-size:13px; font-weight:500; border-radius:8px; }
+.transfer-switch button[aria-pressed=true] { background:light-dark(white,#383838); box-shadow:0 1px 3px #0002; }
+.transfer-switch + .general-heading { margin-top:22px; }
+.general-card input[type=file] { width:100%; min-width:0; font-size:13px; }
+.general-card input[type=file]::file-selector-button { border:0; border-radius:7px; padding:7px 12px; margin-inline-end:10px; color:inherit; background:#8882; }
+.general-card input[type=radio] { flex:none; accent-color:var(--space-tone, currentColor); }

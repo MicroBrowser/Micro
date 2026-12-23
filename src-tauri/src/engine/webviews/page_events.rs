@@ -117,7 +117,8 @@ fn action(msg: String) -> Option<String> {
         {
             Some(msg)
         }
-        "activate" | "storage" | "address" | "petSearch" => Some(msg),
+        "activate" | "storage" | "address" | "petSearch" | "petMenu" => Some(msg),
+        _ if msg.starts_with("pet-at:") && msg.len() <= 16 => Some(msg),
         _ if msg.starts_with("hide-rule:") && msg.len() <= 1200 => Some(msg),
         _ if msg.starts_with("peek:") => Some(msg),
         _ if msg.starts_with("playback:") && msg.len() <= 105 => Some(msg),

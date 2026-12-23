@@ -31,8 +31,16 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 /* Equal side columns keep the address centered even in private windows. */
 [data-tab-strip] { background: rgb(0 0 0 / .045); }
 .dark [data-tab-strip] { background: rgb(0 0 0 / .19); }
-.horizontal-address { flex: 0 1 min(69vw, 1320px); }
-.horizontal-toolbar > :first-child, .horizontal-toolbar > :last-child { min-width: 136px; }
+.horizontal-address { flex: 0 1 min(62vw, 1120px); }
+.horizontal-toolbar > :first-child { min-width:100px; }
+.horizontal-toolbar > :last-child { min-width:max-content; }
+.horizontal-toolbar:has(.horizontal-address) > :is(:first-child,:last-child) { flex-basis:210px; }
+@media (max-width:780px) {
+  .horizontal-toolbar:has(.horizontal-address) > :is(:first-child,:last-child) { flex-basis:auto; flex-grow:0; }
+  .horizontal-toolbar .horizontal-address { flex:1; }
+}
+.caption-add { display:flex; align-items:center; padding-inline:4px 10px; }
+.caption-add::after { content:""; height:16px; margin-inline-start:12px; border-inline-end:1px solid #8885; }
 .horizontal-toolbar .address-field { background-color: rgb(255 255 255 / .8); }
 .dark .horizontal-toolbar .address-field { background-color: rgb(0 0 0 / .27); }
 
@@ -103,9 +111,13 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   font-size:12px; font-weight:550; flex-shrink:0;
 }
 .split-add svg { flex-shrink:0; }
-.sidebar-glass .split-add { max-width:66px; }
+.horizontal-toolbar .split-add,.caption-add .split-add {
+  background:color-mix(in srgb,currentColor 6%, transparent);
+  height:28px; border-radius:8px; box-shadow:inset 0 0 0 1px #8882;
+}
+.horizontal-toolbar .split-add { margin-inline-end:4px; }
 .split-add:has(svg:only-child) { padding-inline:6px; }
-.split-add:is(:hover,:focus-visible,[aria-expanded=true]) {
+.browser-chrome .split-add:is(:hover,:focus-visible,[aria-expanded=true]) {
   background:light-dark(#202023,#f2f2f2); color:light-dark(white,#161616);
 }
 .split-add-menu:popover-open {

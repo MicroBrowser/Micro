@@ -298,7 +298,7 @@ const spanish: Record<string,string> = {
   "New tab in group": "Nueva pestaña en el grupo",
   "Group options": "Opciones del grupo",
   "Privacy": "Privacidad",
-  "Time is turned off in Settings > Features.": "Tiempo está desactivado en Configuración > Funciones."
+  "Time is turned off in Settings > Time and Focus.": "Tiempo está desactivado en Configuración > Tiempo y concentración."
 };
 
 const english = (text:string) => text;

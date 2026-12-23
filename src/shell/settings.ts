@@ -120,7 +120,7 @@ export function loadSettings(): BrowserSettings {
       sidebarCollapse: parsed.sidebarCollapse === "icons" ? "icons" : "hidden",
       glass: parsed.glass === "frosted" || parsed.glass === "liquid" ? parsed.glass : "off",
       sidebarMedia: parsed.sidebarMedia !== false,
-      readingProgress: parsed.readingProgress === true,
+      readingProgress: parsed.readingProgress !== false,
       tabNumbers: parsed.tabNumbers !== false,
       sidebarWidth: Number.isInteger(parsed.sidebarWidth)
         ? Math.min(360, Math.max(176, parsed.sidebarWidth)) : DEFAULT_SETTINGS.sidebarWidth,

@@ -230,8 +230,8 @@ function usePetPlayer({character, motion, fullBody}: Pet, loading: boolean, slee
 
 type PetEvent = {action: Reaction};
 
-export function Companion({pet,loading,sleeping=false,event,preview=false,walking=false,desktop=false,onSearch,listening=false}: {
-  onSearch?:()=>void; listening?:boolean;
+export function Companion({pet,loading,sleeping=false,event,preview=false,walking=false,desktop=false,onSearch,onMenu,listening=false}: {
+  onSearch?:(anchor:DOMRect)=>void; onMenu?:()=>void; listening?:boolean;
   pet: Pet; loading: boolean; sleeping?: boolean; event?: PetEvent; preview?: boolean; walking?:boolean; desktop?:boolean;
 }) {
   const t = useTranslate();
@@ -255,7 +255,8 @@ export function Companion({pet,loading,sleeping=false,event,preview=false,walkin
   const label = t("Pet companion") + " · " + (pet.nickname.trim() || pet.character);
   return <button type="button" className={`pet-buddy grid ${preview ? "size-28" : desktop ? "size-full cursor-grab active:cursor-grabbing" : "cursor-pointer"} shrink-0 justify-items-center items-end rounded-full`}
     aria-label={label+(onSearch?" · "+t("Search"):"")+(listening?" · "+t("Listening for Hey Micro"):"")} data-motion={pet.motion} data-loading={loading} data-walking={walking}
-    onClick={()=>{setReaction({action:"click"});onSearch?.()}}>
+    onContextMenu={onMenu ? event=>{event.preventDefault();event.stopPropagation();onMenu()} : undefined}
+    onClick={event=>{setReaction({action:"click"});onSearch?.(event.currentTarget.getBoundingClientRect())}}>
     <span className="relative" data-happy={reaction?.action==="click"} data-playing={ready || !!pet.fullBody[pet.character]}
       data-pose={reaction?.action ?? (sleeping?"sleep":loading?"working":"idle")}
       style={{width:pet.size,height:pet.size}}>
@@ -282,6 +283,10 @@ function BodyChoice({full, change}: {full:boolean; change:(full:boolean)=>void})
   </div>;
 }
 
+function portraitTint(name: PetName) {
+  return "color-mix(in srgb,"+portraits[name].tint+" 35%,var(--surface,light-dark(#f4f4f4,#222)))";
+}
+
 function PetPreview({pet, choose}: {pet: Pet; choose: (full:boolean) => void}) {
   const t = useTranslate();
   const [full,setFull] = useState(!!pet.fullBody[pet.character]);
@@ -292,8 +297,8 @@ function PetPreview({pet, choose}: {pet: Pet; choose: (full:boolean) => void}) {
     panel.current?.scrollIntoView({block:"nearest"});
   }, []);
   const button = "rounded-lg bg-zinc-500/10 px-3 py-2 text-xs hover:bg-zinc-500/20 aria-pressed:ring-2 aria-pressed:ring-indigo-500";
-  return <div ref={panel} className="settings-card mb-4 flex flex-wrap items-center gap-4 py-4">
-    <div className="rounded-2xl" style={{background:portraits[pet.character].tint}}>
+  return <div ref={panel} className="settings-card pet-preview mb-4 flex flex-wrap items-center gap-4">
+    <div className="pet-portrait" style={{background:portraitTint(pet.character)}}>
       <Companion pet={{...pet, fullBody:{[pet.character]:full}, nickname:"", size:104}} preview event={event}
         loading={mode==="Loading"} sleeping={mode==="Sleep"} walking={mode==="Walk"}/>
     </div>
@@ -307,7 +312,7 @@ function PetPreview({pet, choose}: {pet: Pet; choose: (full:boolean) => void}) {
         {(Object.keys(reactions) as Reaction[]).map(action=><button type="button" key={action}
           className={button} onClick={()=>setEvent({action})}>{t(reactions[action].label)}</button>)}
       </div>
-      <button type="button" className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700"
+      <button type="button" className="mt-3 rounded-lg bg-black px-4 py-2 font-medium text-white hover:opacity-80 dark:bg-white dark:text-black"
         onClick={()=>choose(full)}>{t("Use this pet")}</button>
     </div>
   </div>;
@@ -324,41 +329,18 @@ export function PetGallery({pet,onChange}: {pet:Pet; onChange:(next:Pet)=>void})
   });
   const row="flex flex-wrap items-center justify-between gap-3 py-3 text-sm";
   return <>
-    <div className="settings-card">
-      <label className={row}>{t("Enable browser companion")}
+    <div className="settings-card pet-summary">
+      <div className="pet-portrait">
+        {pet.enabled ? <Companion pet={pet} loading={false}/> :
+          <Portrait name={pet.character} size={52} full={pet.fullBody[pet.character]}/>}
+      </div>
+      <label>
+        <span className="min-w-0 flex-1">
+          <strong className="block truncate">{pet.nickname || pet.character}</strong>
+          <span className="text-xs opacity-70">{t("Enable browser companion")}</span>
+        </span>
         <Toggle checked={pet.enabled} onChange={e=>update({enabled:e.target.checked,desktop:false})}/>
       </label>
-      {typeof navigator !== "undefined" && navigator.userAgent.includes("Windows") &&
-        <label className={row}>
-          <span className="min-w-0 flex-1">{t("Desktop mode")}
-            <span className="mt-1 block text-xs opacity-75">
-              {t("Move your companion onto the desktop while Micro is open. Drag to reposition or right-click to return it to the browser.")}
-            </span>
-          </span>
-          <Toggle checked={pet.desktop} onChange={e=>update({enabled:true,desktop:e.target.checked})}/>
-        </label>}
-      <div className={row}>
-        <div className="flex items-center gap-3">
-          {pet.enabled ? <Companion pet={pet} loading={false}/> : <Portrait name={pet.character} size={pet.size} full={pet.fullBody[pet.character]}/>}
-          <strong>{pet.character}</strong>
-        </div>
-        <label>{t("Nickname")} <input className="rounded-lg bg-zinc-500/10 p-2" maxLength={32}
-          placeholder={pet.character} value={pet.nickname} onChange={e=>update({nickname:e.target.value})}/></label>
-      </div>
-      <div className={row}>{t("Character style")}
-        <BodyChoice full={!!pet.fullBody[pet.character]} change={full=>update({fullBody:{...pet.fullBody,[pet.character]:full}})}/>
-      </div>
-      <label className={row}>{t("Pet size")}
-        <select className="rounded-lg bg-white p-2 dark:bg-zinc-800" value={pet.size} onChange={e=>update({size:Number(e.target.value)})}>
-          {[24,30,36].map(size=><option key={size} value={size}>{size}px</option>)}
-        </select>
-      </label>
-      <label className={row}>{t("Animate companion")}
-        <Toggle checked={pet.motion} onChange={e=>update({motion:e.target.checked})}/>
-      </label>
-      <label className={row}><span className="flex-1">{t("Follow cursor")}
-        <span className="mt-1 block text-xs opacity-75">{t("Follow along the browser edge or across the desktop. Drag and flick to throw your pet toward an edge.")}</span>
-      </span><Toggle checked={pet.follow} disabled={!pet.motion} onChange={e=>update({follow:e.target.checked})}/></label>
     </div>
     <h3 className="general-heading">{t("Pet catalog")}</h3>
     <p className="mb-3 text-sm opacity-80">{t("Select a pet to try its reactions before choosing it.")}</p>
@@ -367,18 +349,51 @@ export function PetGallery({pet,onChange}: {pet:Pet; onChange:(next:Pet)=>void})
     <input type="search" className="mb-4 w-full rounded-xl bg-zinc-500/10 p-3 text-sm"
       placeholder={t("Search by name, animal or style")} aria-label={t("Search pets")}
       value={query} onChange={e=>setQuery(e.target.value)}/>
-    <div className="grid gap-3" style={{gridTemplateColumns:"repeat(auto-fill,minmax(134px,1fr))"}}>
+    <div className="pet-catalog">
       {matches.map(name=>{
-        const {tint,style,species}=portraits[name];
+        const {style,species}=portraits[name];
         return <button type="button" key={name} aria-pressed={preview===name} aria-label={t("Preview") + " " + name}
-          className="rounded-2xl border border-zinc-500/20 p-2 text-sm hover:bg-zinc-500/10 aria-pressed:ring-2 aria-pressed:ring-indigo-500"
+          className="pet-option" data-chosen={pet.character===name && pet.enabled || undefined}
           onClick={()=>setPreview(preview===name ? undefined : name)}>
-          <span style={{background:tint}} className="mb-2 grid h-24 place-items-center rounded-xl"><Portrait name={name} size={68} full={pet.fullBody[name]}/></span>
-          <strong>{name}</strong> · {t(species)}
-          <span className="block text-xs opacity-75">{t(style)}{pet.character===name && pet.enabled && " · " + t("Selected")}</span>
+          <span style={{background:portraitTint(name)}} className="pet-portrait"><Portrait name={name} size={56} full={pet.fullBody[name]}/></span>
+          <span className="min-w-0 text-start"><strong>{name}</strong>
+            <span className="block text-xs opacity-70">{t(species)} · {t(style)}</span>
+          </span>
+          {pet.character===name && pet.enabled && <span className="pet-check" title={t("Selected")} aria-label={t("Selected")}/>}
         </button>;
       })}
       {!matches.length && <p>{t("No pets found")}</p>}
+    </div>
+    <h3 className="general-heading">{t("Appearance")}</h3>
+    <div className="settings-card pet-options">
+        <label className={row}>{t("Nickname")} <input className="rounded-lg bg-zinc-500/10 p-2" maxLength={32}
+          placeholder={pet.character} value={pet.nickname} onChange={e=>update({nickname:e.target.value})}/></label>
+      <div className={row}>{t("Character style")}
+        <BodyChoice full={!!pet.fullBody[pet.character]} change={full=>update({fullBody:{...pet.fullBody,[pet.character]:full}})}/>
+      </div>
+      <label className={row}>{t("Pet size")}
+        <select className="rounded-lg bg-white p-2 dark:bg-zinc-800" value={pet.size} onChange={e=>update({size:Number(e.target.value)})}>
+          {[24,30,36].map(size=><option key={size} value={size}>{size}px</option>)}
+        </select>
+      </label>
+    </div>
+    <h3 className="general-heading">{t("Movement")}</h3>
+    <div className="settings-card pet-options">
+      {typeof navigator !== "undefined" && navigator.userAgent.includes("Windows") &&
+        <label className={row}>
+          <span className="min-w-0 flex-1">{t("Desktop mode")}
+            <span className="mt-1 block text-xs opacity-75">
+              {t("Move your companion onto the desktop while Micro is open. Drag to reposition. Right-click for settings or to hide your pet.")}
+            </span>
+          </span>
+          <Toggle checked={pet.desktop} onChange={e=>update({enabled:true,desktop:e.target.checked})}/>
+        </label>}
+      <label className={row}>{t("Animate companion")}
+        <Toggle checked={pet.motion} onChange={e=>update({motion:e.target.checked})}/>
+      </label>
+      <label className={row}><span className="flex-1">{t("Follow cursor")}
+        <span className="mt-1 block text-xs opacity-75">{t("Follow along the browser edge or across the desktop. Drag and flick to throw your pet toward an edge.")}</span>
+      </span><Toggle checked={pet.follow} disabled={!pet.motion} onChange={e=>update({follow:e.target.checked})}/></label>
     </div>
   </>;
 }

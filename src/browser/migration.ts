@@ -87,7 +87,7 @@ export function parseHistory(text:string){
     if(!["http:","https:"].includes(url.protocol)||url.username||url.password||url.hostname==="micro.internal")continue;
     url.hash="";
     const old=visits.get(url.href);
-    const label=(row[title]||url.hostname).replace(/^'(?=[=+@-])/,"").slice(0,160);
+    const label=(row[title]||url.hostname).replace(/^'(?=\s*[=+@-])/,"").slice(0,160);
     visits.set(url.href,[url.href,old&&old[2]>time?old[1]:label,Math.max(time,old?.[2]??0),
       Math.min(4294967295,(old?.[3]??0)+n)]);
   }

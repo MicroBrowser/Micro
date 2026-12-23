@@ -40,6 +40,21 @@ const Peek = lazy(() => import("./components/Peek"));
 const Organizer = lazy(() => import("./components/Organizer"));
 const TimePage = lazy(() => import("./components/TimePage"));
 const Settings = lazy(() => import("./components/Settings"));
+function prepareSettings() {
+  void import("./components/Settings").catch(console.error);
+}
+
+function SettingsSurface() {
+  return (
+    <div aria-busy="true" className="flex h-full rounded-xl bg-[var(--browser-chrome)]">
+      <div aria-hidden="true" className="hidden w-60 shrink-0 px-4 pt-2 md:block">
+        <img src="/micro-icon.png" alt="" className="m-1.5 size-5" />
+        <div className="mt-5 h-7 rounded-lg bg-white/65 dark:bg-white/10" />
+      </div>
+      <div className="m-2 flex-1 rounded-2xl bg-[#f1f1f3] md:ml-0 dark:bg-[#0b0b0b]" />
+    </div>
+  );
+}
 const RoamingPet = lazy(() => import("./components/RoamingPet"));
 const CompanionDialog = lazy(() => import("./components/CompanionSearch"));
 const NotesPage = lazy(() => import("./components/NotesPage"));
@@ -146,6 +161,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
         <BookmarkButton browser={browser}/>
         <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label={t("Find in page")} className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
         <button className={button} title={t("Settings")+" ("+settings.shortcuts.settings+")"} aria-label={t("Settings")}
+          onPointerEnter={prepareSettings} onFocus={prepareSettings}
           onClick={()=>{browser.closeNotes();browser.openSettings()}}><SettingsIcon className="size-4"/></button>
         {!vertical && <ToolMenu browser={browser}/>}
       </div>
@@ -283,7 +299,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           </div>
           {!active.private && settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
         </>}
-        <main className={`relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg ${onPage && !browser.split ? "" : "bg-white dark:bg-[#151517]"}`}
+        <main className={`relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg ${onPage && !browser.split ? "" : "bg-white dark:bg-black"}`}
           style={{
             marginLeft: browser.notesWidth + (!vertical && !settingsOpen ? 8 : 0),
             marginRight: !vertical && !settingsOpen ? 8 : 0,
@@ -294,7 +310,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
                 browser.split.ratio + "fr " + (1 - browser.split.ratio) + "fr",
             }),
           }}>
-          {settingsOpen && <Suspense fallback={<p role="status">Loading settings…</p>}><Settings focus={browser.focus} openTasks={() => browser.openTasks()} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} /></Suspense>}
+          {settingsOpen && <Suspense fallback={<SettingsSurface />}><Settings focus={browser.focus} openTasks={() => browser.openTasks()} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} /></Suspense>}
           {library && <Library browser={browser} key={active.id}/>}
           {timePage && !settings.timeEnabled && <p className="m-auto text-sm">{t("Time is turned off in Settings > Features.")}</p>}
           {timePage && settings.timeEnabled && <Suspense fallback={null}><TimePage focus={browser.focus} settings={settings.focus} isPrivate={!!active.private}

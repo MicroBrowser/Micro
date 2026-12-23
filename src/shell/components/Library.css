@@ -1,5 +1,5 @@
 .library{min-height:0;overflow:auto;background:#fafafa;color:#292931;font-size:14px}
-.dark .library{background:#202124;color:#eeeef1}
+.dark .library{background:#000;color:#eeeef1}
 .library header{position:sticky;top:0;display:grid;grid-template-columns:1fr minmax(180px,2fr) 1fr;align-items:center;gap:16px;background:inherit;padding:16px 3%;z-index:1}
 .library h1,.library label,.library-row,.library-title,.library header>div{display:flex;align-items:center;gap:12px}
 .library h1{font-size:22px;font-weight:600}

@@ -1,6 +1,6 @@
 .general-heading { margin: 32px 0 10px 16px; font-size: 14px; font-weight: 600; opacity: .74; }
 .general-card { background: #fff; border-radius: 18px; font-size: 14px; box-shadow: 0 0 0 1px #8882; }
-.dark .general-card { background: #242427; }
+.dark .general-card { background: #171717; }
 .general-card > :is(div,label,p) { padding: 16px 19px; }
 .general-card > * + * { border-top: 1px solid #8883; }
 .general-card :is(div,label) { display: flex; align-items: center; flex-wrap: wrap; gap: 11px; }
@@ -30,7 +30,7 @@
 .settings-content { max-width: 890px; }
 .settings-content > h2 { font-size:28px; }
 .settings-card { padding:1px 19px; background:white; border-radius:18px; box-shadow:0 0 0 1px #8882; }
-.dark .settings-card { background:#242427; }
+.dark .settings-card { background:#171717; }
 .settings-card > :last-child { border-bottom:0; }
 .settings-card :is(input,select) { max-width:100%; }
 .settings-groups > .general-heading:first-child { margin-top:32px; }
@@ -102,7 +102,7 @@
   box-shadow: 0 0 0 1px #17181b0a;
 }
 .dark .settings-groups .settings-card, .dark .settings-groups .general-card {
-  background: #262629;
+  background: #171717;
   box-shadow: none;
 }
 .settings-groups .settings-card > :last-child { border-bottom: 0; }

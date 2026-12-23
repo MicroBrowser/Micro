@@ -199,7 +199,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </button></Fragment>
             ))}
           </nav>
-          <div ref={scroller} className="settings-body overflow-auto m-2 min-w-0 flex-1 rounded-2xl bg-[#f1f1f3] @3xl:ml-0 dark:bg-[#17181b] @container">
+          <div ref={scroller} className="settings-body overflow-auto m-2 min-w-0 flex-1 rounded-2xl bg-[#f1f1f3] @3xl:ml-0 dark:bg-[#0b0b0b] @container">
             <div className="settings-compact">
               <button aria-label={t("Settings categories")} aria-expanded={drawer} onClick={()=>setDrawer(!drawer)}>
                 <svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor"><path d="M2 4h14M2 9h14M2 14h14"/></svg>

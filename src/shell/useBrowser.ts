@@ -464,6 +464,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
   const [settingsRequest, setSettingsRequest] = useState<{page:"General"|"Privacy"|"Time and Focus"|"Profiles"}>({page:"General"});
   const openSettings = useCallback(() => {
+    void import("./components/Settings").catch(console.error);
     setSettingsRequest({page:"General"});
     openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
   }, [dark, applyState]);

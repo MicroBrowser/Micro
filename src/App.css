@@ -48,7 +48,7 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 .browser-chrome[lang] :is(.general-card button,.general-card select,.settings-category,.tab-name.truncate,.space-trigger,[class~="text-[13px]"]) { font-size:calc(var(--ui-size) - 1px); }
 .browser-chrome[lang] :is(.general-card small,.settings-content small,[class~="text-[12px]"]) { font-size:calc(var(--ui-size) - 2px); }
 :root { --home-paper: #f2f3f5; }
-.dark { --home-paper: #191a1d; }
+.dark { --home-paper: #000; }
 .micro-home .engine-picker {
   background-color:#fff;
   box-shadow:0 1px 2px #00000012, 0 5px 16px #0000000a;
@@ -72,7 +72,7 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 }
 
 :root { --thumb:#52525b60; --thumb-hover:#3f3f4699; --frame:#d4d4d8; }
-:root.dark { --thumb:#e4e4e450; --thumb-hover:#f4f4f580; --frame:#45454c; }
+:root.dark { --thumb:#e4e4e450; --thumb-hover:#f4f4f580; --frame:#363636; }
 @media (forced-colors:none) {
   @supports not selector(::-webkit-scrollbar) {
     :root { scrollbar-color:var(--thumb) transparent; }
@@ -205,11 +205,11 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 [aria-orientation="horizontal"] [data-drop="after"]::after { inset:2px 0 2px auto; width:3px; }
 
 :root { --browser-chrome: var(--color-zinc-100, #f4f4f5); }
-.dark { --browser-chrome: #202124; }
+.dark { --browser-chrome: #000; }
 [data-palette] {
-  --browser-chrome:color-mix(in srgb,var(--space-tone) 17%,light-dark(#f5f5f7,#1b1c20));
-  --home-paper:color-mix(in srgb,var(--space-tone) 12%,light-dark(#fafafa,#161719));
-  --surface:color-mix(in srgb,var(--space-tone) 8%,light-dark(white,#25262a));
+  --browser-chrome:color-mix(in srgb,var(--space-tone) 17%,light-dark(#f5f5f7,#080808));
+  --home-paper:color-mix(in srgb,var(--space-tone) 12%,light-dark(#fafafa,#000));
+  --surface:color-mix(in srgb,var(--space-tone) 8%,light-dark(white,#181818));
   --color-indigo-500:var(--space-tone);
   accent-color:var(--space-tone);
 }

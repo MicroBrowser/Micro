@@ -418,11 +418,11 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   mask-image:linear-gradient(to right,black calc(100% - 9px),transparent);
   flex:1;
 }
-[aria-orientation=horizontal] > [role=tab]:not([data-pin],[data-active=true],[data-multi=true],:hover)::after {
+.scrolling-tabs > [role=tab]:not([data-pin],[data-active=true],[data-multi=true],:hover)::after {
   content:""; position:absolute; right:-2px; width:1px; height:16px;
   background:color-mix(in srgb,currentColor 22%,transparent);
 }
-[aria-orientation=horizontal] > [role=tab]:has(+ [data-active=true])::after { display:none; }
+.scrolling-tabs > [role=tab]:has(+ [data-active=true])::after { display:none; }
 [data-compact-tabs] [role=tab][data-active=true]:not([data-pin],[data-pane]) {
   min-width:52px; padding-inline:4px; gap:2px;
 }

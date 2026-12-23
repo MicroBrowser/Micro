@@ -135,6 +135,7 @@ function Tabs({
   const anchorId = useRef(activeId);
   const drag=useTabDrag(vertical,selectedIds,onReorder,onAssign,splitDrag);
 
+  const scrolling = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const tabElements = useRef(new Map<number, HTMLDivElement>());
 
@@ -218,7 +219,7 @@ function Tabs({
     onOpenSplitMenu(event.clientX, event.clientY, menuSelectedIds, tabId);
   }
 
-  const watch = useMemo(() => tabViewport(() => vertical ? strip.current : drag.list.current), [vertical, drag.list]);
+  const watch = useMemo(() => tabViewport(() => vertical ? strip.current : scrolling.current), [vertical]);
   const windowed = tabs.length > 64;
   const activeIndex = windowed ? tabs.findIndex(tab => tab.id === activeId) : 0;
   const radius = vertical ? 26 : 56;
@@ -343,56 +344,61 @@ function Tabs({
     members.get(tab.group)!.push(tab);
   }
 
+  const pins = tabs.filter(tab => tab.pinned && !inPair(tab)).map(renderUnit);
+  const regular = tabs.map(tab=>{
+    if(tab.pinned&&!inPair(tab))return null;
+    const group=tab.group===null?undefined:collections.get(tab.group);
+    if(!group)return renderUnit(tab);
+    const items=members.get(group.id)!;
+    if(tab!==items[0])return null;
+    const visible=group.collapsed?items.filter(item=>item.id===activeId || inPair(item)):items;
+    return <div key={"group"+group.id} role="group" aria-label={group.name}
+      className={"tab-collection "+(vertical?"rail":"strip")}
+      style={{"--group-color":group.color} as React.CSSProperties}
+      data-anchor={items[0].id}
+      data-collection={group.id}>
+      <div className="collection-heading"
+        onContextMenu={event=>{event.preventDefault();event.stopPropagation();onGroup(group.id,true);}}>
+        <button type="button" data-group-id={group.id} aria-expanded={!group.collapsed}
+          aria-label={group.name+", "+items.length+(items.length===1?" tab":" tabs")}
+          title={[group.name+" · Right-click to edit",...items.map(t=>t.title)].join("\n")}
+          onClick={()=>onGroup(group.id,false)}
+          onKeyDown={e=>{
+            if(e.key==="ArrowDown"&&e.altKey){e.preventDefault();onGroup(group.id,true);}
+            if((e.key==="ArrowRight"&&group.collapsed)||(e.key==="ArrowLeft"&&!group.collapsed)){
+              e.preventDefault();onGroup(group.id,false);
+            }
+          }}
+          className="collection-label">
+          <FolderIcon open={!group.collapsed} className="size-4 shrink-0" />
+          <span className="truncate">{group.name}</span>
+          <span className="text-[11px] font-medium tabular-nums opacity-70">{items.length}</span>
+        </button>
+        {vertical&&<button type="button" className="collection-action" title={t("New tab in group")}
+          aria-label={"New tab in "+group.name} onClick={()=>onNewInGroup(group.id)}><PlusIcon className="size-3.5"/></button>}
+        <button type="button" className="collection-action" title={t("Group options")}
+          aria-label={"Edit "+group.name} aria-haspopup="dialog" onClick={()=>onGroup(group.id,true)}>⋯</button>
+      </div>
+      {visible.length>0&&<div className="collection-tabs">{visible.map(renderUnit)}</div>}
+    </div>;
+  });
+
   return (
     <div ref={strip} className={vertical ? "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none]" : "flex h-10 min-w-0 flex-1 items-center"}>
       <div role="tablist" aria-multiselectable="true" aria-label={selectedIds.length>1?selectedIds.length+" tabs selected":"Tabs"}
         onKeyDown={event=>{if(event.key==="Escape"){anchorId.current=activeId;setSelectedIds([activeId]);}}} ref={drag.list}
         onWheel={event => {
-          const list = event.currentTarget;
-          if (!vertical && !event.ctrlKey && !event.deltaX && list.scrollWidth > list.clientWidth)
+          const list = scrolling.current;
+          if (list && !event.ctrlKey && !event.deltaX && list.scrollWidth > list.clientWidth)
             list.scrollLeft += event.deltaY * (event.deltaMode === 1 ? 32 : 1);
         }} aria-orientation={vertical ? "vertical" : "horizontal"}
         className={vertical
           ? "flex shrink-0 flex-col gap-0.5 px-0.5 pt-1 pb-2 [scrollbar-width:none]"
-          : "flex min-w-0 items-center gap-0.5 overflow-x-auto p-1 [scrollbar-width:none]"}>
-        {vertical && tabs.some(t=>t.pinned&&!inPair(t)) && <div className="pin-grid" role="group" aria-label="Pinned tabs">{tabs.filter(t=>t.pinned&&!inPair(t)).map(renderUnit)}</div>}
-        {tabs.map(tab=>{
-          if(vertical&&tab.pinned&&!inPair(tab))return null;
-          const group=tab.group===null?undefined:collections.get(tab.group);
-          if(!group)return renderUnit(tab);
-          const items=members.get(group.id)!;
-          if(tab!==items[0])return null;
-          const visible=group.collapsed?items.filter(item=>item.id===activeId || inPair(item)):items;
-          return <div key={"group"+group.id} role="group" aria-label={group.name}
-            className={"tab-collection "+(vertical?"rail":"strip")}
-            style={{"--group-color":group.color} as React.CSSProperties}
-            data-anchor={items[0].id}
-            data-collection={group.id}>
-            <div className="collection-heading"
-              onContextMenu={event=>{event.preventDefault();event.stopPropagation();onGroup(group.id,true);}}>
-              <button type="button" data-group-id={group.id} aria-expanded={!group.collapsed}
-                aria-label={group.name+", "+items.length+(items.length===1?" tab":" tabs")}
-                title={[group.name+" · Right-click to edit",...items.map(t=>t.title)].join("\n")}
-                onClick={()=>onGroup(group.id,false)}
-                onKeyDown={e=>{
-                  if(e.key==="ArrowDown"&&e.altKey){e.preventDefault();onGroup(group.id,true);}
-                  if((e.key==="ArrowRight"&&group.collapsed)||(e.key==="ArrowLeft"&&!group.collapsed)){
-                    e.preventDefault();onGroup(group.id,false);
-                  }
-                }}
-                className="collection-label">
-                <FolderIcon open={!group.collapsed} className="size-4 shrink-0" />
-                <span className="truncate">{group.name}</span>
-                <span className="text-[11px] font-medium tabular-nums opacity-70">{items.length}</span>
-              </button>
-              {vertical&&<button type="button" className="collection-action" title={t("New tab in group")}
-                aria-label={"New tab in "+group.name} onClick={()=>onNewInGroup(group.id)}><PlusIcon className="size-3.5"/></button>}
-              <button type="button" className="collection-action" title={t("Group options")}
-                aria-label={"Edit "+group.name} aria-haspopup="dialog" onClick={()=>onGroup(group.id,true)}>⋯</button>
-            </div>
-            {visible.length>0&&<div className="collection-tabs">{visible.map(renderUnit)}</div>}
-          </div>;
-        })}
+          : "flex min-w-0 items-center gap-0.5 p-1 [scrollbar-width:none]"}>
+        {vertical && pins.length > 0 ? <div className="pin-grid" role="group" aria-label="Pinned tabs">{pins}</div> : pins}
+        {vertical ? regular : <div ref={scrolling} className="scrolling-tabs flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
+          {regular}
+        </div>}
       </div>
         {!vertical && <button type="button" aria-label={t("New tab")} title={"New tab ("+newTabKey+")"} onClick={onAdd}
           className="ml-1 grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-white/10">

@@ -52,10 +52,10 @@ export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,
   useEffect(()=>{if(!prefs.voice){setAlways(false);setDictating(false)}},[prefs.voice]);
 
   function open(page:View="search", voice=false) {
-    if (!enabled) {notify("Enable your pet and companion search in Settings > Pets.");return}
+    if (!enabled) {notify("Enable your pet and companion search in Settings > Features > Pets.");return}
     setError("");
     show(page);
-    if (voice && !prefs.voice) setError("Voice input is turned off in Settings > Pets.");
+    if (voice && !prefs.voice) setError("Voice input is turned off in Settings > Features > Pets.");
     setDictating(voice && prefs.voice && !dictating);
   }
 

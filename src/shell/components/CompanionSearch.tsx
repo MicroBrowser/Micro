@@ -66,7 +66,7 @@ export function CompanionPreferences({search,settings,update}:Props & {update:(p
           <button className={link} onClick={()=>search.clear(key==="history"?"recent":"frequent")}>{t(key==="history"?"Clear history":"Clear suggestions")}</button>
         </div>)}
         <p className="pb-3 text-xs opacity-75">{t("This profile keeps up to 50 recent searches and 50 frequent searches separately. Clear both to remove all companion searches. Browser history is separate.")}</p>
-        <details className="pb-3 text-sm"><summary className="cursor-pointer">{t("Edit keys in Settings > Keyboard & Mouse")}</summary>
+        <details className="pb-3 text-sm"><summary className="cursor-pointer">{t("Edit keys in Settings > Shortcuts")}</summary>
           {(["petSearch","petVoice","petHistory","petListening"] as const).map((key,i)=>
             <div className={row} key={key}>{t(["Search","Microphone","History","Listening controls"][i])}<kbd>{settings.shortcuts[key]}</kbd></div>)}
         </details>
@@ -118,7 +118,7 @@ export default function CompanionDialog({settings,search:s,submit}:Props & {subm
             <button className="rounded-lg bg-indigo-600 px-3 py-2 text-white disabled:opacity-50" disabled={s.pending || s.dictating || !available.length}>{t("Search")}</button>
           </div>
           {s.dictating && <p role="status" className="mt-2">{t("Listening locally. Speak now, then review your search.")}</p>}
-          {!available.length && <p role="alert">{t("Enable at least one provider in Settings > Pets.")}</p>}
+          {!available.length && <p role="alert">{t("Enable at least one provider in Settings > Features > Pets.")}</p>}
         </form>}
         {(history || suggestions.length>0 || (prefs.recommend && entries.length>0)) && <section className="mt-4">
           <div className="flex justify-between gap-3"><strong>{t(history?"Search history":"Frequently used")}</strong>

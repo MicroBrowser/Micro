@@ -25,20 +25,20 @@ type Props = {
   openTasks?: () => void;
   onClose:()=>void;
   profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "glassStatus"|"companionSearch"|"refreshProfiles"|"space"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData"|"exportBackup"|"restoreBackup">;
-  request: {page:"General"|"Privacy"|"Time and Focus"|"Profiles"};
+  request: {page:Section};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
   onNavigate: (url: string) => void;
 };
 
 const descriptions = {
-  General: "Theme, startup, languages, bookmarks, history, import, export and downloads.",
+  General: "Startup, languages, bookmarks, history, import, export and downloads.",
   "Spaces & Pins": "Space colors and unread badges on pinned tabs.",
   Passwords: "Micro does not have a built-in password manager.",
   Extensions: "Coming soon. Installing browser extensions is not available yet.",
   Profiles: "Keep sign-ins, tabs, bookmarks, history, notes and tasks separate on this device.",
   Pets: "Customize your companion, search providers, voice input, listening, history and suggestions.",
-  Appearance: "Tab layout, sidebar position, width and collapse behavior, glass, playing media, favicons, reading progress, tab numbers, font and zoom.",
+  Appearance: "Theme, browser palette, layout, glass, fonts and page zoom.",
   Tabs: "Floating video, bookmarks bar and sidebar bookmarks.",
   "New tab": "Clock, greeting, wordmark, wallpaper, bookmarks and open tabs in split view.",
   Search: "Default search engine and search shortcuts.",
@@ -47,7 +47,7 @@ const descriptions = {
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
   Notifications:"Website notifications, download alerts, bookmarks, protection confirmations and unread badges.",
   "Time and Focus": "Set session length, breaks, daily goals, blocked sites and website time retention.",
-  Features:"Manage Notes, Tasks and Time and Focus. Turning a tool off keeps its data.",
+  Features: "Choose your tools. Turning a feature off keeps its data.",
   About:"Micro version, browser engine and open source license.",
 };
 const icons: Record<keyof typeof descriptions,string> = {
@@ -69,11 +69,21 @@ const icons: Record<keyof typeof descriptions,string> = {
   Performance:"M3 18a10 10 0 1 1 18 0ZM12 15l5-6",
   Shortcuts:"M2 5h20v14H2zM6 9h1m4 0h1m4 0h1M8 15h8",
 };
-const sections: (keyof typeof descriptions)[] = [
+type Section = keyof typeof descriptions;
+const featurePages = ["Pets", "Time and Focus"] as const;
+const sections: Section[] = [
   "General", "Appearance", "Tabs", "Search", "Spaces & Pins", "New tab", "Profiles",
   "Passwords", "Privacy", "Extensions", "Shortcuts", "Performance", "Notifications",
-  "Features", "Pets", "Time and Focus", "About"
+  "Features", ...featurePages, "About"
 ];
+const isFeaturePage = (name: Section) => featurePages.some(page => page === name);
+const keywords: Partial<Record<Section,string>> = {
+  Appearance: "light dark system color tab layout sidebar position width collapse playing media favicons reading progress tab numbers",
+  Shortcuts: "keyboard & mouse hotkeys",
+  Search: "browsing",
+  Features: "notes tasks",
+  Pets: "desktop mode nickname",
+};
 const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-white/15 dark:bg-zinc-800";
 const row = "flex flex-wrap items-center justify-between gap-3 border-b border-black/10 py-4 text-sm last:border-0 dark:border-white/10 [&_input]:accent-indigo-500";
 
@@ -81,7 +91,9 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
   const t=useTranslate();
   const direction=resolveLocale(settings.language)==="ar"?"rtl":"ltr";
     const scroller = useRef<HTMLDivElement>(null);
-    const [category, setCategory] = useState<typeof sections[number]>(request.page);
+    const [category, setCategory] = useState<Section>(request.page);
+    const heading = useRef<HTMLHeadingElement>(null);
+    const parent = isFeaturePage(category) ? "Features" : category;
     const [confirmReset,setConfirmReset]=useState(false);
     useEffect(()=>setConfirmReset(false),[category]);
     const [downloadError,setDownloadError] = useState("");
@@ -155,9 +167,15 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
 
 
     const [drawer,setDrawer]=useState(false);
-    const enabled = (name: string) => name!=="Time and Focus" || settings.timeEnabled;
+    function selectSection(name: Section) {
+      setDrawer(false);
+      setCategory(name);
+      setQuery("");
+      setError("");
+      scroller.current?.scrollTo(0, 0);
+      if (isFeaturePage(name) || isFeaturePage(category)) heading.current?.focus({ preventScroll:true });
+    }
     const layout = settings.tabLayout === "horizontal" ? "top" : settings.sidebarRight ? "right" : "left";
-    const titleFor = (name:typeof sections[number]) => t(name==="Search" ? "Browsing" : name==="Shortcuts" ? "Keyboard & Mouse" : name);
     const filter = shortcutQuery.trim().toLocaleLowerCase();
     const shortcutRows = category === "Shortcuts" ? actionNames.filter(id => {
       if (id === "time" && !settings.timeEnabled || id === "tasks" && !settings.tasksEnabled ||
@@ -168,11 +186,13 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
         settings.shortcuts[id].toLowerCase().includes(filter.replace(/\s*\+\s*|\s+/g, "+"));
     }) : [];
     const search = query.trim().toLocaleLowerCase();
-    const matches = sections.filter(enabled).flatMap(name => {
-      if (!search) return [{name, rank: 0}];
-      const titles = [name, titleFor(name)].map(title=>title.toLocaleLowerCase());
-      const shortcuts = name === "Shortcuts" ? "hotkeys " + Object.values(actions).flat().join(" ") : "";
-      const details = [descriptions[name], t(descriptions[name]), shortcuts].join(" ").toLocaleLowerCase();
+    const matches = sections.flatMap(name => {
+      if (!search) return isFeaturePage(name) ? [] : [{name, rank: 0}];
+      const titles = [name, t(name)].map(title=>title.toLocaleLowerCase());
+      const extra = name === "Shortcuts" ? Object.values(actions).flat().join(" ")
+        : name === "Features" ? [t("Notes"), t("Tasks")].join(" ")
+        : name === "Appearance" ? [t("Theme"), t("Light"), t("Dark"), t("System"), t("Browser palette")].join(" ") : "";
+      const details = [descriptions[name], t(descriptions[name]), keywords[name], extra].join(" ").toLocaleLowerCase();
       if (titles.includes(search)) return [{name, rank: 0}];
       if (titles.some(title=>title.startsWith(search))) return [{name, rank: 1}];
       if (titles.some(title=>title.includes(search))) return [{name, rank: 2}];
@@ -207,16 +227,11 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
             {matches.map(name => (
                 <Fragment key={name}>
                 {!search && (name === "Passwords" || name === "Features" || name === "About") && <hr className="my-2 w-full border-black/10 dark:border-white/10"/>}
-                <button aria-current={category === name ? "page" : undefined}
-                  onClick={() => {
-                    setDrawer(false);setCategory(name);
-                    setQuery("");
-                    setError("");
-                    scroller.current?.scrollTo(0, 0);
-                  }}
+                <button aria-current={(search ? category : parent) === name ? "page" : undefined}
+                  onClick={() => selectSection(name)}
                   className="flex h-9 shrink-0 items-center gap-3 rounded-[10px] px-3 text-start text-sm settings-category transition-colors aria-[current=page]:font-medium">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={icons[name]}/></svg>
-                  {titleFor(name)}
+                  {t(name)}
                 </button></Fragment>
             ))}
           </nav>
@@ -228,7 +243,11 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
               <button aria-label={t("Close settings panel")} onClick={onClose}>&times;</button>
             </div>
             <section dir={direction} className="settings-content mx-auto [&>label]:px-3 [&>label]:rounded-xl [&>label]:border-transparent [&>label]:hover:bg-black/[.035] dark:[&>label]:hover:bg-white/[.045] max-w-[850px] px-[clamp(22px,5cqi,60px)] pb-16 pt-[64px]">
-              <h2 className="text-[27px] font-semibold tracking-tight">{titleFor(category)}</h2>
+              {isFeaturePage(category) && <button type="button" onClick={() => selectSection("Features")}
+                className="mb-3 inline-flex items-center gap-1 text-sm opacity-70 hover:opacity-100">
+                <ChevronDownIcon className="size-4 rotate-90 rtl:-rotate-90" />{t("Features")}
+              </button>}
+              <h2 ref={heading} tabIndex={-1} className="text-[27px] font-semibold tracking-tight outline-none">{t(category)}</h2>
               <p className="mb-6 mt-2 text-sm text-zinc-600 dark:text-zinc-400">{t(descriptions[category])}</p>
               {category==="General" && navigator.userAgent.includes("Windows") && (
                 <section aria-label="Default browser" className="mb-[26px] flex flex-wrap items-center gap-[18px] rounded-2xl border border-black/5 bg-white p-[22px] dark:border-white/5 dark:bg-white/[.04]">
@@ -278,27 +297,6 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </div>
               </section>}
               {category === "General" && <>
-                <h3 className="general-heading" id="browser-theme">{t("Theme")}</h3>
-                <div className="settings-card theme-previews grid grid-cols-3 gap-3" role="radiogroup" aria-labelledby="browser-theme">
-                  {(["light","dark","system"] as const).map(mode=>
-                    <label key={mode} className="relative cursor-pointer text-center text-sm">
-                      <input type="radio" name="browserTheme" value={mode} checked={settings.theme===mode}
-                        onChange={()=>update({theme:mode})} className="peer sr-only"/>
-                      <span aria-hidden className="theme-scene" data-mode={mode}>
-                        {(mode==="system"?["light","dark"]:[mode]).map(tone=>
-                          <span key={tone} className="theme-window" data-tone={tone}>
-                            <span className="theme-rail"><i/><i/><i/><i/></span>
-                            <span className="theme-document"><i/><i/><i/></span>
-                          </span>)}
-                      </span>
-                      <span className="theme-label">{t(mode[0].toUpperCase()+mode.slice(1))}</span>
-                    </label>)}
-                </div>
-                <div className="settings-card collection-editor browser-palette mt-2">
-                  <Palette value={settings.palette} onChange={palette=>update({palette})}/>
-                  {settings.tintSpaces && profile.space && spacePalette(profile.space) &&
-                    <p className="text-xs opacity-75">{profile.space.name} {t("has its own palette. Choose Follow browser in Edit space to use this palette here.")}</p>}
-                </div>
                 <Startup settings={settings} update={update} login={profile.loginStart}/>
                 <h3 className="general-heading">{t("Downloads")}</h3>
                 <section className="general-card" aria-label={t("Downloads")}>
@@ -359,6 +357,27 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </label>
               </div>}
               {category === "Appearance" && <>
+                <h3 className="general-heading" id="browser-theme">{t("Theme")}</h3>
+                <div className="settings-card theme-previews grid grid-cols-3 gap-3" role="radiogroup" aria-labelledby="browser-theme">
+                  {(["light","dark","system"] as const).map(mode=>
+                    <label key={mode} className="relative cursor-pointer text-center text-sm">
+                      <input type="radio" name="browserTheme" value={mode} checked={settings.theme===mode}
+                        onChange={()=>update({theme:mode})} className="peer sr-only"/>
+                      <span aria-hidden className="theme-scene" data-mode={mode}>
+                        {(mode==="system"?["light","dark"]:[mode]).map(tone=>
+                          <span key={tone} className="theme-window" data-tone={tone}>
+                            <span className="theme-rail"><i/><i/><i/><i/></span>
+                            <span className="theme-document"><i/><i/><i/></span>
+                          </span>)}
+                      </span>
+                      <span className="theme-label">{t(mode[0].toUpperCase()+mode.slice(1))}</span>
+                    </label>)}
+                </div>
+                <div className="settings-card collection-editor browser-palette mt-2">
+                  <Palette value={settings.palette} onChange={palette=>update({palette})}/>
+                  {settings.tintSpaces && profile.space && spacePalette(profile.space) &&
+                    <p className="text-xs opacity-75">{profile.space.name} {t("has its own palette. Choose Follow browser in Edit space to use this palette here.")}</p>}
+                </div>
                 <h3 className="general-heading" id="tab-layout">{t("Layout")}</h3>
                 <div className="settings-card">
                   <div role="radiogroup" aria-labelledby="tab-layout" className="grid grid-cols-3 gap-2 py-4">
@@ -541,7 +560,15 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </label>}
 
               </>}
-              {category === "Time and Focus" && <FocusPreferences focus={focus} settings={settings.focus} onChange={focus => update({ focus })} />}
+              {category === "Time and Focus" && <>
+                <div className="settings-card">
+                  <label className={row}>
+                    <span>{t("Enable Time and Focus")}<small className="block opacity-70">{t("Track browsing time and run focus sessions. Turning off ends active sessions.")}</small></span>
+                    <Toggle checked={settings.timeEnabled} onChange={event=>update({timeEnabled:event.target.checked})}/>
+                  </label>
+                </div>
+                {settings.timeEnabled && <FocusPreferences focus={focus} settings={settings.focus} onChange={focus => update({ focus })} />}
+              </>}
               {category === "New tab" && <>
                 <h3 className="general-heading">{t("New tab footer")}</h3>
                 <div className="settings-card">
@@ -558,6 +585,28 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
               </>}
               {category === "Performance" && <PerformanceSettings policy={settings.sleep ?? DEFAULT_SETTINGS.sleep} onChange={sleep=>update({sleep})} />}
               {category === "Features" && <>
+                <div className="settings-card">
+                  {featurePages.map(name => {
+                    const pets = name === "Pets";
+                    return <div key={name} className="flex items-center gap-4 border-b border-zinc-500/15 last:border-0">
+                      <button type="button" onClick={() => selectSection(name)}
+                        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-4 text-start text-sm hover:text-indigo-600 dark:hover:text-indigo-300">
+                        <svg aria-hidden className="size-5 shrink-0 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+                          <path d={icons[name]} />
+                        </svg>
+                        <span className="flex-1"><span className="font-medium">{t(name)}</span>
+                          <small className="block opacity-70">{t(pets ? "Choose a companion and how it behaves." : "Track browsing time and run focus sessions. Turning off ends active sessions.")}</small>
+                        </span>
+                        <ChevronDownIcon className="size-4 shrink-0 -rotate-90 opacity-60 rtl:rotate-90" />
+                      </button>
+                      <Toggle aria-label={t(pets ? "Enable browser companion" : "Enable Time and Focus")}
+                        checked={pets ? settings.pet.enabled : settings.timeEnabled}
+                        onChange={event => update(pets
+                          ? {pet:{...settings.pet, enabled:event.target.checked, desktop:false}}
+                          : {timeEnabled:event.target.checked})} />
+                    </div>;
+                  })}
+                </div>
                 <h3 className="general-heading">{t("Notes")}</h3>
                 <div className="settings-card">
                   <label className={row}><span>{t("Enable Notes")}<small className="block opacity-70">{t("Write notes beside any page.")}</small></span>
@@ -583,12 +632,6 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                     <button className={row+" w-full"} onClick={openTasks}>{t("Open Tasks")} <span aria-hidden>&rsaquo;</span></button>
                   </>}
                 </div>
-                <h3 className="general-heading">{t("Time and Focus")}</h3>
-                <div className="settings-card">
-                  <label className={row}><span>{t("Enable Time and Focus")}<small className="block opacity-70">{t("Track browsing time and run focus sessions. Turning off ends active sessions.")}</small></span>
-                    <Toggle checked={settings.timeEnabled} onChange={event=>update({timeEnabled:event.target.checked})}/>
-                  </label>
-                </div>
               </>}
               {category === "Privacy" && <>
                 <h3 className="general-heading">{t("Ad and tracker protection")}</h3>
@@ -600,7 +643,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <label className={row}><span>{t("Strict tracking prevention")}<small className="block opacity-70">{t("Block more cross-site trackers. Some sign-ins and embedded content may break. Off uses balanced protection.")}</small></span>
                   <Toggle checked={settings.strictTracking} onChange={e=>update({strictTracking:e.target.checked})}/>
                 </label>
-                <button className={row+" w-full"} onClick={()=>setCategory("Notifications")}>{t("Notification settings")} <span aria-hidden>›</span></button>
+                <button className={row+" w-full"} onClick={()=>selectSection("Notifications")}>{t("Notification settings")} <span aria-hidden>›</span></button>
                 <label className={row}>{t("Open pop-up links in a new tab")}
                   <Toggle checked={settings.openLinksInNewTab} onChange={(e) => update({openLinksInNewTab: e.target.checked})} />
                 </label>

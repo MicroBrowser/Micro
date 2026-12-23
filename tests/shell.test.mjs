@@ -178,13 +178,16 @@ test("space palettes inherit, preserve legacy tints and accept custom colors",as
   assert.equal(spacePalette({theme:"unknown"}),null);
 });
 
-test("General offers browser brightness and palette controls",()=>{
-  const html=renderToStaticMarkup(createElement(Settings,{
-    request:{page:"General"},profile:{downloadList:{entries:[]}},settings:DEFAULT_SETTINGS,
+test("Appearance owns the theme and palette while General keeps startup and data controls",()=>{
+  const render = page => renderToStaticMarkup(createElement(Settings,{
+    request:{page},profile:{downloadList:{entries:[]}},settings:DEFAULT_SETTINGS,
   }));
+  const html = render("Appearance");
+  const general = render("General");
+  assert.doesNotMatch(general,/browser-theme|Browser palette|name="browserTheme"/);
+  assert.match(html,/browser-theme[\s\S]+Browser palette[\s\S]+id="tab-layout"/);
   const theme = html.match(/<div[^>]*aria-labelledby="browser-theme"[^>]*>([\s\S]*?)<\/div>/)?.[1];
   assert.ok(theme);
-  assert.match(html,/Browser palette/);
   const labels = theme.match(/<label\b[^>]*>[\s\S]*?<\/label>/g);
   assert.equal(labels.length,3);
   for(const mode of ["Light","Dark","System"]){
@@ -194,9 +197,9 @@ test("General offers browser brightness and palette controls",()=>{
     assert.ok(label.includes('data-mode="'+value+'"'));
     assert.ok(label.includes('>'+mode+'</span>'));
   }
-  assert.match(html,/Import or restore[\s\S]*Encrypted backup[\s\S]*Unencrypted exports[\s\S]*Reset preferences/);
+  assert.match(general,/Import or restore[\s\S]*Encrypted backup[\s\S]*Unencrypted exports[\s\S]*Reset preferences/);
   assert.doesNotMatch(theme,/Default page zoom|Tint the browser/);
-  assert.match(html,/Privacy &amp; security/);
+  assert.match(general,/>Privacy<\/button>/);
 });
 
 
@@ -204,7 +207,7 @@ test("search settings put the default engine before shortcuts and custom setup",
   const html=renderToStaticMarkup(createElement(Settings,{
     request:{page:"Search"},profile:{},settings:DEFAULT_SETTINGS,
   }));
-  assert.match(html,/Tabs<\/button>[\s\S]*Browsing<\/button>[\s\S]*Spaces &amp; Pins<\/button>[\s\S]*Passwords<\/button>[\s\S]*Privacy<\/button>[\s\S]*Extensions<\/button>[\s\S]*Keyboard &amp; Mouse<\/button>[\s\S]*About<\/button>/);
+  assert.match(html,/Tabs<\/button>[\s\S]*Search<\/button>[\s\S]*Spaces &amp; Pins<\/button>[\s\S]*Passwords<\/button>[\s\S]*Privacy<\/button>[\s\S]*Extensions<\/button>[\s\S]*Shortcuts<\/button>[\s\S]*About<\/button>/);
   assert.doesNotMatch(html,/Separate keywords with spaces/);
   assert.match(html,/Default search engine[\s\S]*Search shortcuts[\s\S]*Custom search engine/);
 });
@@ -761,17 +764,34 @@ test("audio is scoped to tabs and icons come from the local origin cache",async(
  }
 });
 
-test("features are grouped above About and disabled tools leave settings navigation",()=>{
+test("Features groups optional tools and keeps their details out of the sidebar",()=>{
   const render=enabled=>renderToStaticMarkup(createElement(Settings,{
     request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,notesEnabled:enabled,tasksEnabled:enabled,timeEnabled:enabled},
   }));
   const html=render(true);
   assert.match(html,/Features[\s\S]+About/);
-  assert.equal((html.match(/role="switch"/g)||[]).length,4);
+  assert.doesNotMatch(html.split("</nav>")[0],/>Pets<|>Time and Focus</);
+  assert.match(html,/>Pets<.*aria-label="Enable browser companion".*>Time and Focus<.*aria-label="Enable Time and Focus"/s);
+  assert.equal((html.match(/role="switch"/g)||[]).length,5);
+  assert.doesNotMatch(html,/Preview Rusty|Focus length/);
   assert.match(html,/Enable Notes.*Open Notes in.*Enable Tasks.*Show tasks due today/s);
   assert.doesNotMatch(html,/>Open Notes<|<nav[^>]*>[\s\S]*?>Notes<\/button>/);
   assert.doesNotMatch(render(false),/Open Notes in|Show tasks due today/);
   assert.doesNotMatch(render(false).split("</nav>")[0],/Notes|Tasks|Time and Focus/);
+});
+
+test("feature detail pages keep Features selected and preserve direct navigation",()=>{
+  for (const page of ["Pets","Time and Focus"]) {
+    const html=renderToStaticMarkup(createElement(Settings,{
+      request:{page},profile:{},focus:idleFocus,settings:{...DEFAULT_SETTINGS,timeEnabled:true},
+    }));
+    const [nav, body] = html.split("</nav>");
+    assert.match(nav,/aria-current="page"[^>]*><svg[^>]*><path[^>]*><\/path><\/svg>Features<\/button>/);
+    assert.doesNotMatch(nav,/>Pets<|>Time and Focus</);
+    assert.match(body,/Features<\/button><h2/);
+    assert.ok(body.includes(">"+page+"</h2>"));
+    assert.match(body,page==="Pets" ? /Enable browser companion/ : /Focus length.*Count time on websites/s);
+  }
 });
 
 test("interface language follows the operating system unless explicitly selected",async()=>{

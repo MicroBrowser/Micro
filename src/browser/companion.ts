@@ -63,7 +63,7 @@ export function companionQuery(raw:string, s:BrowserSettings, selected="") {
     site=sites.find(item=>item.url===url);
   }
   if (!site || !site.enabled || s.companion.excluded.includes(site.url))
-    throw Error(`${site?.name ?? "This provider"} is disabled. Choose an enabled provider or change Settings > Pets.`);
+    throw Error(`${site?.name ?? "This provider"} is disabled. Choose an enabled provider or change Settings > Features > Pets.`);
   if (!query.trim()) throw Error("Add a search after the provider name.");
   return {query,provider:site.url,url:site.url.replace("{query}",encodeURIComponent(query))};
 }

@@ -23,6 +23,17 @@ function readSiteDarkening(raw: unknown): BrowserSettings["siteDarkening"] {
   return sites;
 }
 
+// The shell and the native page use the same column, including both gutters.
+export function sidebarLayout(settings: BrowserSettings, narrow: boolean, showFull: boolean) {
+  const vertical = settings.tabLayout !== "horizontal";
+  const collapsed = vertical && !showFull && (narrow || settings.tabLayout === "compact");
+  const iconRail = collapsed && settings.sidebarCollapse === "icons";
+  const sidebarHidden = collapsed && !iconRail;
+  const cardWidth = iconRail ? 48 : narrow ? 176 : settings.sidebarWidth;
+  const sidebarWidth = !vertical ? 0 : sidebarHidden ? 8 : cardWidth + 16;
+  return {vertical, collapsed, iconRail, sidebarHidden, sidebarWidth};
+}
+
 export function loadSettings(): BrowserSettings {
   try {
     const raw = shellStorage()?.data.settings ?? localStorage.getItem(SETTINGS_KEY) ?? localStorage.getItem(LEGACY_SETTINGS_KEY);
@@ -104,6 +115,7 @@ export function loadSettings(): BrowserSettings {
       letterIcons: parsed.nativeIcons !== false && parsed.letterIcons === true,
       showFavorites: parsed.showFavorites !== false,
       sidebarRight: parsed.sidebarRight === true,
+      sidebarCollapse: parsed.sidebarCollapse === "icons" ? "icons" : "hidden",
       glass: parsed.glass === "frosted" || parsed.glass === "liquid" ? parsed.glass : "off",
       sidebarMedia: parsed.sidebarMedia !== false,
       readingProgress: parsed.readingProgress === true,

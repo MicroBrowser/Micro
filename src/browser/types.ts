@@ -67,6 +67,7 @@ export type BrowserSettings = {
   showDueToday: boolean;
   tabLayout: "horizontal" | "expanded" | "compact";
   sidebarRight: boolean;
+  sidebarCollapse: "hidden" | "icons";
   glass: "off" | "frosted" | "liquid";
   sidebarMedia: boolean;
   readingProgress: boolean;
@@ -141,7 +142,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   tasksEnabled: true,
   showDueToday: true,
   tabLayout: "expanded",
-  sidebarRight: false, glass: "off", sidebarMedia: true, readingProgress: false, tabNumbers: true,
+  sidebarRight: false, sidebarCollapse: "hidden", glass: "off", sidebarMedia: true, readingProgress: false, tabNumbers: true,
   sidebarWidth: 224,
   shortcuts: defaults,
   zoom: 100,

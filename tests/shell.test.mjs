@@ -877,9 +877,13 @@ test("appearance keeps sidebar choices vertical and offers progress and number h
     request:{page:"Appearance"},profile:{},settings:{...DEFAULT_SETTINGS,tabLayout},
   }));
   for(const layout of ["expanded","compact"]) {
-    assert.match(render(layout),/Sidebar position[\s\S]*Glass[\s\S]*Frosted[\s\S]*Liquid[\s\S]*playing in other tabs/);
+    assert.match(render(layout),/When the sidebar collapses[\s\S]*Hide completely[\s\S]*Show icons only[\s\S]*Glass[\s\S]*Frosted[\s\S]*Liquid[\s\S]*playing in other tabs/);
   }
-  assert.doesNotMatch(render("horizontal"),/Sidebar position<|playing in other tabs/);
+  assert.doesNotMatch(render("horizontal"),/When the sidebar collapses|playing in other tabs/);
+  for(const layout of ["horizontal","expanded","compact"]) {
+    const html=render(layout);
+    assert.match(html,/role="radiogroup"[\s\S]*value="left"[\s\S]*value="top"[\s\S]*value="right"/);
+  }
   assert.match(render("horizontal"),/Show how far[\s\S]*holding Ctrl/);
 });
 
@@ -890,11 +894,12 @@ test("legacy profiles default to solid left tabs and keep existing number bindin
   t.after(()=>{if(previous)Object.defineProperty(globalThis,"localStorage",previous);else delete globalThis.localStorage;});
   const settings=loadSettings();
   assert.equal(settings.sidebarRight,false);
+  assert.equal(settings.sidebarCollapse,"hidden");
   assert.equal(settings.glass,"off");
   assert.equal(settings.readingProgress,false);
   assert.equal(settings.shortcuts.newTab,"Ctrl+1");
   assert.notEqual(settings.shortcuts.tab1,"Ctrl+1");
-  stored={sidebarRight:true,glass:"liquid",readingProgress:true,sidebarMedia:false,tabNumbers:false};
+  stored={sidebarRight:true,sidebarCollapse:"icons",glass:"liquid",readingProgress:true,sidebarMedia:false,tabNumbers:false};
   for(const [key,value] of Object.entries(stored))assert.equal(loadSettings()[key],value);
 });
 
@@ -924,4 +929,19 @@ test("late switch replies cannot rewind the active space or its tabs", async()=>
   });
   assert.deepEqual(visible,[2,4,4,4,4,2,2]);
   assert.equal(latestSnapshot(back,{...back}),back);
+});
+
+test("sidebar and native content reserve matching gutters in every layout",async()=>{
+  const {sidebarLayout}=await vite.ssrLoadModule("/src/shell/settings.ts");
+  for(const sidebarRight of [false,true]){
+    const s={...DEFAULT_SETTINGS,sidebarRight,sidebarWidth:360};
+    assert.equal(sidebarLayout(s,false,false).sidebarWidth,376);
+    s.tabLayout="compact";
+    assert.equal(sidebarLayout(s,false,false).sidebarWidth,8);
+    s.sidebarCollapse="icons";
+    assert.equal(sidebarLayout(s,false,false).sidebarWidth,64);
+    assert.equal(sidebarLayout(s,true,true).sidebarWidth,192);
+    s.tabLayout="horizontal";
+    assert.equal(sidebarLayout(s,false,false).sidebarWidth,0);
+  }
 });

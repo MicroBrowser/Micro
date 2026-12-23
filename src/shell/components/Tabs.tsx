@@ -31,6 +31,7 @@ type SplitView = {
 };
 
 type Props = {
+  iconRail?: boolean;
   readingProgress?: boolean;
   numberBindings?: import("../../browser/shortcuts").Shortcuts;
   companion?: React.ReactNode;
@@ -130,7 +131,7 @@ function TabContents({id, initial, active, watch, elements, children}: {
 
 function Tabs({
   companion,
-  numberBindings,readingProgress,pinBadges=true,onMute,failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
+  iconRail,numberBindings,readingProgress,pinBadges=true,onMute,failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs,
   activeId,
   onSelect,
@@ -212,7 +213,7 @@ function Tabs({
 
   useLayoutEffect(() => {
     if (!hidden) tabElements.current.get(activeId)?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [activeId, activeTab?.pinned, vertical, hidden, stripLayout, collapsedActive]);
+  }, [activeId, activeTab?.pinned, vertical, iconRail, hidden, stripLayout, collapsedActive]);
 
   function selectTab(tabId: number, event: Pick<MouseEvent,"ctrlKey"|"metaKey"|"shiftKey">) {
     const toggle=event.ctrlKey||event.metaKey;
@@ -259,7 +260,7 @@ function Tabs({
           const asleep = sleepingSet.has(tab.id);
           const inSplit = position !== undefined;
           const contents = () => <>
-              {position && <svg aria-label={position} viewBox="0 0 16 16" className="size-3.5 shrink-0 opacity-70"
+              {position && !iconRail && <svg aria-label={position} viewBox="0 0 16 16" className="size-3.5 shrink-0 opacity-70"
                 style={{transform: split?.orientation === "stacked" ? "rotate(90deg)" : undefined}}>
                 <rect x="1" y="2" width="14" height="12" rx="2" stroke="currentColor" fill="none"/>
                 <rect x={tab.id === split?.firstId ? 3 : 9} y="4" width="4" height="8" rx="1" fill="currentColor"/>

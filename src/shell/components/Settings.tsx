@@ -38,8 +38,8 @@ const descriptions = {
   Extensions: "Coming soon. Installing browser extensions is not available yet.",
   Profiles: "Keep sign-ins, tabs, bookmarks, history, notes and tasks separate on this device.",
   Pets: "Customize your companion, search providers, voice input, listening, history and suggestions.",
-  Appearance: "Sidebar position, glass, playing media, favicons, reading progress, tab numbers, font and zoom.",
-  Tabs: "Arrange your tabs, sidebar and bookmarks bar.",
+  Appearance: "Tab layout, sidebar position, width and collapse behavior, glass, playing media, favicons, reading progress, tab numbers, font and zoom.",
+  Tabs: "Floating video, bookmarks bar and sidebar bookmarks.",
   "New tab": "Clock, greeting, wordmark, wallpaper, edge dithering and bookmarks.",
   Search: "Default search engine and search shortcuts.",
   Privacy: "Manage ad and tracker protection, site settings and browsing data.",
@@ -156,6 +156,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
 
     const [drawer,setDrawer]=useState(false);
     const enabled = (name: string) => name!=="Time and Focus" || settings.timeEnabled;
+    const layout = settings.tabLayout === "horizontal" ? "top" : settings.sidebarRight ? "right" : "left";
     const titleFor = (name:typeof sections[number]) => t(name==="Search" ? "Browsing" : name==="Shortcuts" ? "Keyboard & Mouse" : name);
     const filter = shortcutQuery.trim().toLocaleLowerCase();
     const shortcutRows = category === "Shortcuts" ? actionNames.filter(id => {
@@ -358,13 +359,36 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </label>
               </div>}
               {category === "Appearance" && <>
-                <h3 className="general-heading">{t("Browser appearance")}</h3>
+                <h3 className="general-heading" id="tab-layout">{t("Layout")}</h3>
                 <div className="settings-card">
-                  {settings.tabLayout !== "horizontal" && <label className={row}>{t("Sidebar position")}
-                    <select className={field} value={settings.sidebarRight?"right":"left"} onChange={e=>update({sidebarRight:e.target.value==="right"})}>
-                      <option value="left">{t("Left")}</option><option value="right">{t("Right")}</option>
+                  <div role="radiogroup" aria-labelledby="tab-layout" className="grid grid-cols-3 gap-2 py-4">
+                    {([["left","Left","M8 4v16"],["top","Top","M2 9h20"],["right","Right","M16 4v16"]] as const).map(([value,label,line]) =>
+                      <label key={value} className="relative flex min-w-0 cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-zinc-500/20 py-3 hover:bg-zinc-500/5 has-checked:border-indigo-500 has-checked:bg-indigo-500/10 has-focus-visible:outline-2 has-focus-visible:outline-indigo-500">
+                        <input type="radio" className="sr-only" name="tab-layout" value={value} checked={layout===value}
+                          onChange={()=>update(value==="top" ? {tabLayout:"horizontal"} : {tabLayout:"expanded",sidebarRight:value==="right"})}/>
+                        <svg aria-hidden width="28" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                          <rect x="2" y="4" width="20" height="16" rx="3"/>
+                          <path d={line}/>
+                          <rect x={value==="right"?16:2} y="4" width={value==="top"?20:6} height={value==="top"?5:16} rx="2" fill="currentColor" stroke="none" opacity=".2"/>
+                        </svg>
+                        {t(label)}
+                      </label>)}
+                  </div>
+                  {layout!=="top" && <label className={row}>
+                    <span>{t("When the sidebar collapses")}<small className="block opacity-70">{t("Toggle sidebar")} · {settings.shortcuts.sidebar}</small></span>
+                    <select className={field} value={settings.sidebarCollapse}
+                      onChange={e=>update({sidebarCollapse:e.target.value==="icons"?"icons":"hidden"})}>
+                      <option value="hidden">{t("Hide completely")}</option>
+                      <option value="icons">{t("Show icons only")}</option>
                     </select>
                   </label>}
+                  {layout!=="top" && <label className={row}>{t("Sidebar width")}
+                    <span className="flex items-center gap-3"><input type="range" min="176" max="360" value={settings.sidebarWidth}
+                      onChange={e => update({sidebarWidth: Number(e.target.value)})} />{settings.sidebarWidth} px</span>
+                  </label>}
+                </div>
+                <h3 className="general-heading">{t("Browser appearance")}</h3>
+                <div className="settings-card">
                   <label className={row}><span>{t("Glass")}<small className="block opacity-70">{t("Blur the desktop behind the tabs and frame on Windows.")}</small></span>
                     <select className={field} value={settings.glass} onChange={e=>update({glass:e.target.value as BrowserSettings["glass"]})}>
                       <option value="off">{t("Off")}</option><option value="frosted">{t("Frosted")}</option><option value="liquid">{t("Liquid")}</option>
@@ -500,15 +524,6 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <label className={row}>{t("Float playing videos when switching tabs")}
                   <Toggle checked={settings.autoFloat} onChange={e=>update({autoFloat:e.target.checked})}/>
                 </label>
-                <label className={row}>{t("Tab layout")}
-                  <select className={field} value={settings.tabLayout} onChange={(e) => update({tabLayout: e.target.value as BrowserSettings["tabLayout"]})}>
-                    <option value="horizontal">Horizontal</option><option value="expanded">Vertical</option><option value="compact">{t("Vertical · Auto-hide")}</option>
-                  </select>
-                </label>
-                {settings.tabLayout !== "horizontal" && <label className={row}>{t("Sidebar width")}
-                  <span className="flex items-center gap-3"><input type="range" min="176" max="360" value={settings.sidebarWidth}
-                    onChange={e => update({sidebarWidth: Number(e.target.value)})} />{settings.sidebarWidth} px</span>
-                </label>}
                 {settings.tabLayout==="horizontal" ? <label className={row}>{t("Show bookmarks bar")}
                   <Toggle checked={settings.bookmarkBar} onChange={e => update({bookmarkBar: e.target.checked})} />
                 </label> : <label className={row}>{t("Show bookmarks in sidebar")}

@@ -38,7 +38,7 @@ import { ENGINE } from "../browser/types";
 import { resolveInput } from "../browser/url";
 import type { BrowserSettings, BrowserState, Tab } from "../browser/types";
 import {useProfiles} from "./useProfiles";
-import { loadSettings, saveSettings } from "./settings";
+import { loadSettings, saveSettings, sidebarLayout } from "./settings";
 
 const INITIAL_STATE: BrowserState = {
   sequence:0, iconScope:0,
@@ -109,16 +109,21 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
-  const vertical = settings.tabLayout !== "horizontal";
-  const autoHide = vertical && (narrow || settings.tabLayout === "compact");
-  const sidebar = useEdgeReveal();
+  const nativeNavigation = navigator.userAgent.includes("Windows");
+  const [narrowExpanded, setNarrowExpanded] = useState(false);
+  useEffect(() => { if (!narrow) setNarrowExpanded(false); }, [narrow]);
   const caption = useEdgeReveal();
   const [panel,setPanel] = useState<{kind:"downloads"|"history"|"bookmarks"|"spaces"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const sidebarHidden = autoHide && !sidebar.shown && !panel && !toolsOpen;
-  const cardRef = useRef<HTMLDivElement>(null);
-  const nativeOverlay = navigator.userAgent.includes("Windows");
-  const sidebarWidth = !vertical ? 0 : autoHide && (nativeOverlay || sidebarHidden) ? 8 : settings.sidebarWidth + 8;
+  const {vertical,collapsed,iconRail,sidebarHidden,sidebarWidth} =
+    sidebarLayout(settings,narrow,!!panel || (narrow && narrowExpanded));
+  function toggleSidebar() {
+    if (!vertical) return;
+    setPanel(null);
+    setToolsOpen(false);
+    if (narrow) setNarrowExpanded(collapsed);
+    else setSettings(s=>({...s,tabLayout:collapsed ? "expanded" : "compact"}));
+  }
   const [editing, setEditing] = useState(false);
   const homeRef = useRef<HTMLInputElement>(null);
 
@@ -282,32 +287,20 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const slidePage = vertical && !active.url.startsWith("micro://") && !findOpen && hasPage;
   const headerHeight = !vertical ? (!isPrivate && settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 8;
   useLayoutEffect(() => {
-    const card = cardRef.current;
     let frame = 0;
-    let previous = -1;
-    let lastWidth = -1;
     let lastTop = -1;
-    const header=headerRef.current;
+    const header = headerRef.current;
     const sync = () => {
-      const right = autoHide && nativeOverlay && card
-        ? Math.max(0, Math.round(settings.sidebarRight ? innerWidth - card.getBoundingClientRect().left : card.getBoundingClientRect().right)) : 0;
-      const rail = card?.parentElement;
-      const width = rail ? Math.round(rail.getBoundingClientRect().width) : sidebarWidth;
       const top = slidePage && header ? Math.round(header.getBoundingClientRect().height) : headerHeight;
-      if (right !== previous || width !== lastWidth || top !== lastTop) {
-        lastTop=top;
-        lastWidth = width;
-        previous = right;
-        setInsets(vertical ? width : 8,top,right,slidePage && top>8,notesWidth,vertical && settings.sidebarRight).catch(console.error);
+      if (top !== lastTop) {
+        lastTop = top;
+        setInsets(vertical ? sidebarWidth : 8,top,0,slidePage && top>8,notesWidth,vertical && settings.sidebarRight).catch(console.error);
       }
-      // Only track the card while its CSS transition is actually running.
-      if ((slidePage && header?.getAnimations().length) || rail?.getAnimations().length || (autoHide && nativeOverlay && card?.getAnimations().length)) {
-        frame = requestAnimationFrame(sync);
-      }
+      if (slidePage && header?.getAnimations().length) frame = requestAnimationFrame(sync);
     };
     sync();
     return () => cancelAnimationFrame(frame);
-  }, [notesWidth, sidebarWidth, headerHeight, autoHide, nativeOverlay, sidebarHidden, vertical, slidePage, settings.sidebarWidth, settings.sidebarRight]);
+  }, [notesWidth, sidebarWidth, headerHeight, vertical, slidePage, settings.sidebarRight, settingsOpen]);
 
   useLayoutEffect(() => {
     if (!searchOpen) return;
@@ -774,7 +767,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         case "back": return goHistory(-1);
         case "forward": return goHistory(1);
         case "bookmark": return toggleBookmark();
-        case "sidebar":return setSettings(s=>({...s,tabLayout:s.tabLayout==="expanded"?"compact":"expanded"}));
+        case "sidebar":return toggleSidebar();
         case "bookmarkAll":return bookmarkAll();
         case "history":return openLibrary("history");
         case "bookmarks":return openLibrary("bookmarks");
@@ -908,16 +901,14 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
-    autoHide,
+    collapsed, iconRail, toggleSidebar,
     glassReady, ctrlHeld, pageTool, palettePreview,previewPalette,allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
     organize: async (action:import("../browser/types").Organization) => {
       applyState(await organizeTabs(action));
       if(action.kind!=="order") setPanel(null);
     },
-    sidebar,
     caption,
     sidebarHidden,
-    cardRef,
     headerRef,headerHeight,
     slidePage,
     searchOpen,backdrop,companionSearch,
@@ -949,7 +940,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     openSplitMenu,
     chromeMenuItems, clearSite, setClearSite,
     navigate,
-    navigation:browserState.navigation[activeId]??[!nativeOverlay,!nativeOverlay],goHistory,
+    navigation:browserState.navigation[activeId]??[!nativeNavigation,!nativeNavigation],goHistory,
     reload,
     loading, loadingTabs, petEvents,
     stopLoading,

@@ -24,6 +24,7 @@ import { matchesFocusSite } from "../browser/focus";
 import { FocusActions } from "./components/Focus";
 import { dueSummary } from "../browser/tasks";
 import {
+  PlusIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   GlobeIcon,
@@ -81,7 +82,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
     loading={browser.loading} sleeping={browser.petEvents.sleeping} event={browser.petEvents.event}/></Suspense>;
   const companion = !onPage && buddy;
   const tabList = (
-    <><Tabs readingProgress={settings.readingProgress}
+    <><Tabs iconRail={browser.iconRail} readingProgress={settings.readingProgress}
           numberBindings={settings.tabNumbers && browser.ctrlHeld ? settings.shortcuts : undefined}
           pinBadges={settings.pinBadges} onMute={browser.muteTabs} failed={browser.failed} splitDrag={browser.splitDrag} groups={browser.groups}
           companion={active.url ? companion : null}
@@ -100,12 +101,10 @@ export default function App({initialView}:{initialView?:import("../browser/profi
     {(browser.panel?.kind==="group"||browser.panel?.kind==="edit") &&
       <Suspense fallback={null}><Organizer browser={browser} panel={browser.panel}/></Suspense>}</>
   );
-  const changeLayout = (tabLayout: typeof settings.tabLayout) =>
-    browser.setSettings({ ...settings, tabLayout });
-
-
   const right = settings.sidebarRight;
-  const { vertical, autoHide, sidebarHidden, sidebar, caption, settingsOpen } = browser;
+  const { vertical, collapsed, iconRail, sidebarHidden, caption, settingsOpen } = browser;
+  const sidebarAction = collapsed ? t("Show sidebar") :
+    settings.sidebarCollapse === "icons" ? t("Show icons only") : t("Hide sidebar");
   const library=/^micro:\/\/(history|bookmarks|downloads)$/.test(active.url);
   const timePage = active.url === "micro://time";
   const notesPage = active.url === "micro://notes";
@@ -199,7 +198,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   );
 
   return (
-    <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><LetterIcons.Provider value={settings.letterIcons}><SiteIcons.Provider value={settings.siteIcons && !settings.letterIcons ? browser.icons : {}}><div lang={locale} data-glass={browser.glassReady && settings.glass!=="off" && !settingsOpen ? settings.glass : undefined} data-compact={autoHide && !settingsOpen || undefined} data-palette={palette||undefined} style={{fontFamily:settings.font+", system-ui", "--ui-size":settings.fontSize+"px","--space-tone":palette??undefined} as React.CSSProperties} onContextMenu={event => {
+    <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><LetterIcons.Provider value={settings.letterIcons}><SiteIcons.Provider value={settings.siteIcons && !settings.letterIcons ? browser.icons : {}}><div lang={locale} data-glass={browser.glassReady && settings.glass!=="off" && !settingsOpen ? settings.glass : undefined} data-palette={palette||undefined} style={{fontFamily:settings.font+", system-ui", "--ui-size":settings.fontSize+"px","--space-tone":palette??undefined} as React.CSSProperties} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
     }} className="flex h-screen overflow-hidden browser-chrome text-zinc-900 dark:text-zinc-100">
       {browser.clearSite && !browser.active.private && <Suspense fallback={null}><ClearSiteDialog site={browser.clearSite}
@@ -213,51 +212,47 @@ export default function App({initialView}:{initialView?:import("../browser/profi
       {browser.panel?.kind!=="site"&&<Notices notices={browser.notices}/>}
       {vertical && !settingsOpen && (
         <aside aria-label={t("Tabs")} onContextMenu={contextMenu} style={{ width: browser.sidebarWidth, order:right ? 1 : 0 }}
-          onPointerEnter={autoHide ? sidebar.onPointerEnter : undefined}
-          onPointerDown={autoHide ? sidebar.onPointerDown : undefined}
-          onPointerLeave={sidebar.onPointerLeave}
-          onFocus={autoHide ? sidebar.onPointerEnter : undefined}
-          onBlur={(event) => { if (!event.currentTarget.matches(":hover")) sidebar.onPointerLeave(); }}
-          className="relative z-30 flex shrink-0 flex-col transition-[width] duration-200 ease-out motion-reduce:transition-none">
-          {autoHide && <button aria-label="Show sidebar" tabIndex={sidebarHidden ? 0 : -1} className="absolute inset-0 cursor-e-resize" onClick={sidebar.onPointerEnter} />}
-          <div ref={browser.cardRef} inert={sidebarHidden} {...swipe}
-            style={{ ...swipe.style, width: settings.sidebarWidth, left:right ? "auto" : 8, right:right ? 8 : "auto",
-              transform: sidebarHidden ? (right ? "translateX(calc(100% + 8px))" : "translateX(calc(-100% - 8px))") : "translateX(0)" }}
-            className="absolute inset-y-2 flex flex-col rounded-xl browser-chrome sidebar-glass transition-transform duration-200 ease-out data-[overlay]:shadow-xl motion-reduce:transition-none"
-            data-expanded={!autoHide || undefined}
-            data-overlay={(autoHide && !sidebarHidden) || undefined}>
-          {!autoHide && !active.url && !active.private && hasWallpaperImage(settings) &&
+          className="relative z-30 flex shrink-0 flex-col">
+          {sidebarHidden ? <button aria-label={t("Show sidebar")} title={t("Show sidebar")+" ("+settings.shortcuts.sidebar+")"}
+            className="sidebar-restore absolute inset-0 cursor-pointer" onClick={browser.toggleSidebar}/> :
+          <div {...swipe} data-icon-rail={iconRail || undefined} data-expanded
+            className="absolute inset-2 flex flex-col rounded-xl browser-chrome sidebar-glass">
+          {!iconRail && !active.url && !active.private && hasWallpaperImage(settings) &&
             <div className="rail-reflection" aria-hidden><div style={wallpaperStyle(settings)}/></div>}
           <div data-tauri-drag-region className="flex h-10 shrink-0 items-center px-2">
-            <button disabled={browser.narrow} aria-label={autoHide ? t("Pin sidebar") : t("Hide sidebar")}
-              title={browser.narrow ? "Widen window to expand tabs" : autoHide ? t("Pin sidebar") : t("Hide sidebar")}
-              className={button} onClick={() => { sidebar.hide(); changeLayout(autoHide ? "expanded" : "compact"); }}>
-              <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <button aria-label={sidebarAction} aria-expanded={!collapsed} title={sidebarAction+" ("+settings.shortcuts.sidebar+")"}
+              className={button} onClick={browser.toggleSidebar}>
+              <svg viewBox="0 0 20 20" className="size-4" style={{transform:right?"scaleX(-1)":undefined}} fill="none" stroke="currentColor" strokeWidth="1.5">
                 <rect x="1" y="2" width="18" height="16" rx="3" /><path d="M7 2v16" />
               </svg>
             </button>
-            <div className="h-full flex-1" data-tauri-drag-region />
-            {navigation}
+            {!iconRail && <><div className="h-full flex-1" data-tauri-drag-region />{navigation}</>}
           </div>
-          <div className="address-field relative z-40 mx-2 mb-2 mt-1 flex h-[34px] shrink-0 items-center gap-1 rounded-[10px] bg-black/5 pl-2.5 pr-1 shadow-[inset_0_0_0_1px_#80808012] hover:bg-black/[.08] dark:bg-white/10 dark:hover:bg-white/15">
+          {iconRail ? <div className="flex shrink-0 flex-col items-center gap-0.5">
+            <button className={button} aria-label={t("Search or edit address")} title={t("Search or edit address")} onClick={browser.focusSearch}><SearchIcon className="size-4"/></button>
+            <button className={button} aria-label={t("New tab")} title={t("New tab")+" ("+settings.shortcuts.newTab+")"} onClick={browser.addTab}><PlusIcon className="size-4"/></button>
+          </div> : <div className="address-field relative z-40 mx-2 mb-2 mt-1 flex h-[34px] shrink-0 items-center gap-1 rounded-[10px] bg-black/5 pl-2.5 pr-1 shadow-[inset_0_0_0_1px_#80808012] hover:bg-black/[.08] dark:bg-white/10 dark:hover:bg-white/15">
           <button className="flex h-full min-w-0 flex-1 items-center gap-2 text-[13px] text-zinc-600 dark:text-zinc-300"
             title={active.url || t("Search or enter URL")} aria-label={t("Search or edit address")} onClick={browser.focusSearch}>
             <SearchIcon className="size-4 shrink-0 opacity-60" />
 
             <span className="truncate">{displayUrl(active.url) || t("Search or enter URL")}</span>
           </button>
-          {progress}<SiteControls browser={browser}/></div>
-          {!active.private&&settings.sidebarBookmarks&&bookmarks.length>0&&<nav aria-label="Saved bookmarks" className="mx-2 mb-1 flex max-h-28 shrink-0 flex-col overflow-auto border-b border-zinc-500/15 pb-1 [&_button]:text-left">{bookmarks}</nav>}
+          {progress}<SiteControls browser={browser}/></div>}
+          {!iconRail&&!active.private&&settings.sidebarBookmarks&&bookmarks.length>0&&<nav aria-label="Saved bookmarks" className="mx-2 mb-1 flex max-h-28 shrink-0 flex-col overflow-auto border-b border-zinc-500/15 pb-1 [&_button]:text-left">{bookmarks}</nav>}
           {spaces}{tabList}
-          {!sidebarHidden && active.url && companion && <div className="mx-3 shrink-0">{companion}</div>}
+          {!iconRail && active.url && companion && <div className="mx-3 shrink-0">{companion}</div>}
           <footer className="mt-auto flex shrink-0 flex-col">
+          {iconRail ? !active.private && <button className={button+" mx-auto my-1"} aria-label={t("Settings")} title={t("Settings")}
+            onPointerEnter={prepareSettings} onFocus={prepareSettings}
+            onClick={()=>{browser.closeNotes();browser.openSettings()}}><SettingsIcon className="size-4"/></button> : <>
           {settings.sidebarMedia && <SidebarMedia browser={browser}/>}
           {sessionBar}
           {!active.private&&<div className="sidebar-tools relative mx-2 flex shrink-0 items-center justify-between gap-0.5 border-t border-black/10 py-1.5 dark:border-white/10">
             {tools}
-          </div>}</footer>
-          {!autoHide && <SidebarGrip right={right} width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
-          </div>
+          </div>}</>}</footer>
+          {!iconRail && !browser.narrow && <SidebarGrip right={right} width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
+          </div>}
         </aside>
       )}
       <div className={vertical && !settingsOpen ? "relative flex min-w-0 flex-1 flex-col pb-2 "+(right?"pl-2":"pr-2") : "relative flex min-w-0 flex-1 flex-col"}>
@@ -312,7 +307,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           style={{
             marginLeft: browser.notesWidth + (!vertical && !settingsOpen ? 8 : 0),
             marginRight: !vertical && !settingsOpen ? 8 : 0,
-            outline: !vertical && !settingsOpen ? "1px solid #8884" : undefined,
+            outline: !settingsOpen ? "1px solid #8884" : undefined,
             marginBottom: browser.slidePage ? 8 - browser.headerHeight : !vertical && !settingsOpen ? 8 : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
             ...(browser.split && {
               [browser.split.orientation === "stacked" ? "gridTemplateRows" : "gridTemplateColumns"]:

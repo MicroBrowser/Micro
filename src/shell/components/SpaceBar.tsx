@@ -44,6 +44,9 @@ function spaceLabel(browser:Browser, item?:Collection) {
 export default function SpaceBar({browser}:{browser:Browser}) {
   const {space,vertical,setPanel,addTab,settings}=browser;
   const open=browser.panel?.kind==="spaces";
+  if (browser.iconRail) return <button type="button" className={smallButton+" mx-auto my-1"} aria-haspopup="dialog"
+    aria-label={"Spaces, "+spaceLabel(browser,space)} title={"Switch spaces · "+spaceLabel(browser,space)}
+    onClick={()=>setPanel({kind:"spaces",ids:[]})}><Mark space={space} plain/></button>;
   return <div className={"relative z-30 flex shrink-0 items-center gap-1 "+(vertical?"mx-0.5 mt-1 mb-0.5 h-9 justify-between pr-0.5":"max-w-36")}>
     <button type="button" aria-label={"Spaces, "+spaceLabel(browser,space)} title="Switch spaces" aria-haspopup="dialog" aria-expanded={open}
       className={"flex h-[30px] min-w-0 items-center gap-2 pl-2.5 pr-1.5 text-[13px] font-semibold tracking-tight text-zinc-700 aria-expanded:bg-zinc-500/10 dark:text-zinc-300 "+hover}

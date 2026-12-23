@@ -739,6 +739,18 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
     if super::layout::minimized(app) {
         return hide_all(app);
     }
+    // Restoring a sleeping view may take long enough for another selection.
+    // Do not reveal the old view or resize it over the new space.
+    if state::active_id(app) != Some(state.active_id) {
+        return Ok(());
+    }
+    // Fit the selected panes before showing their native child windows.
+    if let Some(window) = app.get_window("main") {
+        apply_browser_bounds(&window, &state::PageLayout {
+            active_id: state.active_id,
+            split: state.split,
+        })?;
+    }
     let failed = failed_pages(app)?;
     let preview = super::search::open(app) || app.get_webview("peek").is_some();
     for (label, view) in app.webviews() {
@@ -751,12 +763,6 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
             }
             set_page_visible(&view, visible.contains(&id) && !failed.contains(&id) && !preview)?;
         }
-    }
-    if let Some(window) = app.get_window("main") {
-        apply_browser_bounds(&window, &state::PageLayout {
-            active_id: state.active_id,
-            split: state.split,
-        })?;
     }
     Ok(())
 }

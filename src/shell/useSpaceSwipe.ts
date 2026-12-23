@@ -36,30 +36,42 @@ export function useSpaceSwipe(browser: Browser): HTMLAttributes<HTMLDivElement> 
   const {space, spaces, active, panel, sidebarHidden, searchOpen, organize, notify} = browser;
   const wheel = useRef<ReturnType<typeof wheelGesture> | null>(null);
   const touch = useRef<{id:number; x:number; y:number; horizontal:boolean} | null>(null);
-  const pending = useRef<{id:number; direction:number; list:Element|null} | null>(null);
+  const pending = useRef<{id:number; from:number; direction:number; list:Element|null; done:boolean} | null>(null);
+  const settle = useRef<() => void>(()=>{});
   const queued = useRef<number | null>(null);
   const animation = useRef<Animation | null>(null);
   const suppress = useRef(false);
   const enabled = !active.private && !panel && !searchOpen && !sidebarHidden && spaces.length > 1;
 
+  // The event may commit before organize resolves, or vice versa. Advance
+  // only once both the engine and the rendered selection reached the target.
   useLayoutEffect(() => {
-    const move = pending.current;
-    if (!move) return;
-    pending.current = null;
-    const next = queued.current;
-    queued.current = null;
+    settle.current = () => {
+      const move = pending.current;
+      if (!move?.done || space?.id === move.from) return;
+      pending.current = null;
+      const next = queued.current;
+      queued.current = null;
+      if (move.id !== space?.id || !enabled) return;
+      if (next != null && next !== move.id && spaces.some(item => item.id === next)) {
+        const index = spaces.findIndex(item => item.id === move.id);
+        start(next, Math.sign(spaces.findIndex(item => item.id === next) - index), move.list);
+        return;
+      }
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      animation.current = move.list?.animate([
+        {transform:"translateX("+move.direction*16+"px)", opacity:.86},
+        {transform:"translateX(0)", opacity:1}
+      ], {duration:130, easing:"cubic-bezier(.2,.7,.2,1)"}) ?? null;
+    };
+    settle.current();
+  });
+
+  useLayoutEffect(() => () => {
     animation.current?.cancel();
-    if (move.id !== space?.id || !enabled) return;
-    if (next != null && next !== move.id && spaces.some(item => item.id === next)) {
-      start(next, Math.sign(spaces.findIndex(item=>item.id===next) - spaces.findIndex(item=>item.id===move.id)), move.list);
-      return;
-    }
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    animation.current = move.list?.animate([
-      {transform:"translateX("+move.direction*20+"px)", opacity:.8},
-      {transform:"translateX(0)", opacity:1}
-    ], {duration:155, easing:"cubic-bezier(.2,.7,.2,1)"}) ?? null;
-  }, [space?.id]);
+    pending.current = null;
+    queued.current = null;
+  }, []);
 
   function switchBy(direction:number, card:HTMLElement) {
     const from = queued.current ?? pending.current?.id ?? space?.id;
@@ -74,8 +86,16 @@ export function useSpaceSwipe(browser: Browser): HTMLAttributes<HTMLDivElement> 
   }
 
   function start(id:number, direction:number, list:Element|null) {
-    pending.current = {id, direction, list};
-    void organize({kind:"switch",id}).catch(()=>{
+    if (!space) return;
+    animation.current?.cancel();
+    const move = {id, direction, list, from:space.id, done:false};
+    pending.current = move;
+    void organize({kind:"switch",id}).then(()=>{
+      if (pending.current !== move) return;
+      move.done = true;
+      settle.current();
+    }).catch(()=>{
+      if (pending.current !== move) return;
       queued.current = null;
       pending.current = null;
       notify("Could not switch spaces.");

@@ -373,6 +373,7 @@ mod tests {
 
     fn sample() -> BrowserState {
         BrowserState {
+            sequence: 1,
             icon_scope: 0,
             parked: vec![],
             private_count: 0,

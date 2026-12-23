@@ -41,6 +41,7 @@ impl TabState {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserState {
+    pub sequence: u64,
     pub icon_scope: u32,
     pub private_count: usize,
     pub can_return: bool,
@@ -244,7 +245,12 @@ impl BrowserInner {
     }
 
     fn snapshot(&self) -> BrowserState {
+        // Allocate under the store lock, before asynchronous view queries or IPC.
+        // Command results and events carrying the same snapshot share its number.
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static SEQUENCE: AtomicU64 = AtomicU64::new(1);
         BrowserState {
+            sequence: SEQUENCE.fetch_add(1, Ordering::Relaxed),
             icon_scope: 0,
             private_count: self
                 .aside
@@ -830,6 +836,19 @@ pub fn tabs(app: &AppHandle) -> Result<Vec<TabState>, String> {
 
 #[cfg(test)]
 mod session_tests {
+    #[test]
+    fn snapshots_order_selection_even_when_a_tab_is_reselected() {
+        let mut store = BrowserInner::initial();
+        let first = store.snapshot();
+        store.add_tab("Other".into(), String::new());
+        let second = store.snapshot();
+        store.activate_tab(first.active_id);
+        let back = store.snapshot();
+        assert_eq!(first.active_id, back.active_id);
+        assert!(first.sequence < second.sequence && second.sequence < back.sequence);
+        assert_eq!(back.clone().sequence, back.sequence);
+    }
+
     #[test]
     fn duplicate_and_reopen_keep_a_distinct_tab_in_order() {
         let mut store = BrowserInner::initial();

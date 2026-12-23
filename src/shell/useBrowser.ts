@@ -12,7 +12,7 @@ import { protectBackup, type BackupSection } from "../browser/backup";
 import { mergeBookmarks, readBookmarks, bookmarkHTML, historyCSV, parseHistory } from "../browser/migration";
 import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
@@ -28,7 +28,7 @@ import {
   stopPage,
   findInPage,
 } from "../browser/api";
-import { listenBrowserEvents, type BrowserEventHandlers } from "../browser/events";
+import { latestSnapshot, listenBrowserEvents, type BrowserEventHandlers } from "../browser/events";
 import { stepZoom, actionNames, chord, type Action } from "../browser/shortcuts";
 import { useFocus } from "./useFocus";
 import { useTasks } from "./useTasks";
@@ -41,7 +41,7 @@ import {useProfiles} from "./useProfiles";
 import { loadSettings, saveSettings } from "./settings";
 
 const INITIAL_STATE: BrowserState = {
-  iconScope:0,
+  sequence:0, iconScope:0,
   spaces:[],groups:[], tabs: [{ id: 1,space:0,group:null,pinned:false, title: "New Tab", url: "" }],
   activeId: 1, privateCount:0, canReturn:false, canReopen:false,
   navigation:{},failed:[],sleeping: [],
@@ -80,7 +80,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const [previewLocation,setPreviewLocation]=useState("");
 
   const addressRef = useRef<HTMLInputElement>(null);
-  const [browserState, setBrowserState] = useState<BrowserState>(initialView?.browser ?? INITIAL_STATE);
+  const [browserState, applyState] = useReducer(latestSnapshot, initialView?.browser ?? INITIAL_STATE);
   const latest = useRef(browserState);
   useLayoutEffect(() => { latest.current = browserState; }, [browserState]);
   const [address, setAddress] = useState(() => browserState.tabs.find(tab => tab.id === browserState.activeId)?.url ?? "");
@@ -343,10 +343,6 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const openLinksInNewTab = settings.openLinksInNewTab;
   const focusOnNewTab = settings.focusAddressOnNewTab;
 
-  const applyState = useCallback((state: BrowserState) => {
-    setBrowserState(state);
-
-  }, []);
   const showPreview=useCallback((action:"open"|"resize",url:string,bounds:number[])=>{
     peek(action,url,bounds).catch(()=>{
       setPreview(null);
@@ -439,10 +435,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
 
   const selectTab = useCallback(
     (id: number) => {
-      activateTab(id).then((state) => {
-        setBrowserState(state);
-        setAddress(state.tabs.find((tab) => tab.id === state.activeId)?.url ?? "");
-      }).catch(console.error);
+      activateTab(id).then(applyState).catch(console.error);
     },
     [applyState],
   );
@@ -648,7 +641,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     setFindQuery("");
   }, [activeId, vertical, browserState.split?.firstId, browserState.split?.secondId, browserState.split?.orientation]);
 
-  useEffect(() => setAddress(active.url), [activeId, active.url]);
+  useLayoutEffect(() => setAddress(active.url), [activeId, active.url]);
 
   useEffect(() => {
     if (active.url || !focusOnNewTab || settingsOpen) return;

@@ -909,3 +909,19 @@ test("short trackpad strokes switch once and accumulate small reversals",async()
   assert.equal(wheel(10,15,508),0);
   assert.equal(wheel(10,-15,516),0);
 });
+
+test("late switch replies cannot rewind the active space or its tabs", async()=>{
+  const {latestSnapshot}=await vite.ssrLoadModule("/src/browser/events.ts");
+  const tabs=[{id:1,space:0},{id:3,space:2},{id:5,space:4}];
+  const first={tabs,sequence:10,activeId:1};
+  const second={tabs,sequence:11,activeId:3};
+  const third={tabs,sequence:12,activeId:5};
+  const back={tabs,sequence:13,activeId:3};
+  let current=first;
+  const visible=[second,third,{...second},{...third},first,back,third].map(snapshot=>{
+    current=latestSnapshot(current,snapshot);
+    return current.tabs.find(tab=>tab.id===current.activeId).space;
+  });
+  assert.deepEqual(visible,[2,4,4,4,4,2,2]);
+  assert.equal(latestSnapshot(back,{...back}),back);
+});

@@ -21,6 +21,7 @@ export type Tab = {
 };
 
 export type BrowserState = {
+  sequence: number;
   iconScope:number;
   canReopen: boolean;
   privateCount:number;

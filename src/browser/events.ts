@@ -97,6 +97,12 @@ export function dispatchShellAction(handlers: BrowserEventHandlers, [kind, data]
   }
 }
 
+// The event and the command reply can arrive in either order. A late reply
+// must never rewind the active tab, its space, or the navigation controls.
+export function latestSnapshot(current: BrowserState, incoming: BrowserState): BrowserState {
+  return incoming.sequence <= current.sequence ? current : incoming;
+}
+
 type StateHandler = (state: BrowserState) => void;
 let startupListener: ((receive: StateHandler) => UnlistenFn) | undefined;
 
@@ -104,11 +110,11 @@ let startupListener: ((receive: StateHandler) => UnlistenFn) | undefined;
 // between reading the initial tabs and React mounting its event handlers.
 export async function prepareBrowserState() {
   let pending: BrowserState | undefined;
-  let deliver: StateHandler = state => { pending = state; };
+  let deliver: StateHandler = state => { pending = pending ? latestSnapshot(pending, state) : state; };
   const stop = await listen<BrowserState>("browser-state", ({payload}) => deliver(payload));
   try {
     const snapshot = await getBrowserState();
-    const initial = pending ?? snapshot;
+    const initial = pending ? latestSnapshot(snapshot, pending) : snapshot;
     pending = undefined;
     startupListener = receive => {
       deliver = receive;

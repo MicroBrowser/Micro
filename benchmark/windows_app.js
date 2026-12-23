@@ -148,6 +148,36 @@
     });
   }
 
+  async function checkSplitPicker(left, right) {
+    await invoke("unsplit_tabs");
+    const blank = active(await invoke("create_tab"));
+    await until("ordinary new tab", () => document.querySelector(".micro-home form"));
+    assert(!document.querySelector(".split-choices"), "Picker on an ordinary new tab");
+    await invoke("split_tabs", {firstId: right.id, secondId: blank.id});
+    const choice = await until("open tab below search", () =>
+      [...document.querySelectorAll(".micro-home form + .split-choices button")]
+        .find(button => button.textContent.includes("left-fresh")));
+    assert(choice.querySelector(".site-icon"), "Missing split choice icon");
+    assert(!document.querySelector(".split-choices").textContent.includes("right-returning"), "Partner offered twice");
+    await invoke("reverse_split");
+    await invoke("set_split_orientation", {orientation: "stacked"});
+    await until("stacked picker", () => tab(blank.id)?.dataset.pane === "Top");
+    await invoke("activate_tab", {id:right.id});
+    await until("focus other pane", () => tab(right.id)?.dataset.active === "true");
+    const button = document.querySelector(".split-choices button");
+    button.focus();
+    assert(document.activeElement === button, "Split choice cannot receive focus");
+    button.click();
+    await until("existing page replaces only the blank pane", async () => {
+      const current = await state();
+      return current.activeId === left.id && current.split?.firstId === left.id &&
+        current.split.secondId === right.id && current.split.orientation === "stacked" &&
+        !current.tabs.some(t => t.id === blank.id) && !document.querySelector(".split-choices");
+    });
+    await invoke("set_split_orientation", {orientation:"sideBySide"});
+    await until("selected page on the left", () => tab(left.id)?.dataset.pane === "Left");
+  }
+
   async function first(count) {
     await until("long tab strip", () => document.querySelectorAll("[data-tab-id]").length === count);
     await frame();
@@ -241,6 +271,7 @@
     await until("left pane focused", async () => (await state()).activeId === left.id);
     await invoke("reverse_split");
     await until("split swap reflected in strip", () => tab(left.id)?.dataset.pane === "Left");
+    await checkSplitPicker(left, right);
     rightClick(tab(left.id));
     await request("menu", { label: "Close Other Tabs", include: ["Arrange Split View"], exclude: ["Open in Split View"] });
     await until("bulk close protects pins and split panes", async () => {

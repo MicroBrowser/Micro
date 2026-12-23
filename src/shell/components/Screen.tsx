@@ -6,7 +6,7 @@ import { memo, useEffect, useState } from "react";
 import type { FocusControls } from "./Focus";
 import { formatTime, useTimeOverview } from "../useTimeOverview";
 import { TasksIcon } from "./Icons";
-import type { Bookmark, WallpaperMode, BrowserSettings } from "../../browser/types";
+import type { Bookmark, WallpaperMode, BrowserSettings, Tab } from "../../browser/types";
 
 const Clock = memo(function Clock({ language, wordmark,greeting,greetingName,showTime,clock, clockStyle, showDate }: BrowserSettings) {
   const t=useTranslate();
@@ -38,7 +38,22 @@ const Clock = memo(function Clock({ language, wordmark,greeting,greetingName,sho
   </div>;
 });
 
+type SplitPane = {
+  blank: Tab;
+  partnerId: number;
+  tabs: Tab[];
+  choose: (blankId: number, partnerId: number, id: number) => void;
+};
+
+function openTabs({ blank, partnerId, tabs }: SplitPane) {
+  if (!tabs.some(tab => tab.id === partnerId && tab.url)) return [];
+  return tabs.filter(tab => tab.id !== partnerId && tab.id !== blank.id && tab.url &&
+    !tab.url.startsWith("micro://") && tab.space === blank.space && tab.group === blank.group &&
+    tab.pinned === blank.pinned && !!tab.private === !!blank.private);
+}
+
 type Props = {
+  splitPane?: SplitPane;
   companion?: React.ReactNode;
   focus: FocusControls;
   openTime: () => void;
@@ -59,7 +74,7 @@ type Props = {
   onNavigate: (url: string) => void;
 };
 
-export default function Screen({ companion, focus, openTime, openTasks, taskCounts, isPrivate, blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
+export default function Screen({ splitPane, companion, focus, openTime, openTasks, taskCounts, isPrivate, blocked=0,sources,preferences, showFavorites, siteIcons, picker, inputRef, wallpaperMode, wallpaperColor, wallpaperImage, bookmarks, onNavigate }: Props) {
   const t=useTranslate();
   const image = hasWallpaperImage({wallpaperMode,wallpaperImage});
   const background = wallpaperStyle({wallpaperMode,wallpaperColor,wallpaperImage,wallpaperPreset:preferences.wallpaperPreset});
@@ -67,6 +82,7 @@ export default function Screen({ companion, focus, openTime, openTasks, taskCoun
   const focusMs = overview?.todayFocusMs ?? 0;
   const goal = preferences.focus.goalMinutes * 60_000;
   const figure = "home-figure flex h-[34px] items-center gap-[7px] whitespace-nowrap rounded-full bg-current/[.05] px-3.5 text-[12.5px]";
+  const choices = splitPane && openTabs(splitPane);
   const showTasks = preferences.tasksEnabled && preferences.showDueToday && !!taskCounts;
 
   return (
@@ -88,7 +104,25 @@ export default function Screen({ companion, focus, openTime, openTasks, taskCoun
           <kbd className="rounded border border-zinc-200 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:border-white/10">↵</kbd>
         </form>
 
-        {showFavorites && bookmarks.length > 0 && (
+        {splitPane && choices?.length ? (
+          <div className="split-choices wallpaper-ink mx-auto mt-5 w-full min-w-0 max-w-xl self-start"
+            onPointerDown={event => event.stopPropagation()}>
+            <h2 className="mb-2 text-[13px] font-medium opacity-80">{t("Or bring in an open tab")}</h2>
+            <div className="flex max-h-44 flex-wrap justify-center gap-1 overflow-y-auto p-1">
+              {choices.map(tab => {
+                const name = tab.title.trim() || (URL.canParse(tab.url) && new URL(tab.url).hostname) || tab.url;
+                return <button key={tab.id} type="button" title={name + "\n" + tab.url}
+                  onClick={() => splitPane.choose(splitPane.blank.id, splitPane.partnerId, tab.id)}
+                  className="flex w-[6.5rem] min-w-0 max-w-full flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-current/10 focus-visible:outline-2 motion-safe:transition-colors">
+                  <span className="grid size-10 place-items-center rounded-xl bg-white/90 text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-white">
+                    <Favicon url={tab.url} enabled={siteIcons || preferences.letterIcons}/>
+                  </span>
+                  <span dir="auto" className="w-full truncate text-xs font-medium">{name}</span>
+                </button>;
+              })}
+            </div>
+          </div>
+        ) : showFavorites && bookmarks.length > 0 && (
           <div className="mx-auto mt-8 grid w-full max-w-xl self-start home-favorites grid-cols-2 gap-3">
             {bookmarks.slice(0, 8).map((bookmark) => {
               let host = "";

@@ -1,6 +1,7 @@
 // Keys are the English interface strings. Missing entries fall back to English.
 export const translations: Record<string, Record<string,string>> = {
   "ar": {
+    "Or bring in an open tab": "أو أضف علامة تبويب مفتوحة",
     "Settings": "الإعدادات",
     "General": "عام",
     "Appearance": "المظهر",
@@ -66,6 +67,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Pin sidebar": "تثبيت الشريط الجانبي"
   },
   "hi": {
+    "Or bring in an open tab": "या कोई खुला टैब जोड़ें",
     "Settings": "सेटिंग",
     "General": "सामान्य",
     "Appearance": "दिखावट",
@@ -131,6 +133,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Pin sidebar": "साइडबार पिन करें"
   },
   "nl": {
+    "Or bring in an open tab": "Of voeg een open tabblad toe",
     "Settings": "Instellingen",
     "General": "Algemeen",
     "Appearance": "Uiterlijk",
@@ -196,6 +199,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Pin sidebar": "Zijbalk vastzetten"
   },
   "pl": {
+    "Or bring in an open tab": "Lub dodaj otwartą kartę",
     "Settings": "Ustawienia",
     "General": "Ogólne",
     "Appearance": "Wygląd",
@@ -261,6 +265,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Pin sidebar": "Przypnij pasek boczny"
   },
   "de": {
+    "Or bring in an open tab": "Oder einen offenen Tab hinzufügen",
     "Settings": "Einstellungen",
     "General": "Allgemein",
     "Appearance": "Erscheinungsbild",
@@ -318,6 +323,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Suchkürzel"
   },
   "fr": {
+    "Or bring in an open tab": "Ou ajoutez un onglet ouvert",
     "Settings": "Paramètres",
     "General": "Général",
     "Appearance": "Apparence",
@@ -375,6 +381,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Raccourcis de recherche"
   },
   "it": {
+    "Or bring in an open tab": "Oppure aggiungi una scheda aperta",
     "Settings": "Impostazioni",
     "General": "Generali",
     "Appearance": "Aspetto",
@@ -432,6 +439,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Scorciatoie di ricerca"
   },
   "pt-BR": {
+    "Or bring in an open tab": "Ou adicione uma aba aberta",
     "Settings": "Configurações",
     "General": "Geral",
     "Appearance": "Aparência",
@@ -489,6 +497,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Atalhos de pesquisa"
   },
   "tr": {
+    "Or bring in an open tab": "Veya açık bir sekme ekleyin",
     "Settings": "Ayarlar",
     "General": "Genel",
     "Appearance": "Görünüm",
@@ -546,6 +555,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Arama kısayolları"
   },
   "ru": {
+    "Or bring in an open tab": "Или добавьте открытую вкладку",
     "Settings": "Настройки",
     "General": "Основные",
     "Appearance": "Внешний вид",
@@ -603,6 +613,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Ярлыки поиска"
   },
   "uk": {
+    "Or bring in an open tab": "Або додайте відкриту вкладку",
     "Settings": "Налаштування",
     "General": "Загальні",
     "Appearance": "Вигляд",
@@ -660,6 +671,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Пошукові скорочення"
   },
   "ko": {
+    "Or bring in an open tab": "또는 열린 탭 가져오기",
     "Settings": "설정",
     "General": "일반",
     "Appearance": "모양",
@@ -717,6 +729,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "검색 단축키"
   },
   "zh-CN": {
+    "Or bring in an open tab": "或添加已打开的标签页",
     "Settings": "设置",
     "General": "常规",
     "Appearance": "外观",
@@ -774,6 +787,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "搜索快捷方式"
   },
   "zh-TW": {
+    "Or bring in an open tab": "或加入已開啟的分頁",
     "Settings": "設定",
     "General": "一般",
     "Appearance": "外觀",
@@ -831,6 +845,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "搜尋捷徑"
   },
   "ja": {
+    "Or bring in an open tab": "または開いているタブを追加",
     "Settings": "設定",
     "General": "一般",
     "Appearance": "外観",
@@ -888,6 +903,7 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "検索ショートカット"
   },
   "am": {
+    "Or bring in an open tab": "ወይም የተከፈተ ትር ያክሉ",
     "Startup, languages, bookmarks, history, import, export and downloads.": "ማስጀመሪያ፣ ቋንቋዎች፣ ዕልባቶች፣ ታሪክ፣ ውሂብ ማስገባትና ማውጣት እና ውርዶች።",
     "Make Micro your default browser": "ማይክሮን ነባሪ አሳሽዎ ያድርጉ",
     "Micro is your default browser": "ማይክሮ ነባሪ አሳሽዎ ነው",

@@ -367,6 +367,10 @@ export default function App({initialView}:{initialView?:import("../browser/profi
                 </button>
               </div>}
               {tab && !tab.url && <Screen focus={browser.focus} openTime={() => browser.openLibrary("time")} openTasks={() => browser.openTasks("today")} taskCounts={taskCounts}
+                splitPane={browser.split ? {
+                  blank: tab, tabs: browser.tabs, choose: browser.bringIntoSplit,
+                  partnerId: id === browser.split.firstId ? browser.split.secondId : browser.split.firstId,
+                } : undefined}
                 companion={id===active.id ? companion : null}
                 isPrivate={tab.private} blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={!tab.private&&settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
                 wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}

@@ -46,7 +46,7 @@ pub(crate) mod webviews;
 pub use state::{BrowserState, BrowserStore, Organization, SplitOrientation, organize, snapshot};
 pub use tabs::{
     TabMenu, activate, close, create, navigate, open_url, private_tab, reopen, restore,
-    reverse_split, set_split_orientation, show_split_menu, split, switch_session, unsplit,
+    fill_split, reverse_split, set_split_orientation, show_split_menu, split, switch_session, unsplit,
 };
 pub use webviews::{
     PagePreferences, configure_pages, find, history, reload, set_background, set_page_zoom,

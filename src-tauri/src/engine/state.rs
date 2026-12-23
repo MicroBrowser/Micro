@@ -413,34 +413,22 @@ impl BrowserInner {
         }
     }
 
-    fn split_tabs(&mut self, first_id: u32, second_id: u32) -> bool {
-        if first_id == second_id
-            || !self
-                .tabs
-                .iter()
-                .any(|tab| tab.id == first_id && tab.space == self.space())
-            || !self
-                .tabs
-                .iter()
-                .any(|tab| tab.id == second_id && tab.space == self.space())
-        {
+    fn can_split(&self, first_id: u32, second_id: u32) -> bool {
+        let space = self.space();
+        let find = |id| self.tabs.iter().find(|tab| tab.id == id && tab.space == space);
+        let (Some(first), Some(second)) = (find(first_id), find(second_id)) else {
             return false;
-        }
-        let first = self
-            .tabs
-            .iter()
-            .find(|t| t.id == first_id)
-            .map(|t| (t.group, t.pinned, t.url.starts_with("micro://")))
-            .unwrap();
-        if self
-            .tabs
-            .iter()
-            .find(|t| t.id == second_id)
-            .map(|t| (t.group, t.pinned, t.url.starts_with("micro://")))
-            .unwrap()
-            != first
-            || first.2
-        {
+        };
+        first_id != second_id
+            && first.private == second.private
+            && first.group == second.group
+            && first.pinned == second.pinned
+            && !first.url.starts_with("micro://")
+            && !second.url.starts_with("micro://")
+    }
+
+    fn split_tabs(&mut self, first_id: u32, second_id: u32) -> bool {
+        if !self.can_split(first_id, second_id) {
             return false;
         }
         self.openers.clear();
@@ -452,6 +440,34 @@ impl BrowserInner {
             orientation: SplitOrientation::SideBySide,
         });
         self.active_id = second_id;
+        true
+    }
+
+    fn fill_split(&mut self, blank_id: u32, partner_id: u32, id: u32) -> bool {
+        let Some(split) = &self.split else {
+            return false;
+        };
+        // A queued click must never discard a tab that has since navigated.
+        let pair = (split.first_id, split.second_id);
+        let Some(blank) = self.tabs.iter().position(|t| t.id == blank_id && t.url.is_empty()) else {
+            return false;
+        };
+        if (pair != (blank_id, partner_id) && pair != (partner_id, blank_id))
+            || !self.can_split(partner_id, id)
+            || !self.tabs.iter().any(|t| t.id == id && !t.url.is_empty())
+            || !self.tabs.iter().any(|t| t.id == partner_id && !t.url.is_empty())
+        {
+            return false;
+        }
+        self.split = Some(SplitView {
+            first_id: if pair.0 == blank_id { id } else { partner_id },
+            second_id: if pair.1 == blank_id { id } else { partner_id },
+            ..split.clone()
+        });
+        // Consume the placeholder without adding it to recently closed tabs.
+        self.tabs.remove(blank);
+        self.openers.clear();
+        self.focus_tab(id);
         true
     }
 
@@ -755,6 +771,10 @@ pub fn split_tabs(app: &AppHandle, first_id: u32, second_id: u32) -> Result<bool
     with_browser_store(app, |store| store.split_tabs(first_id, second_id))
 }
 
+pub fn fill_split(app: &AppHandle, blank_id: u32, partner_id: u32, id: u32) -> Result<bool, String> {
+    with_browser_store(app, |store| store.fill_split(blank_id, partner_id, id))
+}
+
 pub fn unsplit_tabs(app: &AppHandle) -> Result<(), String> {
     with_browser_store(app, |store| store.unsplit())
 }
@@ -836,6 +856,52 @@ pub fn tabs(app: &AppHandle) -> Result<Vec<TabState>, String> {
 
 #[cfg(test)]
 mod session_tests {
+    #[test]
+    fn fill_split_preserves_layout_and_consumes_only_the_placeholder() {
+        for reversed in [false, true] {
+            let mut b = BrowserInner::initial();
+            let blank = b.active_id;
+            let a = b.add_tab("A".into(), "https://a.test".into());
+            let other = b.add_tab("B".into(), "https://b.test".into());
+            assert!(b.split_tabs(a, blank));
+            if reversed {
+                b.reverse_split();
+            }
+            b.set_split_orientation(super::SplitOrientation::Stacked);
+            b.split.as_mut().unwrap().ratio = 0.36;
+            b.activate_tab(a);
+            assert!(b.fill_split(blank, a, other));
+            assert!(!b.fill_split(blank, a, other));
+            let pair = b.split.unwrap();
+            let expected = if reversed { (other, a) } else { (a, other) };
+            assert_eq!((pair.first_id, pair.second_id), expected);
+            assert!(matches!(pair.orientation, super::SplitOrientation::Stacked));
+            assert_eq!(pair.ratio, 0.36);
+            assert_eq!(b.active_id, other);
+            assert_eq!(b.tabs.iter().map(|t| t.id).collect::<Vec<_>>(), vec![a, other]);
+            assert!(b.recently_closed.is_empty());
+        }
+    }
+
+    #[test]
+    fn fill_split_rejects_stale_or_incompatible_choices() {
+        let mut b = BrowserInner::initial();
+        let blank = b.active_id;
+        let a = b.add_tab("A".into(), "https://a.test".into());
+        let other = b.add_tab("B".into(), "https://b.test".into());
+        assert!(b.split_tabs(a, blank));
+        assert!(!b.fill_split(blank, other, a));
+        assert!(!b.fill_split(blank, a, a));
+        assert!(!b.fill_split(blank, a, blank));
+        b.tab_mut(other).unwrap().pinned = true;
+        assert!(!b.fill_split(blank, a, other));
+        b.tab_mut(other).unwrap().pinned = false;
+        b.tab_mut(blank).unwrap().url = "https://new.test".into();
+        assert!(!b.fill_split(blank, a, other));
+        assert_eq!(b.tabs.len(), 3);
+        assert_eq!(b.split.unwrap().second_id, blank);
+    }
+
     #[test]
     fn snapshots_order_selection_even_when_a_tab_is_reselected() {
         let mut store = BrowserInner::initial();

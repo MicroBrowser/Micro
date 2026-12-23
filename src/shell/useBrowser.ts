@@ -14,7 +14,7 @@ import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
-  noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, fillSplit, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,privateTab,privateWindow,
   navigate as navigateEngine,
@@ -950,6 +950,12 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     focusSearch,
     addTab,
     selectTab,
+    bringIntoSplit(blankId: number, partnerId: number, id: number) {
+      fillSplit(blankId, partnerId, id).then(applyState).catch(error => {
+        notify("Could not bring that tab into split view. Try another open tab.");
+        console.error(error);
+      });
+    },
     closeTab: closeTabAt,
     sleeping: browserState.sleeping,
     split: browserState.split,

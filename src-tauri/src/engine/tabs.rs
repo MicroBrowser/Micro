@@ -185,6 +185,19 @@ pub fn split(app: &AppHandle, first_id: u32, second_id: u32) -> Result<BrowserSt
     finish(app)
 }
 
+pub fn fill_split(
+    app: &AppHandle,
+    blank_id: u32,
+    partner_id: u32,
+    id: u32,
+) -> Result<BrowserState, String> {
+    if !state::fill_split(app, blank_id, partner_id, id)? {
+        return Err("That tab is no longer available for this split.".into());
+    }
+    webviews::close_webview(app, blank_id)?;
+    activate(app, id)
+}
+
 pub fn unsplit(app: &AppHandle) -> Result<BrowserState, String> {
     state::unsplit_tabs(app)?;
     webviews::sync_visible(app)?;

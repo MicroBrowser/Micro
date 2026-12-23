@@ -130,6 +130,25 @@ test("new tab can hide all optional text while keeping search",()=>{
   assert.match(html,/Search from new tab/);
 });
 
+test("split picker shows compatible pages below search and keeps favorites elsewhere",()=>{
+  const blank={id:1,title:"New Tab",url:"",space:0,pinned:false,group:null};
+  const page={...blank,id:2,title:"Partner",url:"https://a.test"};
+  const choice={...page,id:3,title:"Source",url:"https://b.test"};
+  const render=tabs=>renderToStaticMarkup(createElement(Screen,{
+    focus:idleFocus,preferences:DEFAULT_SETTINGS,sources:{tabs:[],bookmarks:[]},
+    showFavorites:true,bookmarks:[{title:"Favorite",url:"https://saved.test"}],siteIcons:true,
+    splitPane:{blank,tabs,partnerId:2},
+  }));
+  const html=render([blank,page,choice,...[{url:""},{url:"micro://settings"},{pinned:true},
+    {space:1},{group:5},{private:true}].map((props,i)=>({...page,...props,id:i+4,title:"Excluded"}))]);
+  assert.match(html,/<\/form>.*Or bring in an open tab.*site-icon.*>Source</s);
+  assert.doesNotMatch(html,/Partner|Excluded|Favorite/);
+  for(const tabs of [[blank,page],[blank,{...page,url:""},choice]]) {
+    assert.doesNotMatch(render(tabs),/split-choices/);
+    assert.match(render(tabs),/Favorite/);
+  }
+});
+
 test("wordmark, greeting and clock render together",()=>{
   const html=home({wordmark:true,greeting:true,showTime:true});
   assert.match(html,/>Micro<\/h1>/);

@@ -6,13 +6,18 @@ export function swipeDirection(dx: number, dy: number) {
 }
 
 export function wheelGesture() {
+  // Trackpads emit small pixel deltas, often followed by a long inertial tail.
+  // Measure short strokes separately from touch drags and consume each once.
   let x = 0, y = 0, last = -Infinity, previous = 0, switched = false;
   return (dx:number, dy:number, time:number) => {
     const gap = time - last;
-    // Momentum decays. A reversal or renewed acceleration starts another gesture.
-    const restart = switched && Math.abs(dx) >= 8 &&
-      (dx * x < 0 || (Math.abs(previous) < 10 && Math.abs(dx) > Math.abs(previous) * 2.5));
-    if (gap > 95 || restart || (Math.abs(dx) > Math.abs(dy)*2 && Math.abs(y) > Math.abs(x))) {
+    const horizontal = Math.abs(dx) > Math.abs(dy) * 1.6;
+    const reverse = dx * x < 0;
+    const accelerate = Math.abs(previous) <= 6 && Math.abs(dx) >= 6 &&
+      Math.abs(dx) > Math.abs(previous) * 2;
+    if (gap > 95 || (horizontal && (
+      reverse || Math.abs(y) > Math.abs(x) || (switched && accelerate)
+    ))) {
       x = y = 0;
       switched = false;
     }
@@ -20,16 +25,16 @@ export function wheelGesture() {
     last = time;
     if (switched) return 0;
     x += dx;
-    y += dy;
-    const direction = swipeDirection(x,y);
-    switched = !!direction;
-    return direction;
+    y += Math.abs(dy);
+    if (Math.abs(x) < 16 || Math.abs(x) <= y * 1.6) return 0;
+    switched = true;
+    return Math.sign(x);
   };
 }
 
 export function useSpaceSwipe(browser: Browser): HTMLAttributes<HTMLDivElement> {
   const {space, spaces, active, panel, sidebarHidden, searchOpen, organize, notify} = browser;
-  const wheel = useRef(wheelGesture());
+  const wheel = useRef<ReturnType<typeof wheelGesture> | null>(null);
   const touch = useRef<{id:number; x:number; y:number; horizontal:boolean} | null>(null);
   const pending = useRef<{id:number; direction:number; list:Element|null} | null>(null);
   const queued = useRef<number | null>(null);
@@ -86,6 +91,7 @@ export function useSpaceSwipe(browser: Browser): HTMLAttributes<HTMLDivElement> 
     onWheel(event) {
       if (!enabled || event.ctrlKey || event.shiftKey || excluded(event.target)) return;
       const scale = event.deltaMode === 1 ? 16 : 1;
+      wheel.current ??= wheelGesture();
       const direction = wheel.current(event.deltaX * scale,event.deltaY * scale,event.timeStamp);
       if (direction) switchBy(direction,event.currentTarget);
     },

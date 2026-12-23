@@ -897,3 +897,15 @@ test("legacy profiles default to solid left tabs and keep existing number bindin
   stored={sidebarRight:true,glass:"liquid",readingProgress:true,sidebarMedia:false,tabNumbers:false};
   for(const [key,value] of Object.entries(stored))assert.equal(loadSettings()[key],value);
 });
+
+test("short trackpad strokes switch once and accumulate small reversals",async()=>{
+  const {wheelGesture}=await vite.ssrLoadModule("/src/shell/useSpaceSwipe.ts");
+  const wheel=wheelGesture();
+  const input=[3,5,8,14,10,7,5,2,-3,-5,-8,-9,-4,-2,7,9];
+  assert.deepEqual(input.map((dx,i)=>wheel(dx,0,i*9)),
+    [0,0,1,0,0,0,0,0,0,0,-1,0,0,0,0,1]);
+  assert.equal(wheel(8,0,300),0);
+  assert.equal(wheel(8,0,500),0);
+  assert.equal(wheel(10,15,508),0);
+  assert.equal(wheel(10,-15,516),0);
+});

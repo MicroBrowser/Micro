@@ -92,6 +92,7 @@ export type BrowserSettings = {
   strictTracking:boolean;
   autoFloat:boolean;
   darkenPages:boolean;
+  siteDarkening: Record<string, "site" | "force">;
   sidebarBookmarks:boolean;
   bookmarkBar: boolean;
   siteIcons: boolean;
@@ -147,7 +148,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   sleep: { enabled:true, minutes:30, preference:"balanced", exceptions:[] },
   searchSites: defaultSites,
   searchAliases: { google: "g", bing: "b", duckduckgo: "d", brave: "br", startpage: "sp" },
-  autoFloat:true,strictTracking:false,darkenPages:false,sidebarBookmarks:false,
+  autoFloat:true,strictTracking:false,darkenPages:false,siteDarkening:{},sidebarBookmarks:false,
   bookmarkBar: false,
   siteIcons: true,
   showFavorites: true,

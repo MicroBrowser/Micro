@@ -346,8 +346,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   },[preview,endPreview]);
 
   useEffect(() => {
-    configurePages(settings.shortcuts, settings.zoom, dark&&settings.darkenPages,settings.strictTracking,settings.blockNotifications).catch(console.error);
-  }, [settings.shortcuts, settings.zoom,dark,settings.darkenPages,settings.strictTracking,settings.blockNotifications]);
+    configurePages(settings.shortcuts, settings.zoom, dark&&settings.darkenPages,settings.strictTracking,settings.blockNotifications,settings.siteDarkening).catch(console.error);
+  }, [settings.shortcuts, settings.zoom,dark,settings.darkenPages,settings.strictTracking,settings.blockNotifications,settings.siteDarkening]);
 
   function openEngineMenu(button: HTMLButtonElement) {
     const rect = button.getBoundingClientRect();

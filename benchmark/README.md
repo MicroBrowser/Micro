@@ -35,6 +35,7 @@ Use the two packaged fixtures above. Run on a desktop where the test window can 
 python -B benchmark/release_startup.py --before "$env:TEMP\micro-before.exe" --after "$env:TEMP\micro-after.exe" --process-cpu --scenarios fresh site --csv startup.csv
 python -B benchmark/release_startup.py --before "$env:TEMP\micro-before.exe" --after "$env:TEMP\micro-after.exe" --process-cpu --scenarios rendering --csv rendering.csv
 python -B benchmark/release_startup.py --before "$env:TEMP\micro-before.exe" --after "$env:TEMP\micro-after.exe" --process-cpu --scenarios browsing --csv browsing.csv
+python -B benchmark/release_startup.py --before "$env:TEMP\micro-before.exe" --after "$env:TEMP\micro-after.exe" --process-cpu --darken-pages --scenarios browsing --csv browsing-dark.csv
 ```
 
 `--process-cpu` records process CPU time in milliseconds. A Windows CIM query after the timed intervals identifies the browser and GPU processes still alive in the fixture job. The GPU process column measures CPU spent in that process. Hardware GPU utilization requires separate instrumentation.

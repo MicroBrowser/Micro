@@ -192,8 +192,13 @@ def check_policy(exe, root):
         app.close()
 
 
-def launch(server, exe, folder, scenario, process_cpu=False, surface_trace=False):
+def launch(server, exe, folder, scenario, process_cpu=False, surface_trace=False, darken_pages=False):
     folder.mkdir(exist_ok=scenario in REOPENS)
+    if darken_pages:
+        (folder/"shell-data.json").write_text(json.dumps({
+            "settings": json.dumps({"theme": "dark", "darkenPages": True}),
+            "tasks": '{"tasks":[],"lists":[]}'
+        }))
     if scenario == "240-tabs":
         seed_session(folder)
     site = scenario in ("site", "clean-site", "forced-site", "rendering", "browsing")
@@ -307,7 +312,7 @@ def compare(args, root):
                     folder = root/key/scenario
                     if scenario not in REOPENS:
                         folder = folder.with_name(f"{scenario}-{i}")
-                    row = launch(server, builds[key], folder, scenario, args.process_cpu, args.surface_trace)
+                    row = launch(server, builds[key], folder, scenario, args.process_cpu, args.surface_trace, args.darken_pages)
                     if i == 0:  # Exclude warmup. Prime clean and forced profiles.
                         continue
                     if writer is None:
@@ -329,6 +334,7 @@ if __name__ == "__main__":
     parser.add_argument("--after", type=Path)
     parser.add_argument("--csv", type=Path, default=Path("release-startup.csv"))
     parser.add_argument("--runs", type=int, default=8)
+    parser.add_argument("--darken-pages", action="store_true", help="Enable dark mode and automatic page darkening")
     parser.add_argument("--process-cpu", action="store_true", help="Sample WebView2 browser and GPU CPU time")
     parser.add_argument("--surface-trace", action="store_true", help="Count compositor events in a separate diagnostic run")
     special = {"rendering", "browsing"}

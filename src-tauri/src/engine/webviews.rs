@@ -19,6 +19,8 @@ pub(super) fn reset_for_profile_switch(app: &AppHandle) {
 
 #[derive(Default)]
 struct PageConfig {
+    #[cfg(windows)]
+    themes: std::collections::HashMap<String, PageTheme>,
     options: super::tools::Options,
     bindings: std::collections::HashMap<String, String>,
     zoom: u32,
@@ -126,6 +128,56 @@ pub fn page_pet(
         .map_err(|e| e.to_string())
 }
 
+#[cfg(windows)]
+struct PageTheme {
+    mode: super::tools::Mode,
+    origin: String,
+    recolored: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+#[cfg(windows)]
+fn apply_theme(page: &tauri::Webview, url: &tauri::Url, loaded: bool) {
+    use super::tools::Mode;
+    use std::sync::Arc;
+    let state = page.state::<PagePreferences>();
+    let Ok(mut config) = state.0.lock() else {
+        return;
+    };
+    let mode = config.options.mode(url);
+    let previous = config.themes.get(page.label());
+    let changed = mode != previous.map(|entry| entry.mode).unwrap_or_default();
+    if !changed && mode != Mode::Auto {
+        return;
+    }
+    // Computed CSS colors are original even under Chromium's paint override.
+    // Keep the fallback within one origin until a new sample says otherwise.
+    let origin = url.origin().ascii_serialization();
+    let was_darkened =
+        previous.is_some_and(|entry| entry.recolored.load(std::sync::atomic::Ordering::Relaxed));
+    let darken = mode == Mode::Force
+        || (mode == Mode::Auto
+            && !changed
+            && was_darkened
+            && previous.is_some_and(|entry| entry.origin == origin));
+    let recolored = Arc::new(std::sync::atomic::AtomicBool::new(darken));
+    let current = Arc::downgrade(&recolored);
+    // Replacing the token invalidates probes from earlier navigations.
+    config.themes.insert(
+        page.label().into(),
+        PageTheme {
+            mode,
+            origin,
+            recolored,
+        },
+    );
+    drop(config);
+    let probe = loaded && mode == Mode::Auto;
+    let repaint = (darken != was_darkened).then_some(darken);
+    if changed || probe || repaint.is_some() {
+        super::tools::theme(page, mode, changed, probe, repaint, current);
+    }
+}
+
 fn apply_preferences(page: &tauri::Webview) -> Result<(), String> {
     let (bindings, zoom, options) = {
         let state = page.state::<PagePreferences>();
@@ -137,7 +189,7 @@ fn apply_preferences(page: &tauri::Webview) -> Result<(), String> {
                 .get(page.label())
                 .copied()
                 .unwrap_or(config.zoom),
-            config.options,
+            config.options.strict,
         )
     };
     super::tools::apply(page, options);
@@ -174,6 +226,10 @@ pub fn configure_pages(
     }
     for (label, page) in app.webviews() {
         if label.starts_with("tab-") {
+            #[cfg(windows)]
+            if let Ok(url) = page.url() {
+                apply_theme(&page, &url, true);
+            }
             apply_preferences(&page)?;
         }
     }
@@ -348,6 +404,8 @@ fn load_page_with_activation(
             }
             match payload.event() {
                 PageLoadEvent::Started => {
+                    #[cfg(windows)]
+                    apply_theme(&webview, payload.url(), false);
                     if super::video::current(&app_nav) == Some(id) {
                         let _ = super::video::restore(&app_nav, id);
                         let _ = sync_visible(&app_nav);
@@ -368,6 +426,8 @@ fn load_page_with_activation(
                     }
                 }
                 PageLoadEvent::Finished => {
+                    #[cfg(windows)]
+                    apply_theme(&webview, payload.url(), true);
                     #[cfg(not(windows))]
                     if !restored.swap(false, std::sync::atomic::Ordering::Relaxed) {
                         super::recent::record(&app_nav, id, payload.url());
@@ -568,6 +628,8 @@ fn load_page_with_activation(
                 })
                 .map_err(|e| e.to_string())?;
         }
+        #[cfg(windows)]
+        apply_theme(&webview, &parsed, false);
         apply_preferences(&webview)?;
         #[cfg(windows)]
         webview.navigate(parsed).map_err(|e| e.to_string())?;
@@ -683,6 +745,8 @@ pub fn close_webview(app: &AppHandle, id: u32) -> Result<(), String> {
     {
         let prefs = app.state::<PagePreferences>();
         let mut config = prefs.0.lock().map_err(|e| e.to_string())?;
+        #[cfg(windows)]
+        config.themes.remove(&tab_label(id));
         config.overrides.remove(&tab_label(id));
         config.navigation.remove(&id);
         config.failed.remove(&id);

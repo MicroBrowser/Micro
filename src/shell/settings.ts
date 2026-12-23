@@ -10,6 +10,19 @@ export { DEFAULT_SETTINGS, SEARCH_URLS };
 const SETTINGS_KEY = "micro-settings";
 const LEGACY_SETTINGS_KEY = "mordo-settings";
 
+function readSiteDarkening(raw: unknown): BrowserSettings["siteDarkening"] {
+  const sites: BrowserSettings["siteDarkening"] = {};
+  if (!raw || typeof raw !== "object") return sites;
+  for (const [origin, mode] of Object.entries(raw)) {
+    if (mode !== "site" && mode !== "force") continue;
+    try {
+      const url = new URL(origin);
+      if (/^https?:$/.test(url.protocol) && url.origin === origin) sites[origin] = mode;
+    } catch { /* Ignore malformed entries from imported settings. */ }
+  }
+  return sites;
+}
+
 export function loadSettings(): BrowserSettings {
   try {
     const raw = shellStorage()?.data.settings ?? localStorage.getItem(SETTINGS_KEY) ?? localStorage.getItem(LEGACY_SETTINGS_KEY);
@@ -84,6 +97,7 @@ export function loadSettings(): BrowserSettings {
       strictTracking:parsed.strictTracking===true,
       autoFloat:parsed.autoFloat!==false,
       darkenPages:parsed.darkenPages===true,
+      siteDarkening:readSiteDarkening(parsed.siteDarkening),
       sidebarBookmarks:parsed.sidebarBookmarks===true,
       bookmarkBar: parsed.bookmarkBar === true,
       siteIcons: parsed.nativeIcons !== false,

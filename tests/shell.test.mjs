@@ -797,3 +797,36 @@ test("history CSV handles portable and per-visit files, quoting and unsafe rows"
   assert.throws(()=>parseHistory("unknown,headers"));
   assert.throws(()=>parseHistory('date,url\n"unclosed'));
 });
+
+test("site colors persist only valid origin choices", t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const siteDarkening = {
+    "https://example.com": "site", "http://localhost:3000": "force",
+    "https://other.org": "auto", "file:///": "force", bad: "force",
+    "https://example.com/path": "site"
+  };
+  Object.defineProperty(globalThis, "localStorage", {configurable:true,
+    value:{getItem:()=>JSON.stringify({siteDarkening})}});
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,"localStorage",previous);else delete globalThis.localStorage;});
+  assert.deepEqual(loadSettings().siteDarkening, {
+    "https://example.com": "site", "http://localhost:3000": "force"
+  });
+});
+
+test("automatic darkening samples native colors once and respects forced colors", async () => {
+  const {readFile} = await import("node:fs/promises");
+  const {runInNewContext} = await import("node:vm");
+  const script = await readFile("src-tauri/src/engine/needs-darkening.js", "utf8");
+  function needs(backgroundColor, colorScheme="normal", theme="", forced=false) {
+    const documentElement = {colorScheme, backgroundColor, dataset:{theme}, classList:{contains:x=>x===theme}};
+    return runInNewContext(script, {document:{documentElement, body:{backgroundColor:"rgba(0, 0, 0, 0)"}},
+      getComputedStyle:x=>x, matchMedia:()=>({matches:forced})});
+  }
+  const white = "rgb(255, 255, 255)";
+  assert.equal(needs(white), true);
+  assert.equal(needs("rgb(9, 9, 11)"), false);
+  assert.equal(needs(white, "light dark"), false);
+  assert.equal(needs(white, "normal", "dark"), false);
+  assert.equal(needs(white, "light", "light"), false);
+  assert.equal(needs(white, "normal", "", true), false);
+});

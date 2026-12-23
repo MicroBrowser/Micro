@@ -1,21 +1,53 @@
 use super::layout::tab_label;
 use tauri::{Manager, Webview};
 
-#[derive(Clone, Copy, Default, serde::Deserialize)]
+#[derive(Default, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Options {
     darken: bool,
-    strict: bool,
+    pub strict: bool,
+    #[serde(default)]
+    site_darkening: std::collections::HashMap<String, Override>,
     #[serde(default)]
     pub block_notifications: bool,
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Override {
+    Force,
+    Site,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub enum Mode {
+    #[default]
+    Site,
+    Auto,
+    Force,
+}
+
+impl Options {
+    pub fn mode(&self, url: &tauri::Url) -> Mode {
+        if !matches!(url.scheme(), "http" | "https") {
+            return Mode::Site;
+        }
+        if self.site_darkening.is_empty() {
+            return if self.darken { Mode::Auto } else { Mode::Site };
+        }
+        match self.site_darkening.get(&url.origin().ascii_serialization()) {
+            Some(Override::Site) => Mode::Site,
+            Some(Override::Force) => Mode::Force,
+            None if self.darken => Mode::Auto,
+            None => Mode::Site,
+        }
+    }
+}
+
 #[cfg(windows)]
-pub fn apply(view: &Webview, options: Options) {
-    use webview2_com::{
-        CallDevToolsProtocolMethodCompletedHandler, Microsoft::Web::WebView2::Win32::*,
-    };
-    use windows::core::{Interface, w};
+pub fn apply(view: &Webview, strict: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    use windows::core::Interface;
     let _ = view.with_webview(move |v| unsafe {
         let Ok(core) = v.controller().CoreWebView2() else {
             return;
@@ -25,26 +57,91 @@ pub fn apply(view: &Webview, options: Options) {
             .and_then(|p| p.Profile())
             .and_then(|p| p.cast::<ICoreWebView2Profile3>())
         {
-            let level = if options.strict {
+            let level = if strict {
                 COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_STRICT
             } else {
                 COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_BALANCED
             };
             let _ = profile.SetPreferredTrackingPreventionLevel(level);
         }
-        let _ = core.CallDevToolsProtocolMethod(
-            w!("Emulation.setAutoDarkModeOverride"),
-            if options.darken {
-                w!(r#"{"enabled":true}"#)
-            } else {
-                w!("{}")
-            },
-            &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|result, _| result)),
-        );
     });
 }
 #[cfg(not(windows))]
-pub fn apply(_: &Webview, _: Options) {}
+pub fn apply(_: &Webview, _: bool) {}
+
+#[cfg(windows)]
+pub fn theme(
+    view: &Webview,
+    mode: Mode,
+    changed: bool,
+    probe: bool,
+    repaint: Option<bool>,
+    current: std::sync::Weak<std::sync::atomic::AtomicBool>,
+) {
+    use webview2_com::{
+        CallDevToolsProtocolMethodCompletedHandler as Completed, ExecuteScriptCompletedHandler,
+        Microsoft::Web::WebView2::Win32::ICoreWebView2,
+    };
+    use windows::core::{HSTRING, w};
+
+    fn recolor(core: &ICoreWebView2, enabled: bool) {
+        unsafe {
+            let _ = core.CallDevToolsProtocolMethod(
+                w!("Emulation.setAutoDarkModeOverride"),
+                if enabled {
+                    w!(r#"{"enabled":true}"#)
+                } else {
+                    w!("{}")
+                },
+                &Completed::create(Box::new(|result, _| result)),
+            );
+        }
+    }
+
+    let _ = view.with_webview(move |v| unsafe {
+        let Ok(core) = v.controller().CoreWebView2() else {
+            return;
+        };
+        if let Some(enabled) = repaint {
+            recolor(&core, enabled);
+        }
+        let page = core.clone();
+        let detect = move || {
+            if !probe || current.upgrade().is_none() {
+                return Ok(());
+            }
+            let target = page.clone();
+            page.ExecuteScript(
+                &HSTRING::from(include_str!("needs-darkening.js")),
+                &ExecuteScriptCompletedHandler::create(Box::new(move |result, value| {
+                    if let Some(active) = current.upgrade() {
+                        let enabled = result.is_ok() && value == "true";
+                        if active.swap(enabled, std::sync::atomic::Ordering::Relaxed) != enabled {
+                            recolor(&target, enabled);
+                        }
+                    }
+                    Ok(())
+                })),
+            )
+        };
+        if changed {
+            let _ = core.CallDevToolsProtocolMethod(
+                w!("Emulation.setEmulatedMedia"),
+                if mode == Mode::Site {
+                    w!(r#"{"features":[]}"#)
+                } else {
+                    w!(r#"{"features":[{"name":"prefers-color-scheme","value":"dark"}]}"#)
+                },
+                &Completed::create(Box::new(move |result, _| {
+                    result?;
+                    detect()
+                })),
+            );
+        } else {
+            let _ = detect();
+        }
+    });
+}
 
 pub async fn run(shell: Webview, id: u32, action: String) -> Result<String, String> {
     if shell.label() != "main" {
@@ -85,4 +182,26 @@ pub async fn run(shell: Webview, id: u32, action: String) -> Result<String, Stri
         _ => {}
     }
     Err("Page tool unavailable".into())
+}
+
+#[cfg(test)]
+mod theme_tests {
+    use super::{Mode, Options};
+
+    #[test]
+    fn overrides_match_exact_origins_and_take_priority_over_global_darkening() {
+        let mut options: Options = serde_json::from_value(serde_json::json!({
+            "strict": false, "darken": true,
+            "siteDarkening": {"https://example.com":"site", "https://local.test":"force"}
+        }))
+        .unwrap();
+        let mode = |options: &Options, url: &str| options.mode(&tauri::Url::parse(url).unwrap());
+        assert_eq!(mode(&options, "https://example.com/path"), Mode::Site);
+        assert_eq!(mode(&options, "https://example.com:8080"), Mode::Auto);
+        assert_eq!(mode(&options, "https://sub.example.com"), Mode::Auto);
+        assert_eq!(mode(&options, "about:blank"), Mode::Site);
+        options.darken = false;
+        assert_eq!(mode(&options, "https://local.test"), Mode::Force);
+        assert_eq!(mode(&options, "https://other.test"), Mode::Site);
+    }
 }

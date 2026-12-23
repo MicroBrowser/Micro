@@ -4,7 +4,7 @@ import { Image as MenuImage } from "@tauri-apps/api/image";
 import { SEARCH_LABELS, type SearchEngine } from "./types";
 import type { Shortcuts } from "./shortcuts";
 import { invoke } from "@tauri-apps/api/core";
-import type { BrowserState } from "./types";
+import type { BrowserState, BrowserSettings } from "./types";
 
 // Serialize window creation and teardown across rapid toggles and profile remounts.
 let petWindow = Promise.resolve();
@@ -110,9 +110,9 @@ export function pageTool(id:number,action:"capture"|"inspect"){
   return invoke<string>("page_tool",{id,action});
 }
 
-export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean,strict:boolean,blockNotifications:boolean) {
+export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean,strict:boolean,blockNotifications:boolean,siteDarkening: BrowserSettings["siteDarkening"]) {
   const bindings = Object.fromEntries(Object.entries(shortcuts).map(([id, key]) => [key, id]));
-  return invoke("configure_pages", { bindings, zoom, options:{darken,strict,blockNotifications} });
+  return invoke("configure_pages", { bindings, zoom, options:{darken,strict,blockNotifications,siteDarkening} });
 }
 
 // Native menus stay above child webviews even when both split panes are visible.

@@ -34,9 +34,34 @@
   </sub>
 </details>
 
-Micro 是一款以 Rust、Tauri 和 React 開發的 Windows 開放原始碼瀏覽器。它透過 Microsoft Edge WebView2 顯示網頁，你也可以啟用廣告與追蹤器封鎖功能。
+Micro 是一款以 Rust、Tauri 和 React 開發的 Windows 開放原始碼瀏覽器。它不是 Chromium 或 Firefox 的分支，使用以 Chromium 為基礎的 [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) 顯示網頁。內建的 Rust 篩選器預設會封鎖傳送至已知廣告與追蹤網域的要求。
+
+[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+
+## 用 Micro 規劃旅行
 
 為每個專案建立一個**空間**。規劃旅行時，將航班和飯店的分頁編成群組，再用**分割畫面**在地圖旁開啟筆記。筆記會儲存在你的裝置上。
+
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="工作" /></a><br /><strong>工作</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="時間" /></a><br /><strong>時間</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="筆記" /></a><br /><strong>筆記</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="夥伴" /></a><br /><strong>夥伴</strong></td>
+  </tr>
+</table>
+
+## 從其他瀏覽器移轉
+
+Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+
+初次設定時，選擇偵測到的設定檔即可匯入書籤和可用的近期瀏覽記錄。也可以稍後在設定的備份與傳輸中匯入。密碼和登入狀態會留在原瀏覽器。
+
+## 隱私權
+
+- Micro 將歷程記錄、書籤和筆記儲存在電腦上，沒有內建使用情況分析功能。WebView2 會將[必要的診斷資料](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy)傳送給 Microsoft。你可以在 Windows 設定中管理選用的診斷資料。網站與搜尋引擎會收到你傳送的要求。
+- WebView2 預設啟用 [Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy#smartscreen)。此服務可能將網址和下載資訊傳送給 Microsoft 以偵測威脅。
+- 私密分頁不會出現在一般歷程記錄或還原的工作階段中。下載的檔案會留在磁碟上。
 
 ## 從原始碼執行
 
@@ -51,4 +76,22 @@ pnpm tauri dev
 
 建置發行版本 · `pnpm tauri build`
 
+## 參與貢獻
+
+重大變更請先開立議題討論，並閱讀[貢獻指南](../../CONTRIBUTING.md)。
+
 [回報問題](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml) · [建議新功能](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml)
+
+## 安全性
+
+請按照[私下回報指南](../../SECURITY.md)提交漏洞，避免公開敏感細節。
+
+## 授權條款
+
+原始碼採用 [Mozilla Public License 2.0](../../LICENSE)。選用的 Cookie 橫幅篩選器採用 EasyList 作者提供的[修改版 EasyList Cookie 規則](../../src-tauri/src/engine/blocker/cookie.txt)，依 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 授權。
+
+## 致謝
+
+[Tauri](https://tauri.app/) · [Wry](https://github.com/tauri-apps/wry) · [React](https://react.dev/) · [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) · [EasyList](https://easylist.to/)
+
+[flag-icons](../../public/flags/LICENSE.txt) · [Dashboard Icons](../../public/browsers/README.md) · [Gil Barbara Logos](../../public/pins/README.md)

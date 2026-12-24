@@ -34,9 +34,34 @@
   </sub>
 </details>
 
-Micro は Rust、Tauri、React で開発した Windows 向けのオープンソースブラウザーです。Microsoft Edge WebView2 でウェブページを表示し、必要に応じて広告やトラッカーをブロックできます。
+Micro は Rust、Tauri、React で開発した Windows 向けのオープンソースブラウザーです。Chromium や Firefox のフォークではありません。ページの表示には Chromium ベースの [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) を使います。Rust で実装した内蔵フィルターが、既知の広告やトラッキング用ドメインへのリクエストを初期設定でブロックします。
+
+[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+
+## Micro で旅行を計画する
 
 プロジェクトごとに**スペース**を作りましょう。旅行の計画なら、航空券とホテルのタブをグループにまとめ、**分割表示**で地図の横にメモを開けます。メモは端末に保存されます。
+
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="タスク" /></a><br /><strong>タスク</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="時間" /></a><br /><strong>時間</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="メモ" /></a><br /><strong>メモ</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="ペット" /></a><br /><strong>ペット</strong></td>
+  </tr>
+</table>
+
+## 他のブラウザーからの移行
+
+Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+
+初期設定で検出されたプロファイルを選ぶと、ブックマークと、利用可能な場合は最近の履歴を取り込めます。後からバックアップと転送の設定でも取り込めます。パスワードとログイン状態は元のブラウザーに残ります。
+
+## プライバシー
+
+- Micro は履歴、ブックマーク、メモを PC に保存します。利用状況の分析機能は組み込んでいません。WebView2 は Microsoft に[必須の診断データ](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy)を送信します。任意の診断データは Windows の設定で管理できます。ウェブサイトや検索エンジンには送信したリクエストが届きます。
+- WebView2 では [Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy#smartscreen) が既定で有効です。脅威の検出のため、URL やダウンロード情報が Microsoft に送信される場合があります。
+- プライベートタブは通常の履歴や復元したセッションには含まれません。ダウンロードしたファイルはディスクに残ります。
 
 ## ソースコードから実行する
 
@@ -51,4 +76,22 @@ pnpm tauri dev
 
 リリースビルド · `pnpm tauri build`
 
+## 開発への参加
+
+大きな変更は着手前に Issue で相談してください。[貢献ガイド](../../CONTRIBUTING.md)をご覧ください。
+
 [バグを報告](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml) · [機能を提案](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml)
+
+## セキュリティ
+
+脆弱性は[非公開の報告手順](../../SECURITY.md)に従って報告し、機密情報の公開は避けてください。
+
+## ライセンス
+
+ソースコードには [Mozilla Public License 2.0](../../LICENSE) が適用されます。オプションの Cookie バナーフィルターは EasyList の作者による [EasyList Cookie のルールを改変したもの](../../src-tauri/src/engine/blocker/cookie.txt)を [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) に基づき使用しています。
+
+## 謝辞
+
+[Tauri](https://tauri.app/) · [Wry](https://github.com/tauri-apps/wry) · [React](https://react.dev/) · [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) · [EasyList](https://easylist.to/)
+
+[flag-icons](../../public/flags/LICENSE.txt) · [Dashboard Icons](../../public/browsers/README.md) · [Gil Barbara Logos](../../public/pins/README.md)

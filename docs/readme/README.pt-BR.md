@@ -34,9 +34,34 @@
   </sub>
 </details>
 
-Micro é um navegador de código aberto para Windows desenvolvido com Rust, Tauri e React. Ele usa o Microsoft Edge WebView2 para exibir páginas e permite bloquear anúncios e rastreadores.
+Micro é um navegador de código aberto para Windows desenvolvido com Rust, Tauri e React. Ele não é um fork do Chromium nem do Firefox. Usa o [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/), baseado no Chromium. O filtro nativo em Rust bloqueia por padrão solicitações a domínios conhecidos de anúncios e rastreamento.
+
+[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+
+## Planeje uma viagem com o Micro
 
 Crie um **espaço** para cada projeto. Ao planejar uma viagem, agrupe as abas de voos e hotéis e abra suas notas ao lado de um mapa na **visualização dividida**. Suas notas ficam no seu dispositivo.
+
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Tarefas" /></a><br /><strong>Tarefas</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Tempo" /></a><br /><strong>Tempo</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notas" /></a><br /><strong>Notas</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Companheiro" /></a><br /><strong>Companheiro</strong></td>
+  </tr>
+</table>
+
+## Trocar de navegador
+
+Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+
+Durante a configuração, escolha um perfil detectado para importar favoritos e, se disponível, o histórico recente. Depois, use as configurações de backup e transferência. Senhas e sessões ficam no navegador anterior.
+
+## Privacidade
+
+- O Micro guarda o histórico, os favoritos e as notas no seu PC. Não há análise de uso integrada. O WebView2 envia [dados de diagnóstico obrigatórios](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) à Microsoft. O Windows controla os dados opcionais. Sites e mecanismos de busca recebem suas solicitações.
+- O WebView2 ativa o [Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy#smartscreen) por padrão. Ele pode enviar endereços e dados de downloads à Microsoft para identificar ameaças.
+- As abas privadas ficam fora do histórico normal e das sessões restauradas. Os arquivos baixados continuam no disco.
 
 ## Executar a partir do código-fonte
 
@@ -51,4 +76,22 @@ pnpm tauri dev
 
 Compilação de produção · `pnpm tauri build`
 
+## Contribuir
+
+Abra uma issue para discutir mudanças maiores antes de começar. Leia o [guia de contribuição](../../CONTRIBUTING.md).
+
 [Relatar um erro](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml) · [Sugerir um recurso](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml)
+
+## Segurança
+
+Siga as [instruções para relatar vulnerabilidades em particular](../../SECURITY.md). Evite publicar dados confidenciais.
+
+## Licença
+
+O código usa a [Mozilla Public License 2.0](../../LICENSE). O filtro opcional de avisos de cookies usa [regras adaptadas da EasyList Cookie](../../src-tauri/src/engine/blocker/cookie.txt) dos autores da EasyList sob a licença [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+## Agradecimentos
+
+[Tauri](https://tauri.app/) · [Wry](https://github.com/tauri-apps/wry) · [React](https://react.dev/) · [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) · [EasyList](https://easylist.to/)
+
+[flag-icons](../../public/flags/LICENSE.txt) · [Dashboard Icons](../../public/browsers/README.md) · [Gil Barbara Logos](../../public/pins/README.md)

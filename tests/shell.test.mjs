@@ -590,7 +590,7 @@ test("desktop pets take distinct paths within the monitor work area", async () =
     }
     assert.equal(trip(name,{...bounds,y:bounds.top},-1)(.25).y,bounds.top);
   }
-  assert.equal(paths.size,13);
+  assert.equal(paths.size,petNames.length);
 });
 
 test("pets are opt-in, validate saved preferences and show all free choices",t=>{
@@ -606,14 +606,14 @@ test("pets are opt-in, validate saved preferences and show all free choices",t=>
   }));
   const catalog=render();
   assert.doesNotMatch(catalog,/pet-buddy/);
-  assert.equal((catalog.match(/aria-label="Preview /g)??[]).length,13);
+  assert.equal((catalog.match(/aria-label="Preview /g)??[]).length,15);
   assert.match(catalog,/Full body/);
   assert.match(catalog,/Follow cursor/);
   assert.match(catalog,/Classic desktop/);
   stored.pet={enabled:true,character:"Volt",nickname:"Flash",size:30,motion:false};
-  assert.deepEqual(loadSettings().pet,{...stored.pet,desktop:false,follow:false,fullBody:{Rusty:true}});
+  assert.deepEqual(loadSettings().pet,{...stored.pet,desktop:false,follow:false,fullBody:{Rusty:true,Dash:true,Ronaldo:true}});
   stored.pet.fullBody={Maple:true,Volt:"no",Rusty:false};
-  assert.deepEqual(loadSettings().pet.fullBody,{Maple:true,Rusty:false});
+  assert.deepEqual(loadSettings().pet.fullBody,{Maple:true,Rusty:false,Dash:true,Ronaldo:true});
   stored.pet.desktop=true;
   assert.equal(loadSettings().pet.desktop,true);
   assert.match(render(),/aria-label="Pet companion · Flash"[^>]+data-motion="false"/);
@@ -778,9 +778,9 @@ test("Features separates individual tool pages while Pets stays in the main list
     request:{page},profile:{},focus:idleFocus,
     settings:{...DEFAULT_SETTINGS,notesEnabled:enabled,tasksEnabled:enabled,timeEnabled:enabled},
   }));
-  for (const [page,label] of [["Pets","Enable browser companion"],["Notes","Open Notes in"],["Tasks","Show tasks due today"],["Time and Focus","Focus length"]]) {
+  for (const [page,label] of [["Pets","Enable browser companion"],["Notes","Open Notes in"],["Tasks","Show tasks due today"],["Time","Focus length"]]) {
     const [nav,body]=render(page).split("</nav>");
-    assert.match(nav,/>Pets<.*>Features<.*>Notes<.*>Tasks<.*>Time and Focus</s);
+    assert.match(nav,/>Pets<.*>Features<.*>Notes<.*>Tasks<.*>Time</s);
     assert.doesNotMatch(nav,/Spaces &amp; Pins|Passwords|Extensions|Features<\/button>/);
     assert.ok(nav.split('aria-current="page"')[1].split("</button>")[0].includes(">"+page));
     assert.ok(body.includes(label));
@@ -1119,7 +1119,7 @@ test("automatic closure and cross-profile playback require opt-in",()=>{
 test("focus shows configured breaks and combines short sessions against a daily goal",async()=>{
   const {DailyGoal}=await vite.ssrLoadModule("/src/shell/components/Focus.tsx");
   const html=renderToStaticMarkup(createElement(Settings,{
-    request:{page:"Time and Focus"},profile:{},focus:idleFocus,
+    request:{page:"Time"},profile:{},focus:idleFocus,
     settings:{...DEFAULT_SETTINGS,timeEnabled:true,focus:{...DEFAULT_SETTINGS.focus,repeat:true,shortBreak:7,longBreak:20}},
   }));
   assert.match(html,/Short break.*7 min.*Long break.*20 min.*Daily target/s);
@@ -1135,7 +1135,7 @@ test("Help, toolbar recovery and focus duration controls",()=>{
   assert.match(render("Help"),/Take the Micro tour/);
   assert.doesNotMatch(render("Help"),/Import from another browser/);
   assert.match(render("Appearance"),/Toolbar buttons.*Restore defaults.*Show Settings/s);
-  assert.match(render("Time and Focus"),/role="slider" aria-label="Focus length" aria-valuemin="5" aria-valuemax="90"/);
+  assert.match(render("Time"),/role="slider" aria-label="Focus length" aria-valuemin="5" aria-valuemax="90"/);
 });
 
 test("companion suggestions match typing, deduplicate and respect providers",async()=>{

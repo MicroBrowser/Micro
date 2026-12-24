@@ -34,9 +34,39 @@
   </sub>
 </details>
 
-Micro is an open-source browser for Windows built with Rust, Tauri and React. It uses Microsoft Edge WebView2 to display web pages and includes optional ad and tracker blocking.
+Micro is an open-source browser for Windows built with Rust, Tauri and React. It is not a fork of Chromium or Firefox. It displays pages through [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/), which uses Chromium. Micro's Rust code blocks requests to known ad and tracker domains by default.
 
-Give each project a **Space**. For a trip, group your flight and hotel tabs, then open your notes beside a map in **Split View**. Your notes stay on your device.
+[![MicroBrowser](.github/readme/micro.webp)](.github/readme/micro.webp)
+
+## Inside Micro
+
+Create a **Space** for a trip and group your booking tabs by city. Open a map beside your itinerary in **Split View**. You can pin the train timetable and switch back to your work Space without closing anything.
+
+<table>
+  <tr>
+    <td width="25%" align="center"><a href=".github/readme/tasks.webp"><img src=".github/readme/tasks.webp" alt="Tasks" /></a><br /><strong>Tasks</strong></td>
+    <td width="25%" align="center"><a href=".github/readme/time.webp"><img src=".github/readme/time.webp" alt="Time" /></a><br /><strong>Time</strong></td>
+    <td width="25%" align="center"><a href=".github/readme/notes.webp"><img src=".github/readme/notes.webp" alt="Notes" /></a><br /><strong>Notes</strong></td>
+    <td width="25%" align="center"><a href=".github/readme/pets.webp"><img src=".github/readme/pets.webp" alt="Companion" /></a><br /><strong>Companion</strong></td>
+  </tr>
+</table>
+
+Set a deadline in **Tasks**, start a focus timer and keep your research in a local Markdown note. If you want company, choose a pet in **Settings > Pets**. Its animations work offline.
+
+## Switching browsers
+
+Micro looks for local profiles from the following browsers.
+
+Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+
+During setup, select a detected profile to import bookmarks and, if available, recent history. You can also import later in **Settings > Backup & transfer**. Passwords and signed-in sessions stay in your old browser.
+
+## Privacy by default
+
+- **Local data.** No Micro account is required. Your history, bookmarks, notes and tasks stay on your PC. Websites and search engines receive the requests you send them.
+- **Diagnostics.** Micro has no first-party browsing analytics. WebView2 sends [required diagnostics](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) to Microsoft. Windows settings control optional diagnostics.
+- **Reputation checks.** WebView2 enables [Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy#smartscreen) by default. It can send URLs and download information to Microsoft to check for threats.
+- **Private windows.** Private tabs stay out of your regular history and restored sessions. Files you download stay on disk.
 
 ## Run from source
 
@@ -51,4 +81,22 @@ pnpm tauri dev
 
 Release build · `pnpm tauri build`
 
+## Contributing
+
+For a larger change, [open an issue](https://github.com/MicroBrowser/Micro/issues/new) first so we can discuss the problem and agree on the scope. Read the [contribution guide](CONTRIBUTING.md) before submitting a pull request.
+
 [Report a bug](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml) · [Request a feature](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml)
+
+## Security
+
+Follow the [private reporting instructions](SECURITY.md) for vulnerabilities. Keep sensitive details out of public issues.
+
+## License
+
+Micro's source code is licensed under the [Mozilla Public License 2.0](LICENSE). The optional cookie banner filter uses [rules adapted from EasyList Cookie](src-tauri/src/engine/blocker/cookie.txt) by the EasyList authors under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The MPL does not grant trademark rights to the Micro name or logo.
+
+## Acknowledgements
+
+Micro uses [Tauri](https://tauri.app/) and [Wry](https://github.com/tauri-apps/wry) to host its [React](https://react.dev/) interface and [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) pages. Thanks to the [EasyList authors](https://easylist.to/) for the cookie banner rules.
+
+[flag-icons](public/flags/LICENSE.txt) · [Dashboard Icons](public/browsers/README.md) · [Gil Barbara Logos](public/pins/README.md)

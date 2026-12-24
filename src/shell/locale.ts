@@ -29,7 +29,6 @@ const spanish: Record<string,string> = {
   "Show the Add button for split view": "Mostrar el botón Añadir para la vista dividida",
   "Show open tabs in split view": "Mostrar pestañas abiertas en la vista dividida",
   "Or bring in an open tab": "O añade una pestaña abierta",
-  "Time and Focus": "Tiempo y concentración",
   "Notes": "Notas",
   "Tasks": "Tareas",
   "Search": "Búsqueda",
@@ -205,7 +204,7 @@ const spanish: Record<string,string> = {
   "Choose a companion and how it behaves.": "Elige una mascota y cómo se comporta.",
   "Enable Notes": "Activar notas",
   "Enable Tasks": "Activar tareas",
-  "Enable Time and Focus": "Activar tiempo y concentración",
+  "Enable Time": "Activar tiempo",
   "Show greeting": "Mostrar saludo",
   "Show wordmark": "Mostrar logo y nombre",
   "Show the time": "Mostrar la hora",
@@ -301,7 +300,7 @@ const spanish: Record<string,string> = {
   "New tab in group": "Nueva pestaña en el grupo",
   "Group options": "Opciones del grupo",
   "Privacy": "Privacidad",
-  "Time is turned off in Settings > Time and Focus.": "Tiempo está desactivado en Configuración > Tiempo y concentración."
+  "Time is turned off in Settings > Time.": "Tiempo está desactivado en Configuración > Tiempo."
 };
 
 const english = (text:string) => text;

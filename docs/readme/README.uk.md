@@ -34,9 +34,34 @@
   </sub>
 </details>
 
-Micro є браузером із відкритим кодом для Windows, створеним за допомогою Rust, Tauri і React. Він показує сторінки через Microsoft Edge WebView2 і дає змогу блокувати рекламу та засоби стеження.
+Micro є браузером із відкритим кодом для Windows, створеним за допомогою Rust, Tauri та React. Це не форк Chromium чи Firefox. Сторінки відображає [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) на основі Chromium. Вбудований фільтр на Rust за замовчуванням блокує запити до відомих доменів реклами та відстеження.
+
+[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+
+## Планування подорожі в Micro
 
 Створіть окремий **простір** для кожного проєкту. Плануючи подорож, згрупуйте вкладки з рейсами й готелями та відкрийте нотатки поруч із мапою в **режимі розділеного екрана**. Нотатки залишаються на вашому пристрої.
+
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Завдання" /></a><br /><strong>Завдання</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Час" /></a><br /><strong>Час</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Нотатки" /></a><br /><strong>Нотатки</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Компаньйон" /></a><br /><strong>Компаньйон</strong></td>
+  </tr>
+</table>
+
+## Перехід з іншого браузера
+
+Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+
+Під час налаштування виберіть знайдений профіль для імпорту закладок і доступної недавньої історії. Пізніше це можна зробити в налаштуваннях резервування й перенесення. Паролі та сеанси залишаються у старому браузері.
+
+## Приватність
+
+- Micro зберігає історію, закладки й нотатки на вашому комп’ютері. Вбудованої аналітики використання немає. WebView2 надсилає Microsoft [обов’язкові діагностичні дані](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy). Необов’язкові дані контролює Windows. Сайти й пошукові системи отримують ваші запити.
+- WebView2 за замовчуванням вмикає [Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy#smartscreen). Для виявлення загроз служба може передавати адреси й дані завантажень до Microsoft.
+- Приватні вкладки не потрапляють у звичайну історію та відновлені сеанси. Завантажені файли залишаються на диску.
 
 ## Запуск із вихідного коду
 
@@ -51,4 +76,22 @@ pnpm tauri dev
 
 Збірка для випуску · `pnpm tauri build`
 
+## Участь у проєкті
+
+Спочатку обговоріть значні зміни в Issues. Прочитайте [посібник для учасників](../../CONTRIBUTING.md).
+
 [Повідомити про помилку](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml) · [Запропонувати функцію](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml)
+
+## Безпека
+
+Дотримуйтеся [інструкцій із приватного повідомлення](../../SECURITY.md) про вразливості. Не публікуйте конфіденційні дані.
+
+## Ліцензія
+
+Код поширюється за ліцензією [Mozilla Public License 2.0](../../LICENSE). Фільтр повідомлень про cookie використовує [адаптовані правила EasyList Cookie](../../src-tauri/src/engine/blocker/cookie.txt) авторів EasyList за ліцензією [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+## Подяки
+
+[Tauri](https://tauri.app/) · [Wry](https://github.com/tauri-apps/wry) · [React](https://react.dev/) · [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) · [EasyList](https://easylist.to/)
+
+[flag-icons](../../public/flags/LICENSE.txt) · [Dashboard Icons](../../public/browsers/README.md) · [Gil Barbara Logos](../../public/pins/README.md)

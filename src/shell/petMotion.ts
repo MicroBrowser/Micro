@@ -9,6 +9,8 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 
 // Each path returns forward progress and lift in logical pixels.
 export const gaits: Record<PetName, Gait> = {
+  Ronaldo: {distance: 224, seconds: 2.5, path: t => [ease(t), 4 * bounce(t, 10)]},
+  Dash: {distance: 205, seconds: 2.8, path: t => [t - .024 * arc(10*t), 5 * bounce(t, 10)]},
   Rusty: {distance: 182, seconds: 3.2, path: t => [t, 3 * bounce(t, 8)]},
   Maple: {distance: 130, seconds: 4, path: t => [ease(t), 4 * bounce(t, 8)]},
   Mochi: {distance: 164, seconds: 3, path: t => [t, 35 * bounce(t, 4)]},

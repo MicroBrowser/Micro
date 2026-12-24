@@ -36,11 +36,30 @@
 
 Micro est un navigateur open source pour Windows développé avec Rust, Tauri et React. Ce n’est pas un fork de Chromium ou de Firefox. Les pages utilisent [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/), basé sur Chromium. Le filtre natif en Rust bloque par défaut les requêtes vers les domaines publicitaires et de suivi connus.
 
+## Préparer un voyage avec Micro
+
 Créez un **espace** par projet. Pour préparer un voyage, regroupez les onglets des vols et des hôtels, puis ouvrez vos notes à côté d’une carte en **vue fractionnée**. Vos notes restent sur votre appareil.
+
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Tâches" /></a><br /><strong>Tâches</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Temps et concentration" /></a><br /><strong>Temps et concentration</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notes" /></a><br /><strong>Notes</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Compagnon" /></a><br /><strong>Compagnon</strong></td>
+  </tr>
+</table>
+
+## Changer de navigateur
+
+Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+
+À la configuration, sélectionnez un profil détecté pour importer vos favoris et, si disponible, votre historique récent. Vous pouvez aussi le faire dans les paramètres de sauvegarde et de transfert. Les mots de passe et les sessions restent dans votre ancien navigateur.
 
 ## Confidentialité
 
-Micro conserve votre historique, vos favoris et vos notes sur votre PC. Il n’intègre aucun outil d’analyse d’utilisation. WebView2 envoie des [données de diagnostic obligatoires](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) à Microsoft. Windows gère les données facultatives. Les sites et moteurs de recherche reçoivent vos requêtes.
+- Micro conserve votre historique, vos favoris et vos notes sur votre PC. Il n’intègre aucun outil d’analyse d’utilisation. WebView2 envoie des [données de diagnostic obligatoires](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) à Microsoft. Windows gère les données facultatives. Les sites et moteurs de recherche reçoivent vos requêtes.
+- WebView2 active [Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy#smartscreen) par défaut. Ce service peut envoyer les URL et des informations sur les téléchargements à Microsoft pour détecter les menaces.
+- Les onglets privés sont exclus de l’historique habituel et des sessions restaurées. Les téléchargements restent sur le disque.
 
 ## Lancer depuis les sources
 
@@ -55,4 +74,22 @@ pnpm tauri dev
 
 Compilation de production · `pnpm tauri build`
 
+## Contribuer
+
+Discutez des changements importants dans un ticket avant de commencer. Consultez le [guide de contribution](../../CONTRIBUTING.md).
+
 [Signaler un problème](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml) · [Proposer une fonctionnalité](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml)
+
+## Sécurité
+
+Suivez la [procédure de signalement privé](../../SECURITY.md) des vulnérabilités. Ne publiez pas de données sensibles.
+
+## Licence
+
+Le code est sous [Mozilla Public License 2.0](../../LICENSE). Le filtre facultatif des bandeaux de cookies utilise des [règles adaptées d’EasyList Cookie](../../src-tauri/src/engine/blocker/cookie.txt) des auteurs d’EasyList sous [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+## Remerciements
+
+[Tauri](https://tauri.app/) · [Wry](https://github.com/tauri-apps/wry) · [React](https://react.dev/) · [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) · [EasyList](https://easylist.to/)
+
+[flag-icons](../../public/flags/LICENSE.txt) · [Dashboard Icons](../../public/browsers/README.md) · [Gil Barbara Logos](../../public/pins/README.md)

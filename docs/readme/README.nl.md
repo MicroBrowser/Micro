@@ -36,11 +36,30 @@
 
 Micro is een opensourcebrowser voor Windows, gebouwd met Rust, Tauri en React. Micro is geen fork van Chromium of Firefox. Pagina’s draaien in [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/), dat Chromium gebruikt. Het ingebouwde Rust-filter blokkeert standaard verzoeken aan bekende advertentie- en trackingdomeinen.
 
+## Een reis plannen met Micro
+
 Geef elk project een eigen **ruimte**. Groepeer voor een reis de tabbladen met vluchten en hotels en open je notities naast een kaart in de **gesplitste weergave**. Je notities blijven op je apparaat.
+
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Taken" /></a><br /><strong>Taken</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Tijd en focus" /></a><br /><strong>Tijd en focus</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notities" /></a><br /><strong>Notities</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Maatje" /></a><br /><strong>Maatje</strong></td>
+  </tr>
+</table>
+
+## Overstappen
+
+Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+
+Kies tijdens de installatie een gevonden profiel om bladwijzers en eventueel recente geschiedenis te importeren. Dit kan ook later via de instellingen voor back-ups en overdracht. Wachtwoorden en sessies blijven in de oude browser.
 
 ## Privacy
 
-Micro bewaart geschiedenis, bladwijzers en notities op je pc en heeft geen ingebouwde gebruiksanalyse. WebView2 stuurt [vereiste diagnostische gegevens](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) naar Microsoft. Windows beheert de optionele gegevens. Websites en zoekmachines ontvangen je verzoeken.
+- Micro bewaart geschiedenis, bladwijzers en notities op je pc en heeft geen ingebouwde gebruiksanalyse. WebView2 stuurt [vereiste diagnostische gegevens](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) naar Microsoft. Windows beheert de optionele gegevens. Websites en zoekmachines ontvangen je verzoeken.
+- WebView2 schakelt [Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy#smartscreen) standaard in. Deze dienst kan adressen en downloadgegevens naar Microsoft sturen om bedreigingen te herkennen.
+- Privétabbladen verschijnen niet in je gewone geschiedenis of herstelde sessies. Downloads blijven op de schijf.
 
 ## Starten vanuit de broncode
 
@@ -55,4 +74,22 @@ pnpm tauri dev
 
 Releasebuild · `pnpm tauri build`
 
+## Bijdragen
+
+Bespreek grotere wijzigingen vooraf in een issue. Lees de [bijdragegids](../../CONTRIBUTING.md).
+
 [Fout melden](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml) · [Functie voorstellen](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml)
+
+## Beveiliging
+
+Volg de [instructies voor vertrouwelijke meldingen](../../SECURITY.md) van kwetsbaarheden. Deel geen gevoelige details in openbare issues.
+
+## Licentie
+
+De broncode valt onder de [Mozilla Public License 2.0](../../LICENSE). Het optionele cookiebannerfilter gebruikt [aangepaste regels van EasyList Cookie](../../src-tauri/src/engine/blocker/cookie.txt) van de EasyList-auteurs onder [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+## Met dank aan
+
+[Tauri](https://tauri.app/) · [Wry](https://github.com/tauri-apps/wry) · [React](https://react.dev/) · [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) · [EasyList](https://easylist.to/)
+
+[flag-icons](../../public/flags/LICENSE.txt) · [Dashboard Icons](../../public/browsers/README.md) · [Gil Barbara Logos](../../public/pins/README.md)

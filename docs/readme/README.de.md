@@ -36,11 +36,30 @@
 
 Micro ist ein quelloffener Windows-Browser mit einer eigenen Oberfläche auf Basis von Rust, Tauri und React. Micro ist kein Fork von Chromium oder Firefox. [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) nutzt Chromium zur Darstellung von Webseiten. Micro blockiert Anfragen an bekannte Werbe- und Tracking-Domains standardmäßig direkt in Rust.
 
+## Eine Reise mit Micro planen
+
 Gib jedem Projekt einen eigenen **Bereich**. Gruppiere für eine Reise die Tabs mit Flügen und Hotels und öffne deine Notizen in der **geteilten Ansicht** neben einer Karte. Deine Notizen bleiben auf deinem Gerät.
+
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Aufgaben" /></a><br /><strong>Aufgaben</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Zeit und Fokus" /></a><br /><strong>Zeit und Fokus</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notizen" /></a><br /><strong>Notizen</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Begleiter" /></a><br /><strong>Begleiter</strong></td>
+  </tr>
+</table>
+
+## Browserwechsel
+
+Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+
+Wähle beim Einrichten ein erkanntes Profil, um Lesezeichen und, falls verfügbar, den letzten Verlauf zu importieren. Das geht auch später in den Einstellungen unter Sicherung und Übertragung. Passwörter und Anmeldungen bleiben im alten Browser.
 
 ## Datenschutz
 
-Verlauf, Lesezeichen und Notizen bleiben auf deinem PC. Micro hat keine integrierte Nutzungsanalyse. WebView2 sendet [erforderliche Diagnosedaten](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) an Microsoft. Optionale Diagnosedaten steuerst du in Windows. Websites und Suchmaschinen erhalten deine Anfragen.
+- Verlauf, Lesezeichen und Notizen bleiben auf deinem PC. Micro hat keine integrierte Nutzungsanalyse. WebView2 sendet [erforderliche Diagnosedaten](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) an Microsoft. Optionale Diagnosedaten steuerst du in Windows. Websites und Suchmaschinen erhalten deine Anfragen.
+- WebView2 aktiviert [Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy#smartscreen) standardmäßig. Zur Prüfung auf Bedrohungen können URLs und Downloadinformationen an Microsoft gesendet werden.
+- Private Tabs erscheinen weder im normalen Verlauf noch in wiederhergestellten Sitzungen. Downloads bleiben auf der Festplatte.
 
 ## Aus dem Quellcode starten
 
@@ -55,4 +74,22 @@ pnpm tauri dev
 
 Release-Build · `pnpm tauri build`
 
+## Mitwirken
+
+Besprich größere Änderungen vorab in einem Issue. Lies den [Leitfaden für Beiträge](../../CONTRIBUTING.md).
+
 [Fehler melden](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml) · [Funktion vorschlagen](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml)
+
+## Sicherheit
+
+Melde Sicherheitslücken über die [vertraulichen Meldewege](../../SECURITY.md). Veröffentliche keine sensiblen Details.
+
+## Lizenz
+
+Für den Quellcode gilt die [Mozilla Public License 2.0](../../LICENSE). Der optionale Filter für Cookie-Banner nutzt [angepasste Regeln aus EasyList Cookie](../../src-tauri/src/engine/blocker/cookie.txt) der EasyList-Autoren unter [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+## Danksagung
+
+[Tauri](https://tauri.app/) · [Wry](https://github.com/tauri-apps/wry) · [React](https://react.dev/) · [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) · [EasyList](https://easylist.to/)
+
+[flag-icons](../../public/flags/LICENSE.txt) · [Dashboard Icons](../../public/browsers/README.md) · [Gil Barbara Logos](../../public/pins/README.md)

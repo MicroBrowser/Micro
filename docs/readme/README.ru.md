@@ -36,11 +36,30 @@
 
 Micro представляет собой браузер с открытым исходным кодом для Windows на Rust, Tauri и React. Это не форк Chromium или Firefox. Страницы отображает [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) на базе Chromium. Встроенный фильтр на Rust по умолчанию блокирует запросы к известным доменам рекламы и отслеживания.
 
+## Планирование поездки в Micro
+
 Создайте отдельное **пространство** для каждого проекта. Планируя поездку, сгруппируйте вкладки с рейсами и отелями, а затем откройте заметки рядом с картой в **режиме разделённого экрана**. Заметки остаются на вашем устройстве.
+
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Задачи" /></a><br /><strong>Задачи</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Время и фокус" /></a><br /><strong>Время и фокус</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Заметки" /></a><br /><strong>Заметки</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Спутник" /></a><br /><strong>Спутник</strong></td>
+  </tr>
+</table>
+
+## Переход из другого браузера
+
+Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+
+При настройке выберите найденный профиль для импорта закладок и доступной недавней истории. Позже это можно сделать в настройках резервного копирования и переноса. Пароли и сеансы останутся в прежнем браузере.
 
 ## Конфиденциальность
 
-Micro хранит историю, закладки и заметки на вашем компьютере. Встроенной аналитики использования нет. WebView2 отправляет Microsoft [обязательные диагностические данные](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy). Дополнительные данные регулируются настройками Windows. Сайты и поисковые системы получают ваши запросы.
+- Micro хранит историю, закладки и заметки на вашем компьютере. Встроенной аналитики использования нет. WebView2 отправляет Microsoft [обязательные диагностические данные](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy). Дополнительные данные регулируются настройками Windows. Сайты и поисковые системы получают ваши запросы.
+- По умолчанию WebView2 включает [Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy#smartscreen). Для выявления угроз служба может отправлять адреса и данные о загрузках в Microsoft.
+- Приватные вкладки не попадают в обычную историю и восстановленные сеансы. Загруженные файлы остаются на диске.
 
 ## Запуск из исходного кода
 
@@ -55,4 +74,22 @@ pnpm tauri dev
 
 Сборка для выпуска · `pnpm tauri build`
 
+## Участие в проекте
+
+Обсудите крупные изменения заранее в разделе Issues. Прочитайте [руководство для участников](../../CONTRIBUTING.md).
+
 [Сообщить об ошибке](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml) · [Предложить функцию](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml)
+
+## Безопасность
+
+Сообщайте об уязвимостях по [инструкции для конфиденциальных обращений](../../SECURITY.md). Не публикуйте чувствительные данные.
+
+## Лицензия
+
+Код распространяется по лицензии [Mozilla Public License 2.0](../../LICENSE). Фильтр уведомлений о cookie использует [адаптированные правила EasyList Cookie](../../src-tauri/src/engine/blocker/cookie.txt) авторов EasyList по лицензии [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+## Благодарности
+
+[Tauri](https://tauri.app/) · [Wry](https://github.com/tauri-apps/wry) · [React](https://react.dev/) · [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) · [EasyList](https://easylist.to/)
+
+[flag-icons](../../public/flags/LICENSE.txt) · [Dashboard Icons](../../public/browsers/README.md) · [Gil Barbara Logos](../../public/pins/README.md)

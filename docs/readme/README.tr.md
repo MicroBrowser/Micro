@@ -36,11 +36,30 @@
 
 Micro, Rust, Tauri ve React ile geliştirilen açık kaynaklı bir Windows tarayıcısıdır. Chromium veya Firefox çatallaması değildir. Sayfaları Chromium tabanlı [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) ile gösterir. Rust ile yazılan yerleşik filtre bilinen reklam ve izleme alanlarına yapılan istekleri varsayılan olarak engeller.
 
+## Micro ile gezi planlama
+
 Her proje için bir **alan** oluşturun. Seyahat planlarken uçuş ve otel sekmelerini gruplayın, ardından **bölünmüş görünümde** notlarınızı haritanın yanında açın. Notlarınız cihazınızda kalır.
+
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Görevler" /></a><br /><strong>Görevler</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Zaman ve odak" /></a><br /><strong>Zaman ve odak</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notlar" /></a><br /><strong>Notlar</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Yoldaş" /></a><br /><strong>Yoldaş</strong></td>
+  </tr>
+</table>
+
+## Tarayıcı değiştirme
+
+Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+
+Kurulumda algılanan bir profilden yer işaretlerini ve varsa yakın geçmişi aktarın. Bunu daha sonra yedekleme ve aktarım ayarlarında da yapabilirsiniz. Parolalar ve oturumlar eski tarayıcıda kalır.
 
 ## Gizlilik
 
-Micro geçmişinizi, yer işaretlerinizi ve notlarınızı bilgisayarınızda saklar. Yerleşik kullanım analizi yoktur. WebView2 Microsoft'a [zorunlu tanılama verileri](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) gönderir. İsteğe bağlı verileri Windows ayarlarından yönetebilirsiniz. Siteler ve arama motorları isteklerinizi alır.
+- Micro geçmişinizi, yer işaretlerinizi ve notlarınızı bilgisayarınızda saklar. Yerleşik kullanım analizi yoktur. WebView2 Microsoft'a [zorunlu tanılama verileri](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) gönderir. İsteğe bağlı verileri Windows ayarlarından yönetebilirsiniz. Siteler ve arama motorları isteklerinizi alır.
+- WebView2 varsayılan olarak [Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy#smartscreen) hizmetini etkinleştirir. Hizmet tehditleri denetlemek için adresleri ve indirme bilgilerini Microsoft'a gönderebilir.
+- Özel sekmeler normal geçmişe ve geri yüklenen oturumlara eklenmez. İndirilen dosyalar diskte kalır.
 
 ## Kaynak koddan çalıştırma
 
@@ -55,4 +74,22 @@ pnpm tauri dev
 
 Yayın derlemesi · `pnpm tauri build`
 
+## Katkıda bulunma
+
+Büyük değişiklikleri önceden bir kayıt açarak tartışın. [Katkı kılavuzunu](../../CONTRIBUTING.md) okuyun.
+
 [Hata bildir](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml) · [Özellik öner](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml)
+
+## Güvenlik
+
+Güvenlik açıkları için [özel bildirim talimatlarını](../../SECURITY.md) izleyin. Hassas ayrıntıları yayımlamayın.
+
+## Lisans
+
+Kaynak kodu [Mozilla Public License 2.0](../../LICENSE) kapsamındadır. İsteğe bağlı çerez bildirimi filtresi EasyList yazarlarının [EasyList Cookie listesinden uyarlanan kurallarını](../../src-tauri/src/engine/blocker/cookie.txt) [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) kapsamında kullanır.
+
+## Teşekkürler
+
+[Tauri](https://tauri.app/) · [Wry](https://github.com/tauri-apps/wry) · [React](https://react.dev/) · [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) · [EasyList](https://easylist.to/)
+
+[flag-icons](../../public/flags/LICENSE.txt) · [Dashboard Icons](../../public/browsers/README.md) · [Gil Barbara Logos](../../public/pins/README.md)

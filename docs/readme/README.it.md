@@ -36,11 +36,30 @@
 
 Micro è un browser open source per Windows sviluppato con Rust, Tauri e React. Non è un fork di Chromium o Firefox. Usa [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/), basato su Chromium. Il filtro nativo in Rust blocca per impostazione predefinita le richieste ai domini pubblicitari e di tracciamento noti.
 
+## Pianificare un viaggio con Micro
+
 Dedica uno **spazio** a ogni progetto. Per un viaggio, raggruppa le schede dei voli e degli hotel e apri le note accanto a una mappa in **vista divisa**. Le note restano sul tuo dispositivo.
+
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Attività" /></a><br /><strong>Attività</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Tempo e concentrazione" /></a><br /><strong>Tempo e concentrazione</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Note" /></a><br /><strong>Note</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Compagno" /></a><br /><strong>Compagno</strong></td>
+  </tr>
+</table>
+
+## Cambiare browser
+
+Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+
+Durante la configurazione scegli un profilo rilevato per importare preferiti e, se disponibile, cronologia recente. Puoi farlo anche in seguito nelle impostazioni di backup e trasferimento. Password e sessioni restano nel browser precedente.
 
 ## Privacy
 
-Micro conserva cronologia, preferiti e note sul PC. Non integra strumenti di analisi dell’utilizzo. WebView2 invia [dati diagnostici obbligatori](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) a Microsoft. Windows gestisce quelli facoltativi. I siti e i motori di ricerca ricevono le tue richieste.
+- Micro conserva cronologia, preferiti e note sul PC. Non integra strumenti di analisi dell’utilizzo. WebView2 invia [dati diagnostici obbligatori](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) a Microsoft. Windows gestisce quelli facoltativi. I siti e i motori di ricerca ricevono le tue richieste.
+- WebView2 attiva [Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy#smartscreen) per impostazione predefinita. Può inviare a Microsoft indirizzi e informazioni sui download per rilevare minacce.
+- Le schede private sono escluse dalla cronologia normale e dalle sessioni ripristinate. I file scaricati rimangono sul disco.
 
 ## Avvio dal codice sorgente
 
@@ -55,4 +74,22 @@ pnpm tauri dev
 
 Build di produzione · `pnpm tauri build`
 
+## Contribuire
+
+Discuti le modifiche importanti in una segnalazione prima di iniziare. Leggi la [guida per contribuire](../../CONTRIBUTING.md).
+
 [Segnala un problema](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml) · [Proponi una funzione](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml)
+
+## Sicurezza
+
+Segui le [istruzioni per segnalare le vulnerabilità in privato](../../SECURITY.md). Non pubblicare dettagli sensibili.
+
+## Licenza
+
+Il codice è distribuito con la [Mozilla Public License 2.0](../../LICENSE). Il filtro opzionale dei banner dei cookie usa [regole adattate da EasyList Cookie](../../src-tauri/src/engine/blocker/cookie.txt) degli autori di EasyList con licenza [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+## Ringraziamenti
+
+[Tauri](https://tauri.app/) · [Wry](https://github.com/tauri-apps/wry) · [React](https://react.dev/) · [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) · [EasyList](https://easylist.to/)
+
+[flag-icons](../../public/flags/LICENSE.txt) · [Dashboard Icons](../../public/browsers/README.md) · [Gil Barbara Logos](../../public/pins/README.md)

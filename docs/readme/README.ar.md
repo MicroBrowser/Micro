@@ -36,11 +36,30 @@
 
 متصفح Micro مفتوح المصدر لنظام Windows، بُني باستخدام Rust وTauri وReact. ليس تفرعًا من Chromium أو Firefox. يعرض الصفحات عبر [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) المبني على Chromium. يحظر المرشح المدمج المكتوب بلغة Rust افتراضيًا الطلبات المرسلة إلى نطاقات الإعلانات والتتبع المعروفة.
 
+## خطط لرحلة مع Micro
+
 خصّص **مساحة** لكل مشروع. عند التخطيط لرحلة، اجمع علامات تبويب الرحلات الجوية والفنادق، ثم افتح ملاحظاتك بجانب الخريطة في **وضع تقسيم الشاشة**. تبقى ملاحظاتك على جهازك.
+
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="المهام" /></a><br /><strong>المهام</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="الوقت والتركيز" /></a><br /><strong>الوقت والتركيز</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="الملاحظات" /></a><br /><strong>الملاحظات</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="الرفيق" /></a><br /><strong>الرفيق</strong></td>
+  </tr>
+</table>
+
+## الانتقال من متصفح آخر
+
+Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+
+اختر أثناء الإعداد ملفًا شخصيًا مكتشفًا لاستيراد الإشارات المرجعية والسجل الحديث إن توفر. يمكنك فعل ذلك لاحقًا من إعدادات النسخ الاحتياطي والنقل. تبقى كلمات المرور والجلسات في المتصفح السابق.
 
 ## الخصوصية
 
-يحفظ Micro السجل والإشارات المرجعية والملاحظات على جهازك ولا يتضمن تحليلات للاستخدام. يرسل WebView2 إلى Microsoft [بيانات التشخيص المطلوبة](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy). تتحكم إعدادات Windows في البيانات الاختيارية. تتلقى المواقع ومحركات البحث طلباتك.
+- يحفظ Micro السجل والإشارات المرجعية والملاحظات على جهازك ولا يتضمن تحليلات للاستخدام. يرسل WebView2 إلى Microsoft [بيانات التشخيص المطلوبة](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy). تتحكم إعدادات Windows في البيانات الاختيارية. تتلقى المواقع ومحركات البحث طلباتك.
+- يفعّل WebView2 خدمة [Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy#smartscreen) افتراضيًا. قد ترسل الخدمة العناوين ومعلومات التنزيل إلى Microsoft للتحقق من التهديدات.
+- لا تظهر علامات التبويب الخاصة في السجل العادي أو الجلسات المستعادة. تبقى الملفات التي تنزّلها على القرص.
 
 ## التشغيل من الشفرة المصدرية
 
@@ -55,4 +74,22 @@ pnpm tauri dev
 
 إنشاء نسخة للإصدار · `pnpm tauri build`
 
+## المساهمة
+
+ناقش التغييرات الكبيرة قبل البدء واقرأ [دليل المساهمة](../../CONTRIBUTING.md).
+
 [الإبلاغ عن خلل](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml) · [اقتراح ميزة](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml)
+
+## الأمان
+
+اتبع [تعليمات الإبلاغ الخاص](../../SECURITY.md) عن الثغرات وتجنب نشر التفاصيل الحساسة.
+
+## الترخيص
+
+الشفرة مرخصة بموجب [Mozilla Public License 2.0](../../LICENSE). يستخدم مرشح إشعارات ملفات تعريف الارتباط الاختياري [قواعد مقتبسة من EasyList Cookie](../../src-tauri/src/engine/blocker/cookie.txt) لمؤلفي EasyList بموجب [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+## شكر وتقدير
+
+[Tauri](https://tauri.app/) · [Wry](https://github.com/tauri-apps/wry) · [React](https://react.dev/) · [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) · [EasyList](https://easylist.to/)
+
+[flag-icons](../../public/flags/LICENSE.txt) · [Dashboard Icons](../../public/browsers/README.md) · [Gil Barbara Logos](../../public/pins/README.md)

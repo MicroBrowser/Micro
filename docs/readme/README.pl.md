@@ -36,11 +36,30 @@
 
 Micro to otwarta przeglądarka dla Windows zbudowana przy użyciu Rust, Tauri i React. Nie jest forkiem Chromium ani Firefoksa. Korzysta z [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) opartego na Chromium. Wbudowany filtr napisany w Rust domyślnie blokuje żądania do znanych domen reklamowych i śledzących.
 
+## Planowanie podróży z Micro
+
 Utwórz osobną **przestrzeń** dla każdego projektu. Planując podróż, pogrupuj karty z lotami i hotelami, a następnie otwórz notatki obok mapy w **widoku dzielonym**. Notatki pozostają na urządzeniu.
+
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Zadania" /></a><br /><strong>Zadania</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Czas i skupienie" /></a><br /><strong>Czas i skupienie</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notatki" /></a><br /><strong>Notatki</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Towarzysz" /></a><br /><strong>Towarzysz</strong></td>
+  </tr>
+</table>
+
+## Zmiana przeglądarki
+
+Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+
+Przy konfiguracji wybierz wykryty profil, aby zaimportować zakładki i dostępną najnowszą historię. Później zrobisz to w ustawieniach kopii zapasowych i przenoszenia danych. Hasła i sesje pozostają w starej przeglądarce.
 
 ## Prywatność
 
-Micro zapisuje historię, zakładki i notatki na komputerze. Nie ma wbudowanej analityki użytkowania. WebView2 wysyła do firmy Microsoft [wymagane dane diagnostyczne](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy). System Windows zarządza danymi opcjonalnymi. Witryny i wyszukiwarki otrzymują Twoje żądania.
+- Micro zapisuje historię, zakładki i notatki na komputerze. Nie ma wbudowanej analityki użytkowania. WebView2 wysyła do firmy Microsoft [wymagane dane diagnostyczne](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy). System Windows zarządza danymi opcjonalnymi. Witryny i wyszukiwarki otrzymują Twoje żądania.
+- WebView2 domyślnie włącza [Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy#smartscreen). Usługa może przesyłać adresy i informacje o pobranych plikach do firmy Microsoft w celu wykrywania zagrożeń.
+- Karty prywatne nie trafiają do zwykłej historii ani przywracanych sesji. Pobrane pliki pozostają na dysku.
 
 ## Uruchamianie z kodu źródłowego
 
@@ -55,4 +74,22 @@ pnpm tauri dev
 
 Kompilacja wydania · `pnpm tauri build`
 
+## Współpraca
+
+Omów większe zmiany w zgłoszeniu przed rozpoczęciem pracy. Przeczytaj [poradnik dla współtwórców](../../CONTRIBUTING.md).
+
 [Zgłoś błąd](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml) · [Zaproponuj funkcję](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml)
+
+## Bezpieczeństwo
+
+Zgłaszaj luki zgodnie z [instrukcjami prywatnego zgłaszania](../../SECURITY.md). Nie publikuj poufnych danych.
+
+## Licencja
+
+Kod jest objęty licencją [Mozilla Public License 2.0](../../LICENSE). Opcjonalny filtr banerów cookies wykorzystuje [dostosowane reguły EasyList Cookie](../../src-tauri/src/engine/blocker/cookie.txt) autorów EasyList na licencji [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+## Podziękowania
+
+[Tauri](https://tauri.app/) · [Wry](https://github.com/tauri-apps/wry) · [React](https://react.dev/) · [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) · [EasyList](https://easylist.to/)
+
+[flag-icons](../../public/flags/LICENSE.txt) · [Dashboard Icons](../../public/browsers/README.md) · [Gil Barbara Logos](../../public/pins/README.md)

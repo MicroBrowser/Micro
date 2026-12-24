@@ -36,18 +36,30 @@
 
 Micro 是一款以 Rust、Tauri 和 React 開發的 Windows 開放原始碼瀏覽器。它不是 Chromium 或 Firefox 的分支，使用以 Chromium 為基礎的 [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) 顯示網頁。內建的 Rust 篩選器預設會封鎖傳送至已知廣告與追蹤網域的要求。
 
-[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+[![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 
 ## 用 Micro 規劃旅行
 
 為每個專案建立一個**空間**。規劃旅行時，將航班和飯店的分頁編成群組，再用**分割畫面**在地圖旁開啟筆記。筆記會儲存在你的裝置上。
 
+## 內建工具
+
 <table>
   <tr>
-    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="工作" /></a><br /><strong>工作</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="時間" /></a><br /><strong>時間</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="筆記" /></a><br /><strong>筆記</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="夥伴" /></a><br /><strong>夥伴</strong></td>
+    <td width="50%"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="工作" /></a></td>
+    <td width="50%"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="時間" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>工作</strong><br />為每項預訂設定截止日期，訂好後就打勾。</td>
+    <td valign="top"><strong>時間</strong><br />查看在各個網站花費的時間，啟動專注計時器。</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="筆記" /></a></td>
+    <td width="50%"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="夥伴" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>筆記</strong><br />在網頁旁用 Markdown 筆記記錄列車時刻和行李清單，儲存在本機。</td>
+    <td valign="top"><strong>夥伴</strong><br />在設定中選擇寵物。牠會在螢幕上走動並對下載做出反應。動畫可離線播放。</td>
   </tr>
 </table>
 

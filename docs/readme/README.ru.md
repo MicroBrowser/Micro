@@ -36,18 +36,30 @@
 
 Micro представляет собой браузер с открытым исходным кодом для Windows на Rust, Tauri и React. Это не форк Chromium или Firefox. Страницы отображает [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) на базе Chromium. Встроенный фильтр на Rust по умолчанию блокирует запросы к известным доменам рекламы и отслеживания.
 
-[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+[![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 
 ## Планирование поездки в Micro
 
 Создайте отдельное **пространство** для каждого проекта. Планируя поездку, сгруппируйте вкладки с рейсами и отелями, а затем откройте заметки рядом с картой в **режиме разделённого экрана**. Заметки остаются на вашем устройстве.
 
+## Встроенные инструменты
+
 <table>
   <tr>
-    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Задачи" /></a><br /><strong>Задачи</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Время" /></a><br /><strong>Время</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Заметки" /></a><br /><strong>Заметки</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Спутник" /></a><br /><strong>Спутник</strong></td>
+    <td width="50%"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Задачи" /></a></td>
+    <td width="50%"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Время" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Задачи</strong><br />Укажите срок для каждого бронирования и отметьте задачу после выполнения.</td>
+    <td valign="top"><strong>Время</strong><br />Посмотрите, сколько времени вы провели на каждом сайте, и запустите таймер концентрации.</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Заметки" /></a></td>
+    <td width="50%"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Спутник" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Заметки</strong><br />Храните расписание поездов и список вещей в локальных заметках Markdown рядом со страницей.</td>
+    <td valign="top"><strong>Спутник</strong><br />Выберите питомца в настройках. Он гуляет по экрану и реагирует на загрузки. Анимации работают без интернета.</td>
   </tr>
 </table>
 

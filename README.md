@@ -36,22 +36,32 @@
 
 Micro is an open-source browser for Windows built with Rust, Tauri and React. It is not a fork of Chromium or Firefox. It displays pages through [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/), which uses Chromium. Micro's Rust code blocks requests to known ad and tracker domains by default.
 
-[![MicroBrowser](.github/readme/micro.webp)](.github/readme/micro.webp)
+[![MicroBrowser](.github/readme/window.webp)](.github/readme/micro.webp)
 
 ## Inside Micro
 
 Create a **Space** for a trip and group your booking tabs by city. Open a map beside your itinerary in **Split View**. You can pin the train timetable and switch back to your work Space without closing anything.
 
+## Built in
+
 <table>
   <tr>
-    <td width="25%" align="center"><a href=".github/readme/tasks.webp"><img src=".github/readme/tasks.webp" alt="Tasks" /></a><br /><strong>Tasks</strong></td>
-    <td width="25%" align="center"><a href=".github/readme/time.webp"><img src=".github/readme/time.webp" alt="Time" /></a><br /><strong>Time</strong></td>
-    <td width="25%" align="center"><a href=".github/readme/notes.webp"><img src=".github/readme/notes.webp" alt="Notes" /></a><br /><strong>Notes</strong></td>
-    <td width="25%" align="center"><a href=".github/readme/pets.webp"><img src=".github/readme/pets.webp" alt="Companion" /></a><br /><strong>Companion</strong></td>
+    <td width="50%"><a href=".github/readme/tasks.webp"><img src=".github/readme/tasks.webp" alt="Tasks" /></a></td>
+    <td width="50%"><a href=".github/readme/time.webp"><img src=".github/readme/time.webp" alt="Time" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Tasks</strong><br />Set a due date for booking the train. Check it off when the tickets arrive.</td>
+    <td valign="top"><strong>Time</strong><br />See which sites took up your day. Start a focus timer for the next stretch.</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href=".github/readme/notes.webp"><img src=".github/readme/notes.webp" alt="Notes" /></a></td>
+    <td width="50%"><a href=".github/readme/pets.webp"><img src=".github/readme/pets.webp" alt="Companion" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Notes</strong><br />Keep train times and packing lists in local Markdown notes beside the page.</td>
+    <td valign="top"><strong>Companion</strong><br />Choose a companion in Settings. It walks across the screen and celebrates finished downloads. Its animations work offline.</td>
   </tr>
 </table>
-
-Set a deadline in **Tasks**, start a focus timer and keep your research in a local Markdown note. If you want company, choose a pet in **Settings > Pets**. Its animations work offline.
 
 ## Switching browsers
 

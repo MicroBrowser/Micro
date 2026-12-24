@@ -36,18 +36,30 @@
 
 Micro é um navegador de código aberto para Windows desenvolvido com Rust, Tauri e React. Ele não é um fork do Chromium nem do Firefox. Usa o [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/), baseado no Chromium. O filtro nativo em Rust bloqueia por padrão solicitações a domínios conhecidos de anúncios e rastreamento.
 
-[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+[![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 
 ## Planeje uma viagem com o Micro
 
 Crie um **espaço** para cada projeto. Ao planejar uma viagem, agrupe as abas de voos e hotéis e abra suas notas ao lado de um mapa na **visualização dividida**. Suas notas ficam no seu dispositivo.
 
+## Recursos integrados
+
 <table>
   <tr>
-    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Tarefas" /></a><br /><strong>Tarefas</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Tempo" /></a><br /><strong>Tempo</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notas" /></a><br /><strong>Notas</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Companheiro" /></a><br /><strong>Companheiro</strong></td>
+    <td width="50%"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Tarefas" /></a></td>
+    <td width="50%"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Tempo" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Tarefas</strong><br />Defina um prazo para cada reserva e marque a tarefa como concluída ao terminar.</td>
+    <td valign="top"><strong>Tempo</strong><br />Veja quanto tempo passou em cada site e inicie um temporizador de foco.</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notas" /></a></td>
+    <td width="50%"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Companheiro" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Notas</strong><br />Guarde horários de trem e listas de bagagem em notas Markdown locais ao lado da página.</td>
+    <td valign="top"><strong>Companheiro</strong><br />Escolha um bichinho nas configurações. Ele passeia pela tela e reage aos downloads. As animações funcionam offline.</td>
   </tr>
 </table>
 

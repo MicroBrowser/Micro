@@ -36,18 +36,30 @@
 
 متصفح Micro مفتوح المصدر لنظام Windows، بُني باستخدام Rust وTauri وReact. ليس تفرعًا من Chromium أو Firefox. يعرض الصفحات عبر [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) المبني على Chromium. يحظر المرشح المدمج المكتوب بلغة Rust افتراضيًا الطلبات المرسلة إلى نطاقات الإعلانات والتتبع المعروفة.
 
-[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+[![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 
 ## خطط لرحلة مع Micro
 
 خصّص **مساحة** لكل مشروع. عند التخطيط لرحلة، اجمع علامات تبويب الرحلات الجوية والفنادق، ثم افتح ملاحظاتك بجانب الخريطة في **وضع تقسيم الشاشة**. تبقى ملاحظاتك على جهازك.
 
+## أدوات مدمجة
+
 <table>
   <tr>
-    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="المهام" /></a><br /><strong>المهام</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="الوقت" /></a><br /><strong>الوقت</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="الملاحظات" /></a><br /><strong>الملاحظات</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="الرفيق" /></a><br /><strong>الرفيق</strong></td>
+    <td width="50%"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="المهام" /></a></td>
+    <td width="50%"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="الوقت" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>المهام</strong><br />حدّد موعدًا نهائيًا لكل حجز وضع علامة على المهمة عند إتمامها.</td>
+    <td valign="top"><strong>الوقت</strong><br />راجع الوقت الذي قضيته في كل موقع وابدأ مؤقت التركيز.</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="الملاحظات" /></a></td>
+    <td width="50%"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="الرفيق" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>الملاحظات</strong><br />احتفظ بمواعيد القطارات وقائمة الأمتعة في ملاحظات Markdown محلية بجانب الصفحة.</td>
+    <td valign="top"><strong>الرفيق</strong><br />اختر رفيقًا من الإعدادات. يتجول على الشاشة ويتفاعل مع التنزيلات وتعمل حركاته دون اتصال بالإنترنت.</td>
   </tr>
 </table>
 

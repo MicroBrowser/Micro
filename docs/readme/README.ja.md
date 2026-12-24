@@ -36,18 +36,30 @@
 
 Micro は Rust、Tauri、React で開発した Windows 向けのオープンソースブラウザーです。Chromium や Firefox のフォークではありません。ページの表示には Chromium ベースの [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) を使います。Rust で実装した内蔵フィルターが、既知の広告やトラッキング用ドメインへのリクエストを初期設定でブロックします。
 
-[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+[![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 
 ## Micro で旅行を計画する
 
 プロジェクトごとに**スペース**を作りましょう。旅行の計画なら、航空券とホテルのタブをグループにまとめ、**分割表示**で地図の横にメモを開けます。メモは端末に保存されます。
 
+## 標準搭載のツール
+
 <table>
   <tr>
-    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="タスク" /></a><br /><strong>タスク</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="時間" /></a><br /><strong>時間</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="メモ" /></a><br /><strong>メモ</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="ペット" /></a><br /><strong>ペット</strong></td>
+    <td width="50%"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="タスク" /></a></td>
+    <td width="50%"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="時間" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>タスク</strong><br />予約ごとに期限を決め、手続きが済んだらチェックを入れます。</td>
+    <td valign="top"><strong>時間</strong><br />サイトごとの利用時間を確認し、集中タイマーを開始できます。</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="メモ" /></a></td>
+    <td width="50%"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="ペット" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>メモ</strong><br />ページの横で列車の時刻や持ち物リストを Markdown ノートにまとめ、端末に保存できます。</td>
+    <td valign="top"><strong>ペット</strong><br />設定で選んだペットが画面を歩き、ダウンロードに反応します。アニメーションはオフラインでも動きます。</td>
   </tr>
 </table>
 

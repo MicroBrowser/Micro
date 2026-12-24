@@ -36,18 +36,30 @@
 
 Micro 是一款使用 Rust、Tauri 和 React 开发的 Windows 开源浏览器。它不是 Chromium 或 Firefox 的分支，使用基于 Chromium 的 [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) 显示网页。内置的 Rust 过滤器默认拦截发往已知广告和跟踪域名的请求。
 
-[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+[![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 
 ## 用 Micro 规划旅行
 
 为每个项目创建一个**空间**。规划旅行时，把航班和酒店的标签页分组，再用**分屏视图**在地图旁打开笔记。笔记保存在你的设备上。
 
+## 内置工具
+
 <table>
   <tr>
-    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="任务" /></a><br /><strong>任务</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="时间" /></a><br /><strong>时间</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="笔记" /></a><br /><strong>笔记</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="伙伴" /></a><br /><strong>伙伴</strong></td>
+    <td width="50%"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="任务" /></a></td>
+    <td width="50%"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="时间" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>任务</strong><br />为每项预订设置截止日期，订好后就打勾。</td>
+    <td valign="top"><strong>时间</strong><br />查看在各个网站上花费的时间，启动专注计时器。</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="笔记" /></a></td>
+    <td width="50%"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="伙伴" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>笔记</strong><br />在网页旁用 Markdown 笔记记录列车时刻和行李清单，保存在本机。</td>
+    <td valign="top"><strong>伙伴</strong><br />在设置中选择宠物。它会在屏幕上走动并对下载作出反应。动画可离线播放。</td>
   </tr>
 </table>
 

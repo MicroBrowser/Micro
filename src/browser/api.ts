@@ -1,3 +1,4 @@
+import {getCurrentWindow} from "@tauri-apps/api/window";
 import { Menu } from "@tauri-apps/api/menu";
 import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Image as MenuImage } from "@tauri-apps/api/image";
@@ -146,9 +147,9 @@ export function pageTool(id:number,action:"capture"|"inspect"|"hideElements"|"sh
   return invoke<string>("page_tool",{id,action});
 }
 
-export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean,strict:boolean,blockNotifications:boolean,siteDarkening: BrowserSettings["siteDarkening"],readingProgress=false) {
+export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean,strict:boolean,blockNotifications:boolean,siteDarkening: BrowserSettings["siteDarkening"],readingProgress=false,warmth=0,askMany=false,askLast=false) {
   const bindings = Object.fromEntries(Object.entries(shortcuts).map(([id, key]) => [key, id]));
-  return invoke("configure_pages", { bindings, zoom, options:{darken,strict,blockNotifications,siteDarkening,readingProgress} });
+  return invoke("configure_pages", { bindings, zoom, options:{darken,strict,blockNotifications,siteDarkening,readingProgress,warmth,askMany,askLast} });
 }
 
 // Native menus stay above child webviews even when both split panes are visible.
@@ -260,3 +261,7 @@ export const importProfile = (id:string,bookmarks:boolean,history:boolean) =>
 export const exportDataFile = (kind:"history"|"bookmarks"|"backup",content:string) => invoke<boolean>("export_data",{kind,content});
 
 export const loginStart = (enabled?:boolean) => invoke<boolean>("login_start",{enabled});
+
+export async function quitMicro(){
+  await getCurrentWindow().close();
+}

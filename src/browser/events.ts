@@ -38,6 +38,7 @@ export type BrowserEventHandlers = {
   onPrivateLink:(url:string)=>void;
   onLink:(url:string)=>void;
 
+  onProgress?:(data:[string,number,number,number])=>void;
   onDownloadResult:(result:[string,boolean])=>void;
   onDownloads: (value: import("./api").Downloads) => void;
   onTabHints?: (held:boolean) => void;
@@ -62,6 +63,7 @@ export type ShellAction =
   | ["peek-dismiss" | "return-video", null]
   | ["floating-tab", number]
   | ["page-icon", [string, string, boolean, number]]
+  | ["download-progress",[string,number,number,number]]
   | ["download-result", [string, boolean]]
   | ["downloads-changed", import("./api").Downloads]
   | ["browser-shortcut", Action]
@@ -87,6 +89,7 @@ export function dispatchShellAction(handlers: BrowserEventHandlers, [kind, data]
     case "private-link": return handlers.onPrivateLink(data);
     case "link-tab": return handlers.onLink(data);
     case "link-copy": return navigator.clipboard.writeText(data).catch(console.error);
+    case "download-progress":return handlers.onProgress?.(data);
     case "download-result": return handlers.onDownloadResult(data);
     case "downloads-changed": return handlers.onDownloads(data);
     case "tab-hints": return handlers.onTabHints?.(data);

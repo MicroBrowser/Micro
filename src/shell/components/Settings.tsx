@@ -7,6 +7,7 @@ import {resolveLocale,useTranslate} from "../locale";
 import Migration, { LanguageSetting } from "./Migration";
 import ShortcutIcon from "./ShortcutIcon";
 import SiteCustomizations from "./SiteCustomizations";
+import NightSettings from "./Night";
 import UpdateSettings from "./UpdateSettings";
 import Toggle from "./Toggle";
 import { hasWallpaperImage, TexturePicker } from "./Wallpaper";
@@ -27,14 +28,14 @@ type Props = {
   openTasks?: () => void;
   onClose:()=>void;
   profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "glassStatus"|"companionSearch"|"refreshProfiles"|"space"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"browserUpdates"|"siteCustomizations"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData"|"exportBackup"|"restoreBackup">;
-  request: {page:Section};
+  request: {page:Section;checkUpdates?:boolean};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
   onNavigate: (url: string) => void;
 };
 
 const descriptions = {
-  General: "Startup, language, downloads and reset.",
+  General: "Startup, quitting, confirmations, language, downloads and reset.",
   "Backup & transfer": "Bring in browser data, restore a backup or save a copy of your data.",
   Notes: "Write beside a page, in a floating preview or in a full tab.",
   Tasks: "Organize lists and see what’s due today.",
@@ -50,6 +51,7 @@ const descriptions = {
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
   Notifications:"Website notifications, download alerts, bookmarks, protection confirmations and unread badges.",
   "Time and Focus": "Set session length, breaks, daily goals, blocked sites and website time retention.",
+  Help:"Get started, troubleshoot Micro or report an issue.",
   About:"Version, updates and project information.",
 };
 const icons: Record<keyof typeof descriptions,string> = {
@@ -57,6 +59,7 @@ const icons: Record<keyof typeof descriptions,string> = {
   "Backup & transfer":"M5 3v15m-3-3 3 3 3-3M17 21V6m-3 3 3-3 3 3",
   Notes:"M5 3h14v12l-6 6H5zM13 21v-6h6M9 8h6M9 12h3",
   Tasks:"M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-6",
+  Help:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3l-1 1v1M12 17v1",
   About:"M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v6m0-10v1",
   Profiles:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8M17 4a4 4 0 0 1 0 7m5 10v-2a4 4 0 0 0-3-4",
   General:"M3 6h4m4 0h10M3 18h10m4 0h4M7 3h4v6H7zM13 15h4v6h-4z",
@@ -75,10 +78,10 @@ type Section = keyof typeof descriptions;
 const sections: Section[] = [
   "General", "Appearance", "Tabs", "New tab", "Search", "Shortcuts", "Pets",
   "Profiles", "Backup & transfer", "Privacy", "Site customizations", "Performance", "Notifications",
-  "Notes", "Tasks", "Time and Focus", "About"
+  "Notes", "Tasks", "Time and Focus", "Help", "About"
 ];
 const shortcutGroups: [string, Action[]][] = [
-  ["Tabs and windows", ["newTab","close","reopenTab","privateWindow","next","previous","sidebar","split","swap"]],
+  ["Tabs and windows", ["newTab","close","quit","reopenTab","privateWindow","next","previous","sidebar","split","swap"]],
   ["Jump to a tab", ["tab1","tab2","tab3","tab4","tab5","tab6","tab7","tab8","tab9"]],
   ["Navigation", ["address","home","back","forward","reload","hardReload","find","copyLink"]],
   ["Page tools", ["zoomIn","zoomOut","zoomReset","capture","floatVideo","keepAwake","hideElements","showHidden","siteStyle","inspect"]],
@@ -88,7 +91,7 @@ const shortcutGroups: [string, Action[]][] = [
   ["Settings", ["settings"]],
 ];
 const keywords: Partial<Record<Section,string>> = {
-  Appearance: "space colors palette light dark system color tab layout sidebar position width collapse playing media favicons reading progress tab numbers",
+  Appearance: "night light eye care warmth schedule space colors palette light dark system color tab layout sidebar position width collapse playing media favicons reading progress tab numbers",
   Shortcuts: "keyboard & mouse hotkeys",
   Search: "browsing",
   "Site customizations": "website page style css hide restore reset move positions",
@@ -104,6 +107,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
   const t=useTranslate();
   const direction=resolveLocale(settings.language)==="ar"?"rtl":"ltr";
     const scroller = useRef<HTMLDivElement>(null);
+    const checkedRequest=useRef<Props["request"]|null>(null);
     const [category, setCategory] = useState<Section>(request.page);
     const heading = useRef<HTMLHeadingElement>(null);
     const [confirmReset,setConfirmReset]=useState(false);
@@ -241,7 +245,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
             {matches.map(name => (
                 <Fragment key={name}>
                 {!search && name === "Notes" && <h2 className="settings-nav-heading">{t("Features")}</h2>}
-                {!search && (name === "Profiles" || name === "About") && <hr className="my-2 w-full border-black/10 dark:border-white/10"/>}
+                {!search && (name === "Profiles" || name === "Help") && <hr className="my-2 w-full border-black/10 dark:border-white/10"/>}
                 <button aria-current={category === name ? "page" : undefined}
                   onClick={() => selectSection(name)}
                   className="flex h-9 shrink-0 items-center gap-3 rounded-[10px] px-3 text-start text-sm settings-category transition-colors aria-[current=page]:font-medium">
@@ -292,6 +296,11 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                   <label key={key} className={row}>{t(label)}<Toggle checked={settings[key]} onChange={e=>update({[key]:e.target.checked})}/></label>)}
                 </div>
               </>}
+              {category==="Help"&&<HelpPage open={selectSection} navigate={onNavigate} version={profile.appVersion} settings={settings} update={update}/>}
+              {category==="Appearance"&&<>
+                <h3 className="general-heading">Night light</h3>
+                <NightSettings night={settings.night} save={night=>update({night})}/>
+              </>}
               {category==="About"&&<section className="py-6">
                 <div className="flex items-center gap-4"><img src="/micro-icon.png" alt="" className="size-12 rounded-xl"/>
                   <div><h3 className="text-xl font-semibold">Micro</h3><p className="text-sm opacity-70">{t("Version")} {version||"…"}</p></div>
@@ -302,7 +311,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </dl>
                 <button className="mt-4 text-sm text-indigo-600 hover:underline dark:text-indigo-300" onClick={()=>onNavigate("https://github.com/MicroBrowser/Micro")}>{t("View source on GitHub ↗")}</button>
                 <button className="ms-4 text-sm text-indigo-600 hover:underline dark:text-indigo-300" onClick={()=>onNavigate("https://t.me/microbrowser")}>Telegram ↗</button>
-                <UpdateSettings updates={profile.browserUpdates} releases={()=>onNavigate("https://github.com/MicroBrowser/Micro/releases")}/>
+                <UpdateSettings checkOnOpen={request.checkUpdates&&checkedRequest.current!==request} consumed={()=>{checkedRequest.current=request}} updates={profile.browserUpdates} releases={()=>onNavigate("https://github.com/MicroBrowser/Micro/releases")}/>
                 <h3 className="general-heading">{t("Project resources")}</h3>
                 <div className="settings-card">
                   <button className={row+" w-full"} onClick={()=>onNavigate("https://github.com/MicroBrowser/Micro/releases")}>{t("Release notes")} <span aria-hidden>↗</span></button>
@@ -712,4 +721,48 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
         </div>
       </div>
     );
+}
+
+function HelpPage({open,navigate,version,settings,update}:{
+  open:(section:Section)=>void;navigate:Props["onNavigate"];version:Props["profile"]["appVersion"];
+  settings:BrowserSettings;update:(patch:Partial<BrowserSettings>)=>void;
+}){
+  const [step,setStep]=useState<number|null>(null);
+  const [feedback,setFeedback]=useState("");
+  const tour=[
+    ["Make room for your tabs","Choose Left, Top or Right in Appearance. Right-click the toolbar to switch layouts later."],
+    ["Work side by side","Click Add beside the page controls to open a second page, Notes or Tasks. Drag the divider to resize."],
+    ["Set your evening colors","Would you like a warmer tint? Change this anytime in Appearance."],
+  ];
+  async function copy(){
+    try{
+      const info=["Micro "+await version(),"Engine: WebView2","Layout: "+(settings.tabLayout==="horizontal"?"top":settings.sidebarRight?"right":"left"),"Language: "+settings.language,"Theme: "+settings.theme].join("\n");
+      await navigator.clipboard.writeText(info);
+      setFeedback("Diagnostics copied. Review before sharing.");
+    }catch{setFeedback("Could not copy diagnostics. Check clipboard access.")}
+  }
+  return <>
+    <h3 className="general-heading">Getting started</h3>
+    {step===null?<div className="settings-card">
+      <button className={row+" w-full"} onClick={()=>setStep(0)}>Take the Micro tour <span>›</span></button>
+      <button className={row+" w-full"} onClick={()=>open("Shortcuts")}>Keyboard shortcuts <span>›</span></button>
+      <button className={row+" w-full"} onClick={()=>open("Backup & transfer")}>Import from another browser… <span>›</span></button>
+    </div>:<div className="settings-card py-4">
+      <div className="text-xs opacity-70">Micro tour · {step+1} / {tour.length}</div>
+      <h3 className="mt-3 font-semibold">{tour[step][0]}</h3><p className="my-3 text-sm">{tour[step][1]}</p>
+      {step===2&&<NightSettings night={settings.night} save={night=>update({night})}/>}
+      <div className="mt-4 flex items-center gap-4 text-sm">
+        <button onClick={()=>setStep(null)}>Exit tour</button>
+        {step>0&&<button onClick={()=>setStep(step-1)}>Back</button>}
+        <button className="ms-auto rounded-lg bg-zinc-500/15 px-4 py-2" onClick={()=>setStep(step===2?null:step+1)}>{step===2?"Finish":"Next"}</button>
+      </div>
+    </div>}
+    <h3 className="general-heading">Troubleshooting</h3>
+    <div className="settings-card">
+      <button className={row+" w-full text-start"} onClick={copy}><span>Copy diagnostics<small className="block opacity-70">Version, engine, layout, language and theme only.</small></span></button>
+      {feedback&&<p role="status" className="pb-3 text-xs">{feedback}</p>}
+      <button className={row+" w-full"} onClick={()=>navigate("https://github.com/MicroBrowser/Micro/issues/new")}>Report a problem ↗</button>
+      <button className={row+" w-full"} onClick={()=>open("About")}>About Micro and updates <span>›</span></button>
+    </div>
+  </>;
 }

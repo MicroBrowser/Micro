@@ -287,3 +287,67 @@ pub fn busy(app: &AppHandle) -> bool {
             d.entries.iter().any(|e| e.status == "Downloading")
         })
 }
+
+#[cfg(windows)]
+pub fn watch(
+    core: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2,
+    app: &AppHandle,
+) -> windows::core::Result<()> {
+    use std::time::{Duration, Instant};
+    use webview2_com::{
+        BytesReceivedChangedEventHandler, DownloadStartingEventHandler,
+        Microsoft::Web::WebView2::Win32::ICoreWebView2_4, take_pwstr,
+    };
+    use windows::core::{Interface, PWSTR};
+    let owner = app.clone();
+    let scope = std::sync::Arc::downgrade(&super::runtime_profile::scope(app).downloads);
+    unsafe {
+        core.cast::<ICoreWebView2_4>()?.add_DownloadStarting(
+            &DownloadStartingEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let operation = args.DownloadOperation()?;
+                let owner = owner.clone();
+                let scope = scope.clone();
+                let mut last: Option<Instant> = None;
+                operation.add_BytesReceivedChanged(
+                    &BytesReceivedChangedEventHandler::create(Box::new(move |op, _| {
+                        if last.is_some_and(|t| t.elapsed() < Duration::from_millis(250)) {
+                            return Ok(());
+                        }
+                        last = Some(Instant::now());
+                        let (Some(op), Some(store)) = (op, scope.upgrade()) else {
+                            return Ok(());
+                        };
+                        if !std::sync::Arc::ptr_eq(
+                            &store,
+                            &super::runtime_profile::scope(&owner).downloads,
+                        ) {
+                            return Ok(());
+                        }
+                        let (mut path, mut received, mut total) = (PWSTR::null(), 0, -1);
+                        op.ResultFilePath(&mut path)?;
+                        let path = PathBuf::from(take_pwstr(path));
+                        op.BytesReceived(&mut received)?;
+                        let _ = op.TotalBytesToReceive(&mut total);
+                        if let Ok(data) = store.0.try_lock() {
+                            if let Some(entry) = data
+                                .entries
+                                .iter()
+                                .find(|e| e.status == "Downloading" && e.path == path)
+                            {
+                                let _ = owner.emit_shell(
+                                    "download-progress",
+                                    (&entry.path, entry.time, received, total),
+                                );
+                            }
+                        }
+                        Ok(())
+                    })),
+                    &mut 0,
+                )?;
+                Ok(())
+            })),
+            &mut 0,
+        )
+    }
+}

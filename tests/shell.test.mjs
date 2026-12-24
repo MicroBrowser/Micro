@@ -674,7 +674,7 @@ test("space and group editors put destructive actions before Done",()=>{
   assert.match(space,/aria-label="Follow browser"/);
   assert.doesNotMatch(space,/aria-label="Light"/);
   assert.match(space,/<footer>.*Delete.*Done/);
-  const browser={vertical:true,tabs:[{id:1,group:7}],groups:[item],suggestions:{}};
+  const browser={vertical:true,settings:DEFAULT_SETTINGS,tabs:[{id:1,group:7}],groups:[item],suggestions:{}};
   const edit=renderToStaticMarkup(createElement(Organizer,{browser,panel:{kind:"edit",id:7,ids:[]}}));
   assert.match(edit,/Add a tab.*Ungroup tabs.*<footer>.*Close group.*Done/);
   for(const html of [space,edit])assert.match(html,/aria-label="Slate" aria-pressed="true"/);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { browserUpdates, UpdateStatus } from "../../browser/api";
 import {useTranslate} from "../locale";
 import Toggle from "./Toggle";
@@ -6,9 +6,12 @@ import Toggle from "./Toggle";
 type Props = {
   updates: typeof browserUpdates;
   releases: () => void;
+  checkOnOpen?:boolean;
+  consumed?:()=>void;
 };
 
-export default function UpdateSettings({updates, releases}: Props) {
+export default function UpdateSettings({updates, releases,checkOnOpen,consumed}: Props) {
+  const requested=useRef(false);
   const t = useTranslate();
   const [status, setStatus] = useState<UpdateStatus | null>();
   const [working, setWorking] = useState(false);
@@ -43,6 +46,12 @@ export default function UpdateSettings({updates, releases}: Props) {
     }
   }
 
+  useEffect(()=>{
+    if(!checkOnOpen||requested.current||status===undefined)return;
+    requested.current=true;consumed?.();
+    if(!status)releases();
+    else if(!status.checking&&!status.version)void run("check");
+  },[checkOnOpen,status,releases,consumed]);
   const busy = working || status?.checking;
   const message = status === null ? t("This build has no signed update channel. Check GitHub for releases.")
     : status?.version ? t("Ready to install when you close Micro.") + " " + status.version

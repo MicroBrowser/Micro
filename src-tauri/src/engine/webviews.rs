@@ -178,8 +178,42 @@ fn apply_theme(page: &tauri::Webview, url: &tauri::Url, loaded: bool) {
     }
 }
 
+pub fn confirm_close(app: &AppHandle, window: bool) -> bool {
+    let Some(config) = app.try_state::<PagePreferences>() else {
+        return true;
+    };
+    let enabled = config.0.lock().is_ok_and(|c| {
+        if window {
+            c.options.ask_many
+        } else {
+            c.options.ask_last
+        }
+    });
+    if !enabled {
+        return true;
+    }
+    let Ok(state) = state::snapshot(app) else {
+        return true;
+    };
+    let count = state.tabs.len();
+    if (window && count < 2) || (!window && count != 1) {
+        return true;
+    }
+    let question = if window {
+        format!("Close this window with {count} tabs?")
+    } else {
+        "Close the last tab in this profile?".into()
+    };
+    rfd::MessageDialog::new()
+        .set_title("Micro")
+        .set_description(question)
+        .set_buttons(rfd::MessageButtons::OkCancel)
+        .show()
+        == rfd::MessageDialogResult::Ok
+}
+
 fn apply_preferences(page: &tauri::Webview, turn_off_reading: bool) -> Result<(), String> {
-    let (bindings, zoom, options, progress) = {
+    let (bindings, zoom, options, progress, warmth) = {
         let state = page.state::<PagePreferences>();
         let config = state.0.lock().map_err(|e| e.to_string())?;
         (
@@ -191,9 +225,13 @@ fn apply_preferences(page: &tauri::Webview, turn_off_reading: bool) -> Result<()
                 .unwrap_or(config.zoom),
             config.options.strict,
             config.options.reading_progress,
+            config.options.warmth.min(35),
         )
     };
     super::tools::apply(page, options);
+    if warmth > 0 || turn_off_reading {
+        let _ = page.eval(include_str!("night.js").replace("WARMTH", &warmth.to_string()));
+    }
     if progress || turn_off_reading {
         page.eval(format!(
             "window.dispatchEvent(new CustomEvent('micro-reading',{{detail:{progress}}}))"
@@ -229,7 +267,8 @@ pub fn configure_pages(
         }
         config.zoom = zoom.clamp(50, 200);
         config.bindings = bindings;
-        let disabled = config.options.reading_progress && !options.reading_progress;
+        let disabled = (config.options.reading_progress && !options.reading_progress)
+            || (config.options.warmth > 0 && options.warmth == 0);
         config.options = options;
         disabled
     };
@@ -554,6 +593,9 @@ fn load_page_with_activation(
                 let Ok(core) = view.controller().CoreWebView2() else {
                     return;
                 };
+                if !private {
+                    let _ = super::downloads::watch(&core, &app_keys);
+                }
                 if let Err(e) =
                     super::peek::page_menu(&core, view.environment(), &app_keys, id, private)
                 {

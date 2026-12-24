@@ -160,6 +160,9 @@ pub fn reopen(app: &AppHandle) -> Result<BrowserState, String> {
 
 pub fn close(app: &AppHandle, id: u32) -> Result<BrowserState, String> {
     let current = state::snapshot(app)?;
+    if current.active_id == id && current.tabs.len() == 1 && !webviews::confirm_close(app, false) {
+        return Ok(current);
+    }
     if current.can_return && current.tabs.len() == 1 && current.active_id == id {
         return switch_session(app, true);
     }

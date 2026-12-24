@@ -8,6 +8,7 @@ type MenuItem = {
   id: string;
   label: string;
   enabled: boolean;
+  commands?:{label:string;shortcut?:string;run:()=>void}[];
   choices?: {id:string;label:string;checked:boolean;run:()=>void}[];
   shortcut?: string;
   checked?: boolean;
@@ -20,6 +21,7 @@ export default function ChromeMenu({ point, groups, close }: {
   close: () => void;
 }) {
   const t = useTranslate();
+  const [micro,setMicro]=useState(false);
   const [layout,setLayout]=useState(false);
   const visible=groups.map(group=>group.filter(item=>item.enabled||item.id==="reopenTab")).filter(group=>group.length);
   const ref = useToolRect<HTMLDivElement>(true, true, "");
@@ -53,11 +55,19 @@ export default function ChromeMenu({ point, groups, close }: {
   }, [point, close, ref]);
 
   function keys(event: KeyboardEvent<HTMLDivElement>) {
+    if(micro&&["Escape","ArrowLeft"].includes(event.key)){
+      event.preventDefault();event.stopPropagation();setMicro(false);
+      ref.current?.querySelector<HTMLButtonElement>("[data-micro]")?.focus();return;
+    }
     if(layout && ["Escape","ArrowLeft"].includes(event.key)){
       event.preventDefault();event.stopPropagation();setLayout(false);
-      ref.current?.querySelector<HTMLButtonElement>("[aria-expanded]")?.focus();return;
+      ref.current?.querySelector<HTMLButtonElement>("[aria-expanded=true]")?.focus();return;
     }
     if(event.key==="ArrowRight" && (event.target as HTMLElement).closest("[aria-expanded]")){
+      if((event.target as HTMLElement).closest("[data-micro]")){
+        setMicro(true);setLayout(false);
+        requestAnimationFrame(()=>ref.current?.querySelector<HTMLButtonElement>("[data-command]")?.focus());return;
+      }
       setLayout(true);
       requestAnimationFrame(()=>ref.current?.querySelector<HTMLButtonElement>('[role=menuitemradio][aria-checked=true]')?.focus());return;
     }
@@ -85,8 +95,14 @@ export default function ChromeMenu({ point, groups, close }: {
     className="chrome-context-menu" onKeyDown={keys} onContextMenu={event => event.preventDefault()}>
     {visible.map((group, index) => <div key={group[0].id} role="group">
       {index > 0 && <hr role="separator" />}
-      {group.map(item => item.choices ? <div key={item.id}>
-        <button type="button" role="menuitem" aria-expanded={layout} onClick={()=>setLayout(!layout)}>
+      {group.map(item => item.commands?<div key={item.id}>
+        <button data-micro role="menuitem" aria-expanded={micro} onClick={()=>{setMicro(!micro);setLayout(false)}}>
+          <span className="flex items-center gap-2"><img alt="" width="16" height="16" src="/micro-icon.png"/>Micro</span>›
+        </button>
+        {micro&&item.commands.map(command=><button key={command.label} role="menuitem" data-command
+          onClick={()=>{close();command.run()}}><span>{t(command.label)}</span>{command.shortcut&&<kbd>{command.shortcut}</kbd>}</button>)}
+      </div>:item.choices ? <div key={item.id}>
+        <button type="button" role="menuitem" aria-expanded={layout} onClick={()=>{setLayout(!layout);setMicro(false)}}>
           <span>{t(item.label)}</span><span aria-hidden>{layout?"⌄":"›"}</span>
         </button>
         {layout && <div role="group" aria-label={t(item.label)} className="ps-2">

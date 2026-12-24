@@ -1,4 +1,5 @@
 import { shellStorage, writeShell } from "../browser/profiles";
+import {readNight} from "../browser/night";
 import {readLanguage,validHome} from "../browser/languages";
 import { readProvider, readSites } from "../browser/search";
 import { loadShortcuts, zoomLevels } from "../browser/shortcuts";
@@ -88,6 +89,8 @@ export function loadSettings(): BrowserSettings {
         preference: ["speed","memory"].includes(parsed.sleep?.preference) ? parsed.sleep.preference : "balanced",
         exceptions: Array.isArray(parsed.sleep?.exceptions) ? parsed.sleep.exceptions.filter((s:unknown) => typeof s==="string") : [],
       },
+      night:readNight(parsed.night),askQuit:parsed.askQuit===true,askMany:parsed.askMany===true,
+      askLast:parsed.askLast===true,askGroup:parsed.askGroup!==false,
       startup: parsed.startup === "new" ? "new" : "restore",
       font: browserFonts.includes(parsed.font) ? parsed.font : "system-ui",
       fontSize: [12,13,14,15,16,17,18].includes(parsed.fontSize) ? parsed.fontSize : 14,

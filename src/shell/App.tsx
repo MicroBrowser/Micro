@@ -13,6 +13,7 @@ import SidebarGrip from "./components/SidebarGrip";
 import {TimerOverlay} from "./components/Focus";
 import {Notices} from "./components/Notices";
 import Library from "./components/Library";
+import DownloadIndicator from "./components/DownloadIndicator";
 import BookmarkButton from "./components/BookmarkButton";
 import PrivateBar from "./components/PrivateBar";
 import {spacePalette} from "./components/Palette";
@@ -70,7 +71,7 @@ const TasksPage = lazy(() => import("./components/TasksPage"));
 
 export default function App({initialView}:{initialView?:import("../browser/profiles").ProfileView}) {
   const browser = useBrowser(initialView);
-  const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number; failure?:number }>();
   const closeChromeMenu = useCallback(() => setMenuAt(undefined), []);
   const { active, settings, split } = browser;
   const swipe = useSpaceSwipe(browser);
@@ -164,11 +165,14 @@ export default function App({initialView}:{initialView?:import("../browser/profi
       <SiteControls browser={browser} editor={browser.searchOpen}/>
     </form>
   );
+  const transfer=!active.private&&browser.downloadList.entries.some(e=>e.status==="Downloading")
+    ? <DownloadIndicator browser={browser}/> : null;
   const tools = active.private ? null : (
     <>
       {vertical && <ToolMenu browser={browser}/>}
       <div className="ml-auto flex items-center gap-1">
         {!vertical && add}
+        {transfer}
         <BookmarkButton browser={browser}/>
         <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label={t("Find in page")} className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
         <button className={button} title={t("Settings")+" ("+settings.shortcuts.settings+")"} aria-label={t("Settings")}
@@ -203,13 +207,14 @@ export default function App({initialView}:{initialView?:import("../browser/profi
     <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><LetterIcons.Provider value={settings.letterIcons}><SiteIcons.Provider value={settings.siteIcons && !settings.letterIcons ? browser.icons : {}}><div lang={locale} data-glass={glass} data-palette={palette||undefined} style={{fontFamily:settings.font+", system-ui", "--ui-size":settings.fontSize+"px","--space-tone":palette??undefined} as React.CSSProperties} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
     }} className="flex h-screen overflow-hidden browser-chrome text-zinc-900 dark:text-zinc-100">
+      {browser.tone>0&&<div aria-hidden className="pointer-events-none fixed inset-0 z-[9999] mix-blend-multiply" style={{backgroundColor:"rgb(255 157 54 / "+browser.tone+"%)"}}/>}
       {browser.clearSite && !browser.active.private && <Suspense fallback={null}><ClearSiteDialog site={browser.clearSite}
         close={() => browser.setClearSite(undefined)}
         clear={async site => {
           await browser.clearProfile({site, cookies:true, storage:true, history:false, cache:false});
           browser.notify("Cleared data for " + site);
         }}/></Suspense>}
-      {menuAt && <ChromeMenu point={menuAt} groups={browser.chromeMenuItems()} close={closeChromeMenu}/>}
+      {menuAt && <ChromeMenu point={menuAt} groups={browser.chromeMenuItems(menuAt.failure)} close={closeChromeMenu}/>}
       {browser.preview&&<Suspense fallback={null}><Peek browser={browser}/></Suspense>}
       {browser.panel?.kind!=="site"&&<Notices notices={browser.notices}
         timer={browser.focus.session && settings.timeEnabled && active.url!=="micro://time" && !browser.searchOpen ?
@@ -269,6 +274,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           {spaces}{tabList}
           {!iconRail && active.url && companion && <div className="mx-3 shrink-0">{companion}</div>}
           <footer className="mt-auto flex shrink-0 flex-col">
+          {iconRail&&transfer&&<div className="mx-auto">{transfer}</div>}
           {iconRail ? !active.private && <button className={button+" mx-auto my-1"} aria-label={t("Settings")} title={t("Settings")}
             onPointerEnter={prepareSettings} onFocus={prepareSettings}
             onClick={()=>{browser.closeNotes();browser.openSettings()}}><SettingsIcon className="size-4"/></button> : <>
@@ -393,7 +399,10 @@ export default function App({initialView}:{initialView?:import("../browser/profi
                   <p className="text-sm opacity-70">{new URL(tab.url).hostname} is available again when this focus round ends.</p>
                   <FocusActions focus={browser.focus} settings={settings.focus} />
                 </div>
-              ) : browser.failed.includes(id)&&<div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
+              ) : browser.failed.includes(id)&&<div onContextMenu={e=>{
+                e.preventDefault();e.stopPropagation();browser.setToolsOpen(false);browser.setPanel(null);
+                setMenuAt({x:e.clientX,y:e.clientY,failure:id});
+              }} className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
                 <img src="/micro-icon.png" alt="Micro" className="mb-1 size-10" />
                 <h2 className="text-lg font-semibold">Micro couldn’t load this page</h2>
                 <p className="max-w-md break-all text-sm opacity-70">{URL.canParse(tab.url) && ["localhost","127.0.0.1","[::1]"].includes(new URL(tab.url).hostname)

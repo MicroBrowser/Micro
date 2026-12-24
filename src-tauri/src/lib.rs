@@ -816,6 +816,12 @@ pub fn run() {
             if window.label() != "main" {
                 return;
             }
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if !engine::webviews::confirm_close(window.app_handle(), true) {
+                    api.prevent_close();
+                    return;
+                }
+            }
             if let WindowEvent::Focused(active) = event {
                 engine::browsing_time::foreground(window.app_handle(), *active);
             }

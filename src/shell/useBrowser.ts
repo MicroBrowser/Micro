@@ -4,7 +4,8 @@ import {usePetEvents} from "./usePetEvents";
 import {useDesktopPet} from "./useDesktopPet";
 import {useCompanionSearch} from "./useCompanionSearch";
 import { shellStorage, transfer } from "../browser/profiles";
-import {loginStart} from "../browser/api";
+import {warmth} from "../browser/night";
+import {loginStart,quitMicro} from "../browser/api";
 import { resolveLocale } from "./locale";
 import { migrationProfiles, importProfile, exportDataFile, type MigrationProfile } from "../browser/api";
 import { flushNotes } from "../browser/notes";
@@ -87,6 +88,27 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const isPrivate=!!browserState.tabs[0]?.private;
   const storage = useRef(shellStorage()).current;
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
+  const [tone,setTone]=useState(()=>warmth(settings.night,new Date()));
+  useEffect(()=>{
+    const refresh=()=>setTone(warmth(settings.night,new Date()));
+    if(settings.night.mode!=="schedule"){refresh();return;}
+    let timer:number;
+    const schedule=()=>{
+      clearTimeout(timer);refresh();
+      const now=new Date();
+      const boundary=(time:string)=>{
+        const date=new Date(now);
+        date.setHours(+time.slice(0,2),+time.slice(3),0,0);
+        if(date<=now)date.setDate(date.getDate()+1);
+        return date.getTime();
+      };
+      timer=window.setTimeout(schedule,Math.min(boundary(settings.night.start),boundary(settings.night.end))-now.getTime()+50);
+    };
+    schedule();
+    window.addEventListener("focus",schedule);
+    document.addEventListener("visibilitychange",schedule);
+    return ()=>{clearTimeout(timer);window.removeEventListener("focus",schedule);document.removeEventListener("visibilitychange",schedule)};
+  },[settings.night]);
   const profileControls=useProfiles(settings,setSettings);
   const tasks = useTasks(settings.tasksEnabled && !isPrivate, notify);
 
@@ -403,8 +425,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   },[preview,endPreview]);
 
   useEffect(() => {
-    configurePages(settings.shortcuts, settings.zoom, dark&&settings.darkenPages,settings.strictTracking,settings.blockNotifications,settings.siteDarkening,settings.readingProgress).catch(console.error);
-  }, [settings.shortcuts, settings.zoom,dark,settings.darkenPages,settings.strictTracking,settings.blockNotifications,settings.siteDarkening,settings.readingProgress]);
+    configurePages(settings.shortcuts, settings.zoom, dark&&settings.darkenPages,settings.strictTracking,settings.blockNotifications,settings.siteDarkening,settings.readingProgress,tone,settings.askMany,settings.askLast).catch(console.error);
+  }, [settings.shortcuts, settings.zoom,dark,settings.darkenPages,settings.strictTracking,settings.blockNotifications,settings.siteDarkening,settings.readingProgress,tone,settings.askMany,settings.askLast]);
 
   function openEngineMenu(button: HTMLButtonElement) {
     const rect = button.getBoundingClientRect();
@@ -518,14 +540,21 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     const content=kind==="bookmarks" ? bookmarkHTML(settings.bookmarks) : historyCSV(await recentVisits());
     return await exportDataFile(kind,content) ? "Export saved." : "";
   }
+  const progress=useRef<((data:[string,number,number,number])=>void)|null>(null);
   const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
-  const [settingsRequest, setSettingsRequest] = useState<{page:"General"|"Pets"|"Privacy"|"Time and Focus"|"Profiles"}>({page:"General"});
+  type Destination="General"|"Pets"|"Privacy"|"Time and Focus"|"Profiles"|"Shortcuts"|"Backup & transfer"|"Help"|"About"|"Appearance";
+  const [settingsRequest, setSettingsRequest] = useState<{page:Destination;checkUpdates?:boolean}>({page:"General"});
   const openSettings = useCallback(() => {
     void import("./components/Settings").catch(console.error);
     setSettingsRequest({page:"General"});
     openUrl("micro://settings", dark, true).then(applyState).catch(console.error);
   }, [dark, applyState]);
 
+  function goSettings(page:Destination,checkUpdates=false){
+    if(isPrivate)return;
+    closeNotes();setPanel(null);setToolsOpen(false);
+    openSettings();setSettingsRequest({page,checkUpdates});
+  }
   const openLibrary=(page:"downloads"|"history"|"bookmarks"|"time"|"tasks"|"notes")=>{
     setPanel(null);
     openUrl("micro://"+page,dark,true).then(applyState).catch(console.error);
@@ -719,7 +748,26 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     }
   }
 
-  function chromeMenuItems() {
+  function microCommands(){
+    return [
+      {label:"About Micro",run:()=>goSettings("About")},
+      {label:"Check for updates…",run:()=>goSettings("About",true)},
+      {label:"Settings…",icon:"settings",inProfile:true,shortcut:settings.shortcuts.settings,run:()=>goSettings("General")},
+      {label:"Import from another browser…",icon:"M4 4h16v16H4zM4 9h16M12 11v6m-3-3 3 3 3-3",inProfile:true,run:()=>goSettings("Backup & transfer")},
+      {label:"Help",icon:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3l-1 1v1M12 17v1",inProfile:true,run:()=>goSettings("Help")},
+      {label:"Quit Micro",icon:"M12 2v10M6 5a9 9 0 1 0 12 0",inProfile:true,shortcut:settings.shortcuts.quit,run:()=>quitMicro().catch(e=>notify(String(e)))},
+    ];
+  }
+  function chromeMenuItems(failure?:number) {
+    if(failure!==undefined)return [[
+      {id:"inspect",label:"Inspect",shortcut:settings.shortcuts.inspect,enabled:true,run:()=>{
+        void pageTool(failure,"inspect").catch(e=>notify(String(e)));
+      }},
+      {id:"retry",label:"Try again",enabled:true,run:()=>{
+        const tab=tabs.find(t=>t.id===failure);
+        if(tab)navigate(tab.url,failure);
+      }},
+    ]];
     const webPage = /^https?:/.test(active.url);
     const item = (id: Action, label: string, enabled = true) => ({
       id, label, enabled, shortcut: settings.shortcuts[id], run: () => run.current(id),
@@ -758,7 +806,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
           checked:vertical?settings.sidebarBookmarks:settings.bookmarkBar,
         }] : []),
         item("bookmarks", "Show bookmarks", !isPrivate),
-        item("settings", "Settings", !isPrivate),
+        ...(!isPrivate?[{id:"micro",label:"Micro",enabled:true,run:()=>{},commands:microCommands()}]:[]),
       ],
     ];
   }
@@ -829,6 +877,9 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
           return openUrl(url,dark,false).then(applyState).catch(e=>notify(String(e)));
         }
         case "newTab": return addTab();
+        case "quit":
+          if(settings.askQuit && !(settings.askMany&&tabs.length>1) && !window.confirm("Quit Micro?"))return;
+          return void quitMicro().catch(e=>notify(String(e)));
         case "close": return closeTabAt(activeId);
         case "reopenTab":
           if (browserState.canReopen) reopenTab().then(applyState).catch(error => notify(String(error)));
@@ -918,6 +969,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         if(preferences.current.downloadAlerts)notify((success?"Downloaded ":"Download failed · ")+name,
           {label:"Downloads",run:openDownloads},"download:"+name);
       },
+      onProgress:data=>progress.current?.(data),
       onDownloads: setDownloadList,
       onOrganizer: ([kind,ids])=>setPanel({kind,ids}),
       onBookmarkSelection:savePages,
@@ -1039,7 +1091,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     sleeping: browserState.sleeping,
     split: browserState.split, resizeSplit,
     openSplitMenu,
-    chromeMenuItems, clearSite, setClearSite,
+    chromeMenuItems, microCommands, goSettings, progress, tone, clearSite, setClearSite,
     navigate,
     navigation:browserState.navigation[activeId]??[!nativeNavigation,!nativeNavigation],goHistory,
     reload,

@@ -16,6 +16,7 @@ export const actions = {
   time: ["Time", "Ctrl+Shift+F"],
   newNote: ["New note", "Ctrl+Alt+N"],
   newTab: ["New tab", "Ctrl+T"],
+  quit: ["Quit Micro","Ctrl+Q"],
   close: ["Close tab", "Ctrl+W"],
   reopenTab: ["Reopen closed tab", "Ctrl+Shift+T"],
   tab1: ["Tab 1", "Ctrl+1"],
@@ -69,7 +70,7 @@ export function loadShortcuts(raw?: Partial<Shortcuts>, legacy = false): Shortcu
     if (typeof value === "string" && /^(Ctrl\+(Alt\+)?|Alt\+)(Shift\+)?([A-Z0-9,+-]|Tab|Home|ArrowLeft|ArrowRight)$/.test(value)) result[id] = value;
   }
   // Give older custom bindings precedence over newly introduced defaults.
-  const added:Action[] = ["bookmarkBar","hideElements","showHidden","siteStyle","tab1","tab2","tab3","tab4","tab5","tab6","tab7","tab8","tab9","reopenTab","copyLink","petSearch","petVoice","petHistory","petListening"];
+  const added:Action[] = ["quit","bookmarkBar","hideElements","showHidden","siteStyle","tab1","tab2","tab3","tab4","tab5","tab6","tab7","tab8","tab9","reopenTab","copyLink","petSearch","petVoice","petHistory","petListening"];
   const used = new Set(actionNames.filter(id => !added.includes(id) || raw?.[id]).map(id => result[id]));
   for (const id of added) {
     if (!raw?.[id] && used.has(result[id])) {

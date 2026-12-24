@@ -5,6 +5,12 @@ use tauri::{Manager, Webview};
 #[serde(rename_all = "camelCase")]
 pub struct Options {
     darken: bool,
+    #[serde(default)]
+    pub warmth: u8,
+    #[serde(default)]
+    pub ask_many: bool,
+    #[serde(default)]
+    pub ask_last: bool,
     pub strict: bool,
     #[serde(default)]
     pub reading_progress: bool,
@@ -194,7 +200,9 @@ pub async fn run(shell: Webview, id: u32, action: String) -> Result<String, Stri
             Err("Open the tab to control this player.".into())
         };
     }
-    if super::state::active_id(app) != Some(id) {
+    if super::state::active_id(app) != Some(id)
+        && !(action == "inspect" && super::webviews::failed_pages(app)?.contains(&id))
+    {
         return Err("Tab changed".into());
     }
     let page = app

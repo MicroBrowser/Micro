@@ -86,6 +86,11 @@ export type BrowserSettings = {
   clock: "system" | "12" | "24";
   showDate: boolean;
   clockStyle: "classic" | "modern";
+  night: import("./night").Night;
+  askQuit:boolean;
+  askMany:boolean;
+  askLast:boolean;
+  askGroup:boolean;
   startup: "restore" | "new";
   sleep: {
     enabled: boolean;
@@ -155,6 +160,8 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   clock: "system",
   clockStyle: "modern",
   showDate: true,
+  night:{mode:"off",start:"21:00",end:"07:00",strength:16},
+  askQuit:false,askMany:false,askLast:false,askGroup:true,
   startup: "restore",
   sleep: { enabled:true, minutes:30, preference:"balanced", exceptions:[] },
   searchSites: defaultSites,

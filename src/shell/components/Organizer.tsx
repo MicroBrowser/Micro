@@ -75,7 +75,7 @@ export default function Organizer({browser,panel}:{browser:Browser;panel:NonNull
       </div>}
       {error&&<p role="alert">{error}</p>}
       <footer>
-        {edit?<button type="button" className="danger" onClick={()=>setConfirmClose(true)}>Close group…</button>
+        {edit?<button type="button" className="danger" onClick={()=>browser.settings.askGroup?setConfirmClose(true):submit({kind:"closeGroup",id:edit.id})}>Close group{browser.settings.askGroup?"…":""}</button>
           :<button type="button" onClick={()=>browser.setPanel(null)}>Cancel</button>}
         <button className="primary">{edit?"Done":"Create"}</button>
       </footer>

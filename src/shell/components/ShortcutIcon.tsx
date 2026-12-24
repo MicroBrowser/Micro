@@ -3,6 +3,7 @@ import { paths } from "./ToolIcon";
 
 const icons: Record<Action, string> = {
   ...paths,
+  quit:"M12 2v10M6 5a9 9 0 1 0 12 0",
   tab1: "M3 5h18v14H3zM3 10h18M9 5v5",
   tab2: "M3 5h18v14H3zM3 10h18M9 5v5",
   tab3: "M3 5h18v14H3zM3 10h18M9 5v5",

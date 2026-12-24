@@ -378,6 +378,9 @@ mod suite {
         let focus =
             |action| tauri::async_runtime::block_on(engine::focus::change(app.clone(), action));
         focus(engine::focus::Action::Start {
+            short_break: None,
+            long_break: None,
+            detect_idle: false,
             minutes: 25,
             repeat: false,
             sites: vec!["127.0.0.1".into()],
@@ -541,6 +544,7 @@ mod suite {
         window.visible = false;
         tauri::Builder::default()
             .manage(engine::video::Player::default())
+            .manage(engine::media::BackgroundPlayer::default())
             .manage(engine::sleep::Activity::default())
             .manage(engine::focus::Focus::default())
             .manage(engine::profile::Sites::default())

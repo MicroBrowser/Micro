@@ -49,10 +49,10 @@
   async function tabMenu(target, vertical = false) {
     rightClick(target);
     await request("menu", {
-      label: "Duplicate Tab", include: ["Reopen closed tab", "Reload Tab", "Duplicate Tab", "Copy Link", "Bookmark Tab",
-        "Clear Data for This Site...", "Pin Tab", "Open in Split View", "Move to Space", "Mute Tab",
+      label: "Duplicate Tab", include: ["Reopen closed tab", "Duplicate Tab",
+        "Pin Tab", "Open in Split View", "Move to Space", "Mute Tab",
         "Close Tab", "Close Other Tabs", vertical ? "Close Tabs Below" : "Close Tabs to the Right"],
-      exclude: ["Arrange Split View", "Use vertical tabs", vertical ? "Close Tabs to the Right" : "Close Tabs Below"],
+      exclude: ["Reload Tab", "Copy Link", "Bookmark Tab", "Clear Data for This Site...", "Arrange Split View", "Use vertical tabs", vertical ? "Close Tabs to the Right" : "Close Tabs Below"],
     });
   }
 
@@ -291,7 +291,7 @@
     const right = active(await site("right", true));
     await until("right page ready", () => tab(right.id)?.dataset.active === "true" && tab(right.id).textContent.includes("right-returning"));
     rightClick(tab(left.id));
-    await request("menu", { label: "Clear Data for This Site..." });
+    await request("menu", { label: "Clear Data for This Site...", include: ["Reload Tab", "Copy Link", "Bookmark Tab"] });
     const dialog = await until("site confirmation", () => document.querySelector("dialog[open]"));
     assert(dialog.textContent.includes("localhost"), "Confirmation omitted the tab host");
     find("dialog button", "Cancel").click();
@@ -555,13 +555,15 @@
     await until("matching passwords",()=>!save.disabled);
     const choices=area.querySelector(".backup-choices");
     const checked=()=>Array.from(choices.querySelectorAll("input:checked"),input=>input.value);
-    assert(checked().length===7,"Expected all backup categories on by default");
+    assert(checked().length===7 && !checked().includes("customizations"),"Site edits must start off");
+    choices.querySelector("button").click();
+    await until("select all includes site edits",()=>checked().length===8 && checked().includes("customizations"));
     choices.querySelector("button").click();
     await until("empty export disabled",()=>!checked().length && save.disabled);
     choices.querySelector('input[value="notes"]').click();
     await until("only notes selected",()=>checked().join()==="notes" && !save.disabled);
     choices.querySelector("button").click();
-    await until("all categories restored",()=>checked().length===7);
+    await until("all categories restored",()=>checked().length===8);
     area.querySelector('input[name="transfer-format"]:not(:checked)').click();
     await until("plain export choices",()=>find(".general-card button","Export CSV…") && find(".general-card button","Export HTML…"));
     assert(!area.querySelector('input[type="password"]'),"Password retained in plain export");

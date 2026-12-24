@@ -54,16 +54,20 @@ pub(super) fn shortcuts(
 ) -> windows::core::Result<()> {
     // Ctrl+wheel can change the native scale without a keyboard shortcut.
     let owner = app.clone();
-    let zoom_handler = webview2_com::ZoomFactorChangedEventHandler::create(Box::new(
-        move |controller, _| {
+    let zoom_handler =
+        webview2_com::ZoomFactorChangedEventHandler::create(Box::new(move |controller, _| {
             use super::ShellEmitter;
-            let Some(controller) = controller else { return Ok(()) };
+            let Some(controller) = controller else {
+                return Ok(());
+            };
             let mut factor = 1.0;
             unsafe { controller.ZoomFactor(&mut factor)? };
             let percent = (factor * 100.0).round() as u32;
             let label = super::tab_label(id);
             let prefs = owner.state::<PagePreferences>();
-            let Ok(mut config) = prefs.0.lock() else { return Ok(()) };
+            let Ok(mut config) = prefs.0.lock() else {
+                return Ok(());
+            };
             if config.overrides.get(&label).copied().unwrap_or(config.zoom) == percent {
                 return Ok(());
             }
@@ -75,8 +79,7 @@ pub(super) fn shortcuts(
             drop(config);
             let _ = owner.emit_shell("page-zoom", (id, percent));
             Ok(())
-        },
-    ));
+        }));
     let mut zoom_cookie = 0;
     unsafe { controller.add_ZoomFactorChanged(&zoom_handler, &mut zoom_cookie)? };
     let handler = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| unsafe {

@@ -1075,13 +1075,17 @@ test("missing confirmation preferences protect tabs and preserve explicit choice
   }finally{globalThis.localStorage=previous}
 });
 
-test("only Tabs and windows starts expanded",()=>{
+test("shortcut groups expose their actions without expanding a section",()=>{
   const html=renderToStaticMarkup(createElement(Settings,{
     request:{page:"Shortcuts"},profile:{},settings:DEFAULT_SETTINGS,
   }));
-  const groups=[...html.matchAll(/aria-expanded="(true|false)" aria-controls="keys-([^"]+)"/g)];
+  const groups=html.split('class="shortcut-group settings-card"').slice(1);
   assert.ok(groups.length>1);
-  assert.deepEqual(groups.filter(g=>g[1]==="true").map(g=>g[2]),["newTab"]);
+  for(const group of groups){
+    const section=group.split("</section>")[0];
+    assert.match(section,/<h3[^>]*>.*aria-label="Edit /s);
+    assert.doesNotMatch(section,/aria-expanded=|aria-hidden="true"[^>]*class="shortcut-row"|<details|inert=/);
+  }
 });
 
 test("smart tabs fold only sleeping background tabs across the top",()=>{

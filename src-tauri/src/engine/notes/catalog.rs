@@ -1,4 +1,4 @@
-use super::{files, valid, Notes, SavedNote};
+use super::{Notes, SavedNote, files, valid};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -216,7 +216,7 @@ mod tests {
         let other = root.join("restored");
         restore_catalog(&other, snapshot, &notes).unwrap();
         assert_eq!(load(&other).unwrap().entries[&id].tags, ["work"]);
-        use super::super::{apply, Action};
+        use super::super::{Action, apply};
         apply(root, Action::Trash { id: id.clone() }, None).unwrap();
         assert!(load(root).unwrap().entries.contains_key(&id));
         apply(root, Action::Delete { id }, None).unwrap();

@@ -364,7 +364,10 @@ fn page_signal(app: &AppHandle, id: u32, action: &str) {
             }
         }
         _ if state::active_id(app) == Some(id) => {
-            if matches!(action, "address" | "find" | "newTab" | "siteStyle" | "searchTabs") {
+            if matches!(
+                action,
+                "address" | "find" | "newTab" | "siteStyle" | "searchTabs"
+            ) {
                 if let Some(main) = app.get_webview("main") {
                     let _ = main.set_focus();
                 }

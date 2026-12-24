@@ -697,7 +697,10 @@ pub fn shell_data(
     }
     if !roster.setup_offered {
         let fresh = shell.id == ORIGINAL
-            && shell.data.as_ref().is_none_or(|data| data.settings.trim() == "{}");
+            && shell
+                .data
+                .as_ref()
+                .is_none_or(|data| data.settings.trim() == "{}");
         match claim_setup(&profiles.registry, &mut roster) {
             Ok(first) => shell.offer_setup = first && fresh,
             Err(error) => eprintln!("Could not save setup state: {error}"),

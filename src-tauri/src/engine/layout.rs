@@ -380,8 +380,8 @@ pub fn content_bounds(window: &Window) -> Result<(f64, f64, f64, f64), String> {
         .map_err(|e| e.to_string())?;
     let edge = if left > 0 { 8.0 } else { 0.0 };
     let rail = left as f64;
-    let left = if sidebar_right { edge } else { rail }
-        + if panel_right { 0.0 } else { panel as f64 };
+    let left =
+        if sidebar_right { edge } else { rail } + if panel_right { 0.0 } else { panel as f64 };
     let top = if top == 0 { CHROME_HEIGHT } else { top as f64 };
     // Translate the entire split together without changing either viewport.
     let reserved = if caption && top >= 8.0 { 8.0 } else { top };

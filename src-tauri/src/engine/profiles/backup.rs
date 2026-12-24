@@ -233,7 +233,8 @@ fn export(
             session,
             history,
             organization: if include(Notes) {
-                notes::snapshot_catalog(&dir.join("Notes"), &mut budget).map_err(|e| e.to_string())?
+                notes::snapshot_catalog(&dir.join("Notes"), &mut budget)
+                    .map_err(|e| e.to_string())?
             } else {
                 None
             },
@@ -308,7 +309,8 @@ fn restore(
         fs::create_dir(&data).map_err(|e| e.to_string())?;
         restore_sites(&data, p.sites)?;
         if let Some(catalog) = p.organization {
-            notes::restore_catalog(&data.join("Notes"), catalog, &p.notes).map_err(|e| e.to_string())?;
+            notes::restore_catalog(&data.join("Notes"), catalog, &p.notes)
+                .map_err(|e| e.to_string())?;
         }
         notes::restore_saved(&data.join("Notes"), p.notes).map_err(|e| e.to_string())?;
         save(&data.join("shell-data.json"), &p.shell)?;

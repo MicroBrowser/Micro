@@ -94,7 +94,11 @@ fn credit(elapsed: u64, awake: u64, idle: u64, was_idle: bool) -> (u64, u64) {
     let tail = idle.saturating_sub(IDLE_LIMIT).min(elapsed);
     let mut active = elapsed.saturating_sub(tail).min(awake);
     if was_idle {
-        active = if idle >= IDLE_LIMIT { 0 } else { active.min(idle) };
+        active = if idle >= IDLE_LIMIT {
+            0
+        } else {
+            active.min(idle)
+        };
     }
     (active, tail)
 }
@@ -107,8 +111,17 @@ fn record(app: &AppHandle, session: &mut Session, now: Instant) {
     let elapsed = end.saturating_duration_since(session.accounted).as_millis() as u64;
     let late = now.saturating_duration_since(end).as_millis() as u64;
     let awake = super::browsing_time::awake_ms();
-    let idle = if session.detect_idle { idle_ms().saturating_sub(late) } else { 0 };
-    let (active, tail) = credit(elapsed, awake.saturating_sub(session.awake), idle, session.was_idle);
+    let idle = if session.detect_idle {
+        idle_ms().saturating_sub(late)
+    } else {
+        0
+    };
+    let (active, tail) = credit(
+        elapsed,
+        awake.saturating_sub(session.awake),
+        idle,
+        session.was_idle,
+    );
     if active > 0 {
         super::browsing_time::record_focus(app, active, late + tail);
     }
@@ -416,16 +429,28 @@ mod tests {
 
     #[test]
     fn idle_detection_is_opt_in() {
-        let action: Action = serde_json::from_str(
-            r#"{"kind":"start","minutes":25,"repeat":false,"sites":[]}"#,
-        ).unwrap();
-        assert!(matches!(action, Action::Start { detect_idle: false, .. }));
+        let action: Action =
+            serde_json::from_str(r#"{"kind":"start","minutes":25,"repeat":false,"sites":[]}"#)
+                .unwrap();
+        assert!(matches!(
+            action,
+            Action::Start {
+                detect_idle: false,
+                ..
+            }
+        ));
     }
 
     #[test]
     fn idle_and_sleep_do_not_fill_the_daily_goal() {
-        assert_eq!(credit(60_000, 60_000, IDLE_LIMIT + 20_000, false), (40_000, 20_000));
-        assert_eq!(credit(60_000, 60_000, IDLE_LIMIT + 80_000, true), (0, 60_000));
+        assert_eq!(
+            credit(60_000, 60_000, IDLE_LIMIT + 20_000, false),
+            (40_000, 20_000)
+        );
+        assert_eq!(
+            credit(60_000, 60_000, IDLE_LIMIT + 80_000, true),
+            (0, 60_000)
+        );
         assert_eq!(credit(60_000, 60_000, 12_000, true), (12_000, 0));
         assert_eq!(credit(60_000, 2_000, 0, false), (2_000, 0));
     }

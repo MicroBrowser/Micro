@@ -17,21 +17,7 @@ function labelFor(day: string, today: string) {
   return day.slice(0, 4) === today.slice(0, 4) ? short.format(dateOf(day)) : dateOf(day).toLocaleDateString();
 }
 
-const icons = {
-  calendar: "M4 5h16v16H4z M8 3v4m8-4v4M4 10h16",
-  sun: "M12 7a5 5 0 1 0 .01 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1",
-  moon: "M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z",
-  arrow: "M4 12h16m-6-6 6 6-6 6",
-  clock: "M12 3a9 9 0 1 0 .01 0M12 7v5l4 2",
-  clear: "M6 6l12 12M18 6 6 18",
-  left: "m15 6-6 6 6 6",
-  right: "m9 6 6 6-6 6",
-};
-
-function Icon({ name }: { name: keyof typeof icons }) {
-  return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[name]} /></svg>;
-}
+import {Glyph as Icon} from "./Glyph";
 
 type Props = {
   due: string;

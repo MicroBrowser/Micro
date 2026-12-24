@@ -52,7 +52,8 @@ export default function Privacy({profile}: {profile: Profile}) {
 
   return <div className="py-1 text-sm">
     {(["clear","sites"] as const).map(id =>
-      <button key={id} disabled={busy} aria-expanded={panel===id} onClick={()=>void open(id)}
+      <div key={id}>
+      <button disabled={busy} aria-expanded={panel===id} onClick={()=>void open(id)}
         className="flex w-full items-center justify-between gap-4 border-b border-zinc-500/15 last:border-0 py-4 text-left hover:bg-zinc-500/10 aria-expanded:bg-zinc-500/10">
         <svg aria-hidden="true" className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
           {id==="clear"?<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>:
@@ -61,7 +62,8 @@ export default function Privacy({profile}: {profile: Profile}) {
         <span className="flex-1"><strong className="font-medium">{id==="clear" ? t("Clear browsing data") : t("Manage site data")}</strong>
           <small className="mt-1 block opacity-70">{id==="clear" ? t("Remove browsing history, cookies and cached files from this profile.") : t("Review cookies and detected storage, then remove data by site.")}</small>
         </span><span aria-hidden>{panel===id ? "−" : "+"}</span>
-      </button>)}
+      </button>
+      {panel===id && <>
     {panel==="clear" && <div className="space-y-3 p-3">
       {(Object.keys(labels) as (keyof DataChoice)[]).filter(key=>windows || key==="cookies").map(key=>
         <label key={key} className="flex items-center justify-between gap-3">
@@ -88,6 +90,8 @@ export default function Privacy({profile}: {profile: Profile}) {
       <button className={button} disabled={busy} onClick={()=>setTarget(null)}>{t("Cancel")}</button>
       <button className="ml-2 rounded-lg bg-red-600 px-3 py-2 text-white" disabled={busy} onClick={()=>void remove()}>{t("Confirm removal")}</button>
     </div>}
+    </>}
+    </div>)}
     <div role="status" className="py-1 text-xs">{busy ? "Working..." : message}</div>
   </div>;
 }

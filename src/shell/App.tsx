@@ -4,8 +4,9 @@ import ToolMenu from "./components/ToolMenu";
 import ChromeMenu from "./components/ChromeMenu";
 import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
 import "./components/SearchOverlay.css";
+import {Toolbar} from "./components/Toolbar";
 import AddressInput,{ displayUrl } from "./components/AddressInput";
-import { lazy, Suspense, useCallback, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useEffect, useCallback, useState, type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
 import SplitGrip from "./components/SplitGrip";
@@ -13,11 +14,14 @@ import SidebarGrip from "./components/SidebarGrip";
 import {TimerOverlay} from "./components/Focus";
 import {Notices} from "./components/Notices";
 import Library from "./components/Library";
+import {ToolIcon} from "./components/ToolIcon";
+import CopyLink from "./components/CopyLink";
 import DownloadIndicator from "./components/DownloadIndicator";
 import BookmarkButton from "./components/BookmarkButton";
 import PrivateBar from "./components/PrivateBar";
 import {spacePalette} from "./components/Palette";
 import SpaceBar from "./components/SpaceBar";
+import PageZoom from "./components/PageZoom";
 import SiteControls from "./components/SiteControls";
 import SidebarMedia from "./components/SidebarMedia";
 import {useSpaceSwipe} from "./useSpaceSwipe";
@@ -60,7 +64,7 @@ function SettingsSurface() {
         <img src="/micro-icon.png" alt="" className="m-1.5 size-5" />
         <div className="mt-5 h-7 rounded-lg bg-white/65 dark:bg-white/10" />
       </div>
-      <div className="m-2 flex-1 rounded-2xl bg-[#f1f1f3] md:ml-0 dark:bg-[#0b0b0b]" />
+      <div className="m-2 flex-1 rounded-2xl bg-[#f1f1f3] md:ml-0 dark:bg-[#17181b]" />
     </div>
   );
 }
@@ -69,11 +73,80 @@ const CompanionDialog = lazy(() => import("./components/CompanionSearch"));
 const NotesPage = lazy(() => import("./components/NotesPage"));
 const TasksPage = lazy(() => import("./components/TasksPage"));
 
+function showDestination(event:React.SyntheticEvent<HTMLElement>){
+  const el=(event.target as Element).closest<HTMLElement>("[data-href],a[href]");
+  if(!el)return;
+  const url=el.dataset.href||el.getAttribute("href")||"";
+  if(!/^https?:\/\//.test(url))return;
+  const output=event.currentTarget.querySelector("output.link-destination");
+  if(output)output.textContent=url;
+}
+function clearDestination(event:React.SyntheticEvent<HTMLElement>){
+  if(!(event.target as Element).closest("[data-href],a[href]"))return;
+  const output=event.currentTarget.querySelector("output.link-destination");
+  if(output)output.textContent="";
+}
+
+const BrowserTour=lazy(()=>import("./components/BrowserTour"));
+const Welcome=lazy(()=>import("./components/Welcome"));
+
 export default function App({initialView}:{initialView?:import("../browser/profiles").ProfileView}) {
   const browser = useBrowser(initialView);
+  useEffect(()=>{
+    const root=document.documentElement;
+    let timer=0;
+    let last=0;
+    function reveal(){
+      const now=performance.now();
+      if(timer&&now-last<100)return;
+      last=now;
+      if(!timer)root.setAttribute("data-scroll-active","");
+      clearTimeout(timer);
+      timer=window.setTimeout(()=>{
+        root.removeAttribute("data-scroll-active");
+        timer=0;
+      },950);
+    }
+    document.addEventListener("pointermove",reveal,{passive:true});
+    document.addEventListener("scroll",reveal,true);
+    return ()=>{
+      document.removeEventListener("pointermove",reveal);
+      document.removeEventListener("scroll",reveal,true);
+      clearTimeout(timer);
+      root.removeAttribute("data-scroll-active");
+    };
+  },[]);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number; failure?:number }>();
   const closeChromeMenu = useCallback(() => setMenuAt(undefined), []);
   const { active, settings, split } = browser;
+  const owner=browser.identity?.id;
+  useEffect(()=>{
+    if(!owner||settings.font!=="MicroImported")return;
+    let face:FontFace|undefined;
+    let generation=0;
+    async function load(){
+      const ticket=++generation;
+      try{
+        const {fontStore,decodeFont}=await import("./components/fonts");
+        const file=await fontStore(owner!);
+        if(!file)throw Error();
+        const next=await decodeFont(file);
+        if(ticket!==generation)return;
+        if(face)document.fonts.delete(face);
+        document.fonts.add(next);
+        face=next;
+      }catch{
+        if(ticket===generation)browser.notify("The imported font is unavailable. Using the system font.");
+      }
+    }
+    void load();
+    window.addEventListener("micro-font-changed",load);
+    return ()=>{
+      generation++;
+      window.removeEventListener("micro-font-changed",load);
+      if(face)document.fonts.delete(face);
+    };
+  },[owner,settings.font]);
   const swipe = useSpaceSwipe(browser);
   const locale = resolveLocale(settings.language);
   const t = translator(locale);
@@ -89,9 +162,12 @@ export default function App({initialView}:{initialView?:import("../browser/profi
     loading={browser.loading} sleeping={browser.petEvents.sleeping} event={browser.petEvents.event}/></Suspense>;
   const companion = !onPage && buddy;
   const tabList = (
-    <><Tabs iconRail={browser.iconRail} readingProgress={settings.readingProgress}
+    <><Tabs
+          bookmarks={browser.vertical&&!browser.iconRail&&!active.private&&settings.sidebarBookmarks&&<Suspense fallback={null}><BookmarkShelf browser={browser}/></Suspense>}
+          clearLoose={ids=>{if(window.confirm("Close "+ids.length+" ungrouped tab"+(ids.length===1?"":"s")+" in this space?"))void browser.organize({kind:"closeTabs",ids}).catch(e=>browser.notify(String(e)))}}
+          iconRail={browser.iconRail} readingProgress={settings.readingProgress}
           numberBindings={settings.tabNumbers && browser.ctrlHeld ? settings.shortcuts : undefined}
-          pinBadges={settings.pinBadges} onMute={browser.muteTabs} failed={browser.failed} splitDrag={browser.splitDrag} groups={browser.groups}
+          smartTabs={settings.smartTabs} pinBadges={settings.pinBadges} onMute={browser.muteTabs} failed={browser.failed} splitDrag={browser.splitDrag} groups={browser.groups}
           companion={active.url ? companion : null}
           onAssign={(ids,group)=>void browser.organize({kind:"assign",ids,group}).catch(console.error)}
           onNewInGroup={id=>void browser.organize({kind:"newInGroup",id}).catch(console.error)}
@@ -162,6 +238,8 @@ export default function App({initialView}:{initialView?:import("../browser/profi
         current={active.url} setAddress={browser.setAddress} onNavigate={browser.navigate}
         dismiss={browser.searchOpen ? browser.dismissSearch : undefined}
         placeholder={vertical ? t("Search or enter URL") : t("Search with")+" " + (settings.provider?.enabled?settings.provider.name:SEARCH_LABEL[settings.searchEngine]) + " "+t("or type a URL")} />
+      {!browser.searchOpen&&<PageZoom browser={browser}/>}
+      {!browser.searchOpen&&<CopyLink url={active.url}/>}
       <SiteControls browser={browser} editor={browser.searchOpen}/>
     </form>
   );
@@ -172,12 +250,15 @@ export default function App({initialView}:{initialView?:import("../browser/profi
       {vertical && <ToolMenu browser={browser}/>}
       <div className="ml-auto flex items-center gap-1">
         {!vertical && add}
-        {transfer}
-        <BookmarkButton browser={browser}/>
-        <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label={t("Find in page")} className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
-        <button className={button} title={t("Settings")+" ("+settings.shortcuts.settings+")"} aria-label={t("Settings")}
+        <Toolbar browser={browser} actions={{
+        history:<button className={button} title={"History ("+settings.shortcuts.history+")"} aria-label="History" onClick={()=>browser.openLibrary("history")}><ToolIcon name="history"/></button>,
+        downloads:transfer||<button className={button} title={"Downloads ("+settings.shortcuts.downloads+")"} aria-label="Downloads" onClick={browser.openDownloads}><ToolIcon name="downloads"/></button>,
+        bookmarks:<BookmarkButton browser={browser}/>,
+        find:<button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label={t("Find in page")} className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>,
+        settings:<button className={button} title={t("Settings")+" ("+settings.shortcuts.settings+")"} aria-label={t("Settings")}
           onPointerEnter={prepareSettings} onFocus={prepareSettings}
           onClick={()=>{browser.closeNotes();browser.openSettings()}}><SettingsIcon className="size-4"/></button>
+        }}/>
         {!vertical && <ToolMenu browser={browser}/>}
       </div>
     </>
@@ -206,8 +287,12 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   return (
     <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><LetterIcons.Provider value={settings.letterIcons}><SiteIcons.Provider value={settings.siteIcons && !settings.letterIcons ? browser.icons : {}}><div lang={locale} data-glass={glass} data-palette={palette||undefined} style={{fontFamily:settings.font+", system-ui", "--ui-size":settings.fontSize+"px","--space-tone":palette??undefined} as React.CSSProperties} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
-    }} className="flex h-screen overflow-hidden browser-chrome text-zinc-900 dark:text-zinc-100">
+    }} onPointerOver={showDestination} onPointerOut={clearDestination} onFocus={showDestination} onBlur={clearDestination} className="flex h-screen overflow-hidden browser-chrome text-zinc-900 dark:text-zinc-100">
+      <output key={active.id} className="link-destination" aria-hidden/>
+      {browser.setup==="tour"&&<Suspense fallback={null}><BrowserTour browser={browser}/></Suspense>}
+      {browser.setup===true&&!active.private&&(!active.url||settingsOpen)&&!browser.split&&<Suspense fallback={null}><Welcome browser={browser}/></Suspense>}
       {browser.tone>0&&<div aria-hidden className="pointer-events-none fixed inset-0 z-[9999] mix-blend-multiply" style={{backgroundColor:"rgb(255 157 54 / "+browser.tone+"%)"}}/>}
+      {browser.sessionMotion&&<div key={active.private?"private":"regular"} aria-hidden className="session-curtain"/>}
       {browser.clearSite && !browser.active.private && <Suspense fallback={null}><ClearSiteDialog site={browser.clearSite}
         close={() => browser.setClearSite(undefined)}
         clear={async site => {
@@ -260,6 +345,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
             {!iconRail && <><div className="h-full flex-1" data-tauri-drag-region />{navigation}</>}
           </div>
           {iconRail ? <div className="flex shrink-0 flex-col items-center gap-0.5">
+            <PageZoom browser={browser}/>
             <button className={button} aria-label={t("Search or edit address")} title={t("Search or edit address")} onClick={browser.focusSearch}><SearchIcon className="size-4"/></button>
             <button className={button} aria-label={t("New tab")} title={t("New tab")+" ("+settings.shortcuts.newTab+")"} onClick={browser.addTab}><PlusIcon className="size-4"/></button>
           </div> : <div className="address-field relative z-40 mx-2 mb-2 mt-1 flex h-[34px] shrink-0 items-center gap-1 rounded-[10px] bg-black/5 pl-2.5 pr-1 shadow-[inset_0_0_0_1px_#80808012] hover:bg-black/[.08] dark:bg-white/10 dark:hover:bg-white/15">
@@ -269,8 +355,8 @@ export default function App({initialView}:{initialView?:import("../browser/profi
 
             <span className="truncate">{displayUrl(active.url) || t("Search or enter URL")}</span>
           </button>
-          {progress}<SiteControls browser={browser}/></div>}
-          {!iconRail&&!active.private&&settings.sidebarBookmarks&&<Suspense fallback={null}><BookmarkShelf browser={browser}/></Suspense>}
+          {progress}<PageZoom browser={browser}/><CopyLink url={active.url}/><SiteControls browser={browser}/></div>}
+
           {spaces}{tabList}
           {!iconRail && active.url && companion && <div className="mx-3 shrink-0">{companion}</div>}
           <footer className="mt-auto flex shrink-0 flex-col">
@@ -338,11 +424,11 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           </div>
           {!active.private && settings.bookmarkBar && <Suspense fallback={<div className="h-7 shrink-0"/>}><BookmarkShelf browser={browser} onContextMenu={contextMenu}/></Suspense>}
         </>}
-        <main className={`relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg ${(onPage && !browser.split) || (settingsOpen && glass) ? "" : "bg-white dark:bg-black"}`}
+        <main className={`relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg ${(onPage && !browser.split) || (settingsOpen && glass) ? "" : "bg-white dark:bg-[#151517]"}`}
           style={{
-            marginLeft: browser.dockWidth + (!vertical && !settingsOpen ? 8 : 0),
-            marginRight: !vertical && !settingsOpen ? 8 : 0,
-            outline: !settingsOpen ? "1px solid #8884" : undefined,
+            marginLeft: (browser.dockRight ? 0 : browser.dockWidth) + (!vertical && !settingsOpen ? 8 : 0),
+            marginRight: (browser.dockRight ? browser.dockWidth : 0) + (!vertical && !settingsOpen ? 8 : 0),
+            outline: !settingsOpen ? "1px solid color-mix(in srgb,var(--frame) 70%,transparent)" : undefined,
             marginBottom: browser.slidePage ? 8 - browser.headerHeight : !vertical && !settingsOpen ? 8 : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
             ...(browser.split && {
               "--ratio": browser.split.ratio,
@@ -402,7 +488,8 @@ export default function App({initialView}:{initialView?:import("../browser/profi
               ) : browser.failed.includes(id)&&<div onContextMenu={e=>{
                 e.preventDefault();e.stopPropagation();browser.setToolsOpen(false);browser.setPanel(null);
                 setMenuAt({x:e.clientX,y:e.clientY,failure:id});
-              }} className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
+              }} style={active.private?undefined:wallpaperStyle(settings)} className="micro-home grid h-full place-items-center bg-cover bg-center overflow-auto px-6">
+                <div className="failure-panel grid justify-items-center gap-3 text-center">
                 <img src="/micro-icon.png" alt="Micro" className="mb-1 size-10" />
                 <h2 className="text-lg font-semibold">Micro couldn’t load this page</h2>
                 <p className="max-w-md break-all text-sm opacity-70">{URL.canParse(tab.url) && ["localhost","127.0.0.1","[::1]"].includes(new URL(tab.url).hostname)
@@ -413,6 +500,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
                   onClick={()=>browser.navigate(tab.url,id)}>
                   <ReloadIcon className="size-3.5"/>{browser.loadingTabs[id]?"Retrying…":"Try again"}
                 </button>
+                </div>
               </div>}
               {!tab.url && <Screen focus={browser.focus} openTime={() => browser.openLibrary("time")} openTasks={() => browser.openTasks("today")} taskCounts={taskCounts}
                 splitPane={browser.split ? {

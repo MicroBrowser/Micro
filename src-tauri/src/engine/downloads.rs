@@ -16,6 +16,8 @@ struct Entry {
     status: String,
     #[serde(skip)]
     source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    link: Option<String>,
 }
 
 #[derive(Default, Serialize, Deserialize, Clone)]
@@ -116,6 +118,7 @@ pub(super) fn capture(app: &AppHandle, bytes: &[u8]) -> Result<String, String> {
             path,
             status: "Completed".into(),
             source: String::new(),
+            link: None,
         },
     );
     save(app, &state, &data)?;
@@ -178,6 +181,11 @@ pub fn event(
                     path,
                     status: "Downloading".into(),
                     source: url.to_string(),
+                    link: (matches!(url.scheme(), "http" | "https")
+                        && url.username().is_empty()
+                        && url.password().is_none()
+                        && url.as_str().len() <= 8192)
+                        .then(|| url.to_string()),
                 },
             );
         }

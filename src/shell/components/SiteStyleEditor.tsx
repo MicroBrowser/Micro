@@ -1,3 +1,4 @@
+import {Glyph as UiMark} from "./Glyph";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { siteStyle, StyleTarget } from "../../browser/api";
 import { useTranslate } from "../locale";
@@ -82,7 +83,7 @@ export default function SiteStyleEditor({ target, edit, loading, close }: {
     <header>
       <ShortcutIcon id="siteStyle" />
       <strong>{t("Edit site style")}</strong>
-      <button type="button" aria-label={t("Close")} onClick={close} disabled={saving}>×</button>
+      <button type="button" aria-label={t("Close")} onClick={close} disabled={saving}><UiMark name="clear"/></button>
     </header>
     <div className="style-origin" title={target.site}>{target.site}</div>
     <div className="style-options">

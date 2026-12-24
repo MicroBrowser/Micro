@@ -18,11 +18,11 @@ export default function BookmarkShelf({browser,onContextMenu}:{browser:Browser;o
           node.scrollWidth-Math.abs(node.scrollLeft)-node.clientWidth)<160)setLimit(n=>n+32);
     }}>
       {bookmarks.slice(0,limit).map(item=><button key={item.url} type="button" title={item.title+"\n"+item.url}
-        onContextMenu={event=>browser.bookmarkMenu(event,item.url)} onClick={()=>browser.openBookmark(item.url)}>
+        onContextMenu={event=>browser.bookmarkMenu(event,item.url)} data-href={item.url} onClick={()=>browser.openBookmark(item.url)}>
         {(settings.siteIcons||settings.letterIcons)&&<Favicon url={item.url}/>}
         <span className="truncate">{item.title||item.url}</span>
       </button>)}
-      {!bookmarks.length && <span className="bookmark-hint truncate">{t("Save a page with")} <kbd>{settings.shortcuts.bookmark}</kbd></span>}
+      {!bookmarks.length && <span className="bookmark-hint truncate">{t("Bookmark page")} <kbd>{settings.shortcuts.bookmark}</kbd></span>}
     </div>
     <button className="bookmark-all" title={t("All bookmarks")} onClick={()=>browser.openLibrary("bookmarks")}>
       <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">

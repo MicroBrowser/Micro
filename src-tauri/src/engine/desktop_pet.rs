@@ -84,6 +84,7 @@ pub async fn desktop_pet(webview: Webview, enabled: bool) -> Result<(), String> 
             tauri::WebviewUrl::App("index.html#desktop-pet".into()),
         )
         .data_directory(storage.directory)
+        .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
         .additional_browser_args(super::WEBVIEW_ARGS)
         .title("Micro desktop pet")
         .inner_size(80., 80.)

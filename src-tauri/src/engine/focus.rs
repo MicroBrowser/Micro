@@ -16,6 +16,11 @@ enum Phase {
 
 struct Session {
     minutes: u16,
+    short_break: u16,
+    long_break: u16,
+    awake: u64,
+    detect_idle: bool,
+    was_idle: bool,
     repeat: bool,
     sites: Vec<String>,
     phase: Phase,
@@ -29,8 +34,8 @@ impl Session {
     fn phase_minutes(&self) -> u16 {
         match self.phase {
             Phase::Focus => self.minutes,
-            Phase::Break => self.minutes / 5,
-            Phase::LongBreak => (self.minutes * 3 / 5).min(30),
+            Phase::Break => self.short_break,
+            Phase::LongBreak => self.long_break,
         }
     }
 
@@ -52,8 +57,46 @@ impl Session {
         }
         self.deadline = now + Duration::from_secs(u64::from(self.phase_minutes()) * 60);
         self.accounted = now;
+        self.awake = super::browsing_time::awake_ms();
+        self.was_idle = self.detect_idle && idle_ms() >= IDLE_LIMIT;
         true
     }
+}
+
+const IDLE_LIMIT: u64 = 5 * 60_000;
+
+#[cfg(windows)]
+fn idle_ms() -> u64 {
+    use windows::Win32::{
+        System::SystemInformation::GetTickCount,
+        UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO},
+    };
+    let mut input = LASTINPUTINFO {
+        cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    // Only read the time of the last input, never the input itself.
+    unsafe {
+        if GetLastInputInfo(&mut input).as_bool() {
+            return u64::from(GetTickCount().wrapping_sub(input.dwTime));
+        }
+    }
+    0
+}
+
+#[cfg(not(windows))]
+fn idle_ms() -> u64 {
+    0
+}
+
+// Return credited time and the trailing idle portion for local history buckets.
+fn credit(elapsed: u64, awake: u64, idle: u64, was_idle: bool) -> (u64, u64) {
+    let tail = idle.saturating_sub(IDLE_LIMIT).min(elapsed);
+    let mut active = elapsed.saturating_sub(tail).min(awake);
+    if was_idle {
+        active = if idle >= IDLE_LIMIT { 0 } else { active.min(idle) };
+    }
+    (active, tail)
 }
 
 fn record(app: &AppHandle, session: &mut Session, now: Instant) {
@@ -61,11 +104,16 @@ fn record(app: &AppHandle, session: &mut Session, now: Instant) {
         return;
     }
     let end = now.min(session.deadline);
-    super::browsing_time::record_focus(
-        app,
-        end.saturating_duration_since(session.accounted).as_millis() as u64,
-        now.saturating_duration_since(end).as_millis() as u64,
-    );
+    let elapsed = end.saturating_duration_since(session.accounted).as_millis() as u64;
+    let late = now.saturating_duration_since(end).as_millis() as u64;
+    let awake = super::browsing_time::awake_ms();
+    let idle = if session.detect_idle { idle_ms().saturating_sub(late) } else { 0 };
+    let (active, tail) = credit(elapsed, awake.saturating_sub(session.awake), idle, session.was_idle);
+    if active > 0 {
+        super::browsing_time::record_focus(app, active, late + tail);
+    }
+    session.awake = awake;
+    session.was_idle = idle >= IDLE_LIMIT;
     session.accounted = end;
 }
 
@@ -94,6 +142,12 @@ pub struct Focus(Mutex<Option<Session>>);
 pub enum Action {
     Start {
         minutes: u16,
+        #[serde(default, rename = "detectIdle")]
+        detect_idle: bool,
+        #[serde(rename = "shortBreak")]
+        short_break: Option<u16>,
+        #[serde(rename = "longBreak")]
+        long_break: Option<u16>,
         repeat: bool,
         sites: Vec<String>,
     },
@@ -244,11 +298,10 @@ fn schedule(app: AppHandle, mut deadline: Instant) {
                     return;
                 };
                 let now = Instant::now();
-                while session.deadline <= now {
+                if session.deadline <= now {
                     record(&app, session, now);
-                    if !session.advance(session.deadline) {
-                        break;
-                    }
+                    // Resume with one full phase instead of replaying missed rounds after sleep.
+                    session.advance(now);
                 }
                 if session.deadline > now {
                     (Some(session.deadline), Some(session.phase))
@@ -281,17 +334,30 @@ pub async fn change(app: AppHandle, action: Action) -> Result<(), String> {
         match action {
             Action::Start {
                 minutes,
+                detect_idle,
+                short_break,
+                long_break,
                 repeat,
                 sites,
             } => {
-                if value.is_some() || ![25, 50, 90].contains(&minutes) {
+                if value.is_some() || !(5..=90).contains(&minutes) {
                     return Err(
                         "Choose a length and end any current session before starting.".into(),
                     );
                 }
+                let short_break = short_break.unwrap_or(5);
+                let long_break = long_break.unwrap_or(15);
+                if !(1..=30).contains(&short_break) || !(short_break..=60).contains(&long_break) {
+                    return Err("Choose valid short and long breaks.".into());
+                }
                 let now = Instant::now();
                 *value = Some(Session {
                     minutes,
+                    short_break,
+                    long_break,
+                    awake: super::browsing_time::awake_ms(),
+                    detect_idle,
+                    was_idle: false,
                     repeat,
                     sites: sites_from(sites)?,
                     phase: Phase::Focus,
@@ -349,10 +415,31 @@ mod tests {
     }
 
     #[test]
+    fn idle_detection_is_opt_in() {
+        let action: Action = serde_json::from_str(
+            r#"{"kind":"start","minutes":25,"repeat":false,"sites":[]}"#,
+        ).unwrap();
+        assert!(matches!(action, Action::Start { detect_idle: false, .. }));
+    }
+
+    #[test]
+    fn idle_and_sleep_do_not_fill_the_daily_goal() {
+        assert_eq!(credit(60_000, 60_000, IDLE_LIMIT + 20_000, false), (40_000, 20_000));
+        assert_eq!(credit(60_000, 60_000, IDLE_LIMIT + 80_000, true), (0, 60_000));
+        assert_eq!(credit(60_000, 60_000, 12_000, true), (12_000, 0));
+        assert_eq!(credit(60_000, 2_000, 0, false), (2_000, 0));
+    }
+
+    #[test]
     fn fourth_round_has_a_long_break() {
         let now = Instant::now();
         let mut session = Session {
             minutes: 25,
+            short_break: 7,
+            long_break: 20,
+            awake: 0,
+            detect_idle: false,
+            was_idle: false,
             repeat: true,
             sites: vec![],
             phase: Phase::Focus,
@@ -363,9 +450,11 @@ mod tests {
         };
         assert!(session.advance(now));
         assert!(session.phase == Phase::LongBreak);
-        assert_eq!(session.deadline - now, Duration::from_secs(900));
+        assert_eq!(session.deadline - now, Duration::from_secs(1200));
         assert!(session.advance(now));
         assert!(session.phase == Phase::Focus);
         assert_eq!(session.round, 5);
+        assert!(session.advance(now));
+        assert_eq!(session.deadline - now, Duration::from_secs(420));
     }
 }

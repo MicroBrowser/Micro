@@ -86,6 +86,7 @@ fn with_profile_view<T>(
             tauri::WebviewUrl::External("about:blank".parse().unwrap()),
         )
         .data_directory(storage.directory)
+        .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
         .additional_browser_args(super::WEBVIEW_ARGS)
         .on_navigation(|url| url.as_str() == "about:blank");
         let builder = match storage.identifier {

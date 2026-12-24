@@ -182,6 +182,122 @@ fn critical() -> bool {
     false
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cleanup {
+    hours: u64,
+    suggest: bool,
+    #[serde(default)]
+    approved: Vec<u32>,
+}
+
+fn idle_candidates(
+    tracker: &Tracker,
+    state: &BrowserState,
+    policy: &Policy,
+    hours: u64,
+) -> Vec<(Instant, TabState)> {
+    let Some(active) = state
+        .tabs
+        .iter()
+        .find(|t| t.id == state.active_id && !t.private)
+    else {
+        return vec![];
+    };
+    let mut found = Vec::new();
+    for tab in &state.tabs {
+        if tab.id == state.active_id
+            || tab.space != active.space
+            || tab.pinned
+            || tab.private
+            || tab.group.is_some()
+            || tab.audible
+            || tracker.visible.contains(&tab.id)
+            || state
+                .split
+                .as_ref()
+                .is_some_and(|s| s.first_id == tab.id || s.second_id == tab.id)
+        {
+            continue;
+        }
+        let Some(&last) = tracker.last.get(&tab.id) else {
+            continue;
+        };
+        if last.elapsed().as_secs() < hours.saturating_mul(3600) {
+            continue;
+        }
+        let Ok(url) = tauri::Url::parse(&tab.url) else {
+            continue;
+        };
+        if matches!(url.scheme(), "http" | "https")
+            && !excluded(url.host_str().unwrap_or(""), &policy.exceptions)
+        {
+            found.push((last, tab.clone()));
+        }
+    }
+    found.sort_by_key(|(last, _)| *last);
+    found
+}
+
+fn close_idle(app: &AppHandle, tab: &TabState, when: Instant) -> Result<(), String> {
+    if super::downloads::busy(app) || super::video::current(app) == Some(tab.id) {
+        return Ok(());
+    }
+    let stale = app
+        .state::<Activity>()
+        .0
+        .lock()
+        .is_ok_and(|t| t.last.get(&tab.id) == Some(&when) && !t.visible.contains(&tab.id));
+    if stale && super::state::close_idle(app, tab)? {
+        super::webviews::close_webview(app, tab.id)?;
+        super::state::emit_snapshot(app);
+    }
+    Ok(())
+}
+
+pub fn cleanup(app: &AppHandle, policy: &Policy, options: Cleanup) -> Result<Vec<u32>, String> {
+    if super::downloads::busy(app) {
+        return Ok(vec![]);
+    }
+    let state = super::snapshot(app)?;
+    let activity = app.state::<Activity>();
+    let tracker = activity.0.lock().map_err(|e| e.to_string())?;
+    let auto = (1..=8760).contains(&options.hours);
+    let review = options.suggest || !options.approved.is_empty();
+    let threshold = if auto { options.hours } else { 24 };
+    let candidates = idle_candidates(
+        &tracker,
+        &state,
+        policy,
+        if review { threshold.min(24) } else { threshold },
+    );
+    let mut suggestions = Vec::new();
+    let mut close = Vec::new();
+    for (when, tab) in candidates {
+        if super::video::current(app) == Some(tab.id) {
+            continue;
+        }
+        let approved = options.approved.contains(&tab.id);
+        if approved || (auto && when.elapsed().as_secs() >= threshold * 3600) {
+            if approved || close.len() < 4 {
+                close.push((when, tracker.asleep.contains(&tab.id), tab));
+            }
+        } else if review {
+            suggestions.push(tab.id);
+        }
+    }
+    drop(tracker);
+    for (when, sleeping, tab) in close {
+        // Suspended pages already passed the input and media guards.
+        if sleeping {
+            close_idle(app, &tab, when)?
+        } else {
+            inspect(app, tab, when, false, true)?
+        }
+    }
+    Ok(suggestions)
+}
+
 pub fn check(app: &AppHandle, policy: Policy) -> Result<(), String> {
     let pressure = critical();
     #[cfg(windows)]
@@ -202,7 +318,7 @@ pub fn check(app: &AppHandle, policy: Policy) -> Result<(), String> {
     let candidates = eligible(&tracker, state.tabs, &policy, pressure);
     drop(tracker);
     for (when, tab, heavy_only) in candidates {
-        inspect(app, tab, when, heavy_only)?;
+        inspect(app, tab, when, heavy_only, false)?;
     }
     Ok(())
 }
@@ -262,7 +378,7 @@ fn eligible(
 }
 
 #[cfg(not(windows))]
-fn inspect(_: &AppHandle, _: TabState, _: Instant, _: bool) -> Result<(), String> {
+fn inspect(_: &AppHandle, _: TabState, _: Instant, _: bool, _: bool) -> Result<(), String> {
     Ok(())
 }
 
@@ -276,7 +392,13 @@ fn still_idle(app: &AppHandle, id: u32, when: Instant) -> bool {
 }
 
 #[cfg(windows)]
-fn inspect(app: &AppHandle, tab: TabState, when: Instant, heavy_only: bool) -> Result<(), String> {
+fn inspect(
+    app: &AppHandle,
+    tab: TabState,
+    when: Instant,
+    heavy_only: bool,
+    cleanup: bool,
+) -> Result<(), String> {
     use webview2_com::{
         ExecuteScriptCompletedHandler,
         Microsoft::Web::WebView2::Win32::{ICoreWebView2_3, ICoreWebView2_8},
@@ -327,6 +449,10 @@ fn inspect(app: &AppHandle, tab: TabState, when: Instant, heavy_only: bool) -> R
                     return Ok(());
                 };
                 if !still_idle(&app, id, when) {
+                    return Ok(());
+                }
+                if cleanup {
+                    let _ = close_idle(&app, &tab, when);
                     return Ok(());
                 }
                 let owner = app.clone();
@@ -400,6 +526,28 @@ mod tests {
             active_id: 1,
             split: None,
         }
+    }
+
+    #[test]
+    fn cleanup_protects_active_pinned_grouped_playing_and_excepted_tabs() {
+        let mut tracker = Tracker::default();
+        let mut state = sample();
+        update_activity(&mut tracker, &state, &[1], Instant::now());
+        let policy = Policy {
+            enabled: false,
+            minutes: 1,
+            preference: "balanced".into(),
+            exceptions: vec!["5.example.org".into()],
+        };
+        assert!(idle_candidates(&tracker, &state, &policy, 12).is_empty());
+        assert_eq!(idle_candidates(&tracker, &state, &policy, 0).len(), 3);
+        state.tabs[1].pinned = true;
+        state.tabs[2].group = Some(1);
+        state.tabs[3].audible = true;
+        assert!(idle_candidates(&tracker, &state, &policy, 0).is_empty());
+        state.tabs[1].pinned = false;
+        state.tabs[1].private = true;
+        assert!(idle_candidates(&tracker, &state, &policy, 0).is_empty());
     }
 
     #[test]

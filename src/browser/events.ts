@@ -46,6 +46,7 @@ export type BrowserEventHandlers = {
   onPetCommand?: (command:"settings"|"hide")=>void;
   onPetAt?: (id:number,x:number,y:number)=>void;
   onReading?: (id:number, percent:number) => void;
+  onPageZoom: (id:number, percent:number) => void;
   onShortcut: (action: Action) => void;
   onOrganizer: (value:["group",number[]])=>void;
   onCopyLink: (tab: Tab) => void;
@@ -54,6 +55,7 @@ export type BrowserEventHandlers = {
   onBookmarkSelection: (tabs: Tab[]) => void;
   onBookmark: (tab: Tab) => void;
   onBrowserState?: (state: BrowserState) => void;
+  onSharedPlayback?:(value:import("./api").SharedPlayback)=>void;
   onOpenRequest?: (payload: OpenTabPayload) => void;
   onTabLoading?: (id: number, loading: boolean) => void;
 };
@@ -61,11 +63,13 @@ export type BrowserEventHandlers = {
 export type ShellAction =
   | ["peek-request" | "peek-location" | "private-link" | "link-tab" | "link-copy" | "saved-page", string]
   | ["peek-dismiss" | "return-video", null]
+  | ["shared-playback", import("./api").SharedPlayback]
   | ["floating-tab", number]
   | ["page-icon", [string, string, boolean, number]]
   | ["download-progress",[string,number,number,number]]
   | ["download-result", [string, boolean]]
   | ["downloads-changed", import("./api").Downloads]
+  | ["page-zoom", [number, number]]
   | ["browser-shortcut", Action]
   | ["organizer", ["group", number[]]]
   | ["copy-tab-link" | "clear-tab-site" | "bookmark-tab", Tab]
@@ -97,6 +101,7 @@ export function dispatchShellAction(handlers: BrowserEventHandlers, [kind, data]
     case "pet-command": return handlers.onPetCommand?.(data);
     case "pet-at": return handlers.onPetAt?.(...data);
     case "reading": return handlers.onReading?.(...data);
+    case "page-zoom": return handlers.onPageZoom(...data);
     case "browser-shortcut": return handlers.onShortcut(data);
     case "organizer": return handlers.onOrganizer(data);
     case "copy-tab-link": return handlers.onCopyLink(data);
@@ -104,6 +109,7 @@ export function dispatchShellAction(handlers: BrowserEventHandlers, [kind, data]
     case "saved-page": return handlers.onSavedPage(data);
     case "bookmark-selection": return handlers.onBookmarkSelection(data);
     case "bookmark-tab": return handlers.onBookmark(data);
+    case "shared-playback": return handlers.onSharedPlayback?.(data);
     case "tab-open-request": return handlers.onOpenRequest?.(data);
     case "tab-load-state": return handlers.onTabLoading?.(...data);
   }

@@ -175,6 +175,7 @@ const spanish: Record<string,string> = {
   "Background color": "Color de fondo",
   "Choose wallpaper": "Elegir fondo",
   "Show site icons": "Mostrar iconos de sitios",
+  "Right panel": "Panel derecho",
   "Left panel": "Panel izquierdo",
   "Preview": "Vista previa",
   "Full view": "Vista completa",

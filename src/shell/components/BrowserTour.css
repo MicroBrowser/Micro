@@ -1,0 +1,28 @@
+.browser-tour {
+  width:100vw; height:100dvh; max-width:none; max-height:none;
+  padding:0; margin:0; border:0; overflow:hidden; background:transparent;
+  color-scheme:light; color:light-dark(#171717,#fafafa);
+}
+.dark .browser-tour { color-scheme:dark }
+.browser-tour::backdrop { background:transparent }
+.tour-ring {
+  position:absolute; border-radius:12px; border:2px solid #87afff;
+  box-shadow:0 0 0 100vmax rgb(0 0 0 / 46%);
+}
+.browser-tour section {
+  position:absolute; width:min(320px,100vw - 20px); max-height:calc(100dvh - 20px);
+  overflow:auto; padding:20px; border-radius:16px; background:light-dark(white,#202020);
+  box-shadow:0 8px 32px #0003,0 0 0 1px #8884;
+}
+.browser-tour small,.browser-tour p { opacity:.77; font-size:13px; line-height:1.5 }
+.browser-tour h2 { margin:6px 0; font-size:18px; font-weight:600; line-height:1.25 }
+.browser-tour footer { margin-top:18px; display:flex; gap:4px; align-items:center }
+.browser-tour button { padding:8px 10px; font-size:13px; border-radius:8px; font-weight:500 }
+.browser-tour button:hover { background:#8882 }
+.browser-tour button:first-child { margin-right:auto; margin-left:-8px }
+.browser-tour button.tour-next { background:light-dark(#171717,#fafafa); color:light-dark(white,black); padding-inline:16px }
+.browser-tour .tour-next:hover { opacity:.85 }
+@media(prefers-reduced-motion:no-preference){
+  .browser-tour section,.tour-ring { transition:left .19s ease-out,top .19s ease-out }
+  .tour-ring { transition-property:left,top,width,height }
+}

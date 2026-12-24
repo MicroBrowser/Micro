@@ -73,7 +73,7 @@ fn local_ms() -> i64 {
     (OffsetDateTime::now_utc().unix_timestamp_nanos() / 1_000_000) as i64
 }
 
-fn awake_ms() -> u64 {
+pub(super) fn awake_ms() -> u64 {
     #[cfg(windows)]
     {
         let mut ticks = 0;

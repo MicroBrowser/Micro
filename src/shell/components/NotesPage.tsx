@@ -1,3 +1,4 @@
+import {Glyph as UiMark} from "./Glyph";
 import { shellStorageKey } from "../../browser/profiles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Note } from "../../browser/notes";
@@ -8,8 +9,8 @@ import NoteEditor, { type NoteEditorHandle } from "./NoteEditor";
 import "./NotesPage.css";
 
 type Props = {
-  mode?: "side" | "preview" | "full";
-  setMode?: (mode: "side" | "preview" | "full") => void;
+  mode?: "side" | "right" | "preview" | "full";
+  setMode?: (mode: "side" | "right" | "preview" | "full") => void;
   canDock?: boolean;
   requestNew: boolean;
   consumed: () => void;
@@ -26,6 +27,7 @@ const paths = {
   close: "M6 6l12 12M6 18 18 6",
   pin: "M14 3l7 7-3 1-4 5v4L4 10h4l5-4zM9 15l-6 6",
   folder: "M3 18V5h7l2 3h9v11H3Z",
+  right: "M3 4h18v16H3zM14 4v16",
   side: "M3 4h18v16H3zM10 4v16",
   full: "M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6",
   preview: "M9 19H3V4h18v6M12 13h10v8H12z",
@@ -138,6 +140,7 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
   }
   const viewOptions = [
     ["side", "Left panel"],
+    ["right", "Right panel"],
     ["full", "Full view"],
     ["preview", "Floating preview"],
   ] as const;
@@ -156,7 +159,7 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
       </summary>
       <div className="note-popup" role="group" aria-label="Notes view">
         {viewOptions.map(([key, label]) => (
-          <button key={key} type="button" disabled={key === "side" && !canDock} aria-pressed={key === mode}
+          <button key={key} type="button" disabled={(key === "side" || key === "right") && !canDock} aria-pressed={key === mode}
             onClick={event => {
               const menu = event.currentTarget.closest("details")!;
               menu.open = false;
@@ -274,7 +277,7 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
         <button onClick={() => book.resolve(true)}>Keep mine</button><button onClick={() => book.resolve(false)}>Use other version</button></>
         : error ? <>{error}<button onClick={() => ready ? book.flush() : book.load()}>Try again</button></>
         : <>{message}{undo && <button onClick={() => move({ ...undo, deleted: Date.now() })}>Undo</button>}
-          <button aria-label="Dismiss" onClick={() => { setMessage(""); setUndo(undefined); }}>×</button></>}
+          <button aria-label="Dismiss" onClick={() => { setMessage(""); setUndo(undefined); }}><UiMark name="clear"/></button></>}
     </div>}
   </div>;
 }

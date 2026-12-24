@@ -319,6 +319,19 @@ impl BrowserInner {
         id
     }
 
+    fn open_tab(&mut self, title: String, url: String, adjacent: bool) -> u32 {
+        let source = self.active_id;
+        let id = self.add_tab(title, url);
+        if adjacent {
+            if let Some(index) = self.tabs.iter().position(|tab| tab.id == source) {
+                let mut new_tab = self.tabs.pop().expect("just added a tab");
+                new_tab.group = self.tabs[index].group;
+                self.tabs.insert(index + 1, new_tab);
+            }
+        }
+        id
+    }
+
     fn insert_restored_tab(&mut self, mut entry: ClosedTab) -> u32 {
         let id = self.next_id;
         self.next_id += 1;
@@ -852,7 +865,8 @@ pub fn switch_session(app: &AppHandle, close: bool) -> Result<Vec<u32>, String> 
 }
 
 pub fn add_tab(app: &AppHandle, title: String, url: String) -> Result<u32, String> {
-    with_browser_store(app, |store| store.add_tab(title, url))
+    let adjacent = super::webviews::adjacent_tabs(app);
+    with_browser_store(app, |store| store.open_tab(title, url, adjacent))
 }
 
 pub fn split_tabs(app: &AppHandle, first_id: u32, second_id: u32) -> Result<bool, String> {
@@ -921,6 +935,30 @@ pub fn duplicate_tab(app: &AppHandle, id: u32) -> Result<Option<u32>, String> {
 
 pub fn reopen_tab(app: &AppHandle) -> Result<Option<u32>, String> {
     with_browser_store(app, BrowserInner::reopen_tab)
+}
+
+pub(super) fn close_idle(app: &AppHandle, tab: &TabState) -> Result<bool, String> {
+    with_browser_store(app, |store| {
+        if store.active_id == tab.id
+            || store
+                .split
+                .as_ref()
+                .is_some_and(|s| s.first_id == tab.id || s.second_id == tab.id)
+            || !store.tabs.iter().any(|t| {
+                t.id == tab.id
+                    && t.url == tab.url
+                    && t.space == store.space()
+                    && !t.private
+                    && !t.pinned
+                    && !t.audible
+                    && t.group.is_none()
+            })
+        {
+            return false;
+        }
+        store.close_tab(tab.id);
+        true
+    })
 }
 
 pub fn close_tab(app: &AppHandle, id: u32) -> Result<(), String> {
@@ -998,6 +1036,23 @@ mod session_tests {
         target.second_id = 3;
         assert!(!pair.resize(&target));
         assert_eq!(pair.ratio, 0.8);
+    }
+
+    #[test]
+    fn adjacent_open_preserves_group_and_default_appends() {
+        let mut b = BrowserInner::initial();
+        let first = b.active_id;
+        let tail = b.add_tab("Tail".into(), String::new());
+        b.active_id = first;
+        b.tabs[0].group = Some(5);
+        let next = b.open_tab("Related".into(), String::new(), true);
+        assert_eq!(b.tabs[1].id, next);
+        assert_eq!(b.tabs[1].group, Some(5));
+        assert_eq!(b.active_id, next);
+        let last = b.open_tab("Other".into(), String::new(), false);
+        assert_eq!(b.tabs[2].id, tail);
+        assert_eq!(b.tabs[3].id, last);
+        assert_eq!(b.tabs[3].group, None);
     }
 
     #[test]

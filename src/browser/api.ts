@@ -99,8 +99,8 @@ export async function setSearchOpen(open: boolean): Promise<void> {
   await invoke("set_search_open", { open });
 }
 
-export async function setInsets(left: number, top: number, overlay: number, controls: boolean, panel = 0, sidebarRight = false): Promise<void> {
-  await invoke("set_insets", { left, top, overlay, controls, panel, sidebarRight });
+export async function setInsets(left: number, top: number, overlay: number, controls: boolean, panel = 0, sidebarRight = false, panelRight = false): Promise<void> {
+  await invoke("set_insets", { left, top, overlay, controls, panel, sidebarRight, panelRight });
 }
 
 export async function reloadPage(id: number, hard = false): Promise<void> {
@@ -147,9 +147,9 @@ export function pageTool(id:number,action:"capture"|"inspect"|"hideElements"|"sh
   return invoke<string>("page_tool",{id,action});
 }
 
-export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean,strict:boolean,blockNotifications:boolean,siteDarkening: BrowserSettings["siteDarkening"],readingProgress=false,warmth=0,askMany=false,askLast=false) {
+export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean,strict:boolean,blockNotifications:boolean,siteDarkening: BrowserSettings["siteDarkening"],readingProgress=false,warmth=0,askMany=false,askLast=false,adjacentTabs=false,sharePlaying=false) {
   const bindings = Object.fromEntries(Object.entries(shortcuts).map(([id, key]) => [key, id]));
-  return invoke("configure_pages", { bindings, zoom, options:{darken,strict,blockNotifications,siteDarkening,readingProgress,warmth,askMany,askLast} });
+  return invoke("configure_pages", { bindings, zoom, options:{darken,strict,blockNotifications,siteDarkening,readingProgress,warmth,askMany,askLast,adjacentTabs,sharePlaying} });
 }
 
 // Native menus stay above child webviews even when both split panes are visible.
@@ -187,12 +187,15 @@ export type DataChoice = { history: boolean; cache: boolean; cookies: boolean; s
 export const siteData = () => invoke<SiteData>("site_data");
 export const clearProfile = (options: DataChoice & {site?: string}) => invoke<void>("clear_profile", {options});
 
-export type Downloads = {separate: boolean; folder?:string|null; ask?:boolean; entries: {path: string;time:number;status:string}[]};
+export const applicationBytes=()=>invoke<number>("application_bytes");
+export type Downloads = {separate: boolean; folder?:string|null; ask?:boolean; entries: {path: string;time:number;status:string;link?:string}[]};
 export const downloads = (action: "list"|"choose"|"ask"|"automatic"|"folder"|"show"|"remove"|"clear"|"separate"|"default",index?:number,expected?:string) =>
   invoke<Downloads>("downloads",{action,index,expected});
 
-export const checkInactiveTabs = (policy: import("./types").BrowserSettings["sleep"]) =>
-  invoke<void>("check_inactive_tabs", {policy});
+export type SharedPlayback={id:number;title:string;paused:boolean};
+export const sharedPlayback=(stop?:number)=>invoke<SharedPlayback|null>("shared_playback",{stop});
+export const checkInactiveTabs = (policy: import("./types").BrowserSettings["sleep"],cleanup?:{hours:number;suggest:boolean;approved?:number[]}) =>
+  invoke<number[]>("check_inactive_tabs", {policy,cleanup});
 
 export function sitePermissions(origin:string,change?:{kind:string;value:string}){
   return invoke<Record<string,string>>("site_permissions",{origin,change:change??null});

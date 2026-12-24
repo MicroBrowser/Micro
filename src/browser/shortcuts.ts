@@ -94,6 +94,7 @@ export function chord(event: KeyboardEvent) {
 
 export const zoomLevels=[50,67,75,80,90,100,110,125,150,175,200];
 export function stepZoom(current:number,direction:number) {
-  const index=zoomLevels.indexOf(current);
-  return zoomLevels[Math.max(0,Math.min(zoomLevels.length-1,index+direction))];
+  if(direction>0) return zoomLevels.find(level=>level>current) ?? 200;
+  for(let i=zoomLevels.length-1;i>=0;i--) if(zoomLevels[i]<current)return zoomLevels[i];
+  return 50;
 }

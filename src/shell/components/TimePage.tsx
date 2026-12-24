@@ -2,7 +2,7 @@ import { SiteMark, useSiteOrigins } from "./SiteMark";
 import { formatTime, useTimeOverview } from "../useTimeOverview";
 import { useState } from "react";
 import { type FocusSettings } from "../../browser/focus";
-import { BlockedSites, FocusTimer, type FocusControls } from "./Focus";
+import { DailyGoal, BlockedSites, FocusTimer, type FocusControls } from "./Focus";
 import { ArrowLeftIcon } from "./Icons";
 
 const date = (day: number) => new Date(day * 86_400_000);
@@ -166,8 +166,9 @@ export default function TimePage({ focus, settings, isPrivate, openSettings, upd
           <aside className="min-w-0 space-y-4 self-start">
             <section className={card}>
               <FocusTimer focus={focus} settings={settings} setMinutes={minutes => updateFocus({ minutes })} />
-              {(focused > 0 || focus.session) && <p className="mt-4 border-t border-zinc-500/15 pt-3 text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
-                {formatTime(focused)} focused {week ? "this week" : "this day"}
+              {overview && <DailyGoal ms={overview.todayFocusMs} goalMinutes={settings.goalMinutes}/>}
+              {(week || (last && last.day !== overview?.today)) && <p className="mt-4 border-t border-zinc-500/15 pt-3 text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
+                {formatTime(focused)} focused {week ? "in the selected week" : "on the selected day"}
               </p>}
             </section>
             <section className={card}>

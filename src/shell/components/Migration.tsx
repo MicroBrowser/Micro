@@ -35,12 +35,12 @@ export function LanguageSetting({settings,setLanguage}: Pick<Props,"settings"|"s
     <div className="general-card">
       <label><span>{t("Interface language")}<small>{t("Websites still use your system preferences.")}</small></span>
         <select className="preference-select language-select"
-          style={{backgroundImage:"url(/flags/"+flags[resolveLocale(settings.language)]+".svg)",backgroundSize:"20px 15px",
+          style={{backgroundImage:"url(/flags/"+flags[resolveLocale(settings.language)]+".svg)",backgroundSize:"18px 14px",
             backgroundRepeat:"no-repeat",backgroundPosition:"left 10px center",paddingLeft:38}} aria-label={t("Interface language")}
           value={settings.language} onChange={e=>setLanguage(readLanguage(e.target.value))}>
           <option value="system">{t("Match system")} ({languageNames[resolveLocale("system")]})</option>
           {codes.map(code=><option key={code} lang={code} value={code}
-            style={{backgroundImage:"url(/flags/"+flags[code]+".svg)"}}>{languageNames[code]}</option>)}
+            style={{"--flag":"url(/flags/"+flags[code]+".svg)"} as React.CSSProperties}>{languageNames[code]}</option>)}
         </select>
       </label>
     </div>

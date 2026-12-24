@@ -4,6 +4,23 @@ import type { SearchSite } from "./search";
 export type SearchEntry = {query:string; provider:string; count:number; time:number};
 export type SearchLog = {recent:SearchEntry[]; frequent:SearchEntry[]};
 
+export function matchingSearches(log:SearchLog, text:string, available:SearchSite[], provider:string, history:boolean){
+  const term=text.trim().toLowerCase();
+  if(!term)return [];
+  const allowed=new Set(available.map(site=>site.url));
+  const seen=new Set<string>();
+  const matches:SearchEntry[]=[];
+  for(const item of history?[...log.frequent,...log.recent]:log.frequent){
+    const query=item.query.toLowerCase();
+    const key=item.provider+"\\n"+query;
+    if(!allowed.has(item.provider)||(provider&&provider!==item.provider)||!query.includes(term)||query===term||seen.has(key))continue;
+    seen.add(key);
+    matches.push(item);
+  }
+  return matches.sort((a,b)=>Number(b.query.toLowerCase().startsWith(term))-Number(a.query.toLowerCase().startsWith(term))
+    || b.count-a.count || b.time-a.time).slice(0,3);
+}
+
 export function frequentSites(entries:SearchEntry[],available:SearchSite[]) {
   const counts=new Map<string,number>();
   for (const {provider,count} of entries) counts.set(provider,(counts.get(provider)??0)+count);
@@ -18,6 +35,13 @@ export function companionSites(s:BrowserSettings) {
   };
   if (!sites.some(site=>site.url===engine.url)) sites.push({...engine, enabled:true, keys:""});
   return sites;
+}
+
+export function providerMatches(raw:string, sites:SearchSite[]){
+  const token=raw.trimStart().replace(/^!/,"").toLowerCase();
+  if(!token||/\s/.test(token))return [];
+  return sites.filter(site=>site.enabled && (site.name.toLowerCase().startsWith(token) ||
+    site.keys.toLowerCase().split(/\s+/).some(key=>key.startsWith(token))));
 }
 
 export function typedSite(raw:string, sites:SearchSite[]) {

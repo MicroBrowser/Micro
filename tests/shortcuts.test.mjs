@@ -137,6 +137,8 @@ test("slash focuses the address only outside editable content", () => {
 });
 
 test("both keyboard paths support zoom keys and every discrete step",()=>{
+  assert.equal(stepZoom(113,1),125);
+  assert.equal(stepZoom(113,-1),110);
   for(const [key,shiftKey,action] of [["+",false,"zoomIn"],["+",true,"zoomIn"],["=",false,"zoomIn"],["-",false,"zoomOut"],["0",false,"zoomReset"]]){
     const result=dispatch({key,shiftKey});
     assert.deepEqual(result.sent,[action]);

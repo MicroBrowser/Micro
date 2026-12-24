@@ -1,3 +1,5 @@
+import {Glyph as UiMark} from "./Glyph";
+import {icons as glyphs} from "./Glyph";
 import { ListActions, TaskPriority, TaskListChoice } from "./TaskMenu";
 import TaskDate from "./TaskDate";
 import "./TasksPage.css";
@@ -25,9 +27,9 @@ const primary = "rounded-lg bg-zinc-900 px-3 py-1.5 text-sm font-medium text-whi
 const field = "min-w-0 rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-900 focus-visible:outline-2 dark:bg-zinc-800 dark:text-zinc-100";
 const paths: Record<Scope, string> = {
   inbox: "M3 13l3-9h12l3 9v7H3z M3 13h5l2 3h4l2-3h5",
-  today: "M4 5h16v16H4z M8 3v4m8-4v4M4 10h16M9 15h3",
-  upcoming: "M12 3a9 9 0 1 0 .01 0 M12 7v5l4 2",
-  all: "M3 6l2 2 3-4M11 6h10M3 13l2 2 3-4M11 13h10M11 20h10",
+  today: glyphs.calendar,
+  upcoming: glyphs.clock,
+  all: glyphs.tasks,
   completed: "M12 3a9 9 0 1 0 .01 0 M8 12l3 3 5-6",
   trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
 };
@@ -68,7 +70,7 @@ function TaskEditor({ task, lists, onSave, onClose, onRemove, openLink }: {
     <form className="grid gap-4" onSubmit={save}>
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-semibold">Task details</h2>
-        <button className={button} type="button" aria-label="Close task details" onClick={onClose}>×</button>
+        <button className={button} type="button" aria-label="Close task details" onClick={onClose}><UiMark name="clear"/></button>
       </div>
       <label className="grid gap-1 text-xs font-medium">Title
         <input className={field} placeholder="Task title" value={draft.title} maxLength={300} required onChange={event => patch({ title: event.target.value })} />
@@ -96,7 +98,7 @@ function TaskEditor({ task, lists, onSave, onClose, onRemove, openLink }: {
         </label>
         {error && <p className="text-xs text-red-600 dark:text-red-300" role="alert">{error}</p>}
         {taskLink(draft.link) && <button type="button" className={button + " justify-self-start"}
-          onClick={() => openLink(taskLink(draft.link))}>Open website</button>}
+          data-href={taskLink(draft.link)} onClick={() => openLink(taskLink(draft.link))}>Open website</button>}
       </div>
       <section className="space-y-2 border-t border-zinc-500/15 pt-3">
         <h3 className="text-xs font-semibold">Subtasks</h3>
@@ -106,7 +108,7 @@ function TaskEditor({ task, lists, onSave, onClose, onRemove, openLink }: {
               ? { ...entry, done: event.target.checked } : entry) })} />
           <span className={`min-w-0 flex-1 break-words text-sm ${item.done ? "line-through opacity-60" : ""}`}>{item.title}</span>
           <button className={button} type="button" aria-label={`Remove subtask ${item.title}`}
-            onClick={() => patch({ subtasks: draft.subtasks.filter(entry => entry.id !== item.id) })}>×</button>
+            onClick={() => patch({ subtasks: draft.subtasks.filter(entry => entry.id !== item.id) })}><UiMark name="clear"/></button>
         </div>)}
         <div className="flex gap-1.5">
           <input className={field + " flex-1"} aria-label="New subtask" placeholder="Add a subtask&hellip;"
@@ -264,7 +266,7 @@ export default function TasksPage({ startScope, workspace, captured, close, open
       {!task.trashed && <TaskDate row label={`Schedule ${task.title}`} due={task.due} time={task.time}
         onChange={(due, time) => changeTask(task.id, { due, time })} />}
       {!task.trashed && task.link && <button className="rounded-lg p-2 hover:bg-zinc-500/10"
-        title={task.link} aria-label={`Open link for ${task.title}`} onClick={() => openLink(task.link)}>
+        title={task.link} data-href={task.link} aria-label={`Open link for ${task.title}`} onClick={() => openLink(task.link)}>
         <Favicon url={task.link} />
       </button>}
       {task.trashed && <button className={button + " text-red-600 dark:text-red-400"} type="button"
@@ -278,7 +280,7 @@ export default function TasksPage({ startScope, workspace, captured, close, open
     return <button key={key} type="button" className="task-view"
       aria-current={!query.trim() && scope === key && !list ? "page" : undefined} onClick={() => view(key)}>
       <svg className="size-4" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth="1.65" strokeLinejoin="round" strokeLinecap="round"><path d={paths[key]} /></svg>
+        strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round"><path d={paths[key]} /></svg>
       {labels[key]}{count > 0 && <small>{count}</small>}
     </button>;
   }

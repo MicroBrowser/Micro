@@ -1,3 +1,4 @@
+import {useToolRect} from "./useToolRect";
 import {IconRequests} from "../useSiteIcons";
 import {useTranslate} from "../locale";
 import { createContext,useContext,memo, useMemo, useLayoutEffect, useEffect, useRef, useState } from "react";
@@ -31,6 +32,8 @@ type SplitView = {
 };
 
 type Props = {
+  bookmarks?:React.ReactNode;
+  clearLoose?:(ids:number[])=>void;
   iconRail?: boolean;
   readingProgress?: boolean;
   numberBindings?: import("../../browser/shortcuts").Shortcuts;
@@ -44,6 +47,7 @@ type Props = {
   vertical: boolean;
   sleeping: number[];
   onMute:(ids:number[],muted:boolean)=>Promise<void>;
+  smartTabs?:boolean;
   pinBadges?:boolean;
   siteIcons: boolean;
   hidden: boolean;
@@ -131,7 +135,7 @@ function TabContents({id, initial, active, watch, elements, children}: {
 
 function Tabs({
   companion,
-  iconRail,numberBindings,readingProgress,pinBadges=true,onMute,failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
+  bookmarks,clearLoose,iconRail,numberBindings,readingProgress,smartTabs=false,pinBadges=true,onMute,failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs,
   activeId,
   onSelect,
@@ -166,7 +170,7 @@ function Tabs({
   const stripLayout = vertical ? "" : [
     ...tabs.map(t => [t.id,t.pinned,t.group].join(":")),
     ...groups.map(g => [g.id,g.name,g.collapsed,g.parent].join(":")),
-    split?.firstId,split?.secondId,collapsedActive
+    split?.firstId,split?.secondId,collapsedActive,smartTabs&&sleeping.join(","),smartTabs&&activeId
   ].join("|");
   useLayoutEffect(() => {
     const list = drag.list.current;
@@ -178,8 +182,8 @@ function Tabs({
       return;
     }
     const layout = () => {
-      const tabs = list.querySelectorAll('[role=tab]:not([data-pin]):not([data-pane])');
-      const fixed = list.querySelectorAll<HTMLElement>('.pin-strip, .collection-heading, .split-pair');
+      const tabs = list.querySelectorAll('[role=tab]:not([data-pin],[data-pane],[data-folded])');
+      const fixed = list.querySelectorAll<HTMLElement>('.pin-strip, .collection-heading, .split-pair, [data-folded]');
       // Size from the frame between the toolbar controls. The list's width
       // already reflects compaction and can't tell us how much room is free.
       const newTabButton = list.nextElementSibling as HTMLElement;
@@ -303,6 +307,7 @@ function Tabs({
               role="tab" data-tab-id={tab.id}
               data-pane={position} data-pin={tab.pinned && !inSplit || undefined}
               data-asleep={asleep||undefined}
+              data-folded={smartTabs&&!vertical&&asleep&&!active&&!tab.pinned&&!inSplit&&!tab.audible||undefined}
               aria-selected={selected} data-active={active} data-multi={selected && selectedIds.length>1}
               aria-current={active?"page":undefined}
               aria-label={`${tab.title}${tab.pinned?", pinned":""}${asleep?", sleeping":""}${selected ? ", selected" : ""}${inSplit ? ", in split view" : ""}`}
@@ -411,7 +416,9 @@ function Tabs({
       {visible.length>0&&<div className="collection-tabs">{visible.map(item=>group.collapsed || group.parent!=null ? renderUnit(item) : renderMember(item,group.id))}</div>}
     </div>;
   }
-  const regular=tabs.map(tab=>renderMember(tab));
+  const separate=vertical&&!iconRail;
+  const loose=separate?tabs.filter(tab=>tab.group===null&&!tab.pinned&&!inPair(tab)):[];
+  const regular=separate?tabs.filter(tab=>tab.group===null).map(tab=>renderMember(tab)):tabs.map(tab=>renderMember(tab));
 
   return (
     <div ref={strip} className={vertical ? "flex min-h-0 flex-1 flex-col" : "flex h-10 min-w-0 flex-1 items-center"}>
@@ -431,16 +438,28 @@ function Tabs({
           data-mixed={pins.length < tabs.length || undefined} role="group" aria-label="Pinned tabs">
           {pins}
         </div>}
+        {bookmarks}
         <div ref={scrolling} className={vertical
-          ? "scrolling-rail flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto [scrollbar-width:none]"
+          ? "scrolling-rail flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto"
           : "scrolling-tabs flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"}>
+          {separate&&<>
+            {tabs.filter(tab=>tab.group!==null).map(tab=>renderMember(tab))}
+            <div className="loose-tabs">
+              <button type="button" aria-label={t("New tab")} onClick={onAdd} title={"New tab ("+newTabKey+")"}><PlusIcon className="size-4"/>{t("New tab")}</button>
+              {!!loose.length&&clearLoose&&<button type="button" className="clear-loose" title="Close ungrouped tabs, keeping pins and split views"
+                onClick={()=>clearLoose(loose.map(tab=>tab.id))}>{t("Clear")}</button>}
+            </div>
+          </>}
           {regular}
         </div>
       </div>
-        {!vertical && <button type="button" aria-label={t("New tab")} title={"New tab ("+newTabKey+")"} onClick={onAdd}
+        {!vertical && <div className="flex shrink-0 items-center">
+        <button type="button" aria-label={t("New tab")} title={"New tab ("+newTabKey+")"} onClick={onAdd}
           className="ml-1 grid size-8 shrink-0 place-items-center rounded-full text-zinc-500 hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-white/10">
           <PlusIcon className="size-4"/>
-        </button>}
+        </button>
+        {smartTabs&&<TabPicker tabs={tabs} activeId={activeId} select={onSelect} siteIcons={siteIcons}/>}
+        </div>}
         {!vertical && <div className={`grid h-full flex-1 items-end ${companion?"min-w-[clamp(60px,14vw,180px)]":""}`} data-tauri-drag-region>{companion}</div>}
       </div>
 
@@ -448,3 +467,42 @@ function Tabs({
 }
 
 export default memo(Tabs);
+
+function TabPicker({tabs,activeId,select,siteIcons}:{tabs:Tab[];activeId:number;select:(id:number)=>void;siteIcons:boolean}){
+  const [open,setOpen]=useState(false);
+  const [query,setQuery]=useState("");
+  const button=useRef<HTMLButtonElement>(null);
+  const popup=useToolRect<HTMLDivElement>(true,open,String(activeId));
+  useLayoutEffect(()=>{
+    if(!open)return;
+    const outside=(e:PointerEvent)=>{
+      if(!popup.current?.contains(e.target as Node)&&!button.current?.contains(e.target as Node))setOpen(false);
+    };
+    const close=()=>setOpen(false);
+    window.addEventListener("pointerdown",outside,true);
+    window.addEventListener("blur",close);
+    return ()=>{
+      window.removeEventListener("pointerdown",outside,true);
+      window.removeEventListener("blur",close);
+    };
+  },[open]);
+  const term=query.trim().toLowerCase();
+  const matches=open?tabs.filter(tab=>(tab.title+" "+tab.url).toLowerCase().includes(term)):[];
+  function choose(id:number){setOpen(false);select(id)}
+  return <>
+    <button ref={button} className="tab-count" aria-label={"Show all "+tabs.length+" tabs"} aria-expanded={open}
+      onClick={()=>{setQuery("");setOpen(!open)}}>{tabs.length}</button>
+    {open&&<div className="tab-picker" ref={popup} role="dialog" aria-label="Open tabs"
+      style={{left:Math.max(8,Math.min(innerWidth-320,(button.current?.getBoundingClientRect().right??320)-300))}}
+      onKeyDown={e=>{
+        e.stopPropagation();
+        if(e.key==="Escape"){setOpen(false);button.current?.focus()}
+        if(e.key==="Enter"&&e.target instanceof HTMLInputElement&&matches.length)choose(matches[0].id);
+      }} onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget)&&e.relatedTarget!==button.current)setOpen(false)}}>
+      <input autoFocus type="search" placeholder="Search tabs" aria-label="Search tabs" value={query} onChange={e=>setQuery(e.target.value)}/>
+      {matches.map(tab=><button key={tab.id} aria-current={activeId===tab.id?"page":undefined} title={tab.url}
+        onClick={()=>choose(tab.id)}><Favicon enabled={siteIcons} url={tab.url}/><span className="truncate">{tab.title}</span></button>)}
+      {!matches.length&&<p className="p-2">No matching tabs</p>}
+    </div>}
+  </>;
+}

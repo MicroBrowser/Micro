@@ -1,3 +1,4 @@
+import {Glyph as UiMark} from "./Glyph";
 import {useEffect,useRef,useState} from "react";
 import {avatarIcons,type AvatarChoice,type Change,type Identity} from "../../browser/profiles";
 import type {useProfiles} from "../useProfiles";
@@ -103,7 +104,7 @@ export default function Profiles({profile}:{profile:ReturnType<typeof useProfile
         <span className="profile-color-label">Profile color</span>
         <div className="profile-colors" role="group" aria-label="Profile color">{colors.map((background,index)=>
           <button key={background} type="button" aria-label={["Slate","Blue","Purple","Pink","Orange","Gold","Green","Teal"][index]}
-            aria-pressed={color===index} style={{background}} onClick={()=>setColor(index)}>{color===index?"✓":""}</button>)}</div></>:
+            aria-pressed={color===index} style={{background}} onClick={()=>setColor(index)}>{color===index?<UiMark name="check"/>:null}</button>)}</div></>:
        mode==="migrate"?<><strong>Upgrade {selected?.name}?</strong>
          <p>Micro will restart and keep this profile's tabs, bookmarks, history, settings, notes and tasks. Websites open with fresh storage, so you'll need to sign in again.</p></>:
        <><strong>Delete {selected?.name} from this device?</strong>

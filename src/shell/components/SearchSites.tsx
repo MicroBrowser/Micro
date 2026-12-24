@@ -1,3 +1,4 @@
+import {Glyph as UiMark} from "./Glyph";
 import {useTranslate} from "../locale";
 import Toggle from "./Toggle";
 import {LetterIcons} from "./Tabs";
@@ -37,7 +38,7 @@ export default function SearchSites({sites,save}:{sites:SearchSite[];save:(sites
         }}/>
       <Toggle aria-label={"Enable "+site.name} checked={site.enabled}
         onChange={e=>update(i,{...site,enabled:e.target.checked})}/>
-      {site.custom&&<button aria-label={"Remove "+site.name} onClick={()=>save(sites.filter((_,j)=>i!==j))}>×</button>}
+      {site.custom&&<button aria-label={"Remove "+site.name} onClick={()=>save(sites.filter((_,j)=>i!==j))}><UiMark name="clear"/></button>}
     </div>)}
     </div>
     {adding&&<form className="mt-4 grid gap-2" onSubmit={e=>{

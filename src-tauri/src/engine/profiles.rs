@@ -1,4 +1,4 @@
-//! One running browser owns one profile. Inactive profiles are metadata only.
+//! One active profile, with an optional hidden player from a previous profile.
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -73,6 +73,8 @@ pub struct Profile {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Roster {
+    #[serde(default, rename = "setupOffered")]
+    setup_offered: bool,
     pub active: String,
     #[serde(default, rename = "canMigrate")]
     can_migrate: bool,
@@ -90,6 +92,7 @@ pub struct Roster {
 impl Default for Roster {
     fn default() -> Self {
         Self {
+            setup_offered: false,
             active: ORIGINAL.into(),
             can_migrate: false,
             migration_pending: false,
@@ -570,6 +573,7 @@ fn delete_native_profile(
     .focused(false)
     .data_directory(directory.to_path_buf())
     .profile_identifier(identifier)
+    .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
     .additional_browser_args(super::WEBVIEW_ARGS)
     .on_navigation(|url| url.as_str() == "about:blank")
     .build()
@@ -615,6 +619,8 @@ fn delete_native_profile(
 
 #[derive(Clone, Serialize)]
 pub struct ShellProfile {
+    #[serde(rename = "offerSetup")]
+    offer_setup: bool,
     id: String,
     data: Option<ShellData>,
 }
@@ -637,9 +643,24 @@ fn shell_profile(data_dir: &Path, profile: &Profile) -> Result<ShellProfile, Str
         Err(error) => return Err(error.to_string()),
     };
     Ok(ShellProfile {
+        offer_setup: false,
         id: profile.id.clone(),
         data,
     })
+}
+
+// Setup and its optional tour are offered once across all local profiles.
+// Explicit replay from Help does not consume or reset this flag.
+fn claim_setup(registry: &Path, roster: &mut Roster) -> Result<bool, String> {
+    if roster.setup_offered {
+        return Ok(false);
+    }
+    roster.setup_offered = true;
+    if let Err(error) = save(registry, roster) {
+        roster.setup_offered = false;
+        return Err(error.to_string());
+    }
+    Ok(true)
 }
 
 pub fn shell_data(
@@ -650,7 +671,7 @@ pub fn shell_data(
         return Ok(None);
     };
     let _operation = profiles.operation.lock().map_err(|e| e.to_string())?;
-    let roster = profiles.state.lock().map_err(|e| e.to_string())?;
+    let mut roster = profiles.state.lock().map_err(|e| e.to_string())?;
     let profile = roster
         .profiles
         .iter()
@@ -667,11 +688,19 @@ pub fn shell_data(
         save(&scope.data.join("shell-data.json"), &data)?;
         return Ok(None);
     }
-    let shell = shell_profile(&scope.data, profile)?;
+    let mut shell = shell_profile(&scope.data, profile)?;
     if let (Some(_), Some(data)) = (&profile.pending_shell_data, &shell.data) {
         let path = scope.data.join("shell-data.json");
         if !path.try_exists().map_err(|e| e.to_string())? {
             save(&path, data)?;
+        }
+    }
+    if !roster.setup_offered {
+        let fresh = shell.id == ORIGINAL
+            && shell.data.as_ref().is_none_or(|data| data.settings.trim() == "{}");
+        match claim_setup(&profiles.registry, &mut roster) {
+            Ok(first) => shell.offer_setup = first && fresh,
+            Err(error) => eprintln!("Could not save setup state: {error}"),
         }
     }
     Ok(Some(shell))
@@ -724,6 +753,8 @@ fn switch_in_window(
     profiles: &Profiles,
     next: super::runtime_profile::Scope,
     shell: ShellProfile,
+    from: String,
+    target: &str,
 ) -> Result<(), String> {
     let window = app.get_window("main").ok_or("Missing browser window")?;
     super::focus::suspend_for_profile_switch(app);
@@ -731,10 +762,12 @@ fn switch_in_window(
     if let Some(id) = super::video::current(app) {
         super::video::restore(app, id)?;
     }
+    super::media::retain_audio(app, from, target)?;
+    let kept = super::media::playing(app).map(|p| super::layout::tab_label(p.id));
     let replace_shell = needs_shell_replacement(profiles, &shell)?;
     // Legacy storage needs one visit in its original shell to import its data.
     for (label, view) in app.webviews() {
-        if label != "main" {
+        if label != "main" && kept.as_ref() != Some(&label) {
             view.close().map_err(|error| error.to_string())?;
         }
     }
@@ -913,6 +946,15 @@ pub fn manage(
     if switching && super::downloads::busy(app) {
         return Err("Wait for downloads to finish before switching.".into());
     }
+    let from = profiles
+        .state
+        .lock()
+        .map_err(|e| e.to_string())?
+        .active
+        .clone();
+    if let Action::Delete { id } = &action {
+        super::media::release_owner(app, id)?
+    }
     let prepared = if let Action::Switch { id, .. } = &action {
         if live {
             let next = prepare_switch(&profiles, id)?;
@@ -970,7 +1012,8 @@ pub fn manage(
             }
         }
         if let Some((next, shell)) = prepared {
-            if let Err(error) = switch_in_window(app, &profiles, next, shell) {
+            if let Err(error) = switch_in_window(app, &profiles, next, shell, from, &roster.active)
+            {
                 eprintln!("Recovering the selected profile after a webview switch failed: {error}");
                 if let Some(reply) = reply {
                     let _ = reply(roster, true);
@@ -1003,6 +1046,16 @@ pub fn external_web(app: &AppHandle) -> Result<WebStorage, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn setup_is_offered_once_across_restarts() {
+        let tmp = tempfile::tempdir().unwrap();
+        let registry = tmp.path().join("profiles.json");
+        let mut roster = read(&registry).unwrap();
+        assert!(claim_setup(&registry, &mut roster).unwrap());
+        assert!(!claim_setup(&registry, &mut roster).unwrap());
+        assert!(!claim_setup(&registry, &mut read(&registry).unwrap()).unwrap());
+    }
+
     #[test]
     fn lazy_and_protected() {
         let tmp = tempfile::tempdir().unwrap();

@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {petSpeech} from "../browser/api";
 import {shellStorageKey} from "../browser/profiles";
-import {companionQuery,companionSites,typedSite,readLog,recordSearch,type SearchLog} from "../browser/companion";
+import {companionQuery,readLog,recordSearch,type SearchLog} from "../browser/companion";
 import type {BrowserSettings} from "../browser/types";
 
 type View="search"|"history"|"listening";
@@ -13,6 +13,12 @@ export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,
   const [view,setView]=useState<View>();
   const [query,setQuery]=useState("");
   const [provider,setProvider]=useState("");
+  const [waitingVoice,setWaitingVoice]=useState(false);
+  useEffect(()=>{
+    if(waitingVoice&&provider&&view==="search"&&prefs.voice){
+      setWaitingVoice(false);setDictating(true);
+    }
+  },[provider,waitingVoice,view,prefs.voice]);
   const [error,setError]=useState("");
   const [dictating,setDictating]=useState(false);
   const [always,setAlways]=useState(false);
@@ -49,7 +55,7 @@ export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,
     } catch {notify("Could not update companion history. Check storage space and profile access.")}
   }
   const close=useCallback(()=>{
-    setView(undefined);setSent(undefined);setAnchor(undefined);setDictating(false);setQuery("");setProvider("");setError("");
+    setWaitingVoice(false);setView(undefined);setSent(undefined);setAnchor(undefined);setDictating(false);setQuery("");setProvider("");setError("");
   },[]);
   useEffect(()=>{close();setAlways(false)},[privateMode,enabled,close]);
   useEffect(()=>{if(!prefs.voice){setAlways(false);setDictating(false)}},[prefs.voice]);
@@ -67,7 +73,9 @@ export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,
     setError("");
     show(page);
     if (voice && !prefs.voice) setError("Voice input is turned off in Settings > Pets.");
-    setDictating(voice && prefs.voice && !dictating);
+    setWaitingVoice(voice&&prefs.voice&&!provider);
+    if(voice&&prefs.voice&&!provider)setError("Choose a provider to start voice input.");
+    setDictating(!!provider && voice && prefs.voice && !dictating);
   }
 
   useEffect(()=>{
@@ -83,8 +91,8 @@ export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,
         if (listening) {
           if (!text) {timer=window.setTimeout(recognize,150);return}
           show("search");
-          setError("");
-          setDictating(true);
+          setWaitingVoice(true);
+          setError("Choose a provider to start voice input.");
         } else {
           setQuery(text.trim().replace(/[.?!]$/,""));
           setDictating(false);
@@ -111,9 +119,8 @@ export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,
     if (pending || dictating) return;
     setError("");
     try {
-      const typed=typedSite(query,companionSites(settings));
-      if (typed && !/\s/.test(query.trim())) throw Error("Add a search after the provider name.");
-      const target=companionQuery(query,settings,typed ? "" : provider);
+      if(!provider)throw Error("Choose a provider first.");
+      const target=companionQuery(query,settings,provider);
       if (!navigator.onLine) throw Error("You appear to be offline. Reconnect and retry your search.");
       setPending(true);
       await navigate(target.url);

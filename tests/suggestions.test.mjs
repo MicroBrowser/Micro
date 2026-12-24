@@ -41,3 +41,22 @@ test("Tab completes the first typed match or the highlighted row without trappin
 test("punctuation in searches only matches local results",()=>{
   assert.deepEqual(suggest(">history",[],[],[]),[]);
 });
+
+test("inline completion previews only matching prefixes and omits query parameters",async()=>{
+  const {inlineSuffix}=await import("../src/browser/suggestions.ts");
+  const page={url:"https://www.example.com/book?token=12#part"};
+  assert.equal(inlineSuffix("Exa",page),"mple.com/book");
+  assert.equal(inlineSuffix("www.ex",page),"ample.com/book");
+  assert.equal(inlineSuffix("book",page),"");
+  assert.equal(inlineSuffix("example com",page),"");
+});
+
+test("complete query text only from matching search pages",async()=>{
+  const {withSearchTerms,inlineSuffix}=await import("../src/browser/suggestions.ts");
+  const visits=["example.org/search?q=red+fox","example.org.evil/search?q=red+fox","example.org/mail?q=red+fox"]
+    .map(host=>({url:"https://"+host,title:"Results",visits:1}));
+  const log=withSearchTerms(visits,"https://example.org/search?q={query}");
+  assert.deepEqual(log.map(x=>x.search),["red fox",undefined,undefined]);
+  const results=suggest("red f",[],[],log);
+  assert.equal(inlineSuffix("red f",results[0]),"ox");
+});

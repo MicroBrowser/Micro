@@ -11,6 +11,10 @@ pub struct Options {
     pub ask_many: bool,
     #[serde(default)]
     pub ask_last: bool,
+    #[serde(default)]
+    pub adjacent_tabs: bool,
+    #[serde(default)]
+    pub share_playing: bool,
     pub strict: bool,
     #[serde(default)]
     pub reading_progress: bool,
@@ -159,7 +163,9 @@ pub async fn run(shell: Webview, id: u32, action: String) -> Result<String, Stri
     #[cfg(windows)]
     if matches!(action.as_str(), "pauseMedia" | "resumeMedia") {
         let snapshot = super::state::snapshot(app)?;
-        if !snapshot.tabs.iter().any(|tab| tab.id == id) {
+        if !snapshot.tabs.iter().any(|tab| tab.id == id)
+            && (snapshot.tabs.iter().any(|t| t.private) || !super::media::retained(app, id))
+        {
             return Err("Tab closed".into());
         }
         let page = app.get_webview(&tab_label(id)).ok_or("Page unavailable")?;

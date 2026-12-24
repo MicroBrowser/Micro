@@ -1,7 +1,8 @@
+import {Glyph as UiMark} from "./Glyph";
 import {LetterIcons} from "./Tabs";
 import {useContext,useEffect,useLayoutEffect,useRef,useState} from "react";
 import type {BrowserSettings} from "../../browser/types";
-import {companionSites,frequentSites,typedSite} from "../../browser/companion";
+import {companionSites,frequentSites,matchingSearches,providerMatches,typedSite} from "../../browser/companion";
 import type {CompanionSearch} from "../useCompanionSearch";
 import {SearchIcon} from "./Icons";
 import Toggle from "./Toggle";
@@ -91,11 +92,10 @@ export function CompanionPreferences({search,settings,update,editKeys}:Props & {
           const history=key==="history";
           return <div key={key} className="pet-record">
             <label className={row}><span>{t(history?"Save companion search history":"Suggest frequent searches")}
-              <small>{t(history?"Remember the last 50 searches in this profile.":"Use up to 50 frequent searches to suggest queries and providers.")}</small></span>
+              <small>{t(history?"Remember the last 50 searches in this profile.":"Show matching searches as you type, including recent searches if history is on.")}</small></span>
               <Toggle checked={prefs[key]} onChange={e=>update({[key]:e.target.checked})}/>
             </label>
             <div className="pet-record-actions">
-              {history&&<button disabled={!search?.enabled} onClick={()=>search.open("history")}>{t("View history")}</button>}
               <button onClick={()=>{
                 if(search.clear(history?"recent":"frequent"))setFeedback(t(history?"Search history cleared.":"Suggestions cleared."));
               }}>{t(history?"Clear history":"Clear suggestions")}</button>
@@ -108,7 +108,7 @@ export function CompanionPreferences({search,settings,update,editKeys}:Props & {
       <div className="settings-card">
         {(["petSearch","petVoice","petHistory","petListening"] as const).map((key,i)=>
           <div className="pet-binding" key={key}>{t(["Search","Microphone","History","Listening controls"][i])}<kbd>{settings.shortcuts[key]}</kbd></div>)}
-        <button className="pet-edit-keys" onClick={editKeys}>{t("Edit shortcuts")} <span aria-hidden>›</span></button>
+        <button className="pet-edit-keys" onClick={editKeys}>{t("Edit shortcuts")} <UiMark name="right"/></button>
       </div>
     </>}
   </div>;
@@ -124,11 +124,41 @@ export default function CompanionDialog({settings,search:s,submit}:Props & {subm
   const suggestions=prefs.recommend && !s.privateMode ? frequentSites(s.log.frequent,available) : [];
   const history=s.view==="history";
   const listening=s.view==="listening";
-  const typed=typedSite(s.query,sites);
-  const selected=typed?.url || s.provider;
+  const platform=available.find(site=>site.url===s.provider);
+  const typed=platform?undefined:typedSite(s.query,available);
+  const selected=platform?.url||typed?.url;
+  const filtered=platform?[]:providerMatches(s.query,available);
+  const providers=filtered.length?filtered:[...suggestions,...available.filter(site=>!suggestions.includes(site))];
   const entries=history?s.log.recent:[];
-  const frequent=!s.privateMode && prefs.recommend && !s.query && !s.dictating
-    ? s.log.frequent.filter(item=>item.count>1 && available.some(site=>site.url===item.provider)).slice(0,3) : [];
+  const matches=settings.autocomplete!==false&&platform&&!s.privateMode && prefs.recommend && !s.dictating
+    ? matchingSearches(s.log,s.query,available,platform.url,prefs.history) : [];
+  function chooseProvider(url:string,text=""){
+    s.setProvider(url);
+    s.setQuery(text);
+    s.setError("");
+    input.current?.focus();
+  }
+  function type(text:string){
+    if(!platform&&/\s/.test(text.trimStart())){
+      const site=typedSite(text,available);
+      if(site){chooseProvider(site.url,text.trimStart().replace(/^\S+\s*/,""));return}
+      s.setError("Choose a provider first.");
+      return;
+    }
+    s.setQuery(text);
+    s.setError("");
+  }
+  const [cursor,setCursor]=useState(-1);
+  const active=cursor>=0&&cursor<matches.length?cursor:-1;
+  function chooseMatch(index:number){
+    const entry=matches[index];
+    s.setProvider(entry.provider);
+    s.setQuery(entry.query);
+    s.setError("");
+    setCursor(-1);
+    input.current?.focus();
+  }
+  useEffect(()=>setCursor(-1),[selected,s.query]);
   useLayoutEffect(()=>{
     const node=dialog.current!;
     node.showModal();
@@ -149,15 +179,13 @@ export default function CompanionDialog({settings,search:s,submit}:Props & {subm
   useEffect(()=>{if (!s.dictating) input.current?.focus()},[s.view,s.dictating,s.sent]);
   useEffect(()=>{
     dialog.current?.querySelector(".pet-providers [aria-pressed=true]")?.scrollIntoView({block:"nearest",inline:"nearest"});
-  },[selected,s.view]);
+  },[selected,s.view,filtered.length]);
   return <dialog ref={dialog} aria-label={t("Companion search")} onCancel={s.close}
     onClick={e=>{if(e.target===dialog.current)s.close()}} className="pet-chat">
     <div className="pet-bubble">
       <div className="mb-3 flex items-center gap-1 pl-1">
         <strong className="min-w-0 flex-1 truncate">{history?t("Search history"):listening?t("Voice input"):pet.nickname || pet.character}</strong>
-        <button type="button" aria-pressed={history} onClick={()=>s.open(history?"search":"history")}>
-          <Glyph path="M3 4v6h6 M4 9a9 9 0 1 1 0 6 M12 7v5l3 2"/>{t(history?"Back":"History")}
-        </button>
+        {history&&<button type="button" onClick={()=>s.open("search")}>{t("Back")}</button>}
         {prefs.voice && <button aria-label={t("Listening controls")} title={t("Listening controls")} aria-pressed={listening} onClick={()=>s.open(listening?"search":"listening")}><Glyph path="M4 8v8m4-12v16m4-10v4m4-8v12m4-10v8"/></button>}
         <button aria-label={t("Close")} onClick={s.close}><Glyph path="M6 6l12 12M18 6 6 18"/></button>
       </div>
@@ -175,41 +203,58 @@ export default function CompanionDialog({settings,search:s,submit}:Props & {subm
       </> : s.sent ? <div role="status">
         <p className="ml-auto mb-3 w-fit max-w-[85%] truncate rounded-2xl rounded-br-sm bg-zinc-500/15 px-3 py-2">{s.sent.query}</p>
         <p>{t("Opened in")} {sites.find(site=>site.url===s.sent?.provider)?.name}</p>
-      </div> : <form onSubmit={e=>{e.preventDefault();void submit()}}>
-        {frequent.length>0 && <section className="mb-2">
-          <div className="flex items-center justify-between pl-2 text-xs">
-            <span className="opacity-70">{t("Frequently used")}</span>
-            <button type="button" onClick={()=>s.clear("frequent")}>{t("Clear suggestions")}</button>
-          </div>
-          {frequent.map((entry,index)=>{
-            const site=available.find(item=>item.url===entry.provider)!;
-            return <button type="button" key={index} className="w-full text-left" onClick={()=>{
-              s.setProvider(entry.provider);s.setQuery(entry.query);input.current?.focus();
-            }}>
-              <ProviderIcon site={site}/><span className="flex-1 truncate">{entry.query}</span><small>{site.name}</small>
-            </button>;
-          })}
-        </section>}
+      </div> : <form onSubmit={e=>{
+        e.preventDefault();
+        if(platform)void submit();
+        else if(typed||filtered.length===1)chooseProvider((typed??filtered[0]).url);
+        else s.setError("Choose a provider first.");
+      }}>
+        <p className="mb-1 px-1 text-xs opacity-70">{platform?"Search "+platform.name:t("Choose a provider or type a shortcut followed by a space.")}</p>
         <div className="pet-providers" aria-label={t("Search providers")} role="group" onWheel={e=>{
           if(!e.deltaX&&!e.ctrlKey&&!e.shiftKey)e.currentTarget.scrollLeft+=e.deltaY;
         }}>
-          {[...suggestions,...available.filter(site=>!suggestions.includes(site))].map(site=>
+          {providers.map(site=>
             <button type="button" key={site.url+site.keys} aria-label={site.name} title={site.name+" "+site.keys} aria-pressed={selected===site.url}
               onClick={()=>{
-                if(typed)s.setQuery(s.query.trimStart().replace(/^\S+\s*/,""));
-                s.setProvider(selected===site.url?"":site.url);s.setError("");input.current?.focus();
+                chooseProvider(platform?.url===site.url?"":site.url,platform&&platform.url!==site.url?s.query:"");
               }}>
-              <ProviderIcon site={site}/>{selected===site.url ? site.name : site.keys.split(" ")[0] || site.name}
+              <ProviderIcon site={site}/>{site.keys&&<kbd>{site.keys.split(" ")[0]}</kbd>}{site.name}
             </button>)}
         </div>
         <div className="pet-composer">
           <input ref={input} className="min-w-0 flex-1 bg-transparent outline-none" maxLength={512}
-            aria-label={t("Search with companion")} placeholder={t(s.dictating?"Listening…":"Search or type a shortcut…")}
-            value={s.query} onChange={e=>{s.setQuery(e.target.value);s.setError("")}} readOnly={s.dictating||s.pending}/>
+            aria-label={t("Search with companion")} placeholder={s.dictating?t("Listening…"):platform?"Search "+platform.name+"…":"Type a shortcut, like yt…"}
+            role="combobox" aria-autocomplete="list" aria-expanded={matches.length>0}
+            aria-controls={matches.length?"pet-matches":undefined} aria-activedescendant={active>=0?"pet-match-"+active:undefined}
+            onKeyDown={e=>{
+              if(e.nativeEvent.isComposing)return;
+              if(!platform&&e.key==="Tab"&&!e.shiftKey&&(typed||filtered.length===1)){
+                e.preventDefault();chooseProvider((typed??filtered[0]).url);return;
+              }
+              if(platform&&!s.query&&e.key==="Backspace"){e.preventDefault();chooseProvider("");return}
+              if(!matches.length)return;
+              if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+                e.preventDefault();
+                setCursor(e.key==="ArrowDown"?(active+1)%matches.length:active<=0?matches.length-1:active-1);
+              }else if(e.key==="Enter"&&active>=0){
+                e.preventDefault();chooseMatch(active);
+              }
+            }}
+            value={s.query} onChange={e=>type(e.target.value)} readOnly={s.dictating||s.pending}/>
           {prefs.voice && <button type="button" aria-label={t(s.dictating?"Stop listening":"Start voice input")} aria-pressed={s.dictating}
             title={settings.shortcuts.petVoice} onClick={()=>s.open("search",true)}><Glyph path={s.dictating?"M6 6h12v12H6z":"M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4M9 22h6"}/></button>}
-          <button type="submit" aria-label={t("Search")} disabled={s.pending||s.dictating||!available.length||!s.query.trim()}><Glyph path="M5 11l7-7 7 7M12 4v16"/></button>
+          <button type="submit" aria-label={t("Search")} disabled={s.pending||s.dictating||(!platform&&!typed&&filtered.length!==1)||!s.query.trim()}><Glyph path="M5 11l7-7 7 7M12 4v16"/></button>
         </div>
+        {matches.length>0&&<div id="pet-matches" role="listbox" aria-label={t("Suggested searches")} className="mt-2 border-t border-zinc-500/20 pt-1">
+          {matches.map((entry,index)=>{
+            const site=available.find(item=>item.url===entry.provider)!;
+            return <button key={index} id={"pet-match-"+index} role="option" type="button" tabIndex={-1}
+              aria-selected={active===index} className="w-full text-start aria-selected:bg-zinc-500/15"
+              onPointerDown={e=>e.preventDefault()} onClick={()=>chooseMatch(index)}>
+              <ProviderIcon site={site}/><span className="flex-1 truncate">{entry.query}</span><small>{site.name}</small>
+            </button>;
+          })}
+        </div>}
         {s.dictating && <p role="status" className="mt-2">{t("Listening locally. Speak now, then review your search.")}</p>}
         {!available.length && <p role="alert">{t("Enable at least one provider in Settings > Pets.")}</p>}
       </form>}

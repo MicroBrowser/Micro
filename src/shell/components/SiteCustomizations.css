@@ -64,3 +64,21 @@
 @media (prefers-reduced-motion:no-preference) {
   .site-changes button { transition:background-color .13s }
 }
+
+.site-nav,.site-nav button,.site-page,.site-page button,.rule-info { display:flex; align-items:center; gap:8px }
+.site-nav { margin-bottom:14px }
+.site-nav button:last-child { margin-inline-start:auto }
+.site-changes .site-nav button,.site-changes .site-page button { background:transparent }
+.site-changes .site-title { padding:18px; gap:14px; background:#8881; border:1px solid #8882; border-radius:16px }
+.site-identity { flex:1 1 140px; min-width:0; display:grid; gap:4px }
+.site-identity .site-counts { grid-column:auto; flex-wrap:wrap }
+.site-page { margin:22px 0 8px; justify-content:space-between; flex-wrap:wrap }
+.site-page h3 { flex:1 1 120px; font-weight:600; font-size:15px }
+.site-tip { font-size:13px; opacity:.78 }
+.site-tip kbd { background:#8882; padding:2px 6px; border-radius:5px }
+.rule-info { flex-wrap:wrap; row-gap:4px; font-size:12px }
+.rule-info strong { font-size:14px; font-weight:550 }
+.rule-state { padding:2px 7px; background:#8882; border-radius:6px }
+.site-rule summary { margin-top:4px; opacity:.72; width:fit-content }
+.site-rule summary:hover { opacity:1 }
+.site-entry:last-child { border:0 }

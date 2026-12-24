@@ -54,8 +54,8 @@ export default function NoteSurface({ browser, children, pageId, tool = "Notes" 
   }
   function stop() { drag.current = undefined; }
 
-  return <aside aria-label={tool + " panel"} ref={ref} className="note-surface" data-mode={notesView}
-    style={floating ? normal : { top, left: vertical ? 0 : gap, bottom, right: browser.dockWidth ? undefined : gap }}
+  return <aside aria-label={tool + " panel"} ref={ref} className="note-surface" data-mode={notesView==="right"?"side":notesView}
+    style={floating ? normal : notesView==="right" ? {top,bottom,right:vertical?0:gap} : { top, left: vertical ? 0 : gap, bottom, right: browser.dockWidth ? undefined : gap }}
     onPointerDown={event => {
       const target = event.target as Element;
       if (floating && target.closest("header") && !target.closest("a, input, summary, [role=button]")) start(event);

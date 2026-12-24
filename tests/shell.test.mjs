@@ -239,7 +239,7 @@ test("resting addresses retain local ports, paths and internal schemes",()=>{
 
 test("vertical bookmarks are opt-in and independent of the horizontal bar",()=>{
   const html=renderToStaticMarkup(createElement(Settings,{
-    request:{page:"Tabs"},profile:{},settings:{...DEFAULT_SETTINGS,tabLayout:"compact"},
+    request:{page:"Appearance"},profile:{},settings:{...DEFAULT_SETTINGS,tabLayout:"compact"},
   }));
   assert.equal(DEFAULT_SETTINGS.sidebarBookmarks,false);
   assert.match(html,/Show bookmarks in sidebar/);
@@ -260,12 +260,12 @@ test("site controls are a disclosure for web pages only",async()=>{
   assert.match(render("http://localhost"),/data-warning="true"/);
 });
 
-test("vertical space menu identifies the active space and exposes new tab and new space",()=>{
+test("vertical space menu keeps space actions separate from the new tab row",()=>{
   const space={id:0,name:"Research",color:"#64748b"};
   const browser={vertical:true,space,spaces:[space],allTabs:[],settings:DEFAULT_SETTINGS,
     suggestions:{},panel:{kind:"spaces"}};
   const html=renderToStaticMarkup(createElement(SpaceBar,{browser}));
-  assert.match(html,/aria-label="New tab"/);
+  assert.doesNotMatch(html,/aria-label="New tab"/);
   assert.match(html,/aria-checked="true" aria-label="Research, 0 tabs"/);
   assert.match(html,/New space/);
   assert.match(html,/Edit Research/);
@@ -768,6 +768,7 @@ test("audio is scoped to tabs and icons come from the local origin cache",async(
 
 test("About explains the upgrade channel and exposes the automatic update preference",()=>{
   const html=renderToStaticMarkup(createElement(Settings,{request:{page:"About"},profile:{},settings:DEFAULT_SETTINGS}));
+  assert.match(html,/Browser updates.*microbrowser\.app.*>GitHub<.*Telegram/s);
   assert.match(html,/Browser updates.*Upgrade.*Update automatically.*role="switch"/s);
   assert.match(html.split("Update automatically")[1], /<input[^>]+disabled/);
 });
@@ -784,6 +785,7 @@ test("Features separates individual tool pages while Pets stays in the main list
     assert.ok(nav.split('aria-current="page"')[1].split("</button>")[0].includes(">"+page));
     assert.ok(body.includes(label));
   }
+  assert.match(render("Pets"),/Pets were first suggested by SimretHW/);
   assert.doesNotMatch(render("Notes",false),/Open Notes in/);
   assert.doesNotMatch(render("Tasks",false),/Show tasks due today/);
   assert.match(render("Tabs"),/Unread counts on pinned tabs/);
@@ -888,10 +890,13 @@ test("shortcut settings include search and an icon for each editable action", as
   }));
   const list=html.split('aria-label="Search shortcuts"')[1]?.split("Restore default shortcuts")[0];
   assert.ok(list);
+  assert.doesNotMatch(list,/aria-expanded|inert=/);
   assert.match(list,/Tabs and windows.*Jump to a tab.*Navigation.*Page tools.*Bookmarks and history/s);
   assert.equal(new Set([...list.matchAll(/aria-label="Edit ([^"]+)"/g)].map(m=>m[1])).size,actionNames.length);
   assert.equal(list.match(/aria-label="Edit /g)?.length,actionNames.length);
-  assert.equal(list.match(/<path d="/g)?.length,actionNames.length);
+  const rows=list.split('class="shortcut-row"').slice(1);
+  assert.equal(rows.length,actionNames.length);
+  for(const row of rows)assert.match(row.split('aria-label="Edit ')[0],/<svg [^>]*>.*?<path d="/s);
 });
 
 test("letter favicons use the hostname even with a cached image", async () => {
@@ -903,6 +908,16 @@ test("letter favicons use the hostname even with a cached image", async () => {
   assert.match(html,/>E<\/span>/);
   assert.match(html,/>N<\/span>/);
   assert.doesNotMatch(html,/<img/);
+});
+
+test("short flicks switch while slow drags settle and edges resist", async()=>{
+  const {swipeDirection,swipeOffset}=await vite.ssrLoadModule("/src/shell/useSpaceSwipe.ts");
+  assert.equal(swipeDirection(18,2,.6),1);
+  assert.equal(swipeDirection(18,2,.1),0);
+  assert.equal(swipeDirection(-18,2,.6),0);
+  assert.equal(swipeDirection(18,40,.8),0);
+  assert.ok(swipeOffset(12,false)<swipeOffset(12,true));
+  assert.ok(swipeOffset(-1000,true)<=10);
 });
 
 test("space swipes ignore small movements and vertical scrolling", async () => {
@@ -1004,4 +1019,149 @@ test("sidebar and native content reserve matching gutters in every layout",async
     s.tabLayout="horizontal";
     assert.equal(sidebarLayout(s,false,false).sidebarWidth,0);
   }
+});
+
+test("vertical folders follow bookmarks and precede the loose tab section",()=>{
+  const tabs=[null,null,2].map((group,id)=>({id,group,pinned:id===0,title:"Example "+id,url:"",space:0}));
+  const html=renderToStaticMarkup(createElement(Tabs,{
+    vertical:true,tabs,groups:[{id:2,name:"Folder",color:"#888",collapsed:false}],
+    activeId:1,sleeping:[],failed:[],split:null,bookmarks:"Saved bookmarks",clearLoose:()=>{}
+  }));
+  assert.match(html,/pin-grid.*Saved bookmarks.*data-collection="2".*loose-tabs.*New tab.*Clear.*data-tab-id="1"/s);
+  assert.equal(html.match(/data-tab-id=/g).length,3);
+});
+test("download filters match file extensions and local calendar dates",async()=>{
+  const {accepts}=await vite.ssrLoadModule("/src/shell/components/DownloadFilters.tsx");
+  const now=new Date(2026,11,24,15);
+  const match=(file,day,when)=>accepts(file,new Date(2026,11,day).getTime(),{types:["Documents","Images"],when},now);
+  assert.equal(match("a.PDF",24,"Today"),true);
+  assert.equal(match("a.jpg",21,"This week"),true);
+  assert.equal(match("a.png",20,"This week"),false);
+  assert.equal(match("a.pdf",1,"This month"),true);
+  assert.equal(match("a.exe",24,"Today"),false);
+});
+
+test("missing confirmation preferences protect tabs and preserve explicit choices",()=>{
+  const previous=globalThis.localStorage;
+  try{
+    for(const stored of [{},{askMany:false,askLast:false,askQuit:true}]){
+      globalThis.localStorage={getItem:()=>JSON.stringify(stored)};
+      const {askMany,askLast,askQuit}=loadSettings();
+      assert.deepEqual({askMany,askLast,askQuit},{askMany:true,askLast:true,askQuit:false,...stored});
+    }
+  }finally{globalThis.localStorage=previous}
+});
+
+test("only Tabs and windows starts expanded",()=>{
+  const html=renderToStaticMarkup(createElement(Settings,{
+    request:{page:"Shortcuts"},profile:{},settings:DEFAULT_SETTINGS,
+  }));
+  const groups=[...html.matchAll(/aria-expanded="(true|false)" aria-controls="keys-([^"]+)"/g)];
+  assert.ok(groups.length>1);
+  assert.deepEqual(groups.filter(g=>g[1]==="true").map(g=>g[2]),["newTab"]);
+});
+
+test("smart tabs fold only sleeping background tabs across the top",()=>{
+  const tabs=[1,2,3,4].map(id=>({id,title:"Page "+id,url:"https://example.org",space:0,pinned:id===1,group:null}));
+  const render=(vertical,smartTabs)=>renderToStaticMarkup(createElement(Tabs,{
+    tabs,vertical,smartTabs,groups:[],activeId:3,sleeping:[1,2,3],failed:[],split:null,
+  }));
+  assert.equal(DEFAULT_SETTINGS.smartTabs,false);
+  assert.doesNotMatch(render(false,false),/data-folded|tab-count/);
+  assert.doesNotMatch(render(true,true),/data-folded|tab-count/);
+  const smart=render(false,true);
+  assert.equal(smart.match(/data-folded=/g)?.length,1);
+  assert.match(smart,/data-tab-id="2"[^>]*data-folded/);
+  assert.match(smart,/Show all 4 tabs/);
+});
+
+test("automatic closure and cross-profile playback require opt-in",()=>{
+  const previous=globalThis.localStorage;
+  try{
+    for(const [raw,hours] of [[{},0],[{cleanupHours:-1},0],[{cleanupHours:1.5},0],[{cleanupHours:168},168]]){
+      globalThis.localStorage={getItem:()=>JSON.stringify(raw)};
+      const saved=loadSettings();
+      assert.equal(saved.cleanupHours,hours);
+      assert.equal(saved.sharePlaying,false);
+      assert.equal(saved.suggestCleanup,false);
+      assert.equal(saved.autoFloat,true);
+    }
+  }finally{globalThis.localStorage=previous}
+});
+
+test("focus shows configured breaks and combines short sessions against a daily goal",async()=>{
+  const {DailyGoal}=await vite.ssrLoadModule("/src/shell/components/Focus.tsx");
+  const html=renderToStaticMarkup(createElement(Settings,{
+    request:{page:"Time and Focus"},profile:{},focus:idleFocus,
+    settings:{...DEFAULT_SETTINGS,timeEnabled:true,focus:{...DEFAULT_SETTINGS.focus,repeat:true,shortBreak:7,longBreak:20}},
+  }));
+  assert.match(html,/Short break.*7 min.*Long break.*20 min.*Daily target/s);
+  const progress=minutes=>renderToStaticMarkup(createElement(DailyGoal,{ms:minutes*60000,goalMinutes:120}));
+  assert.match(progress(50),/50 min of 2 h.*1 h 10 min remaining/s);
+  assert.match(progress(125),/2 h 5 min of 2 h.*Daily goal reached/s);
+});
+
+test("Help, toolbar recovery and focus duration controls",()=>{
+  const render=page=>renderToStaticMarkup(createElement(Settings,{
+    request:{page},profile:{},focus:idleFocus,settings:{...DEFAULT_SETTINGS,toolbar:[],timeEnabled:true},
+  })).split("</nav>").pop();
+  assert.match(render("Help"),/Take the Micro tour/);
+  assert.doesNotMatch(render("Help"),/Import from another browser/);
+  assert.match(render("Appearance"),/Toolbar buttons.*Restore defaults.*Show Settings/s);
+  assert.match(render("Time and Focus"),/role="slider" aria-label="Focus length" aria-valuemin="5" aria-valuemax="90"/);
+});
+
+test("companion suggestions match typing, deduplicate and respect providers",async()=>{
+  const {matchingSearches}=await vite.ssrLoadModule("/src/browser/companion.ts");
+  const entry=(query,provider="one")=>({query,provider,count:1,time:5});
+  const log={recent:[entry("Cats"),entry("cat food"),entry("cat toys","two")],
+    frequent:[entry("wild cats"),entry("cats"),entry("cat","off")]};
+  const sites=[{url:"one"},{url:"two"}];
+  const results=(text,provider="",history=true)=>matchingSearches(log,text,sites,provider,history).map(e=>e.query);
+  assert.deepEqual(results(" "),[]);
+  assert.deepEqual(results("CAT"),["cats","cat food","cat toys"]);
+  assert.deepEqual(results("cat","one"),["cats","cat food","wild cats"]);
+  assert.deepEqual(results("cat","one",false),["cats","wild cats"]);
+  assert.deepEqual(results("cat","off"),[]);
+});
+
+test("pet providers filter on prefixes without routing partial shortcuts",async()=>{
+  const {providerMatches,typedSite}=await vite.ssrLoadModule("/src/browser/companion.ts");
+  const sites=[{name:"YouTube",keys:"yt youtube",enabled:true},{name:"Yahoo",keys:"yh",enabled:false},{name:"GitHub",keys:"gh",enabled:true}];
+  assert.deepEqual(providerMatches("y",sites),[sites[0]]);
+  assert.deepEqual(providerMatches("!YT",sites),[sites[0]]);
+  assert.deepEqual(providerMatches("yt dogs",sites),[]);
+  assert.equal(typedSite("y",sites),undefined);
+  assert.equal(typedSite("yt dogs",sites),sites[0]);
+});
+
+test("page zoom shows the current percentage and reset in either layout",async()=>{
+  const {default:PageZoom}=await vite.ssrLoadModule("/src/shell/components/PageZoom.tsx");
+  for(const vertical of [true,false]){
+    const browser={vertical,active:{url:"https://example.org"},pageZoom:75,panel:{kind:"zoom"},settings:DEFAULT_SETTINGS,suggestions:{}};
+    const render=()=>renderToStaticMarkup(createElement(PageZoom,{browser}));
+    assert.match(render(),/Page zoom, 75%.*<output.*75%.*Zoom out.*Zoom in.*Reset/s);
+    browser.pageZoom=200;
+    assert.match(render(),/aria-label="Zoom in"[^>]*disabled/);
+    browser.active.url="";
+    assert.equal(render(),"");
+  }
+});
+
+test("space shows the folders and ungrouped tabs with their own controls",()=>{
+  const tabs=[null,null,2,2].map((group,id)=>({id,group,pinned:id===0,title:"Example "+id,url:"",space:0}));
+  const html=renderToStaticMarkup(createElement(Tabs,{
+    vertical:true,tabs,groups:[{id:2,name:"Folder",color:"#888",collapsed:false}],
+    activeId:2,sleeping:[],failed:[],split:null,clearLoose:()=>{}
+  }));
+  for(const tab of tabs) assert.ok(html.includes('data-tab-id="'+tab.id+'"'));
+  assert.match(html,/Folder.*New tab.*clear-loose/s);
+});
+
+test("space symbols have names and fit the native icon field",()=>{
+  const editor=renderToStaticMarkup(createElement(SpaceEditor,{item:null,count:0,error:"",canDelete:false}));
+  assert.ok((editor.match(/aria-pressed=/g)??[]).length>=36);
+  assert.match(editor,/aria-label="Compass"/);
+  const header=renderToStaticMarkup(createElement(SpaceBar,{browser:{vertical:true,space:{name:"Travel",id:1,icon:":compass"}}}));
+  assert.doesNotMatch(header,/:compass|Collapse space|Expand space/);
 });

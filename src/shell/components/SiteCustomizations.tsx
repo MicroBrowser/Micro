@@ -3,12 +3,14 @@ import type {CustomizationAction, ElementChange, SiteChanges, SiteCounts, siteCu
 import type {Shortcuts} from "../../browser/shortcuts";
 import {Locale, useTranslate} from "../locale";
 import {Favicon} from "./Tabs";
+import {Glyph} from "./Glyph";
 import {SearchIcon} from "./Icons";
 import ShortcutIcon from "./ShortcutIcon";
 import "./SiteCustomizations.css";
 
 // Keep panel-only strings in the on-demand Settings bundle.
 const spanish:Record<string,string>={
+  "Homepage":"Página de inicio","CSS selector":"Selector CSS","Open page":"Abrir página",
   "All websites": "Todos los sitios",
   "Search websites": "Buscar sitios",
   "Change type": "Tipo de cambio",
@@ -61,13 +63,13 @@ function ElementLabel({rule}:{rule:ElementChange}) {
   const t=useSiteTranslate();
   const hidden=typeof rule==="string";
   const selector=hidden?rule:rule.selector;
-  const name=selector.slice(selector.lastIndexOf(">")+1);
-  const [tag,identifier]=name.split(":")[0].split(/[.#]/);
+  const name=selector.slice(selector.lastIndexOf(">")+1).trim();
+  const [tag]=name.split(":")[0].split(/[.#]/);
   const kind:Record<string,string>={a:"Link",img:"Image",video:"Video",p:"Paragraph",button:"Button",
     header:"Header",nav:"Navigation",footer:"Footer",aside:"Sidebar",section:"Section",form:"Form",input:"Input",li:"List item"};
-  const label=identifier?.replace(/[-_]+/g," ")||t(kind[tag]??(/^h[1-6]$/.test(tag)?"Heading":"Page block"));
+  const label=t(kind[tag]??(/^h[1-6]$/.test(tag)?"Heading":"Page block"));
   const number=name.match(/:nth-of-type[(](\d+)[)]/)?.[1];
-  const region=selector.split(">").map(part=>part.split(/[.:#]/)[0]).find(el=>["nav","header","footer","aside"].includes(el));
+  const region=selector.split(">").map(part=>part.trim().split(/[.:#]/)[0]).find(el=>["nav","header","footer","aside"].includes(el));
   return <div className="site-rule">
     <svg aria-hidden className="shrink-0" style={{width:42,height:32}} viewBox="0 0 42 32" fill="none">
       <rect x="1" y="1" width="40" height="30" rx="4" stroke="currentColor" opacity=".5"/>
@@ -77,9 +79,13 @@ function ElementLabel({rule}:{rule:ElementChange}) {
         height={region==="footer"||region==="header"?4:9}/>
     </svg>
     <div>
-      <span>{t(hidden?"Hidden":"Moved")}{!hidden && <span dir="ltr"> · {rule.x}px, {rule.y}px</span>}</span>
-      <div className="font-medium break-all"><bdi>{label}</bdi>{number&&" · "+number}</div>
-      <details><summary>{t("Technical details")}</summary><code dir="ltr">{selector}</code></details>
+      <div className="rule-info">
+        <strong>{label}{number&&" "+number}</strong>
+        {region&&region!==tag&&<span>{t(kind[region])}</span>}
+        <span className="rule-state">{t(hidden?"Hidden":"Moved")}</span>
+        {!hidden&&<span dir="ltr">{rule.x}px, {rule.y}px</span>}
+      </div>
+      <details><summary>{t("CSS selector")}</summary><code dir="ltr">{selector}</code></details>
     </div>
   </div>;
 }
@@ -196,8 +202,10 @@ export default function SiteCustomizations({openPage,owner,run,shortcuts}:Props)
     {error && <p role="alert">{error} <button onClick={()=>void execute(site?{kind:"inspect",site}:{kind:"list"})}>{t("Refresh")}</button></p>}
     <span className="site-feedback" role="status">{message}</span>
     {data && <fieldset disabled={busy} className="min-w-0">
-      <button className="float-end mb-2 text-xs" disabled={dirty} onClick={()=>void execute(site?{kind:"inspect",site}:{kind:"list"})}>{t("Refresh")}</button>
-      <div className="clear-both"/>
+      <div className="site-nav">
+        {detail&&<button className="site-back" onClick={()=>back()}><Glyph name="left"/>{t("All websites")}</button>}
+        <button disabled={dirty} onClick={()=>void execute(site?{kind:"inspect",site}:{kind:"list"})}><Glyph name="refresh"/>{t("Refresh")}</button>
+      </div>
       {!detail ? <>
         {!!sites.length && <>
           <div className="site-toolbar">
@@ -217,7 +225,7 @@ export default function SiteCustomizations({openPage,owner,run,shortcuts}:Props)
               <span aria-hidden className="site-initial"><Favicon url={origin}/></span>
               <bdi>{origin}</bdi>
               <Counts counts={counts}/>
-              <span aria-hidden className="site-arrow">›</span>
+              <span aria-hidden className="site-arrow"><Glyph name="right"/></span>
             </button>)}
           </div> : <p className="py-6 text-center opacity-70">{t("No matching websites.")}</p>}
           {matches.length>limit && <button className="mt-3" onClick={()=>setLimit(n=>n+40)}>{t("Show more")}</button>}
@@ -229,10 +237,12 @@ export default function SiteCustomizations({openPage,owner,run,shortcuts}:Props)
             <div key={id}><ShortcutIcon id={id}/><span>{t(["Hide or move an element","Review page changes","Edit site style"][i])}</span><kbd>{shortcuts[id]}</kbd></div>)}
         </div>}
       </> : <>
-        <button className="site-back" onClick={()=>back()}><span aria-hidden>‹</span> {t("All websites")}</button>
         {confirmation("leave")}
         <div className="site-title">
-          <h3 dir="ltr">{detail.site}</h3>
+          <span className="site-initial"><Favicon url={detail.site}/></span>
+          <div className="site-identity"><h3 dir="ltr">{detail.site.replace(/^https?:\/\//,"")}</h3>
+            {data.sites[detail.site]&&<Counts counts={data.sites[detail.site]}/>}
+          </div>
           <button onClick={()=>setConfirm("site")}>{t("Reset site")}</button>
         </div>
         {confirmation("site")}
@@ -257,11 +267,12 @@ export default function SiteCustomizations({openPage,owner,run,shortcuts}:Props)
             {confirmation("css")}
           </div>
         </>}
+        {Object.keys(detail.pages).length>0&&<p className="site-tip">{t("Review page changes")} <kbd>{shortcuts.showHidden}</kbd></p>}
         {Object.entries(detail.pages).map(([path,rules])=><section key={path}>
-          <h3 className="general-heading" dir="ltr">{path.slice(detail.site.length)}</h3>
-          {path.startsWith(detail.site+"/")&&/^https?:\/\//.test(path)&&<p className="mb-2 text-xs">
-            <button className="underline" onClick={()=>openPage(path)}>{t("Open page")} ↗</button> · {t("Review page changes")} <kbd>{shortcuts.showHidden}</kbd>
-          </p>}
+          <div className="site-page">
+          <h3 dir="ltr">{path===detail.site+"/"?t("Homepage"):path.slice(detail.site.length)}</h3>
+          {path.startsWith(detail.site+"/")&&/^https?:\/\//.test(path)&&<button data-href={path} onClick={()=>openPage(path)}>{t("Open page")}<Glyph name="external"/></button>}
+          </div>
           <div className="settings-card">
             {rules.map(rule=>{
               const selector=typeof rule==="string"?rule:rule.selector;

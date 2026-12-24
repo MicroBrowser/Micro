@@ -1,3 +1,4 @@
+import {Glyph as UiMark} from "./Glyph";
 import { useLayoutEffect, useState, useRef, type KeyboardEvent } from "react";
 import { useTranslate } from "../locale";
 import { CheckIcon } from "./Icons";
@@ -54,10 +55,17 @@ export default function ChromeMenu({ point, groups, close }: {
     };
   }, [point, close, ref]);
 
+  const commands=visible.flat().find(item=>item.commands)?.commands;
+  function back(){
+    setMicro(false);
+    requestAnimationFrame(()=>ref.current?.querySelector<HTMLButtonElement>("[data-micro]")?.focus());
+  }
+  useLayoutEffect(()=>{
+    if(micro)ref.current?.querySelector<HTMLButtonElement>("[data-command]")?.focus();
+  },[micro,ref]);
   function keys(event: KeyboardEvent<HTMLDivElement>) {
     if(micro&&["Escape","ArrowLeft"].includes(event.key)){
-      event.preventDefault();event.stopPropagation();setMicro(false);
-      ref.current?.querySelector<HTMLButtonElement>("[data-micro]")?.focus();return;
+      event.preventDefault();event.stopPropagation();back();return;
     }
     if(layout && ["Escape","ArrowLeft"].includes(event.key)){
       event.preventDefault();event.stopPropagation();setLayout(false);
@@ -93,14 +101,18 @@ export default function ChromeMenu({ point, groups, close }: {
 
   return <div ref={ref} popover="manual" role="menu" aria-label={t("Browser menu")}
     className="chrome-context-menu" onKeyDown={keys} onContextMenu={event => event.preventDefault()}>
-    {visible.map((group, index) => <div key={group[0].id} role="group">
+    {micro&&commands?<div className="micro-submenu">
+      <button role="menuitem" onClick={back} aria-label="Back to browser menu"><span className="flex items-center gap-2"><UiMark name="left"/>Micro</span></button>
+      <hr/>
+      {commands.map(command=><button key={command.label} role="menuitem" data-command
+        onClick={()=>{close();command.run()}}><span>{t(command.label)}</span>{command.shortcut&&<kbd>{command.shortcut}</kbd>}</button>)}
+    </div>:visible.map((group, index) => <div key={group[0].id} role="group">
       {index > 0 && <hr role="separator" />}
       {group.map(item => item.commands?<div key={item.id}>
         <button data-micro role="menuitem" aria-expanded={micro} onClick={()=>{setMicro(!micro);setLayout(false)}}>
           <span className="flex items-center gap-2"><img alt="" width="16" height="16" src="/micro-icon.png"/>Micro</span>›
         </button>
-        {micro&&item.commands.map(command=><button key={command.label} role="menuitem" data-command
-          onClick={()=>{close();command.run()}}><span>{t(command.label)}</span>{command.shortcut&&<kbd>{command.shortcut}</kbd>}</button>)}
+
       </div>:item.choices ? <div key={item.id}>
         <button type="button" role="menuitem" aria-expanded={layout} onClick={()=>{setLayout(!layout);setMicro(false)}}>
           <span>{t(item.label)}</span><span aria-hidden>{layout?"⌄":"›"}</span>

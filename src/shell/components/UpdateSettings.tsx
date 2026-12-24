@@ -1,3 +1,4 @@
+import {Glyph as UiMark} from "./Glyph";
 import { useEffect, useRef, useState } from "react";
 import type { browserUpdates, UpdateStatus } from "../../browser/api";
 import {useTranslate} from "../locale";
@@ -67,7 +68,7 @@ export default function UpdateSettings({updates, releases,checkOnOpen,consumed}:
       <button type="button" className="upgrade-button" disabled={status === undefined || busy || !!status?.version}
         onClick={() => status ? void run("check") : releases()}>
         {t(status?.version ? "Ready" : "Upgrade")}
-        {status === null && <span aria-hidden> ↗</span>}
+        {status === null && <UiMark name="external" className="inline-block"/>}
       </button>
     </div>
     <label className="update-row">

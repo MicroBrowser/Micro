@@ -38,7 +38,7 @@
   border: 1px solid #8884;
   background: white;
   color: inherit;
-  scrollbar-width: thin;
+
 }
 .dark .site-style textarea { background: #0a0a0a; }
 .site-style textarea:focus { outline: 2px solid #4886ff88; outline-offset: 1px; }

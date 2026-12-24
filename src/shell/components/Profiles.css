@@ -12,7 +12,7 @@
 .profile-name .profile-avatar { width:22px; height:22px; font-size:11px; }
 .profile-others {
   display:flex; flex:none; gap:2px; max-width:min(42%, 90px);
-  overflow-x:auto; scrollbar-width:thin; overscroll-behavior:contain;
+  overflow-x:auto;  overscroll-behavior:contain;
 }
 .tool-profile .switch-profile, .tool-profile .private-chip {
   flex:none; width:28px; height:28px; margin:0; background:transparent;

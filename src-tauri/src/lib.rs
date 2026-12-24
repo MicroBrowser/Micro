@@ -45,8 +45,36 @@ fn blocker_settings(
 }
 
 #[tauri::command]
-fn check_inactive_tabs(app: AppHandle, policy: engine::sleep::Policy) -> Result<(), String> {
-    engine::sleep::check(&app, policy)
+fn shared_playback(
+    webview: tauri::Webview,
+    app: AppHandle,
+    stop: Option<u32>,
+) -> Result<Option<engine::media::Playing>, String> {
+    if webview.label() != "main" || engine::snapshot(&app)?.tabs.iter().any(|t| t.private) {
+        return Ok(None);
+    }
+    if let Some(id) = stop {
+        engine::media::stop_playing(&app, id)?
+    }
+    Ok(engine::media::playing(&app))
+}
+
+#[tauri::command]
+fn check_inactive_tabs(
+    webview: tauri::Webview,
+    app: AppHandle,
+    policy: engine::sleep::Policy,
+    cleanup: Option<engine::sleep::Cleanup>,
+) -> Result<Vec<u32>, String> {
+    if webview.label() != "main" {
+        return Err("Unavailable".into());
+    }
+    let ids = match cleanup {
+        Some(options) => engine::sleep::cleanup(&app, &policy, options)?,
+        None => vec![],
+    };
+    engine::sleep::check(&app, policy)?;
+    Ok(ids)
 }
 
 #[tauri::command]
@@ -204,6 +232,17 @@ async fn is_default_browser() -> bool {
 }
 
 #[tauri::command]
+fn application_bytes(webview: tauri::Webview) -> Result<u64, String> {
+    if webview.label() != "main" {
+        return Err("Unavailable".into());
+    }
+    std::env::current_exe()
+        .and_then(std::fs::metadata)
+        .map(|m| m.len())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn login_start(webview: tauri::Webview, enabled: Option<bool>) -> Result<bool, String> {
     if webview.label() != "main" {
         return Err("Unavailable".into());
@@ -307,6 +346,7 @@ fn set_insets(
     controls: bool,
     panel: Option<u32>,
     sidebar_right: Option<bool>,
+    panel_right: Option<bool>,
 ) -> Result<(), String> {
     engine::layout::set_insets(
         &window,
@@ -316,6 +356,7 @@ fn set_insets(
         controls,
         panel.unwrap_or_default(),
         sidebar_right.unwrap_or_default(),
+        panel_right.unwrap_or_default(),
     )
 }
 
@@ -679,6 +720,7 @@ pub fn run() {
         .manage(engine::layout::ToolBounds::default())
         .manage(engine::layout::NoticeBounds::default())
         .manage(engine::video::Player::default())
+        .manage(engine::media::BackgroundPlayer::default())
         .manage(engine::sleep::Activity::default())
         .manage(engine::focus::Focus::default())
         .manage(engine::profile::Sites::default())
@@ -778,7 +820,9 @@ pub fn run() {
                 // WebView2 requires matching environment arguments for a shared user data folder.
                 let builder = WebviewBuilder::new("benchmark", WebviewUrl::External(url));
                 #[cfg(windows)]
-                let builder = builder.additional_browser_args(engine::WEBVIEW_ARGS);
+                let builder = builder
+                    .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
+                    .additional_browser_args(engine::WEBVIEW_ARGS);
                 window
                     .add_child(
                         builder,
@@ -883,6 +927,7 @@ pub fn run() {
                 mute_tabs,
                 is_default_browser,
                 login_start,
+                application_bytes,
                 default_browser,
                 window_glass,
                 page_tool,
@@ -894,6 +939,7 @@ pub fn run() {
                 blocked_count,
                 peek,
                 blocker_settings,
+                shared_playback,
                 check_inactive_tabs,
                 downloads,
                 site_data,

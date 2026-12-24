@@ -2,6 +2,7 @@ import { defaultSites, type SearchSite } from "./search";
 import { defaults, type Shortcuts } from "./shortcuts";
 export type Collection = {id:number;parent?:number|null;theme?:string|null;icon?:string|null;name:string;color:string;collapsed:boolean};
 export type Organization =
+  | {kind:"closeTabs";ids:number[]}
   | {kind:"pin";ids:number[];pinned:boolean}
   | {kind:"order";id:number;index:number}
   | {kind:"space";theme?:string|null;icon?:string;name:string;color:string}
@@ -54,13 +55,15 @@ export type WallpaperMode = "theme" | "color" | "image" | "gallery";
 export const browserFonts = ["system-ui","Segoe UI","Arial","Calibri","Georgia","Verdana","Tahoma","Consolas"] as const;
 export const petNames = ["Maple","Mochi","Volt","Orbit","Bit","Pip","Dot","Mac","Fern","Jelly","Wisp","Sunny","Rusty"] as const;
 export type PetName = typeof petNames[number];
+export const toolbarActions=["history","downloads","bookmarks","find","settings"] as const;
+export type ToolbarAction=typeof toolbarActions[number];
 export type BrowserSettings = {
   companion: {enabled:boolean; voice:boolean; history:boolean; recommend:boolean; excluded:string[]};
   pet: { enabled: boolean; desktop: boolean; character: PetName; nickname: string; size: number; motion: boolean;
     follow: boolean; fullBody: Partial<Record<PetName,boolean>> };
   focus: import("./focus").FocusSettings;
   showBlockedCount: boolean;
-  notesView: "side" | "preview" | "full";
+  notesView: "side" | "right" | "preview" | "full";
   notesEnabled: boolean;
   timeEnabled: boolean;
   tasksEnabled: boolean;
@@ -75,7 +78,7 @@ export type BrowserSettings = {
   sidebarWidth: number;
   shortcuts: Shortcuts;
   zoom: number;
-  font: typeof browserFonts[number];
+  font: typeof browserFonts[number] | "MicroImported";
   fontSize:number;
   edgeTexture:"off"|"fine"|"bold";
   edgeStrength:number;
@@ -103,6 +106,9 @@ export type BrowserSettings = {
   searchAliases: Record<SearchEngine, string>;
   strictTracking:boolean;
   autoFloat:boolean;
+  sharePlaying:boolean;
+  cleanupHours:number;
+  suggestCleanup:boolean;
   darkenPages:boolean;
   siteDarkening: Record<string, "site" | "force">;
   sidebarBookmarks:boolean;
@@ -111,11 +117,14 @@ export type BrowserSettings = {
   letterIcons: boolean;
   showFavorites: boolean;
   showSplitTabs: boolean;
+  toolbar:ToolbarAction[];
+  autocomplete:boolean;
   showAddButton: boolean;
   searchEngine: SearchEngine;
   blockNotifications:boolean;
   downloadAlerts:boolean;
   bookmarkAlerts:boolean;
+  smartTabs:boolean;
   pinBadges:boolean;
   privacyFeedback:boolean;
   tintSpaces:boolean;
@@ -139,7 +148,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   pet: { enabled: false, desktop: false, character: "Maple", nickname: "", size: 36, motion: true,
     follow:false, fullBody:{Rusty:true} },
   focus: {
-    showOnNewTab: true, minutes: 25, repeat: false, sites: "",
+    showOnNewTab: true, minutes: 25, repeat: false, detectIdle: false, shortBreak: 5, longBreak: 15, sites: "",
     goalMinutes: 120, trackTime: true, retentionDays: 90,
   },
   showBlockedCount: true,
@@ -161,19 +170,22 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   clockStyle: "modern",
   showDate: true,
   night:{mode:"off",start:"21:00",end:"07:00",strength:16},
-  askQuit:false,askMany:false,askLast:false,askGroup:true,
+  askQuit:false,askMany:true,askLast:true,askGroup:true,
   startup: "restore",
   sleep: { enabled:true, minutes:30, preference:"balanced", exceptions:[] },
   searchSites: defaultSites,
   searchAliases: { google: "g", bing: "b", duckduckgo: "d", brave: "br", startpage: "sp" },
+  sharePlaying:false,cleanupHours:0,suggestCleanup:false,
   autoFloat:true,strictTracking:false,darkenPages:false,siteDarkening:{},sidebarBookmarks:false,
   bookmarkBar: false,
   siteIcons: true, letterIcons: false,
   showFavorites: false,
   showSplitTabs: false,
+  toolbar:[...toolbarActions],
+  autocomplete:true,
   showAddButton: true,
   searchEngine: "duckduckgo",
-  blockNotifications:false,downloadAlerts:true,bookmarkAlerts:true,pinBadges:true,
+  blockNotifications:false,downloadAlerts:true,bookmarkAlerts:true,pinBadges:true,smartTabs:false,
   privacyFeedback:true,
   tintSpaces:true,
   palette:null,

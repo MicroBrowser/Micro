@@ -178,6 +178,20 @@ fn apply_theme(page: &tauri::Webview, url: &tauri::Url, loaded: bool) {
     }
 }
 
+pub(super) fn share_playing(app: &AppHandle) -> bool {
+    app.state::<PagePreferences>()
+        .0
+        .lock()
+        .is_ok_and(|config| config.options.share_playing)
+}
+
+pub fn adjacent_tabs(app: &AppHandle) -> bool {
+    app.state::<PagePreferences>()
+        .0
+        .lock()
+        .is_ok_and(|config| config.options.adjacent_tabs)
+}
+
 pub fn confirm_close(app: &AppHandle, window: bool) -> bool {
     let Some(config) = app.try_state::<PagePreferences>() else {
         return true;
@@ -300,6 +314,9 @@ const KEY_SCRIPT: &str = r#"
 mod page_events;
 
 fn page_signal(app: &AppHandle, id: u32, action: &str) {
+    if super::media::retained(app, id) {
+        return;
+    }
     if let Some(message) = action.strip_prefix("hide-rule:") {
         super::runtime_profile::scope(app)
             .hidden
@@ -461,6 +478,7 @@ fn load_page_with_activation(
     let environment = super::profiles::page_environment(&storage.directory, private);
     let scope = super::runtime_profile::scope(app);
     let downloads = scope.downloads.clone();
+    let download_owner = app.clone();
     let hidden = scope.hidden.clone();
     let styles = scope.styles.clone();
     let channel = token.clone();
@@ -470,6 +488,9 @@ fn load_page_with_activation(
         .initialization_script(super::sleep::TRACK_INPUT)
         .background_color(background)
         .on_navigation(move |url| {
+            if super::media::retained(&focus_owner, id) {
+                return false;
+            }
             if !allowed.load(std::sync::atomic::Ordering::Acquire) && url.as_str() != "about:blank"
             {
                 return false;
@@ -490,6 +511,9 @@ fn load_page_with_activation(
             false
         })
         .on_page_load(move |webview, payload| {
+            if super::media::retained(&app_nav, id) {
+                return;
+            }
             if payload.url().as_str() == "about:blank"
                 || payload.url().host_str() == Some(INTERNAL_HOST)
             {
@@ -538,6 +562,9 @@ fn load_page_with_activation(
             }
         })
         .on_document_title_changed(move |_webview, title| {
+            if super::media::retained(&app_title, id) {
+                return;
+            }
             if title.is_empty() || title == "about:blank" {
                 return;
             }
@@ -545,8 +572,14 @@ fn load_page_with_activation(
                 state::emit_snapshot(&app_title);
             }
         })
-        .on_download(move |view, event| private || super::downloads::event(&downloads, view, event))
+        .on_download(move |view, event| {
+            !super::media::retained(&download_owner, id)
+                && (private || super::downloads::event(&downloads, view, event))
+        })
         .on_new_window(move |url, _features| {
+            if super::media::retained(&app_new_tab, id) {
+                return NewWindowResponse::Deny;
+            }
             if private {
                 let _ = app_new_tab.emit_shell("private-link", url.as_str());
                 return NewWindowResponse::Deny;
@@ -566,7 +599,9 @@ fn load_page_with_activation(
     }
     .initialization_script(&script);
     #[cfg(windows)]
-    let builder = builder.additional_browser_args(super::WEBVIEW_ARGS);
+    let builder = builder
+        .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
+        .additional_browser_args(super::WEBVIEW_ARGS);
     // The profile identifier and incognito policy are controller settings.
     // Reuse only the environment, never a page or its controller.
     #[cfg(windows)]
@@ -593,6 +628,10 @@ fn load_page_with_activation(
                 let Ok(core) = view.controller().CoreWebView2() else {
                     return;
                 };
+                // Keep the destination inside the page surface, including in split view.
+                let _ = core
+                    .Settings()
+                    .and_then(|settings| settings.SetIsStatusBarEnabled(true));
                 if !private {
                     let _ = super::downloads::watch(&core, &app_keys);
                 }

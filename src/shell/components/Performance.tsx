@@ -1,5 +1,6 @@
 import {useTranslate} from "../locale";
 import Toggle from "./Toggle";
+import {PlusIcon} from "./Icons";
 import {useState} from "react";
 import type {BrowserSettings} from "../../browser/types";
 
@@ -13,6 +14,7 @@ const row = "flex items-center justify-between gap-4 border-b border-zinc-500/15
 const control = "rounded-lg border border-zinc-500/20 bg-white px-3 py-2 text-sm dark:bg-zinc-800";
 
 export default function PerformanceSettings({policy,onChange}:{policy:Policy;onChange:(value:Policy)=>void}) {
+  const [adding,setAdding]=useState(false);
   const [site,setSite]=useState("");
   const [error,setError]=useState("");
   const update=(patch:Partial<Policy>)=>onChange({...policy,...patch});
@@ -25,7 +27,7 @@ export default function PerformanceSettings({policy,onChange}:{policy:Policy;onC
       if (!["https:","http:"].includes(url.protocol) || !host || url.username || url.password) throw Error();
       if (policy.exceptions.includes(host)) {setError("This site is already listed.");return;}
       update({exceptions:[...policy.exceptions,host]});
-      setSite("");setError("");
+      setSite("");setError("");setAdding(false);
     } catch {setError("Enter a hostname or an HTTP or HTTPS URL.");}
   }
 
@@ -63,12 +65,17 @@ export default function PerformanceSettings({policy,onChange}:{policy:Policy;onC
     </div>
     <h3 className="general-heading">{t("Always keep these sites awake")}</h3>
     <div className="settings-card"><div className="py-5 text-sm">
-      <label htmlFor="site-exception">{t("Website or URL")}</label>
-      <p className="mt-1 text-xs opacity-70">{t("Includes all subdomains, even under memory pressure.")}</p>
-      <form className="mt-4 flex gap-2" onSubmit={e=>{e.preventDefault();add();}}>
-        <input id="site-exception" className={control+" min-w-0 flex-1"} placeholder="Website or URL" value={site} onChange={e=>setSite(e.target.value)}/>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs opacity-75">{t("Includes all subdomains, even under memory pressure.")}</p>
+        <button className={control+" inline-flex items-center gap-1.5 shrink-0"} aria-expanded={adding}
+          onClick={()=>{setAdding(!adding);setError("");setSite("")}}>
+          {!adding&&<PlusIcon className="size-4"/>}{t(adding?"Cancel":"Add site…")}
+        </button>
+      </div>
+      {adding&&<form className="mt-4 flex gap-2" onSubmit={e=>{e.preventDefault();add();}}>
+        <input autoFocus aria-label={t("Website or URL")} id="site-exception" className={control+" min-w-0 flex-1"} placeholder="Website or URL" value={site} onChange={e=>setSite(e.target.value)}/>
         <button className={control} disabled={!site.trim()}>{t("Add")}</button>
-      </form>
+      </form>}
       {error && <p role="alert" className="mt-2 text-xs text-red-500">{error}</p>}
       {policy.exceptions.map(host=><div key={host} className={row}><span className="truncate">{host}</span>
         <button className={control} onClick={()=>update({exceptions:policy.exceptions.filter(v=>v!==host)})}>{t("Remove")}</button></div>)}

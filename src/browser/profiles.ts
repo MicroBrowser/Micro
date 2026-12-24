@@ -22,13 +22,13 @@ export function profiles(action: Change | {kind:"list"}, settings?:BrowserSettin
 
 type ShellData = {settings:string; tasks:string};
 export type ProfileView = {browser:import("./types").BrowserState; icons:Record<string,string>};
-export type ShellProfile = {id:string; data:ShellData|null} & Partial<ProfileView>;
+export type ShellProfile = {id:string; offerSetup?:boolean; data:ShellData|null} & Partial<ProfileView>;
 
 export const loadShellProfile = () => invoke<ShellProfile|null>("shell_profile");
 export const onShellProfileChanged = (change: (profile:ShellProfile) => void) =>
   listen<ShellProfile>("profile-shell-changed", ({payload}) => change(payload));
 
-type ShellStorage = {id:string; data:ShellData};
+type ShellStorage = {id:string; offerSetup:boolean; data:ShellData};
 let activeShell: ShellStorage | undefined;
 let pendingSave: Promise<unknown> = Promise.resolve();
 
@@ -70,7 +70,7 @@ export function setShellProfile(profile: ShellProfile) {
   // On a first run saveSettings writes the normalized defaults on mount.
   // Only a legacy import needs a durable copy before the shell can render.
   const importing = !profile.data && !!(data.settings || data.tasks);
-  activeShell = {id:profile.id, data: profile.data ?? {
+  activeShell = {id:profile.id, offerSetup:!!profile.offerSetup && !importing, data: profile.data ?? {
     settings: data.settings || "{}",
     tasks: data.tasks || '{"tasks":[],"lists":[]}',
   }};

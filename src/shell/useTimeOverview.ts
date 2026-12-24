@@ -6,6 +6,7 @@ export function formatTime(ms: number) {
   const minutes = Math.floor(ms / 60_000);
   if (ms > 0 && minutes === 0) return "<1 min";
   const hours = Math.floor(minutes / 60);
+  if (hours && minutes % 60 === 0) return hours+" h";
   return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
 }
 

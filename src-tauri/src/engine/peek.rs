@@ -208,7 +208,9 @@ pub fn manage(
     }
     .initialization_script(include_str!("page_scroll.js"));
     #[cfg(windows)]
-    let builder = builder.additional_browser_args(super::WEBVIEW_ARGS);
+    let builder = builder
+        .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
+        .additional_browser_args(super::WEBVIEW_ARGS);
     let view = window
         .add_child(builder, position, size)
         .map_err(|e| e.to_string())?;

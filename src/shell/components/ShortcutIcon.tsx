@@ -53,7 +53,7 @@ const icons: Record<Action, string> = {
 
 export default function ShortcutIcon({id}: {id: Action}) {
   return <svg aria-hidden="true" className="size-[18px] shrink-0 opacity-75" viewBox="0 0 24 24"
-    fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+    fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
     <path d={icons[id]} />
   </svg>;
 }

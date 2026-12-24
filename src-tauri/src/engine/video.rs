@@ -141,6 +141,7 @@ pub fn control(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
         )
         .data_directory(storage.directory)
         .incognito(super::state::private(app, id))
+        .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
         .additional_browser_args(super::WEBVIEW_ARGS)
         .title("Micro · Floating video")
         .always_on_top(true)

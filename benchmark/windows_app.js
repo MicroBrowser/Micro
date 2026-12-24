@@ -114,7 +114,10 @@
     const initial = panel.getBoundingClientRect();
     const viewMenu = await until("Notes view dropdown", () => panel.querySelector(".note-views summary"));
     const options = [...viewMenu.parentElement.querySelectorAll("button")].map(el => el.textContent.trim());
-    assert(options.join("/") === "Left panel/Full view/Floating preview", "Notes view order changed: " + options);
+    assert(options.join("/") === "Left panel/Right panel/Full view/Floating preview", "Notes view order changed: " + options);
+    viewMenu.click();
+    find(".note-views[open] button", "Right panel").click();
+    await until("right Notes dock",()=>panel.getBoundingClientRect().left>initial.right);
     viewMenu.click();
     find(".note-views[open] button", "Full view").click();
     await until("full Notes view", () => panel.dataset.mode === "full");

@@ -15,7 +15,7 @@ import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   siteStyle, siteCustomizations, type StyleTarget,
-  noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,browserUpdates,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, addSplit, type SplitTarget, fillSplit, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,browserUpdates,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, sharedPlayback, type SharedPlayback, downloads, type Downloads, siteData, clearProfile, activateTab, addSplit, type SplitTarget, fillSplit, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,privateTab,privateWindow,
   navigate as navigateEngine,
@@ -35,7 +35,7 @@ import { useFocus } from "./useFocus";
 import { useTasks } from "./useTasks";
 import { taskLink } from "../browser/tasks";
 import { configureBrowsingTime } from "../browser/focus";
-import { ENGINE } from "../browser/types";
+import { ENGINE, SEARCH_URLS } from "../browser/types";
 import { resolveInput } from "../browser/url";
 import type { BrowserSettings, BrowserState, Tab } from "../browser/types";
 import {useProfiles} from "./useProfiles";
@@ -87,6 +87,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const [address, setAddress] = useState(() => browserState.tabs.find(tab => tab.id === browserState.activeId)?.url ?? "");
   const isPrivate=!!browserState.tabs[0]?.private;
   const storage = useRef(shellStorage()).current;
+  const [setup,setSetup]=useState<boolean|"tour">(()=>!isPrivate && !!storage?.offerSetup &&
+    browserState.tabs.length===1 && !browserState.tabs[0].url);
   const [settings, setSettings] = useState<BrowserSettings>(loadSettings);
   const [tone,setTone]=useState(()=>warmth(settings.night,new Date()));
   useEffect(()=>{
@@ -136,10 +138,10 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   useEffect(() => { if (!narrow) setNarrowExpanded(false); }, [narrow]);
   const caption = useEdgeReveal();
   const sidebarReveal = useEdgeReveal();
-  const [panel,setPanel] = useState<{kind:"downloads"|"history"|"bookmarks"|"spaces"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
+  const [panel,setPanel] = useState<{kind:"zoom"|"toolbar"|"downloads"|"history"|"bookmarks"|"spaces"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const {vertical,collapsed,iconRail,sidebarHidden,sidebarWidth} =
-    sidebarLayout(settings,narrow,(narrow && narrowExpanded) || (!!panel && settings.sidebarCollapse === "icons"));
+    sidebarLayout(settings,narrow,(setup==="tour" && settings.sidebarCollapse==="hidden") || (narrow && narrowExpanded) || (!!panel && settings.sidebarCollapse === "icons"));
   const overlay = sidebarHidden && (sidebarReveal.shown || !!panel || toolsOpen)
     ? (narrow ? 176 : settings.sidebarWidth) + 8 : 0;
   function toggleSidebar() {
@@ -229,6 +231,15 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
 
   const [floating,setFloating]=useState(0);
   const previous=useRef(activeId);
+  const suggested=useRef(new Set<number>());
+  const [shared,setShared]=useState<SharedPlayback|null>(null);
+  useEffect(()=>{
+    if(isPrivate){setShared(null);return}
+    let live=true;
+    sharedPlayback().then(value=>{if(live)setShared(value)}).catch(console.error);
+    return ()=>{live=false};
+  },[isPrivate]);
+  async function stopShared(id:number){setShared(await sharedPlayback(id))}
   const playerSource=useRef(0);
   const returningTo=useRef(0);
   const returnVideo=useCallback(()=>{
@@ -254,14 +265,15 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const notesInSplit = !!browserState.split && tabs.some(tab => tab.url === "micro://notes" &&
     (tab.id === browserState.split?.firstId || tab.id === browserState.split?.secondId));
   const notesView = !settings.notesEnabled || isPrivate || notesInSplit || active.url === "micro://notes" ? null
-    : noteMode === "side" && !canDock ? "preview" : noteMode;
+    : (noteMode === "side" || noteMode === "right") && !canDock ? "preview" : noteMode;
   const [editor, setEditor] = useState<StyleTarget | null>(null);
   const styleTarget = editor && editor.id === activeId && editor.private === isPrivate && !notesView
     && (active.url === editor.site || active.url.startsWith(editor.site + "/")) ? editor : null;
   useEffect(() => {
     if (editor && !styleTarget) setEditor(null);
   }, [editor, styleTarget]);
-  const dockWidth = notesView === "side" || (styleTarget && canDock) ? 348 : 0;
+  const dockRight = notesView === "right";
+  const dockWidth = dockRight || notesView === "side" || (styleTarget && canDock) ? 348 : 0;
   useEffect(() => {
     if (isPrivate || !settings.notesEnabled || active.url === "micro://notes") setNoteMode(null);
   }, [isPrivate, settings.notesEnabled, active.url]);
@@ -350,13 +362,13 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       const top = slidePage && header ? Math.round(header.getBoundingClientRect().height) : headerHeight;
       if (top !== lastTop) {
         lastTop = top;
-        setInsets(vertical ? sidebarWidth : 8,top,overlay,slidePage && top>8,dockWidth,vertical && settings.sidebarRight).catch(console.error);
+        setInsets(vertical ? sidebarWidth : 8,top,overlay,slidePage && top>8,dockWidth,vertical && settings.sidebarRight,dockRight).catch(console.error);
       }
       if (slidePage && header?.getAnimations().length) frame = requestAnimationFrame(sync);
     };
     sync();
     return () => cancelAnimationFrame(frame);
-  }, [dockWidth, sidebarWidth, overlay, headerHeight, vertical, slidePage, settings.sidebarRight, settingsOpen]);
+  }, [dockWidth, dockRight, sidebarWidth, overlay, headerHeight, vertical, slidePage, settings.sidebarRight, settingsOpen]);
 
   useLayoutEffect(() => {
     if (!searchOpen) return;
@@ -425,8 +437,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   },[preview,endPreview]);
 
   useEffect(() => {
-    configurePages(settings.shortcuts, settings.zoom, dark&&settings.darkenPages,settings.strictTracking,settings.blockNotifications,settings.siteDarkening,settings.readingProgress,tone,settings.askMany,settings.askLast).catch(console.error);
-  }, [settings.shortcuts, settings.zoom,dark,settings.darkenPages,settings.strictTracking,settings.blockNotifications,settings.siteDarkening,settings.readingProgress,tone,settings.askMany,settings.askLast]);
+    configurePages(settings.shortcuts, settings.zoom, dark&&settings.darkenPages,settings.strictTracking,settings.blockNotifications,settings.siteDarkening,settings.readingProgress,tone,settings.askMany,settings.askLast,settings.smartTabs&&!vertical,settings.sharePlaying).catch(console.error);
+  }, [settings.shortcuts, settings.zoom,dark,settings.darkenPages,settings.strictTracking,settings.blockNotifications,settings.siteDarkening,settings.readingProgress,tone,settings.askMany,settings.askLast,settings.smartTabs,vertical,settings.sharePlaying]);
 
   function openEngineMenu(button: HTMLButtonElement) {
     const rect = button.getBoundingClientRect();
@@ -443,14 +455,33 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
 
   useEffect(() => {
     if (!navigator.userAgent.includes("Windows")) return;
-    const check = () => checkInactiveTabs(settings.sleep).catch(console.error);
+    let live=true;
+    const {cleanupHours:hours,suggestCleanup:suggest}=settings;
+    const check=async()=>{
+      try{
+        const ids=await checkInactiveTabs(settings.sleep,!isPrivate&&(hours||suggest)?{hours,suggest}:undefined);
+        if(!live||!ids?.length||!suggest)return;
+        const fresh=ids.filter(id=>!suggested.current.has(id));
+        if(!fresh.length)return;
+        suggested.current=new Set(ids);
+        notify("Some tabs haven’t been used for a day.",{label:"Review",run:()=>{
+          if(!live)return;
+          const tabs=latest.current.tabs.filter(t=>ids.includes(t.id)&&!t.private&&!t.audible&&!t.pinned&&!t.group&&t.id!==latest.current.activeId);
+          if(!tabs.length)return;
+          const names=tabs.slice(0,6).map(t=>t.title.slice(0,70)).join("\n");
+          if(window.confirm("Close up to "+tabs.length+" unused tabs? Pages with unsaved input stay open.\n\n"+names+(tabs.length>6?"\nAnd "+(tabs.length-6)+" more":"")))
+            void checkInactiveTabs(settings.sleep,{hours:0,suggest:false,approved:tabs.map(t=>t.id)}).catch(()=>notify("Could not clean up tabs."));
+        }},"cleanup");
+      }catch(error){console.error(error)}
+    };
     const cancel = afterPaint(check);
     const timer = window.setInterval(check, 30000);
     return () => {
+      live=false;
       cancel();
       window.clearInterval(timer);
     };
-  }, [settings.sleep]);
+  }, [settings.sleep,settings.cleanupHours,settings.suggestCleanup,isPrivate,notify]);
 
   useEffect(() => saveSettings(settings, storage), [settings, storage]);
 
@@ -568,7 +599,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     if (!settings.notesEnabled || isPrivate) return;
     if (active.url === "micro://notes") { closeTabAt(active.id); return; }
     if (notesInSplit) { openLibrary("notes"); return; }
-    if (alternate) setNoteMode(notesView === "full" ? "side" : "full");
+    if (alternate) setNoteMode(notesView === "full" ? (settings.notesView==="right"?"right":"side") : "full");
     else if (notesView) closeNotes();
     else openNotes();
   };
@@ -728,16 +759,48 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   }, [activeId, active.url, focusSearch, focusOnNewTab, settingsOpen]);
 
   const zooms=useRef(new Map<number,number>());
-  useEffect(()=>{zooms.current.clear();},[settings.zoom]);
+  const [,refreshZoom]=useState(0);
+  useLayoutEffect(()=>{zooms.current.clear();refreshZoom(n=>n+1);},[settings.zoom]);
+  function showZoom(id:number,percent:number){
+    if(percent===settings.zoom)zooms.current.delete(id);
+    else zooms.current.set(id,percent);
+    if(id!==latest.current.activeId)return;
+    refreshZoom(n=>n+1);
+    if(!settingsOpen&&!findOpen)setPanel(old=>old?.kind==="zoom"?old:old??{kind:"zoom",ids:[],id});
+  }
+  function changeZoom(direction:number){
+    if(settingsOpen||!/^https?:/.test(active.url))return;
+    const before=zooms.current.get(activeId)??settings.zoom;
+    const next=direction===0?settings.zoom:stepZoom(before,direction);
+    showZoom(activeId,next);
+    void setPageZoom(activeId,next).catch(()=>{
+      if((zooms.current.get(activeId)??settings.zoom)!==next)return;
+      zooms.current.set(activeId,before);
+      refreshZoom(n=>n+1);
+      notify("Could not change page zoom.");
+    });
+  }
   useEffect(()=>{
     for(const id of zooms.current.keys())if(!browserState.tabs.some(tab=>tab.id===id))zooms.current.delete(id);
   },[browserState.tabs]);
+  const [sessionMotion,animateSession]=useState(false);
+  const previousSession=useRef(isPrivate);
+  useLayoutEffect(()=>{
+    if(previousSession.current===isPrivate)return;
+    previousSession.current=isPrivate;
+    animateSession(true);
+  },[isPrivate]);
+  useEffect(()=>{
+    if(!sessionMotion)return;
+    const timer=setTimeout(()=>animateSession(false),260);
+    return ()=>clearTimeout(timer);
+  },[sessionMotion,isPrivate]);
   const switchSession=(close=false)=>{
     setPanel(null);
     if(preview)void endPreview();
     if(searchOpen)dismissSearch();
     if(findOpen)closeFind();
-    privateWindow(close).then(applyState).catch(()=>notify("Could not switch browsing sessions."));
+    privateWindow(close).then(state=>applyState(state)).catch(()=>notify("Could not switch browsing sessions."));
   };
   const run = useRef<(action: Action) => void>(() => {});
   function findSplitPartner() {
@@ -753,7 +816,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       {label:"About Micro",run:()=>goSettings("About")},
       {label:"Check for updates…",run:()=>goSettings("About",true)},
       {label:"Settings…",icon:"settings",inProfile:true,shortcut:settings.shortcuts.settings,run:()=>goSettings("General")},
-      {label:"Import from another browser…",icon:"M4 4h16v16H4zM4 9h16M12 11v6m-3-3 3 3 3-3",inProfile:true,run:()=>goSettings("Backup & transfer")},
+      {label:"Import from another browser…",icon:"M4 4h16v16H4zM4 9h16M12 11v6m-3-3 3 3 3-3",inProfile:false,run:()=>goSettings("Backup & transfer")},
       {label:"Help",icon:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3l-1 1v1M12 17v1",inProfile:true,run:()=>goSettings("Help")},
       {label:"Quit Micro",icon:"M12 2v10M6 5a9 9 0 1 0 12 0",inProfile:true,shortcut:settings.shortcuts.quit,run:()=>quitMicro().catch(e=>notify(String(e)))},
     ];
@@ -782,7 +845,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         item("bookmark", settings.bookmarks.some(bookmark => bookmark.url === active.url) ? "Remove bookmark" : "Bookmark this page", !isPrivate && webPage),
         item("copyLink", "Copy link", webPage),
         item("hideElements", "Hide or move page elements", webPage),
-        item("showHidden", "Restore hidden or moved elements", webPage),
+        item("showHidden", "Hidden/moved", webPage),
         item("siteStyle", "Edit site style", webPage),
       ],
       [
@@ -838,11 +901,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
           }
           return;
         case "zoomIn": case "zoomOut": case "zoomReset": {
-          if(settingsOpen||!active.url)return;
-          const before=zooms.current.get(activeId)??settings.zoom;
-          const next=action==="zoomReset"?settings.zoom:stepZoom(before,action==="zoomIn"?1:-1);
-          zooms.current.set(activeId,next);
-          setPageZoom(activeId,next).catch(console.error);
+          changeZoom(action==="zoomReset"?0:action==="zoomIn"?1:-1);
           return;
         }
         case "floatVideo":if(floating)return void returnVideo();
@@ -930,7 +989,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         if (!event.repeat) setPanel(null);
         return;
       }
-      if ((panel && !companionSearch.view) || (event.target instanceof HTMLInputElement && event.target.getAttribute("role")==="combobox" && event.key==="Escape")) return;
+      if ((panel && panel.kind!=="zoom" && !companionSearch.view) || (event.target instanceof HTMLInputElement && event.target.getAttribute("role")==="combobox" && event.key==="Escape")) return;
       if (searchOpen && event.key === "Escape") {
         event.preventDefault();
         dismissSearch();
@@ -982,8 +1041,12 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       },
       onSavedPage: openBookmark,
       onBrowserState: applyState,
+      onSharedPlayback:value=>{if(!isPrivate)setShared(value)},
       onOpenRequest: ({ url }) => {
         openUrl(url, dark, openLinksInNewTab).then(applyState).catch(console.error);
+      },
+      onPageZoom: (id,percent)=>{
+        if((zooms.current.get(id)??settings.zoom)!==percent)showZoom(id,percent);
       },
       onShortcut: action => run.current(action),
       onTabHints: held => setCtrlHeld(settings.tabNumbers && held),
@@ -1027,9 +1090,9 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   }, []);
 
   return {
-    switchSession,privateCount:browserState.privateCount,canReturn:browserState.canReturn,
+    sessionMotion,switchSession,privateCount:browserState.privateCount,canReturn:browserState.canReturn,
     styleTarget,siteStyle,siteCustomizations,closeStyle:()=>setEditor(null),
-    toolsOpen,setToolsOpen,notesView,setNoteMode,closeNotes,dockWidth,toggleNotes,canDock,newNote,requestNote,focus,tasks,openNotes,openTasks,taskStartScope,capturedTaskPage,icons,requestIcon,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
+    toolsOpen,setToolsOpen,notesView,setNoteMode,closeNotes,dockWidth,dockRight,toggleNotes,canDock,newNote,requestNote,focus,tasks,openNotes,openTasks,taskStartScope,capturedTaskPage,icons,requestIcon,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       preview:setDropEdge,
       eligible:(id:number)=>!split && id!==activeId && !active.url.startsWith("micro://") &&
@@ -1044,10 +1107,12 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       }
     },
     loginStart,migrationProfiles,bringData,exportData,exportBackup,restoreBackup,isDefaultBrowser,defaultBrowser,appVersion,browserUpdates,openLibrary,openPrivacy,openTimeSettings,bookmarkAll,forgetVisits,blocked,manageDownloads, downloadList, openDownloads, settingsRequest,
-    suggestions: { recentVisits:isPrivate?async()=>[]:recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:isPrivate?[]:settings.bookmarks,
+    suggestions: { autocomplete:settings.autocomplete,
+      engine:settings.provider?.enabled?settings.provider.url:SEARCH_URLS[settings.searchEngine]+"{query}", recentVisits:isPrivate?async()=>[]:recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:isPrivate?[]:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
+    pageZoom:zooms.current.get(activeId)??settings.zoom,changeZoom,
     collapsed, iconRail, toggleSidebar, sidebarReveal, overlay, addPane,
     glassStatus, ctrlHeld, pageTool, palettePreview,previewPalette,allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
     organize: async (action:import("../browser/types").Organization) => {
@@ -1088,9 +1153,29 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       });
     },
     closeTab: closeTabAt,
+    shared:isPrivate?null:shared,stopShared,
     sleeping: browserState.sleeping,
     split: browserState.split, resizeSplit,
     openSplitMenu,
+    setup,setSetup,
+    async startTour(){
+      // Use a shell page so a native website cannot cover the guide.
+      const state=latest.current;
+      const home=state.tabs.find(tab=>!tab.url&&!tab.private&&tab.space===active.space&&!tab.group&&!tab.pinned);
+      try{
+        if(!home)applyState(await createTab());
+        else if(home.id!==state.activeId)applyState(await activateTab(home.id));
+        setSetup("tour");
+      }catch{notify("Could not open the tour. Try again from Settings > Help.")}
+    },
+    async pinSites(urls:string[]){
+      for(const url of urls){
+        const existing=latest.current.tabs.find(t=>t.space===active.space&&t.url===url);
+        if(existing?.pinned)continue;
+        const id=existing?.id??(await openUrl(url,dark,true)).activeId;
+        applyState(await organizeTabs({kind:"pin",ids:[id],pinned:true}));
+      }
+    },
     chromeMenuItems, microCommands, goSettings, progress, tone, clearSite, setClearSite,
     navigate,
     navigation:browserState.navigation[activeId]??[!nativeNavigation,!nativeNavigation],goHistory,

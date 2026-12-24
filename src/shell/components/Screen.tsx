@@ -1,3 +1,4 @@
+import {Glyph as TimeGlyph} from "./Glyph";
 import {useTranslate,resolveLocale} from "../locale";
 import { Favicon } from "./Tabs";
 import { hasWallpaperImage, solidInk, wallpaperStyle, EdgeDither } from "./Wallpaper";
@@ -20,7 +21,7 @@ const Clock = memo(function Clock({ language, wordmark,greeting,greetingName,sho
     timer = window.setTimeout(tick, 60000 - Date.now() % 60000);
     return () => clearTimeout(timer);
   }, []);
-  return <div className="wallpaper-ink">
+  return <div className="home-intro wallpaper-ink">
     {wordmark && <h1 className="mb-2 text-[clamp(3rem,8cqw,6rem)] font-semibold leading-none tracking-[-0.065em]">Micro</h1>}
     {greeting && <p className="mb-2 break-words text-sm font-medium opacity-85">
       {t(now.getHours()<12?"Good morning":now.getHours()<18?"Good afternoon":"Good evening")}{greetingName?.trim() && <>, <bdi>{greetingName.trim()}</bdi></>}
@@ -125,7 +126,7 @@ export default function Screen({ splitPane, companion, focus, openTime, openTask
             {bookmarks.slice(0, 8).map((bookmark) => {
               let host = "";
               try { host = new URL(bookmark.url).hostname.replace(/^www\./, ""); } catch { /* validated at save */ }
-              return <button key={bookmark.url} type="button" onClick={() => onNavigate(bookmark.url)} className="flex min-w-0 items-center gap-2 rounded-xl border border-white/15 bg-white/75 px-3 py-3 text-left text-zinc-900 dark:bg-black/40 dark:text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-white/90 dark:hover:bg-black/55 focus-visible:outline-2 focus-visible:outline-white">
+              return <button key={bookmark.url} data-href={bookmark.url} type="button" onClick={() => onNavigate(bookmark.url)} className="flex min-w-0 items-center gap-2 rounded-xl border border-white/15 bg-white/75 px-3 py-3 text-left text-zinc-900 dark:bg-black/40 dark:text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-white/90 dark:hover:bg-black/55 focus-visible:outline-2 focus-visible:outline-white">
                 {siteIcons && <Favicon url={bookmark.url}/>}
                 <span className="truncate text-xs font-medium">{bookmark.title || host}</span>
               </button>;
@@ -141,7 +142,7 @@ export default function Screen({ splitPane, companion, focus, openTime, openTask
               <span className="figure-label">{t("Ads & trackers blocked")}</span> <strong className="tabular-nums">{blocked.toLocaleString()}</strong>
             </div>}
             {(preferences.timeEnabled && preferences.focus.showOnNewTab) && <button type="button" className={figure + " transition-colors hover:bg-current/10"} onClick={openTime}>
-              <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>
+              <TimeGlyph name="clock" className="size-3.5"/>
               <span className="figure-label">{t("Focused")}</span> <strong className="tabular-nums">{formatTime(focusMs)}</strong>
               <span className="ml-0.5 h-[3px] w-7 overflow-hidden rounded-full bg-current/20" role="meter" aria-label="Daily focus goal"
                 aria-valuemin={0} aria-valuemax={preferences.focus.goalMinutes} aria-valuenow={Math.min(preferences.focus.goalMinutes, Math.floor(focusMs / 60_000))}

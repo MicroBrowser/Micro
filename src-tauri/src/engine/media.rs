@@ -516,7 +516,7 @@ pub fn observe(app: &AppHandle, id: u32, view: &tauri::Webview) {
         let Ok(core) = v.controller().CoreWebView2() else {
             return;
         };
-        super::notifications::observe(&owner, &core);
+        super::notifications::observe(&owner, id, &core);
         let mut token = 0;
         if let Ok(audio) = core.cast::<ICoreWebView2_8>() {
             if muted {
@@ -530,7 +530,9 @@ pub fn observe(app: &AppHandle, id: u32, view: &tauri::Webview) {
                         source
                             .cast::<ICoreWebView2_8>()?
                             .IsDocumentPlayingAudio(&mut playing)?;
-                        state::audio(&app, id, Some(playing.as_bool()), None);
+                        if !update_playback(&app, id, playing.as_bool()) {
+                            state::audio(&app, id, Some(playing.as_bool()), None);
+                        }
                     }
                     Ok(())
                 })),
@@ -591,4 +593,99 @@ pub fn observe(app: &AppHandle, id: u32, view: &tauri::Webview) {
             );
         }
     });
+}
+
+#[derive(Default)]
+pub struct BackgroundPlayer(std::sync::Mutex<Option<Playing>>);
+
+#[derive(Clone, serde::Serialize)]
+pub struct Playing {
+    pub id: u32,
+    title: String,
+    paused: bool,
+    #[serde(skip)]
+    owner: String,
+}
+
+pub fn playing(app: &AppHandle) -> Option<Playing> {
+    app.try_state::<BackgroundPlayer>()?.0.lock().ok()?.clone()
+}
+pub(super) fn retained(app: &AppHandle, id: u32) -> bool {
+    app.try_state::<BackgroundPlayer>().is_some_and(|p| {
+        p.0.lock()
+            .is_ok_and(|v| v.as_ref().is_some_and(|t| t.id == id))
+    })
+}
+#[cfg(windows)]
+fn update_playback(app: &AppHandle, id: u32, audible: bool) -> bool {
+    let player = app.state::<BackgroundPlayer>();
+    let Ok(mut guard) = player.0.lock() else {
+        return false;
+    };
+    let Some(tab) = guard.as_mut().filter(|t| t.id == id) else {
+        return false;
+    };
+    tab.paused = !audible;
+    let value = tab.clone();
+    drop(guard);
+    let _ = app.emit_shell("shared-playback", value);
+    true
+}
+pub fn stop_playing(app: &AppHandle, id: u32) -> Result<(), String> {
+    if retained(app, id) {
+        if let Some(view) = app.get_webview(&super::layout::tab_label(id)) {
+            view.close().map_err(|e| e.to_string())?;
+        }
+        let player = app.state::<BackgroundPlayer>();
+        let mut guard = player.0.lock().map_err(|e| e.to_string())?;
+        if guard.as_ref().is_some_and(|p| p.id == id) {
+            *guard = None
+        }
+    }
+    Ok(())
+}
+pub(super) fn release_owner(app: &AppHandle, owner: &str) -> Result<(), String> {
+    if let Some(old) = playing(app).filter(|p| p.owner == owner) {
+        stop_playing(app, old.id)?
+    }
+    Ok(())
+}
+
+// Keep at most one hidden player. Its original WebView2 profile owns all its site data.
+pub(super) fn retain_audio(app: &AppHandle, owner: String, target: &str) -> Result<(), String> {
+    release_owner(app, target)?;
+    if !super::webviews::share_playing(app) {
+        return Ok(());
+    }
+    let state = super::snapshot(app)?;
+    let Some(tab) = state
+        .tabs
+        .iter()
+        .filter(|t| {
+            !t.private
+                && t.audible
+                && !t.muted
+                && (t.url.starts_with("https://") || t.url.starts_with("http://"))
+        })
+        .max_by_key(|t| t.id == state.active_id)
+    else {
+        return Ok(());
+    };
+    let Some(view) = app.get_webview(&super::layout::tab_label(tab.id)) else {
+        return Ok(());
+    };
+    if let Some(old) = playing(app) {
+        stop_playing(app, old.id)?
+    }
+    view.hide().map_err(|e| e.to_string())?;
+    *app.state::<BackgroundPlayer>()
+        .0
+        .lock()
+        .map_err(|e| e.to_string())? = Some(Playing {
+        id: tab.id,
+        owner,
+        title: tab.title.chars().take(160).collect(),
+        paused: false,
+    });
+    Ok(())
 }

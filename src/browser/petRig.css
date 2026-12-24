@@ -8,8 +8,8 @@
 :is(.pet-rig,.pet-walk):is([data-kind=Jelly],[data-kind=Fern],[data-kind=Pip]) { --cycle: 1.2s; }
 .pet-rig:is([data-kind=Orbit],[data-kind=Dot],[data-kind=Mac]) { --lean: 2deg; }
 .pet-rig:is([data-kind=Sunny],[data-kind=Mochi],[data-kind=Wisp]) { --lean: 8deg; }
-:is(.pet-rig,.pet-walk)[data-kind=Dash] { --cycle: .56s; --lean: 9deg; }
-.pet-rig[data-kind=Dash] .pet-tail { transform-origin: 85% 86%; }
+:is(.pet-rig,.pet-walk):is([data-kind=Dash],[data-kind=Ronaldo]) { --cycle: .56s; --lean: 9deg; }
+.pet-rig:is([data-kind=Dash],[data-kind=Ronaldo]) .pet-tail { transform-origin: 85% 86%; }
 .pet-tail { transform-origin: 62% 82%; }
 .pet-arm { transform-origin: 65% 63%; }
 .pet-foot { transform-origin: 61% 81%; }
@@ -39,10 +39,10 @@
       & .pet-tail { animation: stride-tail var(--cycle) steps(6) infinite; }
       & :is([data-kind=Bit],[data-kind=Pip]) :is(span,svg) { animation-timing-function:steps(4); }
     }
-    & [data-kind=Dash] .pet-tail { animation:none; }
-    &[data-walking=true] [data-kind=Dash] .pet-tail { animation:dribble var(--cycle) linear infinite; }
-    & :is([data-pose=click],[data-pose=download]) [data-kind=Dash] .pet-tail { animation:juggle .8s ease-in-out; }
-    & [data-pose=download] [data-kind=Dash] .pet-tail { animation-iteration-count:2; }
+    & :is([data-kind=Dash],[data-kind=Ronaldo]) .pet-tail { animation:none; }
+    &[data-walking=true] :is([data-kind=Dash],[data-kind=Ronaldo]) .pet-tail { animation:dribble var(--cycle) linear infinite; }
+    & :is([data-pose=click],[data-pose=download]) :is([data-kind=Dash],[data-kind=Ronaldo]) .pet-tail { animation:juggle .8s ease-in-out; }
+    & [data-pose=download] :is([data-kind=Dash],[data-kind=Ronaldo]) .pet-tail { animation-iteration-count:2; }
     & [data-pose=click] .pet-arm.right-paw { animation: paw-wave .8s ease-in-out; }
     & [data-pose=download] .pet-arm { animation: paw-wave .8s ease-in-out 2; }
     & [data-pose=download] .pet-spine { animation: cheer .8s ease-in-out 2; }

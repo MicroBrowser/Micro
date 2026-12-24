@@ -36,6 +36,8 @@
 
 Micro는 Rust, Tauri, React로 만든 Windows용 오픈 소스 브라우저입니다. Chromium이나 Firefox를 포크하지 않고 독립적으로 개발했습니다. 웹 페이지는 Chromium 기반 [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/)로 표시합니다. Rust로 작성한 내장 필터가 알려진 광고 및 추적 도메인으로 보내는 요청을 기본적으로 차단합니다.
 
+[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+
 ## Micro로 여행 계획하기
 
 프로젝트마다 **공간**을 만들어 보세요. 여행을 계획할 때는 항공편과 호텔 탭을 묶고 **분할 보기**로 지도 옆에 메모를 열어 보세요. 메모는 기기에 저장됩니다.

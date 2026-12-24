@@ -36,6 +36,8 @@
 
 Micro es un navegador de código abierto para Windows desarrollado con Rust, Tauri y React. No es una bifurcación de Chromium ni de Firefox. Usa [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/), basado en Chromium. Su filtro nativo en Rust bloquea por defecto las solicitudes a dominios conocidos de publicidad y rastreo.
 
+[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+
 ## Planifica un viaje con Micro
 
 Dedica un **espacio** a cada proyecto. Para organizar un viaje, agrupa las pestañas de vuelos y hoteles y abre tus notas junto a un mapa en **vista dividida**. Tus notas se guardan en tu dispositivo.

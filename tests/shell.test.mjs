@@ -606,14 +606,14 @@ test("pets are opt-in, validate saved preferences and show all free choices",t=>
   }));
   const catalog=render();
   assert.doesNotMatch(catalog,/pet-buddy/);
-  assert.equal((catalog.match(/aria-label="Preview /g)??[]).length,14);
+  assert.equal((catalog.match(/aria-label="Preview /g)??[]).length,15);
   assert.match(catalog,/Full body/);
   assert.match(catalog,/Follow cursor/);
   assert.match(catalog,/Classic desktop/);
   stored.pet={enabled:true,character:"Volt",nickname:"Flash",size:30,motion:false};
-  assert.deepEqual(loadSettings().pet,{...stored.pet,desktop:false,follow:false,fullBody:{Rusty:true,Dash:true}});
+  assert.deepEqual(loadSettings().pet,{...stored.pet,desktop:false,follow:false,fullBody:{Rusty:true,Dash:true,Ronaldo:true}});
   stored.pet.fullBody={Maple:true,Volt:"no",Rusty:false};
-  assert.deepEqual(loadSettings().pet.fullBody,{Maple:true,Rusty:false,Dash:true});
+  assert.deepEqual(loadSettings().pet.fullBody,{Maple:true,Rusty:false,Dash:true,Ronaldo:true});
   stored.pet.desktop=true;
   assert.equal(loadSettings().pet.desktop,true);
   assert.match(render(),/aria-label="Pet companion · Flash"[^>]+data-motion="false"/);

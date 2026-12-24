@@ -36,6 +36,8 @@
 
 Micro 是一款使用 Rust、Tauri 和 React 开发的 Windows 开源浏览器。它不是 Chromium 或 Firefox 的分支，使用基于 Chromium 的 [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) 显示网页。内置的 Rust 过滤器默认拦截发往已知广告和跟踪域名的请求。
 
+[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+
 ## 用 Micro 规划旅行
 
 为每个项目创建一个**空间**。规划旅行时，把航班和酒店的标签页分组，再用**分屏视图**在地图旁打开笔记。笔记保存在你的设备上。

@@ -36,6 +36,8 @@
 
 ማይክሮ በRust፣ Tauri እና React የተሠራ ለWindows የሚሆን ክፍት ምንጭ ያለው አሳሽ ነው። ከChromium ወይም ከFirefox የተቀዳ ፕሮጀክት አይደለም። ገጾችን ለማሳየት በChromium ላይ የተመሠረተውን [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) ይጠቀማል። በRust የተጻፈው አብሮ የተሠራ ማጣሪያ ወደ የታወቁ የማስታወቂያና የክትትል ጎራዎች የሚላኩ ጥያቄዎችን በነባሪ ያግዳል።
 
+[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+
 ## ጉዞዎን በማይክሮ ያቅዱ
 
 ለእያንዳንዱ ፕሮጀክት የተለየ **ቦታ** ይፍጠሩ። ጉዞ ሲያቅዱ የበረራና የሆቴል ትሮችን ይመድቡ። ከዚያ **ማያ ገጹን በሁለት ከፍለው** ማስታወሻዎችዎን ከካርታው አጠገብ ይክፈቱ። ማስታወሻዎችዎ በመሣሪያዎ ላይ ይቀመጣሉ።

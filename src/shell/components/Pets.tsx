@@ -1,3 +1,4 @@
+import ronaldoFace from "./ronaldo.png?inline";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { MaskoHandle } from "@masko/player";
 import { petCanvas, reactions, type Reaction } from "./petCanvas";
@@ -11,6 +12,7 @@ type Pet = BrowserSettings["pet"];
 type Portrait = { style: string; species: string; tint: string; ink?: string; art: ReactNode };
 
 const portraits: Record<PetName, Portrait> = {
+  Ronaldo: {style:"Football",species:"Striker",tint:"#ffe1e1",art:<image href={ronaldoFace} x="4" y="0" width="56" height="64"/>},
   Dash: {style:"Football",species:"Lynx",tint:"#c6f4e9",art:<>
     <path fill="#efa347" d="M10 28 6 6l9 5 1-7 9 11Q32 13 39 15L48 4l1 7 9-5-4 22 5 12-6 1 2 5Q32 62 9 46l2-5-6-1Z"/>
     <path fill="#56302d" stroke="none" d="m11 13 10 6-8 5Zm42 0-10 6 8 5Z"/>
@@ -91,6 +93,7 @@ const portraits: Record<PetName, Portrait> = {
 };
 
 const personalities: Record<PetName, string> = {
+  Ronaldo: "Number seven sprints across the screen. Tap him to see a few keep-ups.",
   Dash: "A quick-footed striker who dribbles across the screen and juggles the ball after a download.",
   Rusty: "A curious trail guide who trots along with a waving tail.",
   Maple: "A gentle lap cat who leans in for a nuzzle.",
@@ -108,6 +111,7 @@ const personalities: Record<PetName, string> = {
 };
 
 const coats: Record<PetName, [string,string,string]> = {
+  Ronaldo:["#ca1534","#bd7959","#075747"],
   Dash:["#087d78","#efa347","#30243a"],
   Rusty:["#eb702f","#fff1ce","#633637"],
   Maple:["#f7a457","#fff0cc","#bd6739"], Mochi:["#fff9ec","#ffcee0","#da5879"],
@@ -124,22 +128,32 @@ export function Portrait({name, size, full=false}: {
   const {art,ink="#30243a",style} = portraits[name];
   const [coat,belly,accent] = coats[name];
   const pixel = style==="Pixel";
+  const football = name==="Dash" || name==="Ronaldo";
   const boots = name==="Orbit" || name==="Dot" || name==="Mac";
   const sides = [-1,1];
+  const face = <>
+    {art}
+    {name!=="Ronaldo" && <>
+    {full && name==="Volt" && <>
+      <path fill="#af9aff" stroke="none" d="M14 42L24 42L32 38L40 42L50 42L32 54Z"/>
+      <path fill="#19142f" d="M29 39H35L32 42Z"/>
+    </>}
+    <g stroke={ink} strokeWidth="4.5" className="pet-eyes">
+      <path strokeLinecap={style==="Pixel"?"square":"round"} d="M23 33v3m18-3v3"/>
+    </g>
+    <path stroke={full && name==="Volt"?"#30243a":ink} transform={full && name==="Volt"?"translate(0 4)":undefined} d="M29 40q3 4 6 0"/>
+    </>}
+  </>;
   if (!full) return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 64 64"
     stroke="#30243a" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" fill="none">
-    {art}
-    <g stroke={ink} strokeWidth="4.5" className="pet-eyes">
-      <path strokeLinecap={pixel?"square":"round"} d="M23 33v3m18-3v3"/>
-    </g>
-    <path stroke={ink} d="M29 40q3 4 6 0"/>
+    {face}
   </svg>;
   // Separate SVG roots let the compositor move joints without repainting the whole pet.
   const layer = {width:size,height:size,viewBox:"0 0 100 100",stroke:"#30243a",
     strokeWidth:2.6,strokeLinejoin:"round",strokeLinecap:"round",fill:"none"} as const;
   return <span aria-hidden="true" className="pet-rig pet-spine" data-kind={name}>
     <svg {...layer} className="pet-tail">
-      {name==="Dash" && <>
+      {football && <>
         <circle cx="85" cy="86" r="11" fill="#fff"/>
         <path fill="#30243a" strokeWidth="1.5" d="m85 81 5 4-2 5h-6l-2-5Z M85 81v-6m5 10 5-2m-7 7 4 5m-10-5-4 5m2-10-5-2"/>
       </>}
@@ -164,9 +178,10 @@ export function Portrait({name, size, full=false}: {
       <path fill={coat} d={pixel?"M34 56H66V66H70V86H30V66H34Z":"M37 53Q20 85 39 89Q50 93 61 89Q80 85 63 53Z"}/>
       <path fill={belly} stroke="none" d={pixel?"M40 67H60V84H40Z":"M50 62C35 62 32 87 50 87S65 62 50 62Z"}/>
       {name==="Volt" && <path fill={accent} d="M31 55L66 53L70 64L52 71L30 63Z"/>}
-      {name==="Dash" && <>
+      {football && <>
+        {name==="Ronaldo" && <path fill={accent} d="M32 80H68L62 89H38Z"/>}
         <path fill={coat} d="M34 58H66L69 81H31Z"/>
-        <path stroke="#e2fff6" d="m43 62 7 5 7-5m-12 8v7m7-7v7"/>
+        <path stroke="#e2fff6" d={name==="Ronaldo"?"M43 61L50 65L57 61M46 68H54L49 78":"m43 62 7 5 7-5m-12 8v7m7-7v7"}/>
       </>}
       {name==="Rusty" && <path fill="#20b7a1" d="M30 58H70L66 66L49 73L32 65Z"/>}
       {boots && <rect x="42" y="67" width="16" height="10" rx="2" fill={belly}/>}
@@ -182,19 +197,11 @@ export function Portrait({name, size, full=false}: {
     {sides.map(side=><span key={side} className={side===1?"right-side":"left-side"}>
       <svg {...layer} viewBox="-50 0 100 100" className={side===1?"pet-foot right-paw":"pet-foot left-paw"}>
       <path fill={coat} d="M5 81L16 79L20 93H5Z"/>
-      <rect x="3" y="84" width="19" height="13" rx={pixel?0:6} fill={name==="Dash"?"#fff":boots?coat:belly}/>
+      <rect x="3" y="84" width="19" height="13" rx={pixel?0:6} fill={football?"#fff":boots?coat:belly}/>
       <path stroke={accent} strokeWidth="3" d={boots?"M7 92h11":"M10 89h5"}/>
     </svg></span>)}
-    <svg {...layer} className="pet-head"><g transform="translate(50 38) scale(1.1) translate(-32 -32)">
-    {art}
-    {name==="Volt" && <>
-      <path fill="#af9aff" stroke="none" d="M14 42L24 42L32 38L40 42L50 42L32 54Z"/>
-      <path fill="#19142f" d="M29 39H35L32 42Z"/>
-    </>}
-    <g stroke={ink} strokeWidth="4.5" className="pet-eyes">
-      <path strokeLinecap={style==="Pixel"?"square":"round"} d="M23 33v3m18-3v3"/>
-    </g>
-    <path stroke={name==="Volt"?"#30243a":ink} transform={name==="Volt"?"translate(0 4)":undefined} d="M29 40q3 4 6 0"/>
+    <svg {...layer} className="pet-head"><g transform={name==="Ronaldo"?"translate(18 0)":"translate(50 38) scale(1.1) translate(-32 -32)"}>
+    {face}
     </g></svg>
   </span>;
 }

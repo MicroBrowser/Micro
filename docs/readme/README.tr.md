@@ -36,6 +36,8 @@
 
 Micro, Rust, Tauri ve React ile geliştirilen açık kaynaklı bir Windows tarayıcısıdır. Chromium veya Firefox çatallaması değildir. Sayfaları Chromium tabanlı [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) ile gösterir. Rust ile yazılan yerleşik filtre bilinen reklam ve izleme alanlarına yapılan istekleri varsayılan olarak engeller.
 
+[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+
 ## Micro ile gezi planlama
 
 Her proje için bir **alan** oluşturun. Seyahat planlarken uçuş ve otel sekmelerini gruplayın, ardından **bölünmüş görünümde** notlarınızı haritanın yanında açın. Notlarınız cihazınızda kalır.

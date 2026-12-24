@@ -36,6 +36,8 @@
 
 Micro to otwarta przeglądarka dla Windows zbudowana przy użyciu Rust, Tauri i React. Nie jest forkiem Chromium ani Firefoksa. Korzysta z [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) opartego na Chromium. Wbudowany filtr napisany w Rust domyślnie blokuje żądania do znanych domen reklamowych i śledzących.
 
+[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+
 ## Planowanie podróży z Micro
 
 Utwórz osobną **przestrzeń** dla każdego projektu. Planując podróż, pogrupuj karty z lotami i hotelami, a następnie otwórz notatki obok mapy w **widoku dzielonym**. Notatki pozostają na urządzeniu.

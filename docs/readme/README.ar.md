@@ -36,6 +36,8 @@
 
 متصفح Micro مفتوح المصدر لنظام Windows، بُني باستخدام Rust وTauri وReact. ليس تفرعًا من Chromium أو Firefox. يعرض الصفحات عبر [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) المبني على Chromium. يحظر المرشح المدمج المكتوب بلغة Rust افتراضيًا الطلبات المرسلة إلى نطاقات الإعلانات والتتبع المعروفة.
 
+[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+
 ## خطط لرحلة مع Micro
 
 خصّص **مساحة** لكل مشروع. عند التخطيط لرحلة، اجمع علامات تبويب الرحلات الجوية والفنادق، ثم افتح ملاحظاتك بجانب الخريطة في **وضع تقسيم الشاشة**. تبقى ملاحظاتك على جهازك.

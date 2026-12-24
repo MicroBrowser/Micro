@@ -36,6 +36,8 @@
 
 Micro is an open-source browser for Windows built with Rust, Tauri and React. It is not a fork of Chromium or Firefox. It displays pages through [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/), which uses Chromium. Micro's Rust code blocks requests to known ad and tracker domains by default.
 
+[![MicroBrowser](.github/readme/micro.webp)](.github/readme/micro.webp)
+
 ## Inside Micro
 
 Create a **Space** for a trip and group your booking tabs by city. Open a map beside your itinerary in **Split View**. You can pin the train timetable and switch back to your work Space without closing anything.

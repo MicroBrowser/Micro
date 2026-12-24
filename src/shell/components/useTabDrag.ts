@@ -8,6 +8,7 @@ export function splitEdge(x:number,y:number) {
 }
 export type Edge=ReturnType<typeof splitEdge>;
 export type SplitDrag={
+  swap:()=>void;
   eligible:(id:number)=>boolean;
   preview:(edge:Edge)=>void;
   commit:(id:number,edge:Edge)=>void;
@@ -25,9 +26,15 @@ export function dropSide(position:number,start:number,size:number) {
   return position >= start + size / 2 ? "after" : "before";
 }
 
-function destination(list:HTMLElement, vertical:boolean, x:number, y:number) {
+function destination(list:HTMLElement, vertical:boolean, x:number, y:number, drag:Drag) {
   const hit=document.elementFromPoint(x,y);
   if(!hit || !list.contains(hit))return;
+  // A split has two independent hit targets but moves as one unit elsewhere.
+  const pane=hit.closest<HTMLElement>("[data-pane]");
+  if(pane && drag.ids.length===1 && drag.source.hasAttribute("data-pane") &&
+     pane!==drag.source && pane.closest(".split-pair")?.contains(drag.source)) {
+    return {node:pane,side:"swap",outside:false};
+  }
   // Expanded pins run across each row. The collapsed rail runs down.
   const grid=hit.closest<HTMLElement>(".pin-grid");
   if(grid && !grid.closest("[data-icon-rail]")){
@@ -121,7 +128,7 @@ export function useTabDrag(vertical:boolean, selected:number[],
       if(old!==viewport[axis])drag.frame=requestAnimationFrame(()=>paint(drag));
     }
     drag.preview.style.transform="translate("+Math.max(0,Math.min(x+10,innerWidth-172))+"px,"+(y+12)+"px)";
-    const target=destination(list.current,vertical,x,y);
+    const target=destination(list.current,vertical,x,y,drag);
     if(drag.marker)delete drag.marker.dataset.drop;
     if(target && (target.outside || !target.node.contains(drag.source))){
       drag.marker=target.node;
@@ -155,9 +162,10 @@ export function useTabDrag(vertical:boolean, selected:number[],
     if(!drag.preview||!list.current)return;
     const edge=edgeAt(e.clientX,e.clientY);
     if(drag.split&&edge&&edge!=="center")return drag.split.commit(drag.ids[0],edge);
-    const target=destination(list.current,vertical,e.clientX,e.clientY);
+    const target=destination(list.current,vertical,e.clientX,e.clientY,drag);
     if(!target||(!target.outside&&target.node.contains(drag.source)))return;
     const {node,side,outside}=target;
+    if(side==="swap")return split.swap();
     if(side==="join")assign(drag.ids,Number(node.dataset.collection));
     else reorder(drag.ids,Number(node.dataset.anchor??node.dataset.tabId),side==="after",outside);
   }

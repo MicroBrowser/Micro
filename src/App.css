@@ -180,6 +180,8 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 [data-icon-rail] .tab-audio button { width:15px; height:15px; }
 [data-icon-rail] .tab-hint { inset-inline-start:50%; transform:translate(-50%,-50%); }
 .window-actions { transition:opacity 140ms ease, transform 180ms ease-out; }
+.window-actions:has(.zoom-actions) { overflow:visible; transform:none; transition:none }
+.window-actions .zoom-trigger { margin-inline:6px }
 .window-actions.concealed { opacity:0; transform:translateY(-100%); pointer-events:none; }
 @media (prefers-reduced-motion:reduce) {
   .window-actions, header, main { transition:none !important; }
@@ -287,6 +289,8 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 }
 .dark .tab-drag-preview { background:#414146; color:white; }
 [data-drop] { position:relative; }
+.split-pair [data-pane][data-drop=swap] { outline:2px solid currentColor; outline-offset:-2px; background-color:#8884 }
+.loose-tabs:not(:has(button)) { display:none }
 [data-drop="before"]::after, [data-drop="after"]::after {
   content:""; position:absolute; z-index:3; pointer-events:none;
   background:var(--group-color,#6366f1); border-radius:4px;
@@ -645,7 +649,7 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 
 .loose-tabs{position:relative;border-top:1px solid color-mix(in srgb,currentColor 15%,transparent);margin:12px 6px 0;padding:10px 0 2px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:color-mix(in srgb,currentColor 75%,transparent)}
 .loose-tabs button{display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:8px}
-.loose-tabs button:first-child{flex:1}
+.loose-tabs button:first-child:not(.clear-loose){flex:1}
 .loose-tabs button:hover,.copy-destination:hover{background:#8882}
 .loose-tabs .clear-loose{position:absolute;inset-inline-end:0;top:0;transform:translateY(-50%);padding:2px 6px;font-size:11px;background:var(--browser-chrome)}
 .loose-tabs .clear-loose:hover{color:CanvasText;background:var(--browser-chrome)}

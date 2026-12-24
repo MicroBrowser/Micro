@@ -22,7 +22,7 @@ export default function PageZoom({browser:b}:{browser:Browser}) {
       onClick={()=>setPanel(open?null:{kind:"zoom",ids:[]})}>
       <ShortcutIcon id={percent<settings.zoom?"zoomOut":"zoomIn"}/>
     </button>
-    {open&&!b.iconRail&&<ChromePanel browser={b} label="Page zoom" align="right" passive={automatic}>
+    {open&&<ChromePanel floating={b.vertical} browser={b} label="Page zoom" align="right" passive={automatic}>
       <div className="zoom-actions flex items-center gap-1" onPointerEnter={()=>hold(true)}
         onPointerLeave={e=>{if(!e.currentTarget.contains(document.activeElement))hold(false)}}
         onFocus={()=>hold(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))hold(false)}}>

@@ -260,12 +260,12 @@ test("site controls are a disclosure for web pages only",async()=>{
   assert.match(render("http://localhost"),/data-warning="true"/);
 });
 
-test("vertical space menu keeps space actions separate from the new tab row",()=>{
+test("vertical space header includes a New tab action beside the switcher",()=>{
   const space={id:0,name:"Research",color:"#64748b"};
   const browser={vertical:true,space,spaces:[space],allTabs:[],settings:DEFAULT_SETTINGS,
     suggestions:{},panel:{kind:"spaces"}};
   const html=renderToStaticMarkup(createElement(SpaceBar,{browser}));
-  assert.doesNotMatch(html,/aria-label="New tab"/);
+  assert.match(html,/Switch spaces.*aria-label="New tab"/s);
   assert.match(html,/aria-checked="true" aria-label="Research, 0 tabs"/);
   assert.match(html,/New space/);
   assert.match(html,/Edit Research/);
@@ -1027,7 +1027,7 @@ test("vertical folders follow bookmarks and precede the loose tab section",()=>{
     vertical:true,tabs,groups:[{id:2,name:"Folder",color:"#888",collapsed:false}],
     activeId:1,sleeping:[],failed:[],split:null,bookmarks:"Saved bookmarks",clearLoose:()=>{}
   }));
-  assert.match(html,/pin-grid.*Saved bookmarks.*data-collection="2".*loose-tabs.*New tab.*Clear.*data-tab-id="1"/s);
+  assert.match(html,/pin-grid.*Saved bookmarks.*data-collection="2".*loose-tabs.*Clear.*data-tab-id="1"/s);
   assert.equal(html.match(/data-tab-id=/g).length,3);
 });
 test("download filters match file extensions and local calendar dates",async()=>{
@@ -1155,7 +1155,7 @@ test("space shows the folders and ungrouped tabs with their own controls",()=>{
     activeId:2,sleeping:[],failed:[],split:null,clearLoose:()=>{}
   }));
   for(const tab of tabs) assert.ok(html.includes('data-tab-id="'+tab.id+'"'));
-  assert.match(html,/Folder.*New tab.*clear-loose/s);
+  assert.match(html,/Folder.*clear-loose/s);
 });
 
 test("space symbols have names and fit the native icon field",()=>{

@@ -17,7 +17,6 @@
 .font-options button:disabled { opacity:.55 }
 .font-options { font-family:system-ui; border-bottom:1px solid #8882 }
 .font-actions { padding-inline:0; font-size:13px }
-.font-actions small { flex:1 1 220px }
 .font-options :is(bdi,select) { overflow-wrap:anywhere; max-width:60% }
 .font-preview { border-radius:14px; background:#8881; padding:16px; margin-bottom:12px; font-size:13px }
 .font-preview p { margin-block:12px; font-size:20px; max-height:120px; overflow:auto }

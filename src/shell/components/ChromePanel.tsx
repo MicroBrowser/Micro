@@ -7,12 +7,13 @@ type Props = {
   browser: Browser;
   label: string;
   passive?:boolean;
+  floating?:boolean;
   anchor?:string;
   children: ReactNode;
   align?: "left" | "right" | "above";
 };
 
-export default function ChromePanel({browser, passive=false,label, children, anchor, align="left"}:Props) {
+export default function ChromePanel({browser, passive=false,floating=false,label, children, anchor, align="left"}:Props) {
   const ref = useRef<HTMLDivElement>(null);
   const {vertical, setPanel, suggestions:{suggestionBounds}} = browser;
 
@@ -51,7 +52,7 @@ export default function ChromePanel({browser, passive=false,label, children, anc
           panel.style.left=Math.max(0,Math.min(target.left,innerWidth-panel.offsetWidth-8)-parent.left)+"px";
         }
       }
-      if(vertical)return;
+      if(vertical&&!floating)return;
       const r=panel.getBoundingClientRect();
       void suggestionBounds([r.left,r.top,r.right,r.bottom].map(n=>Math.max(0,Math.round(n)))).catch(console.error);
     };
@@ -64,14 +65,14 @@ export default function ChromePanel({browser, passive=false,label, children, anc
       window.removeEventListener("pointerdown",outside,true);
       window.removeEventListener("keydown",escape);
       window.removeEventListener("blur",dismiss);
-      if(!vertical)void suggestionBounds(null).catch(console.error);
+      if(!vertical||floating)void suggestionBounds(null).catch(console.error);
     };
-  },[vertical,setPanel,suggestionBounds,anchor,passive]);
+  },[vertical,setPanel,suggestionBounds,anchor,passive,floating]);
 
   return <div ref={ref} role="dialog" tabIndex={-1} aria-label={label}
     onContextMenu={event=>event.stopPropagation()}
     className={"chrome-panel absolute z-50 "+(align==="above"?"bottom-full mb-1 ":"top-full mt-1.5 ")+"max-h-[min(560px,calc(100vh-136px))] overflow-y-auto rounded-2xl border border-black/10 bg-white p-1.5 text-left text-[13px] font-normal text-zinc-900 shadow-xl outline-none dark:border-white/10 dark:bg-[#29292d] dark:text-zinc-100 "+
-      (vertical?"inset-x-0":align==="left"?"left-0 w-64":"right-0 w-72")}>
+      (floating?"right-0 w-56":vertical?"inset-x-0":align==="left"?"left-0 w-64":"right-0 w-72")}>
     {children}
   </div>;
 }

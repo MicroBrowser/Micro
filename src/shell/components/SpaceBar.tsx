@@ -1,3 +1,4 @@
+import {useTranslate} from "../locale";
 import {icons} from "./Glyph";
 import {paths} from "./ToolIcon";
 import Palette, {spacePalette} from "./Palette";
@@ -82,6 +83,7 @@ function spaceLabel(browser:Browser, item?:Collection) {
 }
 
 export default function SpaceBar({browser}:{browser:Browser}) {
+  const t=useTranslate();
   const {space,vertical,setPanel}=browser;
   const open=browser.panel?.kind==="spaces";
   if (browser.iconRail) return <button type="button" data-tour="spaces" className={smallButton+" mx-auto my-1"} aria-haspopup="dialog"
@@ -92,9 +94,13 @@ export default function SpaceBar({browser}:{browser:Browser}) {
       className={"flex h-[30px] flex-1 min-w-0 items-center gap-2 pl-1 pr-1.5 text-[13px] font-semibold tracking-tight text-zinc-700 aria-expanded:bg-zinc-500/10 dark:text-zinc-300 "+hover}
       onClick={()=>{browser.setToolsOpen(false);setPanel(open?null:{kind:"spaces",ids:[]});}}>
       <Mark space={space} plain={vertical}/><span className="truncate">{spaceLabel(browser,space)}</span>
-      {vertical?<span aria-hidden className="ms-auto text-base opacity-65">⋯</span>:<ChevronDownIcon className={"size-3 shrink-0 opacity-65 transition-transform "+(open?"rotate-180":"")}/>}
+      <ChevronDownIcon className={"size-3.5 shrink-0 opacity-65 motion-safe:transition-transform "+(open?"rotate-180":"")}/>
     </button>
 
+    {vertical&&<button type="button" className={smallButton} aria-label={t("New tab")}
+      title={browser.settings ? t("New tab")+" ("+browser.settings.shortcuts.newTab+")" : t("New tab")} onClick={()=>{setPanel(null);browser.addTab()}}>
+      <PlusIcon className="size-4"/>
+    </button>}
     {open && <ChromePanel browser={browser} label="Spaces"><Switcher browser={browser}/></ChromePanel>}
   </div>;
 }

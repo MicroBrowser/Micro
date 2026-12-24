@@ -445,7 +445,7 @@ function Tabs({
           {separate&&<>
             {tabs.filter(tab=>tab.group!==null).map(tab=>renderMember(tab))}
             <div className="loose-tabs">
-              <button type="button" aria-label={t("New tab")} onClick={onAdd} title={"New tab ("+newTabKey+")"}><PlusIcon className="size-4"/>{t("New tab")}</button>
+              {tabs[0]?.private&&<button type="button" aria-label={t("New tab")} onClick={onAdd} title={"New tab ("+newTabKey+")"}><PlusIcon className="size-4"/>{t("New tab")}</button>}
               {!!loose.length&&clearLoose&&<button type="button" className="clear-loose" title="Close ungrouped tabs, keeping pins and split views"
                 onClick={()=>clearLoose(loose.map(tab=>tab.id))}>{t("Clear")}</button>}
             </div>

@@ -1,7 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {browserFonts,type BrowserSettings} from "../../browser/types";
 import {useTranslate} from "../locale";
-import {Glyph} from "./Glyph";
 import {decodeFont,fontStore,maxBytes,type LocalFont} from "./fonts";
 
 type Font=BrowserSettings["font"];
@@ -27,6 +26,7 @@ export default function FontPicker({owner,value,change,row,field}:{
   },[preview]);
   async function choose(source:File){
     setPreview(undefined);setError("");
+    if(!/\.(ttf|otf|woff2?)$/i.test(source.name)){setError("Choose a TTF, OTF, WOFF or WOFF2 font.");return}
     if(source.size>maxBytes){setError("Choose a file up to 8 MB.");return}
     setBusy(true);
     try{
@@ -48,18 +48,20 @@ export default function FontPicker({owner,value,change,row,field}:{
   }
   return <div className="font-options">
     <label className={row}>{t("Browser font")}
-      <select disabled={busy} className={field} value={value} onChange={e=>change(e.target.value as Font)}>
+      <select disabled={busy} className={field} value={value} onChange={e=>{
+        if(e.target.value==="import"){
+          e.currentTarget.value=value;
+          input.current?.click();
+        }else change(e.target.value as Font);
+      }}>
         {browserFonts.map(f=><option key={f} value={f}>{f==="system-ui"?t("System"):f}</option>)}
         {(saved||value==="MicroImported")&&<option value="MicroImported">{saved||t("Imported font")}</option>}
+        <option value="import" disabled={!owner}>{t("Import font")}…</option>
       </select>
     </label>
     <input hidden type="file" ref={input} accept=".ttf,.otf,.woff,.woff2" onChange={e=>{
       const f=e.target.files?.[0];e.target.value="";if(f)void choose(f);
     }}/>
-    <div className="font-actions">
-      <small>{t("Choose a trusted TTF, OTF, WOFF or WOFF2 file up to 8 MB. Only Micro will use it.")}</small>
-      <button disabled={!owner||busy} onClick={()=>input.current?.click()}><Glyph name="upload"/>{t("Import font")}</button>
-    </div>
     {preview?<div className="font-preview">
       <bdi>{preview.file.name}</bdi>
       <p style={{fontFamily:"MicroPreview, system-ui"}}>The quick brown fox jumps over the lazy dog. 0123456789</p>

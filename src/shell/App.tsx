@@ -187,6 +187,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   const right = settings.sidebarRight;
   const glass = browser.glassStatus === "ready" && settings.glass !== "off" ? settings.glass : undefined;
   const { vertical, collapsed, iconRail, sidebarHidden, caption, settingsOpen, sidebarReveal, overlay } = browser;
+  const showCaption=caption.shown || (vertical && browser.panel?.kind==="zoom");
   const add = settings.showAddButton && !browser.split && !settingsOpen &&
     <AddMenu key={active.id} browser={browser} compact={!vertical && browser.narrow}/>;
   const sidebarAction = collapsed ? t("Show sidebar") :
@@ -345,7 +346,6 @@ export default function App({initialView}:{initialView?:import("../browser/profi
             {!iconRail && <><div className="h-full flex-1" data-tauri-drag-region />{navigation}</>}
           </div>
           {iconRail ? <div className="flex shrink-0 flex-col items-center gap-0.5">
-            <PageZoom browser={browser}/>
             <button className={button} aria-label={t("Search or edit address")} title={t("Search or edit address")} onClick={browser.focusSearch}><SearchIcon className="size-4"/></button>
             <button className={button} aria-label={t("New tab")} title={t("New tab")+" ("+settings.shortcuts.newTab+")"} onClick={browser.addTab}><PlusIcon className="size-4"/></button>
           </div> : <div className="address-field relative z-40 mx-2 mb-2 mt-1 flex h-[34px] shrink-0 items-center gap-1 rounded-[10px] bg-black/5 pl-2.5 pr-1 shadow-[inset_0_0_0_1px_#80808012] hover:bg-black/[.08] dark:bg-white/10 dark:hover:bg-white/15">
@@ -355,7 +355,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
 
             <span className="truncate">{displayUrl(active.url) || t("Search or enter URL")}</span>
           </button>
-          {progress}<PageZoom browser={browser}/><CopyLink url={active.url}/><SiteControls browser={browser}/></div>}
+          {progress}<CopyLink url={active.url}/><SiteControls browser={browser}/></div>}
 
           {spaces}{tabList}
           {!iconRail && active.url && companion && <div className="mx-3 shrink-0">{companion}</div>}
@@ -384,9 +384,10 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           className={"group flex shrink-0 items-center bg-transparent pl-2 "+(settingsOpen?"absolute inset-x-0 top-0 ":"relative ")+(browser.panel&&!vertical?"z-50":"z-20")}>
           {settingsOpen ? null : !vertical ? <>{sessionBar}{spaces}{tabList}</> : browser.findOpen ? findBar : null}
           <div className={"h-full min-w-8 " + (vertical || settingsOpen ? "flex-1" : "w-8 shrink-0")} data-tauri-drag-region />
-        <div inert={(vertical || settingsOpen) && !caption.shown}
+        <div inert={(vertical || settingsOpen) && !showCaption}
           className={"window-actions flex h-10 shrink-0 overflow-hidden rounded-bl-lg bg-transparent " +
-            (vertical || settingsOpen ? "absolute right-0 top-0 "+(caption.shown?"":"concealed"):"relative")}>
+            (vertical || settingsOpen ? "absolute right-0 top-0 "+(showCaption?"":"concealed"):"relative")}>
+          {vertical && !settingsOpen && !!active.url && <PageZoom browser={browser}/>}
           {vertical && !!active.url && add && <div className="caption-add">{add}</div>}
           <button
             aria-label={t("Minimize")} title={t("Minimize")}

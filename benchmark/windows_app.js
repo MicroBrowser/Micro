@@ -59,8 +59,11 @@
   async function chromeMenu(target, vertical) {
     rightClick(target);
     const menu = await until("browser context menu", () => document.querySelector(".chrome-context-menu:popover-open"));
-    find(".chrome-context-menu button span","Browser layout").closest("button").click();
+    const trigger=find(".chrome-context-menu button span","Browser layout").closest("button");
+    trigger.dispatchEvent(new PointerEvent("pointerover",{bubbles:true,pointerType:"mouse"}));
     const layout=await until("layout choices",()=>find('.chrome-context-menu [role="menuitemradio"]',vertical?"Top tab bar":"Sidebar on left"));
+    const popup=layout.closest(":popover-open");
+    assert(popup && popup!==menu,"Layout should open on hover in its own popover");
     assert(layout.getAttribute("aria-checked")==="false","Wrong layout option in the background menu");
     assert(!menu.textContent.includes("Duplicate Tab") && menu.textContent.includes("Toggle sidebar") === vertical && menu.textContent.includes("Show bookmarks"),
       "Incorrect background menu actions");
@@ -308,8 +311,27 @@
     await until("original pane focused", async () => (await state()).activeId === right.id);
     tab(left.id).click();
     await until("left pane focused", async () => (await state()).activeId === left.id);
-    await invoke("reverse_split");
-    await until("split swap reflected in strip", () => tab(left.id)?.dataset.pane === "Left");
+    const source = tab(left.id);
+    const partner = tab(right.id);
+    // Synthetic pointer events have no OS pointer for setPointerCapture.
+    source.setPointerCapture = () => {};
+    function dragPane(type, node) {
+      const r = node.getBoundingClientRect();
+      source.dispatchEvent(new PointerEvent(type, {
+        pointerId: 33, isPrimary: true, button: 0, buttons: 1, bubbles: true,
+        clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
+      }));
+    }
+    try {
+      dragPane("pointerdown", source);
+      dragPane("pointermove", partner);
+      await until("swap target highlighted", () => partner.dataset.drop === "swap");
+      dragPane("pointerup", partner);
+    } finally {
+      delete source.setPointerCapture;
+    }
+    await until("split swap reflected in strip and panes", async () =>
+      tab(left.id)?.dataset.pane === "Left" && (await state()).split?.firstId === left.id);
     await checkSplitPicker(left, right);
     rightClick(tab(left.id));
     await request("menu", { label: "Close Other Tabs", include: ["Arrange Split View"], exclude: ["Open in Split View"] });

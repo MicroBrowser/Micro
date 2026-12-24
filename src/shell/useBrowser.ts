@@ -141,8 +141,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const [panel,setPanel] = useState<{kind:"zoom"|"toolbar"|"downloads"|"history"|"bookmarks"|"spaces"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const {vertical,collapsed,iconRail,sidebarHidden,sidebarWidth} =
-    sidebarLayout(settings,narrow,(setup==="tour" && settings.sidebarCollapse==="hidden") || (narrow && narrowExpanded) || (!!panel && settings.sidebarCollapse === "icons"));
-  const overlay = sidebarHidden && (sidebarReveal.shown || !!panel || toolsOpen)
+    sidebarLayout(settings,narrow,(setup==="tour" && settings.sidebarCollapse==="hidden") || (narrow && narrowExpanded) || (!!panel && panel.kind!=="zoom" && settings.sidebarCollapse === "icons"));
+  const overlay = sidebarHidden && (sidebarReveal.shown || (!!panel && panel.kind!=="zoom") || toolsOpen)
     ? (narrow ? 176 : settings.sidebarWidth) + 8 : 0;
   function toggleSidebar() {
     if (!vertical) return;
@@ -353,7 +353,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
 
   const headerRef=useRef<HTMLElement>(null);
   const slidePage = vertical && !findOpen && hasPage;
-  const headerHeight = !vertical ? (!isPrivate && settings.bookmarkBar ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 8;
+  const headerHeight = !vertical ? (!isPrivate && settings.bookmarkBar ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && (caption.shown || panel?.kind==="zoom")) ? 40 : 8;
   useLayoutEffect(() => {
     let frame = 0;
     let lastTop = -1;
@@ -845,7 +845,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         item("bookmark", settings.bookmarks.some(bookmark => bookmark.url === active.url) ? "Remove bookmark" : "Bookmark this page", !isPrivate && webPage),
         item("copyLink", "Copy link", webPage),
         item("hideElements", "Hide or move page elements", webPage),
-        item("showHidden", "Hidden/moved", webPage),
+        item("showHidden", "Restore hidden or moved elements", webPage),
         item("siteStyle", "Edit site style", webPage),
       ],
       [
@@ -1094,6 +1094,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     styleTarget,siteStyle,siteCustomizations,closeStyle:()=>setEditor(null),
     toolsOpen,setToolsOpen,notesView,setNoteMode,closeNotes,dockWidth,dockRight,toggleNotes,canDock,newNote,requestNote,focus,tasks,openNotes,openTasks,taskStartScope,capturedTaskPage,icons,requestIcon,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
+      swap:()=>void reverseSplit().then(applyState).catch(()=>notify("Could not swap panes.")),
       preview:setDropEdge,
       eligible:(id:number)=>!split && id!==activeId && !active.url.startsWith("micro://") &&
         tabs.some(t=>t.id===id && t.group===active.group && t.pinned===active.pinned && !t.url.startsWith("micro://")),

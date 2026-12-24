@@ -43,7 +43,7 @@
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="ተግባራት" /></a><br /><strong>ተግባራት</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="ጊዜና ትኩረት" /></a><br /><strong>ጊዜና ትኩረት</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="ጊዜ" /></a><br /><strong>ጊዜ</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="ማስታወሻዎች" /></a><br /><strong>ማስታወሻዎች</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="አጋር" /></a><br /><strong>አጋር</strong></td>
   </tr>

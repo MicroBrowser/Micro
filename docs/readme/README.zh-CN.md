@@ -43,7 +43,7 @@ Micro 是一款使用 Rust、Tauri 和 React 开发的 Windows 开源浏览器�
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="任务" /></a><br /><strong>任务</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="时间与专注" /></a><br /><strong>时间与专注</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="时间" /></a><br /><strong>时间</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="笔记" /></a><br /><strong>笔记</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="伙伴" /></a><br /><strong>伙伴</strong></td>
   </tr>

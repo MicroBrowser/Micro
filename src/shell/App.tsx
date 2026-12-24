@@ -457,7 +457,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
               className={"min-h-0 min-w-0 overflow-hidden rounded-lg" + (library || timePage ? " grid" : "")}
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
               {library && <Library browser={browser} tab={tab} key={id}/>}
-              {timePage && !settings.timeEnabled && <p className="m-auto text-sm">{t("Time is turned off in Settings > Time and Focus.")}</p>}
+              {timePage && !settings.timeEnabled && <p className="m-auto text-sm">{t("Time is turned off in Settings > Time.")}</p>}
               {timePage && settings.timeEnabled && <Suspense fallback={null}><TimePage focus={browser.focus} settings={settings.focus} isPrivate={!!tab.private}
                 openSettings={browser.openTimeSettings} updateFocus={patch => browser.setSettings(current => ({
                   ...current, focus: { ...current.focus, ...patch },

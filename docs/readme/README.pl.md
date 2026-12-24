@@ -43,7 +43,7 @@ Utwórz osobną **przestrzeń** dla każdego projektu. Planując podróż, pogru
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Zadania" /></a><br /><strong>Zadania</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Czas i skupienie" /></a><br /><strong>Czas i skupienie</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Czas" /></a><br /><strong>Czas</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notatki" /></a><br /><strong>Notatki</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Towarzysz" /></a><br /><strong>Towarzysz</strong></td>
   </tr>

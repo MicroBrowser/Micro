@@ -43,7 +43,7 @@ Dedica uno **spazio** a ogni progetto. Per un viaggio, raggruppa le schede dei v
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Attività" /></a><br /><strong>Attività</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Tempo e concentrazione" /></a><br /><strong>Tempo e concentrazione</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Tempo" /></a><br /><strong>Tempo</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Note" /></a><br /><strong>Note</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Compagno" /></a><br /><strong>Compagno</strong></td>
   </tr>

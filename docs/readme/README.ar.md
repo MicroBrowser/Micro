@@ -43,7 +43,7 @@
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="المهام" /></a><br /><strong>المهام</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="الوقت والتركيز" /></a><br /><strong>الوقت والتركيز</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="الوقت" /></a><br /><strong>الوقت</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="الملاحظات" /></a><br /><strong>الملاحظات</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="الرفيق" /></a><br /><strong>الرفيق</strong></td>
   </tr>

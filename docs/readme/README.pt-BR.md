@@ -43,7 +43,7 @@ Crie um **espaço** para cada projeto. Ao planejar uma viagem, agrupe as abas de
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Tarefas" /></a><br /><strong>Tarefas</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Tempo e foco" /></a><br /><strong>Tempo e foco</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Tempo" /></a><br /><strong>Tempo</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notas" /></a><br /><strong>Notas</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Companheiro" /></a><br /><strong>Companheiro</strong></td>
   </tr>

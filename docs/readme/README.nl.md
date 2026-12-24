@@ -43,7 +43,7 @@ Geef elk project een eigen **ruimte**. Groepeer voor een reis de tabbladen met v
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Taken" /></a><br /><strong>Taken</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Tijd en focus" /></a><br /><strong>Tijd en focus</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Tijd" /></a><br /><strong>Tijd</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notities" /></a><br /><strong>Notities</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Maatje" /></a><br /><strong>Maatje</strong></td>
   </tr>

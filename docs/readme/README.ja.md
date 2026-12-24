@@ -43,7 +43,7 @@ Micro は Rust、Tauri、React で開発した Windows 向けのオープンソ�
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="タスク" /></a><br /><strong>タスク</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="時間と集中" /></a><br /><strong>時間と集中</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="時間" /></a><br /><strong>時間</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="メモ" /></a><br /><strong>メモ</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="ペット" /></a><br /><strong>ペット</strong></td>
   </tr>

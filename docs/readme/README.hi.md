@@ -43,7 +43,7 @@ Micro Windows के लिए एक ओपन सोर्स ब्राउ�
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="कार्य" /></a><br /><strong>कार्य</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="समय और एकाग्रता" /></a><br /><strong>समय और एकाग्रता</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="समय" /></a><br /><strong>समय</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="नोट्स" /></a><br /><strong>नोट्स</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="साथी" /></a><br /><strong>साथी</strong></td>
   </tr>

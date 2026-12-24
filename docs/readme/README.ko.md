@@ -43,7 +43,7 @@ Micro는 Rust, Tauri, React로 만든 Windows용 오픈 소스 브라우저입�
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="할 일" /></a><br /><strong>할 일</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="시간과 집중" /></a><br /><strong>시간과 집중</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="시간" /></a><br /><strong>시간</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="메모" /></a><br /><strong>메모</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="반려동물" /></a><br /><strong>반려동물</strong></td>
   </tr>

@@ -43,7 +43,7 @@ Micro 是一款以 Rust、Tauri 和 React 開發的 Windows 開放原始碼瀏�
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="工作" /></a><br /><strong>工作</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="時間與專注" /></a><br /><strong>時間與專注</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="時間" /></a><br /><strong>時間</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="筆記" /></a><br /><strong>筆記</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="夥伴" /></a><br /><strong>夥伴</strong></td>
   </tr>

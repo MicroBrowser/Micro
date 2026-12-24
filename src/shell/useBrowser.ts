@@ -580,7 +580,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   }
   const progress=useRef<((data:[string,number,number,number])=>void)|null>(null);
   const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
-  type Destination="General"|"Pets"|"Privacy"|"Time and Focus"|"Profiles"|"Shortcuts"|"Backup & transfer"|"Help"|"About"|"Appearance";
+  type Destination="General"|"Pets"|"Privacy"|"Time"|"Profiles"|"Shortcuts"|"Backup & transfer"|"Help"|"About"|"Appearance";
   const [settingsRequest, setSettingsRequest] = useState<{page:Destination;checkUpdates?:boolean}>({page:"General"});
   const openSettings = useCallback(() => {
     void import("./components/Settings").catch(console.error);
@@ -636,7 +636,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     }
   }
   const openPrivacy=()=>{openSettings();setSettingsRequest({page:"Privacy"});};
-  const openTimeSettings=()=>{openSettings();setSettingsRequest({page:"Time and Focus"});};
+  const openTimeSettings=()=>{openSettings();setSettingsRequest({page:"Time"});};
   const savePages=(selection: Tab[])=>{
     if(latest.current.tabs[0]?.private)return;
     setPanel(null);

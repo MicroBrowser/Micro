@@ -43,7 +43,7 @@ Her proje için bir **alan** oluşturun. Seyahat planlarken uçuş ve otel sekme
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Görevler" /></a><br /><strong>Görevler</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Zaman ve odak" /></a><br /><strong>Zaman ve odak</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Zaman" /></a><br /><strong>Zaman</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notlar" /></a><br /><strong>Notlar</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Yoldaş" /></a><br /><strong>Yoldaş</strong></td>
   </tr>

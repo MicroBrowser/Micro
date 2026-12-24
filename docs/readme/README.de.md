@@ -43,7 +43,7 @@ Gib jedem Projekt einen eigenen **Bereich**. Gruppiere für eine Reise die Tabs 
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Aufgaben" /></a><br /><strong>Aufgaben</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Zeit und Fokus" /></a><br /><strong>Zeit und Fokus</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Zeit" /></a><br /><strong>Zeit</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notizen" /></a><br /><strong>Notizen</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Begleiter" /></a><br /><strong>Begleiter</strong></td>
   </tr>

@@ -11,6 +11,14 @@ type Pet = BrowserSettings["pet"];
 type Portrait = { style: string; species: string; tint: string; ink?: string; art: ReactNode };
 
 const portraits: Record<PetName, Portrait> = {
+  Dash: {style:"Football",species:"Lynx",tint:"#c6f4e9",art:<>
+    <path fill="#efa347" d="M10 28 6 6l9 5 1-7 9 11Q32 13 39 15L48 4l1 7 9-5-4 22 5 12-6 1 2 5Q32 62 9 46l2-5-6-1Z"/>
+    <path fill="#56302d" stroke="none" d="m11 13 10 6-8 5Zm42 0-10 6 8 5Z"/>
+    <path fill="#fff4d7" stroke="none" d="M11 38Q21 43 32 36Q43 43 53 38Q49 51 32 52Q15 51 11 38Z"/>
+    <path fill="#087d78" d="M9 22Q32 14 55 22L56 29Q32 23 8 29Z"/>
+    <path stroke="#b4ffe3" strokeWidth="2" d="m29 22 3-1m3 0 2 1"/>
+    <path strokeWidth="2" d="m11 32 4 1-3 2m41-3-4 1 3 2"/>
+  </>},
   Rusty: {style:"Woodland",species:"Fox",tint:"#ffe5bf",art:<>
     <path fill="#eb702f" d="M9 30Q3 14 6 3Q17 6 24 16Q32 13 40 16Q47 6 58 3Q61 14 55 30L62 39Q54 53 32 57Q10 53 2 39Z"/>
     <path fill="#673738" stroke="none" d="M10 10L20 19L12 24ZM54 10L44 19L52 24Z"/>
@@ -83,6 +91,7 @@ const portraits: Record<PetName, Portrait> = {
 };
 
 const personalities: Record<PetName, string> = {
+  Dash: "A quick-footed striker who dribbles across the screen and juggles the ball after a download.",
   Rusty: "A curious trail guide who trots along with a waving tail.",
   Maple: "A gentle lap cat who leans in for a nuzzle.",
   Mochi: "An eager little rabbit who celebrates with two quick hops.",
@@ -99,6 +108,7 @@ const personalities: Record<PetName, string> = {
 };
 
 const coats: Record<PetName, [string,string,string]> = {
+  Dash:["#087d78","#efa347","#30243a"],
   Rusty:["#eb702f","#fff1ce","#633637"],
   Maple:["#f7a457","#fff0cc","#bd6739"], Mochi:["#fff9ec","#ffcee0","#da5879"],
   Volt:["#332956","#53ffec","#977aff"], Orbit:["#acbbfa","#28365b","#87ffff"],
@@ -129,6 +139,10 @@ export function Portrait({name, size, full=false}: {
     strokeWidth:2.6,strokeLinejoin:"round",strokeLinecap:"round",fill:"none"} as const;
   return <span aria-hidden="true" className="pet-rig pet-spine" data-kind={name}>
     <svg {...layer} className="pet-tail">
+      {name==="Dash" && <>
+        <circle cx="85" cy="86" r="11" fill="#fff"/>
+        <path fill="#30243a" strokeWidth="1.5" d="m85 81 5 4-2 5h-6l-2-5Z M85 81v-6m5 10 5-2m-7 7 4 5m-10-5-4 5m2-10-5-2"/>
+      </>}
       {name==="Rusty" && <>
         <path fill={coat} d="M58 84C86 103 100 73 88 48Q86 61 75 63Q64 66 65 78Z"/>
         <path fill={belly} stroke="none" d="M89 54L92 69L84 66L80 73L75 65Q86 62 89 54Z"/>
@@ -150,6 +164,10 @@ export function Portrait({name, size, full=false}: {
       <path fill={coat} d={pixel?"M34 56H66V66H70V86H30V66H34Z":"M37 53Q20 85 39 89Q50 93 61 89Q80 85 63 53Z"}/>
       <path fill={belly} stroke="none" d={pixel?"M40 67H60V84H40Z":"M50 62C35 62 32 87 50 87S65 62 50 62Z"}/>
       {name==="Volt" && <path fill={accent} d="M31 55L66 53L70 64L52 71L30 63Z"/>}
+      {name==="Dash" && <>
+        <path fill={coat} d="M34 58H66L69 81H31Z"/>
+        <path stroke="#e2fff6" d="m43 62 7 5 7-5m-12 8v7m7-7v7"/>
+      </>}
       {name==="Rusty" && <path fill="#20b7a1" d="M30 58H70L66 66L49 73L32 65Z"/>}
       {boots && <rect x="42" y="67" width="16" height="10" rx="2" fill={belly}/>}
       {boots && <path stroke={accent} d="M46 72h7"/>}
@@ -164,7 +182,7 @@ export function Portrait({name, size, full=false}: {
     {sides.map(side=><span key={side} className={side===1?"right-side":"left-side"}>
       <svg {...layer} viewBox="-50 0 100 100" className={side===1?"pet-foot right-paw":"pet-foot left-paw"}>
       <path fill={coat} d="M5 81L16 79L20 93H5Z"/>
-      <rect x="3" y="84" width="19" height="13" rx={pixel?0:6} fill={boots?coat:belly}/>
+      <rect x="3" y="84" width="19" height="13" rx={pixel?0:6} fill={name==="Dash"?"#fff":boots?coat:belly}/>
       <path stroke={accent} strokeWidth="3" d={boots?"M7 92h11":"M10 89h5"}/>
     </svg></span>)}
     <svg {...layer} className="pet-head"><g transform="translate(50 38) scale(1.1) translate(-32 -32)">

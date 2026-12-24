@@ -43,7 +43,7 @@ Create a **Space** for a trip and group your booking tabs by city. Open a map be
 <table>
   <tr>
     <td width="25%" align="center"><a href=".github/readme/tasks.webp"><img src=".github/readme/tasks.webp" alt="Tasks" /></a><br /><strong>Tasks</strong></td>
-    <td width="25%" align="center"><a href=".github/readme/time.webp"><img src=".github/readme/time.webp" alt="Time and focus" /></a><br /><strong>Time and focus</strong></td>
+    <td width="25%" align="center"><a href=".github/readme/time.webp"><img src=".github/readme/time.webp" alt="Time" /></a><br /><strong>Time</strong></td>
     <td width="25%" align="center"><a href=".github/readme/notes.webp"><img src=".github/readme/notes.webp" alt="Notes" /></a><br /><strong>Notes</strong></td>
     <td width="25%" align="center"><a href=".github/readme/pets.webp"><img src=".github/readme/pets.webp" alt="Companion" /></a><br /><strong>Companion</strong></td>
   </tr>

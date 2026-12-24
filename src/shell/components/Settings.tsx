@@ -65,7 +65,7 @@ const descriptions = {
   Performance: "Keep the browser responsive with automatic tab sleep and site exceptions.",
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
   Notifications:"Website notifications, download alerts, bookmarks, protection confirmations and unread badges.",
-  "Time and Focus": "Set session length, breaks, daily goals, blocked sites and website time retention.",
+  "Time": "Set session length, breaks, daily goals, blocked sites and website time retention.",
   Help:"Get started, troubleshoot Micro or report an issue.",
   About:"Version, updates and project information.",
 };
@@ -82,7 +82,7 @@ const icons: Record<keyof typeof descriptions,string> = {
   Appearance:glyphs.moon,
   Tabs:"M3 5h18v14H3zM3 10h18M10 5v5",
   "New tab":"M4 4h16v16H4zM8 12h8m-4-4v8",
-  "Time and Focus":glyphs.clock,
+  "Time":glyphs.clock,
   Search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6",
   "Site customizations":"M11 20H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v5M3 9h18M13 21l1-4 6-6 3 3-6 6z",
   Privacy:"M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3",
@@ -93,7 +93,7 @@ type Section = keyof typeof descriptions;
 const sections: Section[] = [
   "General", "Appearance", "Tabs", "New tab", "Search", "Shortcuts", "Pets",
   "Profiles", "Backup & transfer", "Privacy", "Site customizations", "Performance", "Notifications",
-  "Notes", "Tasks", "Time and Focus", "Help", "About"
+  "Notes", "Tasks", "Time", "Help", "About"
 ];
 const shortcutGroups: [string, Action[]][] = [
   ["Tabs and windows", ["newTab","close","quit","reopenTab","privateWindow","next","previous","sidebar","split","swap"]],
@@ -641,10 +641,10 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                   </label>
                 </div>
               </>}
-              {category === "Time and Focus" && <>
+              {category === "Time" && <>
                 <div className="settings-card">
                   <label className={row}>
-                    <span>{t("Enable Time and Focus")}<small className="block opacity-70">{t("Track browsing time and run focus sessions. Turning off ends active sessions.")}</small></span>
+                    <span>{t("Enable Time")}<small className="block opacity-70">{t("Track browsing time and run focus sessions. Turning off ends active sessions.")}</small></span>
                     <Toggle checked={settings.timeEnabled} onChange={event=>update({timeEnabled:event.target.checked})}/>
                   </label>
                 </div>

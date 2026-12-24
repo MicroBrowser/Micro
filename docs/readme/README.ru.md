@@ -43,7 +43,7 @@ Micro представляет собой браузер с открытым и�
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Задачи" /></a><br /><strong>Задачи</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Время и фокус" /></a><br /><strong>Время и фокус</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Время" /></a><br /><strong>Время</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Заметки" /></a><br /><strong>Заметки</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Спутник" /></a><br /><strong>Спутник</strong></td>
   </tr>

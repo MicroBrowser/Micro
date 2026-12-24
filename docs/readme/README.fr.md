@@ -43,7 +43,7 @@ Créez un **espace** par projet. Pour préparer un voyage, regroupez les onglets
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Tâches" /></a><br /><strong>Tâches</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Temps et concentration" /></a><br /><strong>Temps et concentration</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Temps" /></a><br /><strong>Temps</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notes" /></a><br /><strong>Notes</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Compagnon" /></a><br /><strong>Compagnon</strong></td>
   </tr>

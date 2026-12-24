@@ -111,7 +111,7 @@ export function FocusTimer({ focus, settings, setMinutes }: {
 
 export function TimerOverlay({focus,onOpen}:{focus:FocusControls;onOpen:()=>void}) {
   const seconds=useCountdown(focus.deadline);
-  return <button type="button" onClick={onOpen} title="Open Time and Focus"
+  return <button type="button" onClick={onOpen} title="Open Time"
     className="flex h-9 items-center gap-2 rounded-full border border-zinc-500/20 bg-[var(--browser-chrome)] px-4 text-xs font-medium shadow-md hover:underline">
     <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
       <circle cx="12" cy="14" r="8"/><path d="M12 14V9 M9 2h6 M12 2v4"/>

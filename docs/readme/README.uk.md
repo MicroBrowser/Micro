@@ -43,7 +43,7 @@ Micro є браузером із відкритим кодом для Windows, �
 <table>
   <tr>
     <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Завдання" /></a><br /><strong>Завдання</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Час і зосередження" /></a><br /><strong>Час і зосередження</strong></td>
+    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Час" /></a><br /><strong>Час</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Нотатки" /></a><br /><strong>Нотатки</strong></td>
     <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Компаньйон" /></a><br /><strong>Компаньйон</strong></td>
   </tr>

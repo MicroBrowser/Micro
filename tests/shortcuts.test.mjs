@@ -86,7 +86,7 @@ test("split preview reuses a transparent overlay and removes it on cancellation"
 });
 
 test("page shortcuts can open library views and toggle the sidebar",()=>{
- for(const [key,options,action] of [["h",{},"history"],["j",{},"downloads"],["o",{shiftKey:true},"bookmarks"],["d",{shiftKey:true},"bookmarkAll"],["s",{altKey:true},"sidebar"]]){
+ for(const [key,options,action] of [["h",{},"history"],["j",{},"downloads"],["o",{shiftKey:true},"bookmarks"],["b",{shiftKey:true},"bookmarkBar"],["d",{shiftKey:true},"bookmarkAll"],["s",{altKey:true},"sidebar"]]){
    assert.deepEqual(dispatch({key,...options}).sent,[action]);
  }
 });

@@ -654,6 +654,21 @@ pub fn show_split_menu(
         handles.push(item.kind());
         builder = builder.item(&item);
     }
+    let owner = app.clone();
+    let restore = MenuItemBuilder::new("Reopen closed tab")
+        .enabled(current.can_reopen)
+        .handler(move |_, _| {
+            let app = owner.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = reopen(&app) {
+                    eprintln!("Could not reopen closed tab: {error}");
+                }
+            });
+        })
+        .build(app)
+        .map_err(|e| e.to_string())?;
+    handles.push(restore.kind());
+    builder = builder.separator().item(&restore);
     drop(handles);
     let menu = builder.build().map_err(|e| e.to_string())?;
     let window = app

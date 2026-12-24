@@ -42,6 +42,7 @@ const icons: Record<Action, string> = {
   forward: "M3 12h18m-7-7 7 7-7 7",
   bookmark: "M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z",
   copyLink: "M10 13a5 5 0 0 1 1-6l3-3a5 5 0 0 1 7 7l-3 3m-8-4-3 3a5 5 0 0 0 7 7l3-3a5 5 0 0 0 1-6",
+  bookmarkBar:"M3 5h18v14H3zM3 11h18M6 8h2m3 0h2m3 0h2",
   bookmarkAll: "M3 20V6h11v14l-5.5-4zM7 3h11v10m-1 5h6m-3-3v6",
   downloadPanel: "M3 4h18v16H3zM12 7v9m-4-4 4 4 4-4",
   sidebar: "M3 4h18v16H3zM9 4v16",

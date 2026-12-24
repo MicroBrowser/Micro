@@ -1,77 +1,116 @@
-import {useEffect,useLayoutEffect,useRef} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import type {BrowserSettings} from "../../browser/types";
 import {companionSites,frequentSites,typedSite} from "../../browser/companion";
 import type {CompanionSearch} from "../useCompanionSearch";
+import {SearchIcon} from "./Icons";
 import Toggle from "./Toggle";
 import {Portrait} from "./Pets";
 import {useTranslate} from "../locale";
 
 type Props={settings:BrowserSettings;search:CompanionSearch};
 const row="flex items-center justify-between gap-4 py-3 text-sm";
-const link="text-xs font-medium text-indigo-600 dark:text-indigo-300 hover:underline";
-
 function Listening({search,settings}:Props) {
   const t=useTranslate();
   return <>
-    <p className="text-sm font-semibold">{t("Click to speak (recommended)")}</p>
-    <p className="mt-1 text-xs opacity-80">{t("Use the microphone or your voice shortcut to dictate locally. Review the words before searching.")}</p>
     <label className={row}>
       <span>{t("Always listen for “Hey Micro”")}
-        <span className="mt-1 block text-xs opacity-75">{t("For this session only. Keeps the microphone active and may use more memory and battery. Say “Hey Micro”, pause, then speak. Stops in private browsing or when you close Micro or switch profiles.")}</span>
+        <small>{t("This session only. Keeps the microphone active and uses more battery. Say “Hey Micro”, pause, then speak.")}</small>
+        {search?.privateMode && <small>{t("Unavailable in private browsing.")}</small>}
       </span>
       <Toggle checked={!!search?.always} disabled={!search?.enabled || !settings.companion.voice || search.privateMode}
         onChange={e=>search.setAlways(e.target.checked)}/>
     </label>
-    {search?.always && <p role="status" className="text-xs font-medium">{search.listening?t("Listening for “Hey Micro”"):t("Wake phrase paused while the panel is open.")}</p>}
+    {search?.always && <p role="status" className="pb-3 text-xs">{search.listening?t("Listening for “Hey Micro”"):t("Wake phrase paused while the panel is open.")}</p>}
     {search?.error && !search.view && <p role="alert" className="text-sm text-red-600">{search.error}</p>}
   </>;
 }
 
-export function CompanionPreferences({search,settings,update}:Props & {update:(patch:Partial<BrowserSettings["companion"]>)=>void}) {
+type Patch=(patch:Partial<BrowserSettings["companion"]>)=>void;
+function ProviderChoices({settings,update}:{settings:BrowserSettings;update:Patch}){
+  const t=useTranslate();
+  const [filter,setFilter]=useState("");
+  const {excluded}=settings.companion;
+  const sites=companionSites(settings).filter(site=>site.enabled);
+  const selected=sites.filter(site=>!excluded.includes(site.url)).length;
+  const visible=sites.filter(site=>(site.name+" "+site.keys).toLowerCase().includes(filter.trim().toLowerCase()));
+  function choose(yes:boolean) {
+    const next=new Set(excluded);
+    for(const site of visible) {
+      if(yes)next.delete(site.url);
+      else next.add(site.url);
+    }
+    update({excluded:[...next]});
+  }
+  return <details className="pet-choices">
+    <summary>{t("Search providers")}<span>{selected} / {sites.length}</span></summary>
+    <div className="pet-provider-tools">
+      <label className="shortcut-filter"><SearchIcon className="size-4 shrink-0 opacity-65"/>
+        <input aria-label={t("Find a provider")} placeholder={t("Name or shortcut")} type="search" value={filter} onChange={e=>setFilter(e.target.value)}/>
+      </label>
+      <button disabled={visible.every(site=>!excluded.includes(site.url))} onClick={()=>choose(true)}>{t(filter.trim()?"Select results":"Select all")}</button>
+      <button disabled={visible.every(site=>excluded.includes(site.url))} onClick={()=>choose(false)}>{t(filter.trim()?"Clear results":"Deselect all")}</button>
+    </div>
+    <div className="pet-provider-list">
+      {visible.map(site=><label key={site.url+site.keys}>
+        <input type="checkbox" checked={!excluded.includes(site.url)} onChange={e=>update({excluded:e.target.checked?
+          excluded.filter(url=>url!==site.url):[...excluded,site.url]})}/>
+        <ProviderIcon site={site}/><span className="truncate">{site.name}</span><kbd>{site.keys.split(" ")[0]}</kbd>
+      </label>)}
+      {!visible.length&&<p className="py-3 text-sm">{t("No matching providers.")}</p>}
+    </div>
+  </details>;
+}
+
+export function CompanionPreferences({search,settings,update,editKeys}:Props & {update:Patch;editKeys:()=>void}) {
   const t=useTranslate();
   const prefs=settings.companion;
-  const sites=companionSites(settings).filter(s=>s.enabled);
-  const selected=sites.filter(site=>!prefs.excluded.includes(site.url)).length;
-  return <>
+  const [feedback,setFeedback]=useState("");
+  return <div className="pet-preferences">
     <h3 className="general-heading">{t("Companion search")}</h3>
     <div className="settings-card">
-      <label className={row}>{t("Click your pet to search")}
+      <label className={row}><span>{t("Click your pet to search")}
+        <small>{t("Open a search bubble and send your query to a website.")}</small></span>
         <Toggle checked={prefs.enabled} onChange={e=>update({enabled:e.target.checked})}/>
       </label>
-      {prefs.enabled && <>
-        <label className={row}>{t("Voice input")}
+      {prefs.enabled && <ProviderChoices settings={settings} update={update}/>}
+    </div>
+    {prefs.enabled && <>
+      <h3 className="general-heading">{t("Voice")}</h3>
+      <div className="settings-card">
+        <label className={row}><span>{t("Voice input")}
+          <small>{t("Click to speak (recommended)")} · {settings.shortcuts.petVoice}</small>
+          <small>{t("Dictate locally and review the words before searching.")}</small></span>
           <Toggle checked={prefs.voice} onChange={e=>update({voice:e.target.checked})}/>
         </label>
         {prefs.voice && <Listening search={search} settings={settings}/>}
-        <details className="py-3 text-sm">
-          <summary className="cursor-pointer">{t("Search providers")} · {selected}/{sites.length}</summary>
-          <div className="my-2 flex gap-3">
-            <button className={link} onClick={()=>update({excluded:[]})}>{t("Select all")}</button>
-            <button className={link} onClick={()=>update({excluded:sites.map(site=>site.url)})}>{t("Deselect all")}</button>
-          </div>
-          <div className="grid gap-1" style={{gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))"}}>
-            {sites.map(site=><label key={site.keys+site.url} className="flex items-center gap-2 py-1">
-              <input type="checkbox" checked={!prefs.excluded.includes(site.url)} onChange={e=>update({excluded:e.target.checked?
-                prefs.excluded.filter(url=>url!==site.url):[...prefs.excluded,site.url]})}/>
-              <ProviderIcon site={site}/><span className="truncate">{site.name}</span><small className="opacity-60">{site.keys.split(" ")[0]}</small>
-            </label>)}
-          </div>
-        </details>
-        {(["recommend","history"] as const).map(key=><div key={key} className={row}>
-          <label className="flex flex-1 items-center justify-between gap-2">{t(key==="recommend"?"Suggest frequent searches":"Save companion search history")}
-            <Toggle checked={prefs[key]} onChange={e=>update({[key]:e.target.checked})}/>
-          </label>
-          {key==="history" && <button className={link} onClick={()=>search.open("history")}>{t("View")}</button>}
-          <button className={link} onClick={()=>search.clear(key==="history"?"recent":"frequent")}>{t(key==="history"?"Clear history":"Clear suggestions")}</button>
-        </div>)}
-        <p className="pb-3 text-xs opacity-75">{t("This profile keeps up to 50 recent searches and 50 frequent searches separately. Clear both to remove all companion searches. Browser history is separate.")}</p>
-        <details className="pb-3 text-sm"><summary className="cursor-pointer">{t("Edit keys in Settings > Shortcuts")}</summary>
-          {(["petSearch","petVoice","petHistory","petListening"] as const).map((key,i)=>
-            <div className={row} key={key}>{t(["Search","Microphone","History","Listening controls"][i])}<kbd>{settings.shortcuts[key]}</kbd></div>)}
-        </details>
-      </>}
-    </div>
-  </>;
+      </div>
+      <h3 className="general-heading">{t("History and suggestions")}</h3>
+      <div className="settings-card">
+        {(["history","recommend"] as const).map(key=>{
+          const history=key==="history";
+          return <div key={key} className="pet-record">
+            <label className={row}><span>{t(history?"Save companion search history":"Suggest frequent searches")}
+              <small>{t(history?"Remember the last 50 searches in this profile.":"Use up to 50 frequent searches to suggest queries and providers.")}</small></span>
+              <Toggle checked={prefs[key]} onChange={e=>update({[key]:e.target.checked})}/>
+            </label>
+            <div className="pet-record-actions">
+              {history&&<button disabled={!search?.enabled} onClick={()=>search.open("history")}>{t("View history")}</button>}
+              <button onClick={()=>{
+                if(search.clear(history?"recent":"frequent"))setFeedback(t(history?"Search history cleared.":"Suggestions cleared."));
+              }}>{t(history?"Clear history":"Clear suggestions")}</button>
+            </div>
+          </div>;
+        })}
+        <p role="status">{feedback||t("These lists are separate from browsing history. Private searches are never saved here.")}</p>
+      </div>
+      <h3 className="general-heading">{t("Shortcuts")}</h3>
+      <div className="settings-card">
+        {(["petSearch","petVoice","petHistory","petListening"] as const).map((key,i)=>
+          <div className="pet-binding" key={key}>{t(["Search","Microphone","History","Listening controls"][i])}<kbd>{settings.shortcuts[key]}</kbd></div>)}
+        <button className="pet-edit-keys" onClick={editKeys}>{t("Edit shortcuts")} <span aria-hidden>›</span></button>
+      </div>
+    </>}
+  </div>;
 }
 
 export default function CompanionDialog({settings,search:s,submit}:Props & {submit:()=>Promise<void>}) {

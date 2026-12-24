@@ -381,7 +381,7 @@ impl BrowserInner {
         let tab = self.tabs.remove(index);
         let space = tab.space;
         let journey = self.journeys.remove(&id);
-        if duplicable_url(&tab.url) {
+        if duplicable_url(&tab.url) || (!tab.private && super::tabs::internal(&tab.url).is_some()) {
             if self.recently_closed.len() == RECENTLY_CLOSED_LIMIT {
                 self.recently_closed.remove(0);
             }
@@ -1103,6 +1103,22 @@ mod session_tests {
         assert_eq!(first.active_id, back.active_id);
         assert!(first.sequence < second.sequence && second.sequence < back.sequence);
         assert_eq!(back.clone().sequence, back.sequence);
+    }
+
+    #[test]
+    fn closing_a_library_tab_makes_reopen_available() {
+        let mut store = BrowserInner::initial();
+        let library = store.add_tab("Bookmarks".into(), "micro://bookmarks".into());
+        store.close_tab(library);
+        assert!(store.snapshot().can_reopen);
+        let id = store.reopen_tab().unwrap();
+        assert!(
+            store
+                .tabs
+                .iter()
+                .any(|t| t.id == id && t.url == "micro://bookmarks")
+        );
+        assert!(!store.snapshot().can_reopen);
     }
 
     #[test]

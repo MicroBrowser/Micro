@@ -601,3 +601,17 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 }
 .dark .tab-hint {background:#fafafa}
 [data-pin] .tab-hint {inset-inline-start:50%; transform:translate(-50%,-50%)}
+
+.bookmark-shelf,.bookmark-links,.bookmark-shelf button { display:flex; align-items:center; min-width:0; }
+.bookmark-shelf { height:28px; flex:none; padding:0 8px 2px; gap:6px; font-size:12px; }
+.bookmark-links { flex:1; overflow:auto hidden; scrollbar-width:none; gap:1px; }
+.bookmark-shelf button { gap:7px; padding:4px 8px; border-radius:7px; flex:none; height:26px; max-width:168px; text-align:start; }
+.bookmark-shelf button:hover { background:#8882 }
+.bookmark-shelf button:focus-visible { outline:2px solid currentColor; outline-offset:-2px }
+.bookmark-shelf .bookmark-all { position:relative; white-space:nowrap; }
+.bookmark-shelf:not([data-vertical]) .bookmark-all::before { content:""; position:absolute; inset-inline-start:-4px; height:15px; border-inline-start:1px solid #8885 }
+.bookmark-hint { opacity:.72; padding-inline:8px }
+.bookmark-shelf[data-vertical] { height:auto; max-height: min(148px,20vh); margin:0 8px 4px; padding:0 0 4px; gap:2px; border-bottom:1px solid #8883; }
+.bookmark-shelf[data-vertical],.bookmark-shelf[data-vertical] .bookmark-links { flex-direction:column; align-items:stretch; }
+.bookmark-shelf[data-vertical] .bookmark-links { flex:auto; min-height:0; overflow:hidden auto; scrollbar-width:thin }
+.bookmark-shelf[data-vertical] button { max-width:100%; }

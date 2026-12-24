@@ -42,6 +42,7 @@ export const actions = {
   bookmark: ["Bookmark page", "Ctrl+D"],
   copyLink: ["Copy page link", "Ctrl+Shift+C"],
   bookmarks:["Bookmarks manager","Ctrl+Shift+O"],
+  bookmarkBar:["Toggle bookmarks bar","Ctrl+Shift+B"],
   bookmarkAll:["Bookmark all tabs","Ctrl+Shift+D"],
   history:["History","Ctrl+H"],
   downloadPanel:["Recent downloads","Ctrl+Shift+J"],
@@ -68,7 +69,7 @@ export function loadShortcuts(raw?: Partial<Shortcuts>, legacy = false): Shortcu
     if (typeof value === "string" && /^(Ctrl\+(Alt\+)?|Alt\+)(Shift\+)?([A-Z0-9,+-]|Tab|Home|ArrowLeft|ArrowRight)$/.test(value)) result[id] = value;
   }
   // Give older custom bindings precedence over newly introduced defaults.
-  const added:Action[] = ["hideElements","showHidden","siteStyle","tab1","tab2","tab3","tab4","tab5","tab6","tab7","tab8","tab9","reopenTab","copyLink","petSearch","petVoice","petHistory","petListening"];
+  const added:Action[] = ["bookmarkBar","hideElements","showHidden","siteStyle","tab1","tab2","tab3","tab4","tab5","tab6","tab7","tab8","tab9","reopenTab","copyLink","petSearch","petVoice","petHistory","petListening"];
   const used = new Set(actionNames.filter(id => !added.includes(id) || raw?.[id]).map(id => result[id]));
   for (const id of added) {
     if (!raw?.[id] && used.has(result[id])) {

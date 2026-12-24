@@ -46,6 +46,7 @@ const ClearSiteDialog = lazy(() => import("./components/ClearSiteDialog"));
 const Peek = lazy(() => import("./components/Peek"));
 const Organizer = lazy(() => import("./components/Organizer"));
 const TimePage = lazy(() => import("./components/TimePage"));
+const BookmarkShelf=lazy(()=>import("./components/BookmarkShelf"));
 const Settings = lazy(() => import("./components/Settings"));
 function prepareSettings() {
   void import("./components/Settings").catch(console.error);
@@ -177,10 +178,6 @@ export default function App({initialView}:{initialView?:import("../browser/profi
       </div>
     </>
   );
-  const bookmarks = browser.bookmarks.map((item) => (
-    <button key={item.url} type="button" title={item.url} onContextMenu={event=>browser.bookmarkMenu(event,item.url)} onClick={() => browser.openBookmark(item.url)}
-      className="max-w-36 shrink-0 truncate rounded-md px-2 py-1 text-xs hover:bg-black/5 dark:hover:bg-white/10">{item.title}</button>
-  ));
   const findBar = (
           <div className={"ml-auto flex min-w-0 max-w-lg flex-1 items-center gap-2 px-2" + (vertical ? " pr-56" : "")}>
             <SearchIcon className="size-4 shrink-0 text-zinc-500" />
@@ -268,7 +265,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
             <span className="truncate">{displayUrl(active.url) || t("Search or enter URL")}</span>
           </button>
           {progress}<SiteControls browser={browser}/></div>}
-          {!iconRail&&!active.private&&settings.sidebarBookmarks&&bookmarks.length>0&&<nav aria-label="Saved bookmarks" className="mx-2 mb-1 flex max-h-28 shrink-0 flex-col overflow-auto border-b border-zinc-500/15 pb-1 [&_button]:text-left">{bookmarks}</nav>}
+          {!iconRail&&!active.private&&settings.sidebarBookmarks&&<Suspense fallback={null}><BookmarkShelf browser={browser}/></Suspense>}
           {spaces}{tabList}
           {!iconRail && active.url && companion && <div className="mx-3 shrink-0">{companion}</div>}
           <footer className="mt-auto flex shrink-0 flex-col">
@@ -333,7 +330,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
               <div className="relative flex flex-1 items-center justify-end gap-1">{active.private && add}{tools}</div>
             </>}
           </div>
-          {!active.private && settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
+          {!active.private && settings.bookmarkBar && <Suspense fallback={<div className="h-7 shrink-0"/>}><BookmarkShelf browser={browser} onContextMenu={contextMenu}/></Suspense>}
         </>}
         <main className={`relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg ${(onPage && !browser.split) || (settingsOpen && glass) ? "" : "bg-white dark:bg-black"}`}
           style={{

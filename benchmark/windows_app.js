@@ -49,10 +49,10 @@
   async function tabMenu(target, vertical = false) {
     rightClick(target);
     await request("menu", {
-      label: "Duplicate Tab", include: ["Reload Tab", "Duplicate Tab", "Copy Link", "Bookmark Tab",
+      label: "Duplicate Tab", include: ["Reopen closed tab", "Reload Tab", "Duplicate Tab", "Copy Link", "Bookmark Tab",
         "Clear Data for This Site...", "Pin Tab", "Open in Split View", "Move to Space", "Mute Tab",
         "Close Tab", "Close Other Tabs", vertical ? "Close Tabs Below" : "Close Tabs to the Right"],
-      exclude: ["Arrange Split View", "Reopen closed tab", "Use vertical tabs", vertical ? "Close Tabs to the Right" : "Close Tabs Below"],
+      exclude: ["Arrange Split View", "Use vertical tabs", vertical ? "Close Tabs to the Right" : "Close Tabs Below"],
     });
   }
 
@@ -228,7 +228,9 @@
     await until("duplicate removed", () => !tab(duplicate.id));
     const toolbar = document.querySelector(".horizontal-toolbar");
     await chromeMenu(toolbar, false);
-    find(".chrome-context-menu button span", "Reopen closed tab").closest("button").click();
+    const reopen = find(".chrome-context-menu button span", "Reopen closed tab").closest("button");
+    assert(!reopen.disabled, "Closed tab was unavailable in the browser menu");
+    reopen.click();
     await until("reopened blank tab", async () => (await state()).tabs.length === count + 1);
     await until("reopened tab rendered", () => document.querySelectorAll("[data-tab-id]").length === count + 1);
     const { layout: enableVertical } = await chromeMenu(document.querySelector(".horizontal-toolbar"), false);

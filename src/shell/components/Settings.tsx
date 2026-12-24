@@ -82,7 +82,7 @@ const shortcutGroups: [string, Action[]][] = [
   ["Jump to a tab", ["tab1","tab2","tab3","tab4","tab5","tab6","tab7","tab8","tab9"]],
   ["Navigation", ["address","home","back","forward","reload","hardReload","find","copyLink"]],
   ["Page tools", ["zoomIn","zoomOut","zoomReset","capture","floatVideo","keepAwake","hideElements","showHidden","siteStyle","inspect"]],
-  ["Bookmarks and history", ["bookmark","bookmarkAll","bookmarks","history","downloads","downloadPanel"]],
+  ["Bookmarks and history", ["bookmark","bookmarkAll","bookmarkBar","bookmarks","history","downloads","downloadPanel"]],
   ["Notes, tasks and focus", ["notes","newNote","tasks","time"]],
   ["Pets", ["petSearch","petVoice","petHistory","petListening"]],
   ["Settings", ["settings"]],
@@ -193,6 +193,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
     const shortcutRows = category === "Shortcuts" ? actionNames.filter(id => {
       if (id === "time" && !settings.timeEnabled || id === "tasks" && !settings.tasksEnabled ||
           (id === "notes" || id === "newNote") && !settings.notesEnabled) return false;
+      if(filter==="pets" || filter==="companion")return id.startsWith("pet");
       const label = actions[id][0];
       return !filter || [label, t(label), settings.shortcuts[id]].some(value =>
         value.toLocaleLowerCase().includes(filter)) ||
@@ -356,7 +357,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
               </>}
               {category === "Pets" && <>
                 <PetGallery pet={settings.pet} onChange={pet=>update({pet})}/>
-                <CompanionPreferences settings={settings} search={profile.companionSearch}
+                <CompanionPreferences editKeys={()=>{selectSection("Shortcuts");setShortcutQuery("Companion")}} settings={settings} search={profile.companionSearch}
                   update={patch=>update({companion:{...settings.companion,...patch}})}/>
               </>}
               {category === "Appearance" && <>
@@ -556,6 +557,8 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </div>
               </>}
               {category === "Tabs" && <>
+                <h3 className="general-heading">{t("Tab behavior")}</h3>
+                <div className="settings-card">
                 <label className={row}>{t("Unread counts on pinned tabs")}
                   <Toggle checked={settings.pinBadges} onChange={e=>update({pinBadges:e.target.checked})}/>
                 </label>
@@ -563,12 +566,17 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <label className={row}>{t("Float playing videos when switching tabs")}
                   <Toggle checked={settings.autoFloat} onChange={e=>update({autoFloat:e.target.checked})}/>
                 </label>
-                {settings.tabLayout==="horizontal" ? <label className={row}>{t("Show bookmarks bar")}
+                </div>
+                <h3 className="general-heading">{t("Bookmarks")}</h3>
+                <div className="settings-card">
+                {settings.tabLayout==="horizontal" ? <label className={row}><span>{t("Show bookmarks bar")}
+                  <small className="block opacity-70">{t("Keep saved pages below the address bar.")}</small></span>
                   <Toggle checked={settings.bookmarkBar} onChange={e => update({bookmarkBar: e.target.checked})} />
-                </label> : <label className={row}>{t("Show bookmarks in sidebar")}
+                </label> : <label className={row}><span>{t("Show bookmarks in sidebar")}
+                  <small className="block opacity-70">{t("Keep saved pages in the expanded sidebar.")}</small></span>
                   <Toggle checked={settings.sidebarBookmarks} onChange={e=>update({sidebarBookmarks:e.target.checked})}/>
                 </label>}
-
+                </div>
               </>}
               {category === "Time and Focus" && <>
                 <div className="settings-card">

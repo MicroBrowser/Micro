@@ -219,11 +219,20 @@ fn publish(app: &AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+fn elapsed_message(next: Option<Phase>) -> &'static str {
+    match next {
+        None => "Focus session complete.",
+        Some(Phase::Break) => "Focus round complete. Time for a break.",
+        Some(Phase::LongBreak) => "Focus round complete. Time for a long break.",
+        Some(Phase::Focus) => "Break over. Your next focus round has started.",
+    }
+}
+
 fn schedule(app: AppHandle, mut deadline: Instant) {
     tauri::async_runtime::spawn(async move {
         loop {
             tokio::time::sleep_until(deadline).await;
-            let next = {
+            let (next, phase) = {
                 let focus = app.state::<Focus>();
                 let Ok(mut value) = focus.0.lock() else {
                     return;
@@ -242,12 +251,20 @@ fn schedule(app: AppHandle, mut deadline: Instant) {
                     }
                 }
                 if session.deadline > now {
-                    Some(session.deadline)
+                    (Some(session.deadline), Some(session.phase))
                 } else {
                     *value = None;
-                    None
+                    (None, None)
                 }
             };
+            // One alert for the current phase even after waking from sleep.
+            let _ = app.emit_shell("focus-elapsed", elapsed_message(phase));
+            if let Some(window) = app.get_window("main") {
+                if matches!(window.is_focused(), Ok(false)) {
+                    let _ = window
+                        .request_user_attention(Some(tauri::UserAttentionType::Informational));
+                }
+            }
             if let Err(error) = publish(&app) {
                 eprintln!("Could not update Focus: {error}");
             }
@@ -321,6 +338,14 @@ mod tests {
         assert!(includes("news.example.com.", &sites[0]));
         assert!(!includes("notexample.com", &sites[0]));
         assert!(!includes("example.com.other.org", &sites[0]));
+    }
+
+    #[test]
+    fn completion_alerts_describe_the_phase_that_just_started() {
+        assert!(elapsed_message(None).contains("session complete"));
+        assert!(elapsed_message(Some(Phase::Break)).contains("a break"));
+        assert!(elapsed_message(Some(Phase::LongBreak)).contains("long break"));
+        assert!(elapsed_message(Some(Phase::Focus)).contains("Break over"));
     }
 
     #[test]

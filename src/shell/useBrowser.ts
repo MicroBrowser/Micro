@@ -319,7 +319,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
 
   const headerRef=useRef<HTMLElement>(null);
   const slidePage = vertical && !findOpen && hasPage;
-  const headerHeight = !vertical ? (!isPrivate && settings.bookmarkBar && settings.bookmarks.length ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 8;
+  const headerHeight = !vertical ? (!isPrivate && settings.bookmarkBar ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && caption.shown) ? 40 : 8;
   useLayoutEffect(() => {
     let frame = 0;
     let lastTop = -1;
@@ -749,6 +749,10 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         },
       ],
       [
+        ...(!isPrivate ? [{
+          ...item("bookmarkBar", vertical?"Show bookmarks in sidebar":"Show bookmarks bar"),
+          checked:vertical?settings.sidebarBookmarks:settings.bookmarkBar,
+        }] : []),
         item("bookmarks", "Show bookmarks", !isPrivate),
         item("settings", "Settings", !isPrivate),
       ],
@@ -764,7 +768,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       }
       if (searchOpen && action !== "address") dismissSearch();
       const index = tabs.findIndex(tab => tab.id === activeId);
-      if(isPrivate&&["settings","bookmark","bookmarkAll","bookmarks","downloads","downloadPanel","history","keepAwake"].includes(action))return;
+      if(isPrivate&&["settings","bookmark","bookmarkAll","bookmarkBar","bookmarks","downloads","downloadPanel","history","keepAwake"].includes(action))return;
       if (/^tab[1-9]$/.test(action)) {
         const n = Number(action[3]);
         const target = tabs[n === 9 ? tabs.length - 1 : n - 1];
@@ -837,6 +841,9 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         case "forward": return goHistory(1);
         case "bookmark": return toggleBookmark();
         case "sidebar":return toggleSidebar();
+        case "bookmarkBar":
+          setSettings(s=>s.tabLayout==="horizontal"?{...s,bookmarkBar:!s.bookmarkBar}:{...s,sidebarBookmarks:!s.sidebarBookmarks});
+          return;
         case "bookmarkAll":return bookmarkAll();
         case "history":return openLibrary("history");
         case "bookmarks":return openLibrary("bookmarks");
@@ -923,6 +930,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       },
       onShortcut: action => run.current(action),
       onTabHints: held => setCtrlHeld(settings.tabNumbers && held),
+      onFocusElapsed: message=>notify(message,undefined,"focus-elapsed"),
       onPetCommand: command=>{
         if (!settings.pet.enabled) return;
         companionSearch.close();

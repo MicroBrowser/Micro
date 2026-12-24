@@ -17,13 +17,8 @@ export default function Profiles({profile}:{profile:ReturnType<typeof useProfile
   const [error,setError]=useState("");
   const editor=useRef<HTMLFormElement>(null);
   useEffect(()=>{
-    if(!mode||busy)return;
-    const outside=(event:PointerEvent)=>{
-      if(editor.current&&!event.composedPath().includes(editor.current))setMode(undefined);
-    };
-    window.addEventListener("pointerdown",outside,true);
-    return ()=>window.removeEventListener("pointerdown",outside,true);
-  },[mode,busy]);
+    if(mode) editor.current?.scrollIntoView({block:"nearest"});
+  },[mode]);
   if(!roster)return profileError ? <p role="alert">{profileError}</p> : <span className="sr-only" role="status">Loading profiles…</span>;
   const selected=roster.profiles.find(p=>p.id===target);
   function show(next?:Mode,p?:Identity){
@@ -71,16 +66,18 @@ export default function Profiles({profile}:{profile:ReturnType<typeof useProfile
   const editing=mode==="create"||mode==="edit";
   const valid=editing?!!name.trim():mode==="delete"?name===selected?.name:true;
   const buttons={create:"Create profile",edit:"Save",delete:"Delete profile",migrate:"Restart and upgrade"};
+  const current=roster.profiles.find(p=>p.id===roster.active);
+  const others=roster.profiles.filter(p=>p.id!==roster.active);
   return <section className="profiles">
-    <div className="profile-heading"><h3>On this device</h3>
-      <button disabled={!!mode||busy} onClick={()=>show("create")}>+ Add profile</button></div>
+    <div className="profile-heading"><h3>Profiles on this device</h3>
+      <button className="confirm" disabled={!!mode||busy} onClick={()=>show("create")}>+ Add profile</button></div>
     {mode&&<form ref={editor} className="profile-editor" onKeyDown={e=>{if(e.key==="Escape"&&!busy){e.stopPropagation();show()}}}
       onSubmit={e=>{
         e.preventDefault();
         if(!valid||busy)return;
         void submit(mode==="create"?{kind:mode,name,color,avatar}:mode==="edit"?{kind:mode,id:target!,name,color,avatar}:{kind:mode,id:target!});
       }}>
-      {editing?<><label>Profile name
+      {editing?<><h3>{mode==="edit"?"Edit profile":"New profile"}</h3><label>Profile name
         <input autoFocus required maxLength={40} value={name} placeholder="Work" onChange={e=>setName(e.target.value)}/></label>
         <fieldset disabled={busy} className="profile-avatar-editor">
           <legend>Profile avatar</legend>
@@ -103,6 +100,7 @@ export default function Profiles({profile}:{profile:ReturnType<typeof useProfile
             </div>
           </div>
         </fieldset>
+        <span className="profile-color-label">Profile color</span>
         <div className="profile-colors" role="group" aria-label="Profile color">{colors.map((background,index)=>
           <button key={background} type="button" aria-label={["Slate","Blue","Purple","Pink","Orange","Gold","Green","Teal"][index]}
             aria-pressed={color===index} style={{background}} onClick={()=>setColor(index)}>{color===index?"✓":""}</button>)}</div></>:
@@ -115,13 +113,35 @@ export default function Profiles({profile}:{profile:ReturnType<typeof useProfile
       <footer><button type="button" disabled={busy} onClick={()=>show()}>Cancel</button>
         <button className={mode==="delete"?"danger":"confirm"} disabled={!valid||busy}>{busy?"Please wait…":buttons[mode]}</button></footer>
     </form>}
-    <div className="settings-card">{roster.profiles.map(p=>
-      <div key={p.id} className="profile-row">
-        <Avatar profile={p}/><strong>{p.name}</strong>
-        {p.id===roster.active?<small>Current</small>:<button disabled={!!mode||busy} onClick={()=>void submit({kind:"switch",id:p.id})}>Switch</button>}
-        <button disabled={!!mode||busy} onClick={()=>show("edit",p)}>Edit</button>
-        {p.id!==roster.active&&p.id!=="personal"&&<button disabled={!!mode||busy} className="remove" onClick={()=>show("delete",p)}>Delete</button>}
-      </div>)}</div>
+    {current&&<div className="settings-card profile-current">
+      <Avatar profile={current}/>
+      <div className="profile-identity">
+        <strong>{current.name}</strong>
+        <small>Current profile{roster.startup===current.id?" · Opens at startup":""}</small>
+      </div>
+      <button disabled={!!mode||busy} onClick={()=>show("edit",current)}>Edit profile</button>
+    </div>}
+    {others.length>0&&<>
+      <h3 className="general-heading">Other profiles</h3>
+      <div className="settings-card profile-list">{others.map(p=>
+        <div key={p.id} className="profile-row">
+          <Avatar profile={p}/>
+          <div className="profile-identity"><strong>{p.name}</strong>
+            {p.id===roster.startup&&<small>Opens at startup</small>}
+          </div>
+          <div className="profile-actions">
+            <button disabled={!!mode||busy} aria-label={"Switch to "+p.name} onClick={()=>void submit({kind:"switch",id:p.id})}>Switch</button>
+            <button disabled={!!mode||busy} aria-label={"Edit "+p.name} onClick={()=>show("edit",p)}>Edit</button>
+            {p.id!=="personal"&&<button disabled={!!mode||busy} className="remove" aria-label={"Delete "+p.name} onClick={()=>show("delete",p)}>
+              <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round">
+                <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>
+              </svg>
+            </button>}
+          </div>
+        </div>)}</div>
+    </>}
+    <h3 className="general-heading">Startup and storage</h3>
+    <div className="settings-card">
     {roster.canMigrate && <div className="profile-startup">
       <span><strong>Browser storage</strong><small>Move the current profile to shared WebView2 storage. This one-time change signs you out of websites.</small></span>
       <button disabled={!!mode||busy} onClick={()=>show("migrate",roster.profiles.find(p=>p.id===roster.active))}>Upgrade storage</button>
@@ -136,6 +156,7 @@ export default function Profiles({profile}:{profile:ReturnType<typeof useProfile
       </select>
     </label>
     {error&&!mode&&<p role="alert">{error}</p>}
+    </div>
     <p>Spaces organize tabs inside a profile. Language, keyboard shortcuts and performance preferences apply across profiles. Sites you keep awake stay specific to this profile.</p>
   </section>;
 }

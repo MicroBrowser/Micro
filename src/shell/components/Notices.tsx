@@ -18,8 +18,14 @@ export function useNotices(bounds?:(rect:number[]|null)=>Promise<void>){
   const current=queue[0];
   useEffect(()=>{
     if(!current||paused)return;
-    const timer=setTimeout(dismiss,current.action?6500:4500);
-    return ()=>clearTimeout(timer);
+    let timer:number;
+    function schedule(){
+      window.clearTimeout(timer);
+      if(!document.hidden)timer=window.setTimeout(dismiss,current?.action?6500:4500);
+    }
+    schedule();
+    document.addEventListener("visibilitychange",schedule);
+    return ()=>{window.clearTimeout(timer);document.removeEventListener("visibilitychange",schedule)};
   },[current,paused,dismiss]);
   return {message:current?.text,action:current?.action,notify,dismiss,pause,pending:queue.length-1,bounds};
 }

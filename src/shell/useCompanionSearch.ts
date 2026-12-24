@@ -45,6 +45,7 @@ export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,
       if (next.recent.length || next.frequent.length) localStorage.setItem(key,JSON.stringify(next));
       else localStorage.removeItem(key);
       setLog(next);
+      return true;
     } catch {notify("Could not update companion history. Check storage space and profile access.")}
   }
   const close=useCallback(()=>{
@@ -125,7 +126,7 @@ export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,
   return {view,sent,anchor,open,close,enabled,query,setQuery,provider,setProvider,error,setError,pending,submit,
     dictating,always:awake,setAlways,listening,privateMode,log,clear:(part:keyof SearchLog)=>{
       const current=loadLog();
-      if (current) save({...current,[part]:[]});
+      return current && save({...current,[part]:[]});
     }};
 }
 export type CompanionSearch = ReturnType<typeof useCompanionSearch>;

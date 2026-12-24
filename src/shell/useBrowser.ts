@@ -5,7 +5,9 @@ import {useDesktopPet} from "./useDesktopPet";
 import {useCompanionSearch} from "./useCompanionSearch";
 import { shellStorage, transfer } from "../browser/profiles";
 import {warmth} from "../browser/night";
-import {loginStart,quitMicro} from "../browser/api";
+import { flushShell } from "../browser/profiles";
+import type { ClosePrompt } from "./components/CloseDialog";
+import {loginStart,quitMicro,acceptClose} from "../browser/api";
 import { resolveLocale } from "./locale";
 import { migrationProfiles, importProfile, exportDataFile, type MigrationProfile } from "../browser/api";
 import { flushNotes } from "../browser/notes";
@@ -138,6 +140,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   useEffect(() => { if (!narrow) setNarrowExpanded(false); }, [narrow]);
   const caption = useEdgeReveal();
   const sidebarReveal = useEdgeReveal();
+  const [closePrompt, setClosePrompt] = useState<ClosePrompt | null>(null);
   const [panel,setPanel] = useState<{kind:"zoom"|"toolbar"|"downloads"|"history"|"bookmarks"|"spaces"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const {vertical,collapsed,iconRail,sidebarHidden,sidebarWidth} =
@@ -875,6 +878,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   }
   useLayoutEffect(() => {
     run.current = (action) => {
+      if (closePrompt) return;
       if (action==="petSearch" || action==="petVoice" || action==="petHistory" || action==="petListening") {
         setEditing(false);
         setPanel(null);
@@ -937,7 +941,12 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         }
         case "newTab": return addTab();
         case "quit":
-          if(settings.askQuit && !(settings.askMany&&tabs.length>1) && !window.confirm("Quit Micro?"))return;
+          if (settings.askQuit && !(settings.askMany && browserState.tabs.length > 1)) {
+            setPanel(null);
+            setClosePrompt({ key: "askQuit", title: "Quit Micro?", detail: "This browser window will close.",
+              action: "Quit Micro", confirm: quitMicro });
+            return;
+          }
           return void quitMicro().catch(e=>notify(String(e)));
         case "close": return closeTabAt(activeId);
         case "reopenTab":
@@ -1011,6 +1020,18 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const handlers = useRef<BrowserEventHandlers | null>(null);
   useLayoutEffect(() => {
     handlers.current = {
+      onConfirmClose: ([wholeWindow, scope, ids]) => {
+        setPanel(null);
+        if (searchOpen) dismissSearch();
+        setClosePrompt(current => current ?? {
+          key: wholeWindow ? "askMany" : "askLast",
+          title: wholeWindow ? "Close all tabs?" : "Close the last tab?",
+          detail: wholeWindow ? "You have " + ids.length + " tabs open in this browser window."
+            : "This is the last tab in this profile.",
+          action: wholeWindow ? "Close all" : "Close tab",
+          confirm: () => acceptClose(wholeWindow, scope, ids),
+        });
+      },
       onPreview:url=>{
         setPreviewLocation("");
         setPreview(url);
@@ -1114,6 +1135,18 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
     pageZoom:zooms.current.get(activeId)??settings.zoom,changeZoom,
+    closePrompt, setClosePrompt,
+    confirmClosing: async (prompt: ClosePrompt, remember: boolean) => {
+      if (prompt.key !== "askGroup") await flushNotes();
+      if (remember && !isPrivate) {
+        const next = { ...preferences.current, [prompt.key]: false };
+        saveSettings(next, storage);
+        setSettings(next);
+        await flushShell();
+      }
+      await prompt.confirm();
+      setClosePrompt(null);
+    },
     collapsed, iconRail, toggleSidebar, sidebarReveal, overlay, addPane,
     glassStatus, ctrlHeld, pageTool, palettePreview,previewPalette,allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
     organize: async (action:import("../browser/types").Organization) => {

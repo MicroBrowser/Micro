@@ -54,6 +54,7 @@ pub use state::{
     BrowserState, BrowserStore, Organization, SplitOrientation, SplitTarget, SplitView, organize,
     snapshot,
 };
+pub(crate) use tabs::accept_close;
 pub use tabs::{
     TabMenu, activate, add_split, close, create, fill_split, navigate, open_url, private_tab,
     reopen, resize_split, restore, reverse_split, set_split_orientation, show_split_menu, split,

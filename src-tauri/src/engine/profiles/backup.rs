@@ -411,7 +411,7 @@ mod tests {
         let work = &roster.profiles[1].id;
         let dir = from.root.join(work).join("data");
         fs::create_dir_all(&dir).unwrap();
-        let shell=ShellData{settings:json!({"wallpaperPreset":"fjord","bookmarks":[{"url":"https://one.test/","title":"One"}]}).to_string(),tasks:json!({"tasks":[{"id":"a","title":"Plan"}],"lists":[]}).to_string()};
+        let shell=ShellData{settings:json!({"askLast":false,"askMany":false,"askQuit":true,"askGroup":false,"wallpaperPreset":"fjord","bookmarks":[{"url":"https://one.test/","title":"One"}]}).to_string(),tasks:json!({"tasks":[{"id":"a","title":"Plan"}],"lists":[]}).to_string()};
         save(&from.data.join("shell-data.json"), &shell).unwrap();
         save(&dir.join("shell-data.json"), &shell).unwrap();
         save(
@@ -450,6 +450,10 @@ mod tests {
             );
             assert_eq!(profile.shell.settings.contains("fjord"), *kind == Wallpaper);
             assert_eq!(profile.shell.tasks.contains("Plan"), *kind == Tasks);
+            let settings: Value = serde_json::from_str(&profile.shell.settings).unwrap();
+            for key in ["askLast", "askMany", "askQuit", "askGroup"] {
+                assert_eq!(settings.get(key).is_some(), *kind == Settings);
+            }
             assert_eq!(profile.color == 4, *kind == Settings);
             assert_eq!(!profile.notes.is_empty(), *kind == Notes);
             assert_eq!(!profile.history.is_empty(), *kind == History);

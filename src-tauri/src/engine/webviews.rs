@@ -213,17 +213,12 @@ pub fn confirm_close(app: &AppHandle, window: bool) -> bool {
     if (window && count < 2) || (!window && count != 1) {
         return true;
     }
-    let question = if window {
-        format!("Close this window with {count} tabs?")
-    } else {
-        "Close the last tab in this profile?".into()
-    };
-    rfd::MessageDialog::new()
-        .set_title("Micro")
-        .set_description(question)
-        .set_buttons(rfd::MessageButtons::OkCancel)
-        .show()
-        == rfd::MessageDialogResult::Ok
+    let ids: Vec<_> = state.tabs.iter().map(|tab| tab.id).collect();
+    if let Some(shell) = app.get_webview("main") {
+        let _ = shell.set_focus();
+    }
+    let _ = app.emit_shell("confirm-close", (window, state.icon_scope, ids));
+    false
 }
 
 fn apply_preferences(page: &tauri::Webview, turn_off_reading: bool) -> Result<(), String> {

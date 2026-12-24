@@ -265,6 +265,10 @@ export const exportDataFile = (kind:"history"|"bookmarks"|"backup",content:strin
 
 export const loginStart = (enabled?:boolean) => invoke<boolean>("login_start",{enabled});
 
+export function acceptClose(wholeWindow: boolean, scope: number, ids: number[]) {
+  return invoke<void>("accept_close", { wholeWindow, scope, ids });
+}
+
 export async function quitMicro(){
   await getCurrentWindow().close();
 }

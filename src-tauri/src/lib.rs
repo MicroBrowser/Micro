@@ -459,6 +459,19 @@ fn create_tab(app: AppHandle) -> Result<BrowserState, String> {
 }
 
 #[tauri::command]
+async fn accept_close(
+    webview: tauri::Webview,
+    whole_window: bool,
+    scope: u32,
+    ids: Vec<u32>,
+) -> Result<(), String> {
+    if webview.label() != "main" {
+        return Err("Only Micro can confirm closing tabs.".into());
+    }
+    engine::accept_close(webview.app_handle(), whole_window, scope, ids)
+}
+
+#[tauri::command]
 async fn close_tab(app: AppHandle, id: u32) -> Result<BrowserState, String> {
     engine::close(&app, id)
 }
@@ -968,6 +981,7 @@ pub fn run() {
                 private_window,
                 private_tab,
                 close_tab,
+                accept_close,
                 reopen_tab,
                 activate_tab,
                 split_tabs,

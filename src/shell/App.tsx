@@ -90,6 +90,8 @@ function clearDestination(event:React.SyntheticEvent<HTMLElement>){
 const BrowserTour=lazy(()=>import("./components/BrowserTour"));
 const Welcome=lazy(()=>import("./components/Welcome"));
 
+import CloseDialog from "./components/CloseDialog";
+
 export default function App({initialView}:{initialView?:import("../browser/profiles").ProfileView}) {
   const browser = useBrowser(initialView);
   useEffect(()=>{
@@ -536,6 +538,9 @@ export default function App({initialView}:{initialView?:import("../browser/profi
               shortcut={settings.shortcuts.newNote} openLink={browser.openBookmark} />
           </Suspense>
         </NoteSurface></Suspense>}
+        {browser.closePrompt && <CloseDialog prompt={browser.closePrompt}
+          canRemember={!active.private} cancel={() => browser.setClosePrompt(null)}
+          confirm={browser.confirmClosing} />}
         {onPage && buddy}
         {browser.companionSearch.view ? <Suspense fallback={null}>
           <CompanionDialog settings={settings} search={browser.companionSearch} submit={browser.submitCompanion}/>

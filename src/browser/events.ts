@@ -30,6 +30,7 @@ export async function listenPetWindow(ready: () => void, dismiss: () => void) {
 }
 
 export type BrowserEventHandlers = {
+  onConfirmClose?: (request: [boolean, number, number[]]) => void;
   onPreview:(url:string|null)=>void;
   onLocation:(url:string)=>void;
   onReturnVideo:()=>void;
@@ -61,6 +62,7 @@ export type BrowserEventHandlers = {
 };
 
 export type ShellAction =
+  | ["confirm-close", [boolean, number, number[]]]
   | ["peek-request" | "peek-location" | "private-link" | "link-tab" | "link-copy" | "saved-page", string]
   | ["peek-dismiss" | "return-video", null]
   | ["shared-playback", import("./api").SharedPlayback]
@@ -84,6 +86,7 @@ export type ShellAction =
 
 export function dispatchShellAction(handlers: BrowserEventHandlers, [kind, data]: ShellAction) {
   switch (kind) {
+    case "confirm-close": return handlers.onConfirmClose?.(data);
     case "peek-request": return handlers.onPreview(data);
     case "peek-dismiss": return handlers.onPreview(null);
     case "peek-location": return handlers.onLocation(data);

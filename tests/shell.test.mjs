@@ -1041,13 +1041,23 @@ test("download filters match file extensions and local calendar dates",async()=>
   assert.equal(match("a.exe",24,"Today"),false);
 });
 
+test("close prompts show the action first and keep private changes out of settings", async () => {
+  const {default:CloseDialog}=await vite.ssrLoadModule("/src/shell/components/CloseDialog.tsx");
+  const prompt={title:"Close all tabs?", detail:"You have 47 tabs open in this browser window.", action:"Close all"};
+  for (const canRemember of [true,false]) {
+    const html=renderToStaticMarkup(createElement(CloseDialog,{prompt,canRemember}));
+    assert.match(html,/role="alertdialog".*47 tabs.*Close all<.*Cancel</);
+    assert.equal(html.includes("checkbox"),canRemember);
+  }
+});
+
 test("missing confirmation preferences protect tabs and preserve explicit choices",()=>{
   const previous=globalThis.localStorage;
   try{
-    for(const stored of [{},{askMany:false,askLast:false,askQuit:true}]){
+    for(const stored of [{},{askMany:false,askLast:false,askQuit:true,askGroup:false}]){
       globalThis.localStorage={getItem:()=>JSON.stringify(stored)};
-      const {askMany,askLast,askQuit}=loadSettings();
-      assert.deepEqual({askMany,askLast,askQuit},{askMany:true,askLast:true,askQuit:false,...stored});
+      const {askMany,askLast,askQuit,askGroup}=loadSettings();
+      assert.deepEqual({askMany,askLast,askQuit,askGroup},{askMany:true,askLast:true,askQuit:false,askGroup:true,...stored});
     }
   }finally{globalThis.localStorage=previous}
 });

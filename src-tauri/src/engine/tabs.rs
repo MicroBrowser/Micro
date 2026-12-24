@@ -163,6 +163,32 @@ pub fn close(app: &AppHandle, id: u32) -> Result<BrowserState, String> {
     if current.active_id == id && current.tabs.len() == 1 && !webviews::confirm_close(app, false) {
         return Ok(current);
     }
+    close_selected(app, id, current)
+}
+
+pub(crate) fn accept_close(
+    app: &AppHandle,
+    whole_window: bool,
+    scope: u32,
+    ids: Vec<u32>,
+) -> Result<(), String> {
+    let current = state::snapshot(app)?;
+    if current.icon_scope != scope || current.tabs.iter().map(|t| t.id).ne(ids) {
+        return Err("Open tabs changed. Please try again.".into());
+    }
+    if whole_window {
+        app.get_window("main")
+            .ok_or("Window unavailable")?
+            .destroy()
+            .map_err(|e| e.to_string())
+    } else if current.tabs.len() == 1 {
+        close_selected(app, current.active_id, current).map(|_| ())
+    } else {
+        Err("This is no longer the last tab.".into())
+    }
+}
+
+fn close_selected(app: &AppHandle, id: u32, current: BrowserState) -> Result<BrowserState, String> {
     if current.can_return && current.tabs.len() == 1 && current.active_id == id {
         return switch_session(app, true);
     }

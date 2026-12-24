@@ -1,21 +1,42 @@
 <div align="center">
-  <img src="public/micro-logo.png" alt="Micro logo" width="112" />
+  <img src="public/micro-logo.png" alt="" width="112" />
   <h1>Micro</h1>
-  <p>A desktop browser for Windows, built with Rust, Tauri, React and WebView2.</p>
   <p>
-    <a href="#run-from-source">Build</a> |
-    <a href="CONTRIBUTING.md">Contributing</a> |
-    <a href="#languages">Languages</a> |
-    <a href="SECURITY.md">Security</a> |
+    <a href="https://microbrowser.app">Website</a> ·
+    <a href="https://microbrowser.app/docs">Docs</a> ·
+    <a href="CONTRIBUTING.md">Contributing</a> ·
+    <a href="SECURITY.md">Security</a> ·
     <a href="LICENSE">MPL-2.0</a>
   </p>
 </div>
 
-## Languages
+<details align="center">
+  <summary>Read in another language</summary>
+  <sub>
+    <a href="docs/readme/README.de.md">Deutsch</a> ·
+    <a href="README.md">English</a> ·
+    <a href="docs/readme/README.es.md">Español</a> ·
+    <a href="docs/readme/README.fr.md">Français</a> ·
+    <a href="docs/readme/README.it.md">Italiano</a> ·
+    <a href="docs/readme/README.nl.md">Nederlands</a> ·
+    <a href="docs/readme/README.pl.md">Polski</a> ·
+    <a href="docs/readme/README.pt-BR.md">Português (Brasil)</a> ·
+    <a href="docs/readme/README.tr.md">Türkçe</a> ·
+    <a href="docs/readme/README.ru.md">Русский</a> ·
+    <a href="docs/readme/README.uk.md">Українська</a> ·
+    <a href="docs/readme/README.ar.md">العربية</a> ·
+    <a href="docs/readme/README.am.md">አማርኛ</a> ·
+    <a href="docs/readme/README.hi.md">हिन्दी</a> ·
+    <a href="docs/readme/README.ko.md">한국어</a> ·
+    <a href="docs/readme/README.zh-CN.md">简体中文</a> ·
+    <a href="docs/readme/README.zh-TW.md">繁體中文</a> ·
+    <a href="docs/readme/README.ja.md">日本語</a>
+  </sub>
+</details>
 
-Choose **Settings > General > Interface language** to switch languages, or select **Match system** to follow Windows. Websites keep using your system preferences.
+Micro is an open-source browser for Windows built with Rust, Tauri and React. It uses Microsoft Edge WebView2 to display web pages and includes optional ad and tracker blocking.
 
-<bdi>Deutsch</bdi> &middot; <bdi>English</bdi> &middot; <bdi>Español</bdi> &middot; <bdi>Français</bdi> &middot; <bdi>Italiano</bdi> &middot; <bdi>Nederlands</bdi> &middot; <bdi>Polski</bdi> &middot; <bdi>Português (Brasil)</bdi> &middot; <bdi>Türkçe</bdi> &middot; <bdi>Русский</bdi> &middot; <bdi>Українська</bdi> &middot; <bdi>العربية</bdi> &middot; <bdi>አማርኛ</bdi> &middot; <bdi>हिन्दी</bdi> &middot; <bdi>한국어</bdi> &middot; <bdi>中文（中国）</bdi> &middot; <bdi>中文（台灣）</bdi> &middot; <bdi>日本語</bdi>
+Give each project a **Space**. For a trip, group your flight and hotel tabs, then open your notes beside a map in **Split View**. Your notes stay on your device.
 
 ## Run from source
 
@@ -28,14 +49,6 @@ pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
-Run `pnpm tauri build` to create a release build.
+Release build · `pnpm tauri build`
 
-## Get involved
-
-[Report a bug](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml), [request a feature](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml) or read the [contributing guide](CONTRIBUTING.md) to get started with a pull request.
-
-For security concerns, follow the [private reporting instructions](SECURITY.md).
-
-## License
-
-Micro is licensed under the [Mozilla Public License 2.0](LICENSE).
+[Report a bug](https://github.com/MicroBrowser/Micro/issues/new?template=bug.yml) · [Request a feature](https://github.com/MicroBrowser/Micro/issues/new?template=feature.yml)

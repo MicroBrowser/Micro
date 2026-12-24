@@ -23,6 +23,7 @@ fn chord(key: u32, ctrl: bool, alt: bool, shift: bool, alt_gr: bool) -> Option<S
     }
     let key = match key {
         0x30..=0x39 | 0x41..=0x5a => char::from_u32(key)?.to_string(),
+        0x60..=0x69 => char::from_u32(key - 0x30)?.to_string(),
         0x09 => "Tab".into(),
         0x24 => "Home".into(),
         0x25 => "ArrowLeft".into(),
@@ -120,6 +121,13 @@ pub(super) fn shortcuts(
             return Ok(());
         };
         args.SetHandled(true)?;
+        if matches!(key, 0x30..=0x39 | 0x60..=0x69) {
+            let mut status = Default::default();
+            args.PhysicalKeyStatus(&mut status)?;
+            if status.WasKeyDown.as_bool() {
+                return Ok(());
+            }
+        }
         // WebView2 blocks synchronous calls during this callback.
         let owner = app.clone();
         let _ = app.run_on_main_thread(move || page_signal(&owner, id, &action));
@@ -137,7 +145,7 @@ fn action(msg: String) -> Option<String> {
         return None;
     }
     match msg.as_str() {
-        "ctrl-down" | "ctrl-up" => Some(msg),
+        "ctrl-down" | "ctrl-up" | "ctrl-cancel" => Some(msg),
         _ if msg.starts_with("read:")
             && msg.len() <= 8
             && msg[5..].parse::<u8>().is_ok_and(|p| p <= 100) =>
@@ -282,6 +290,7 @@ mod tests {
         for msg in [
             "activate",
             "storage",
+            "ctrl-cancel",
             "ctrl-down",
             "ctrl-up",
             "read:100",

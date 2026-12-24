@@ -1,10 +1,11 @@
 (() => {
   let held = false;
-  const release = () => {
-    if (held) send("ctrl-up");
+  const release = (cancel = false) => {
+    if (held) send(cancel ? "ctrl-cancel" : "ctrl-up");
     held = false;
   };
   window.addEventListener("keydown", e => {
+    if (e.isTrusted && e.key === "Escape") release(true);
     if (!e.isTrusted || held || e.key !== "Control") return;
     held = true;
     send("ctrl-down");
@@ -12,7 +13,7 @@
   window.addEventListener("keyup", e => {
     if (e.isTrusted && e.key === "Control") release();
   }, true);
-  window.addEventListener("blur", release);
+  window.addEventListener("blur", () => release(true));
 
   let frame = 0, last = -1;
   function sample() {

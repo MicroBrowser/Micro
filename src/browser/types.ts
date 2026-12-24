@@ -75,6 +75,7 @@ export type BrowserSettings = {
   sidebarMedia: boolean;
   readingProgress: boolean;
   tabNumbers: boolean;
+  extendedNumbers: boolean;
   sidebarWidth: number;
   shortcuts: Shortcuts;
   zoom: number;
@@ -158,7 +159,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   tasksEnabled: true,
   showDueToday: true,
   tabLayout: "expanded",
-  sidebarRight: false, sidebarCollapse: "hidden", glass: "off", sidebarMedia: true, readingProgress: true, tabNumbers: true,
+  sidebarRight: false, sidebarCollapse: "hidden", glass: "off", sidebarMedia: true, readingProgress: true, tabNumbers: true, extendedNumbers: true,
   sidebarWidth: 224,
   shortcuts: defaults,
   zoom: 100,

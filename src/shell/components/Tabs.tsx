@@ -36,6 +36,9 @@ type Props = {
   clearLoose?:(ids:number[])=>void;
   iconRail?: boolean;
   readingProgress?: boolean;
+  numbered?: Tab[];
+  digits?: string;
+  extended?: boolean;
   numberBindings?: import("../../browser/shortcuts").Shortcuts;
   companion?: React.ReactNode;
   failed?:number[];
@@ -135,8 +138,8 @@ function TabContents({id, initial, active, watch, elements, children}: {
 
 function Tabs({
   companion,
-  bookmarks,clearLoose,iconRail,numberBindings,readingProgress,smartTabs=false,pinBadges=true,onMute,failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
-  tabs,
+  bookmarks,clearLoose,iconRail,numberBindings,digits="",extended=false,readingProgress,smartTabs=false,pinBadges=true,onMute,failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
+  tabs, numbered=tabs,
   activeId,
   onSelect,
   onClose,
@@ -251,8 +254,10 @@ function Tabs({
   const sleepingSet = new Set(sleeping);
   const hints = new Map<number,number>();
   if (numberBindings) {
-    for (const n of [1,2,3,4,5,6,7,8,9] as const) {
-      const target = tabs[n===9 ? tabs.length-1 : n-1];
+    if (extended) {
+      numbered.forEach((tab, index) => hints.set(tab.id, index + 1));
+    } else for (const n of [1,2,3,4,5,6,7,8,9] as const) {
+      const target = numbered[n===9 ? numbered.length-1 : n-1];
       if (target && !hints.has(target.id) && numberBindings[`tab${n}`]===`Ctrl+${n}`) hints.set(target.id,n);
     }
   }
@@ -283,7 +288,8 @@ function Tabs({
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 9h4l5-4v14l-5-4H3Z"/><path d={tab.muted?"m16 10 5 5m0-5-5 5":"M16 9q3 3 0 6M19 6q6 6 0 12"}/>
                 </svg></button></span>}
-              {hints.has(tab.id) && <kbd aria-hidden className="tab-hint">{hints.get(tab.id)}</kbd>}
+              {hints.has(tab.id) && <kbd aria-hidden className="tab-hint"
+                data-match={digits ? (String(hints.get(tab.id)).startsWith(digits) ? "yes" : "no") : undefined}>{hints.get(tab.id)}</kbd>}
               {count&&<span aria-label={count+" unread"} className="pointer-events-none absolute right-0 top-0 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-4 text-white ring-1 ring-white group-hover:opacity-0 dark:ring-zinc-800">{count}</span>}
               <span className="tab-name truncate">{!tab.url ? t(tab.title) : tab.title}</span>
               {active&&selectedIds.length>1&&<span className="tab-name shrink-0 rounded-full bg-black/10 px-1.5 text-[11px] font-medium tabular-nums dark:bg-white/15" title={selectedIds.length+" tabs selected"}>{selectedIds.length}</span>}
@@ -406,7 +412,9 @@ function Tabs({
           className="collection-label">
           <FolderIcon open={!group.collapsed} className="size-4 shrink-0" />
           <span className="truncate">{group.name}</span>
-          <span className="text-[11px] font-medium tabular-nums opacity-70">{items.length}</span>
+          <span className="text-[11px] font-medium tabular-nums opacity-70">{group.collapsed && extended && hints.has(items[0].id)
+            ? [hints.get(items[0].id), ...(items.length>1?[hints.get(items[items.length-1].id)]:[])].join("–")
+            : items.length}</span>
         </button>
         {vertical&&<button type="button" className="collection-action" title={t("New tab in group")}
           aria-label={"New tab in "+group.name} onClick={()=>onNewInGroup(group.id)}><PlusIcon className="size-3.5"/></button>}
@@ -423,7 +431,14 @@ function Tabs({
   return (
     <div ref={strip} className={vertical ? "flex min-h-0 flex-1 flex-col" : "flex h-10 min-w-0 flex-1 items-center"}>
       <div role="tablist" aria-multiselectable="true" aria-label={selectedIds.length>1?selectedIds.length+" tabs selected":"Tabs"}
-        onKeyDown={event=>{if(event.key==="Escape"){anchorId.current=activeId;setSelectedIds([activeId]);}}} ref={drag.list}
+        onKeyDown={event=>{
+          if (event.ctrlKey && !event.altKey && !event.shiftKey && event.key.toLowerCase()==="a") {
+            event.preventDefault();
+            event.stopPropagation();
+            setSelectedIds(numbered.map(tab=>tab.id));
+          }
+          if(event.key==="Escape"){anchorId.current=activeId;setSelectedIds([activeId]);}
+        }} ref={drag.list}
         onWheel={event => {
           if (vertical || event.ctrlKey || event.deltaX) return;
           const pins = (event.target as Element).closest<HTMLElement>(".pin-strip");

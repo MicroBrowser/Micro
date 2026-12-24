@@ -631,6 +631,20 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   border-radius:6px; color:var(--browser-chrome); background:#202020; font:bold 12px system-ui;
 }
 .dark .tab-hint {background:#fafafa}
+.tab-hint { width:auto; min-width:20px; padding-inline:3px; font-variant-numeric:tabular-nums }
+.tab-hint[data-match=no] { opacity:.45 }
+.tab-hint[data-match=yes] { color:white; background:#3264cf }
+.tab-jump, .tab-picker.tab-search-all {
+  position:fixed; z-index:355; left:50%; transform:translateX(-50%); top:12vh;
+  border:1px solid #8884; border-radius:14px; box-shadow:0 8px 26px #0002;
+  color:light-dark(#212126,#f5f5fa); background:light-dark(white,#242428);
+}
+.tab-jump { display:flex; align-items:center; gap:12px; max-width:min(420px,90vw); padding:10px 16px; pointer-events:none }
+.tab-jump kbd { font-weight:600; color:light-dark(#2754bb,#aac7ff); font-variant-numeric:tabular-nums }
+.tab-picker.tab-search-all { width:min(460px,94vw); overflow:hidden; display:flex; flex-direction:column }
+.tab-search-all [role=listbox] { overflow:auto; min-height:0 }
+.tab-search-all [aria-selected=true] { background:#658ee630 }
+.dark :is(.tab-jump,.tab-search-all) { color-scheme:dark }
 [data-pin] .tab-hint {inset-inline-start:50%; transform:translate(-50%,-50%)}
 
 .bookmark-shelf,.bookmark-links,.bookmark-shelf button { display:flex; align-items:center; min-width:0; }

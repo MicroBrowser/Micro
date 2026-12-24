@@ -4,6 +4,8 @@ import { paths } from "./ToolIcon";
 const icons: Record<Action, string> = {
   ...paths,
   quit:"M12 2v10M6 5a9 9 0 1 0 12 0",
+  searchTabs: "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6",
+  lastTab: "M4 5l9 7-9 7M19 5v14",
   tab1: "M3 5h18v14H3zM3 10h18M9 5v5",
   tab2: "M3 5h18v14H3zM3 10h18M9 5v5",
   tab3: "M3 5h18v14H3zM3 10h18M9 5v5",

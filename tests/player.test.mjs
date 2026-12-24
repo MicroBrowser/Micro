@@ -6,7 +6,7 @@ import vm from "node:vm";
 const source=readFileSync(new URL("../src-tauri/src/engine/player.js",import.meta.url),"utf8");
 function fixture(changes={},automatic=true){
   const player=Object.assign(new EventTarget(),{
-    paused:false,controls:true,muted:false,videoWidth:640,readyState:4,
+    paused:false,controls:true,muted:false,videoWidth:640,videoHeight:360,readyState:4,
     currentTime:13,duration:20,seekable:{length:1,start:()=>5,end:()=>20},
     setAttribute(){},removeAttribute(){},
     pause(){this.paused=true},async play(){this.paused=false}
@@ -40,7 +40,7 @@ test("floating controls seek inside the playable range and restore native contro
 });
 test("skip live seeks, paused autoplay, opted-out video and muted background loops",()=>{
   assert.equal(fixture({paused:true}).ready,false);
-  assert.equal(fixture({paused:true},false).ready,true);
+  assert.equal(fixture({paused:true},false).ready,false);
   assert.equal(fixture({disablePictureInPicture:true},false).ready,false);
   assert.equal(fixture({muted:true,controls:false}).ready,false);
   const {player,run,reports}=fixture({seekable:{length:0},duration:Infinity});

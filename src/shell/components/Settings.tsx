@@ -35,7 +35,7 @@ type Props = {
 
 const descriptions = {
   General: "Startup, language, downloads and reset.",
-  "Import & export": "Bring in browser data, restore a backup or save a copy of your data.",
+  "Backup & transfer": "Bring in browser data, restore a backup or save a copy of your data.",
   Notes: "Write beside a page, in a floating preview or in a full tab.",
   Tasks: "Organize lists and see what’s due today.",
   Profiles: "Keep sign-ins, tabs, bookmarks, history, notes and tasks separate on this device.",
@@ -54,7 +54,7 @@ const descriptions = {
 };
 const icons: Record<keyof typeof descriptions,string> = {
   Notifications:"M6 9a6 6 0 1 1 12 0v4l2 4H4l2-4V9M10 20a2 2 0 0 0 4 0",
-  "Import & export":"M5 3v15m-3-3 3 3 3-3M17 21V6m-3 3 3-3 3 3",
+  "Backup & transfer":"M5 3v15m-3-3 3 3 3-3M17 21V6m-3 3 3-3 3 3",
   Notes:"M5 3h14v12l-6 6H5zM13 21v-6h6M9 8h6M9 12h3",
   Tasks:"M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-6",
   About:"M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v6m0-10v1",
@@ -74,7 +74,7 @@ const icons: Record<keyof typeof descriptions,string> = {
 type Section = keyof typeof descriptions;
 const sections: Section[] = [
   "General", "Appearance", "Tabs", "New tab", "Search", "Shortcuts", "Pets",
-  "Profiles", "Import & export", "Privacy", "Site customizations", "Performance", "Notifications",
+  "Profiles", "Backup & transfer", "Privacy", "Site customizations", "Performance", "Notifications",
   "Notes", "Tasks", "Time and Focus", "About"
 ];
 const shortcutGroups: [string, Action[]][] = [
@@ -92,7 +92,7 @@ const keywords: Partial<Record<Section,string>> = {
   Shortcuts: "keyboard & mouse hotkeys",
   Search: "browsing",
   "Site customizations": "website page style css hide restore reset move positions",
-  "Import & export": "encrypted restore backup csv html bookmarks history transfer password",
+  "Backup & transfer": "encrypted restore backup csv html bookmarks history transfer password",
   Tabs: "pinned tabs unread badges",
   About: "upgrade automatic updates releases",
   Pets: "desktop mode nickname voice input listening history suggestions companion search",
@@ -119,6 +119,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
       manageDownloads(...args).catch(e=>setDownloadError(String(e)));
     }
     const [query, setQuery] = useState("");
+    const [collapsed,setCollapsed]=useState<string[]>([]);
     const [shortcutQuery, setShortcutQuery] = useState("");
     const [recording, setRecording] = useState<Action | null>(null);
     const [error, setError] = useState("");
@@ -295,19 +296,20 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <div className="flex items-center gap-4"><img src="/micro-icon.png" alt="" className="size-12 rounded-xl"/>
                   <div><h3 className="text-xl font-semibold">Micro</h3><p className="text-sm opacity-70">{t("Version")} {version||"…"}</p></div>
                 </div>
-                <UpdateSettings updates={profile.browserUpdates} releases={()=>onNavigate("https://github.com/MicroBrowser/Micro/releases")}/>
                 <dl className="mt-6 divide-y divide-zinc-500/15 text-sm">
                   <div className={row}><dt>{t("Browser engine")}</dt><dd>Microsoft Edge WebView2</dd></div>
                   <div className={row}><dt>{t("License")}</dt><dd>MPL-2.0</dd></div>
                 </dl>
                 <button className="mt-4 text-sm text-indigo-600 hover:underline dark:text-indigo-300" onClick={()=>onNavigate("https://github.com/MicroBrowser/Micro")}>{t("View source on GitHub ↗")}</button>
+                <button className="ms-4 text-sm text-indigo-600 hover:underline dark:text-indigo-300" onClick={()=>onNavigate("https://t.me/microbrowser")}>Telegram ↗</button>
+                <UpdateSettings updates={profile.browserUpdates} releases={()=>onNavigate("https://github.com/MicroBrowser/Micro/releases")}/>
                 <h3 className="general-heading">{t("Project resources")}</h3>
                 <div className="settings-card">
                   <button className={row+" w-full"} onClick={()=>onNavigate("https://github.com/MicroBrowser/Micro/releases")}>{t("Release notes")} <span aria-hidden>↗</span></button>
                   <button className={row+" w-full"} onClick={()=>onNavigate("https://github.com/MicroBrowser/Micro/issues")}>{t("Report an issue")} <span aria-hidden>↗</span></button>
                 </div>
               </section>}
-              {category === "Import & export" && <Migration profile={profile} settings={settings}/>}
+              {category === "Backup & transfer" && <Migration profile={profile} settings={settings}/>}
               {category === "General" && <>
                 <Startup settings={settings} update={update} login={profile.loginStart}/>
                 <h3 className="general-heading">{t("Downloads")}</h3>
@@ -430,7 +432,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </div>
                 <h3 className="general-heading">{t("Tabs show")}</h3>
                 <div className="settings-card">
-                  <label className={row}><span>{t("Favicons")}<small className="block opacity-70">{t("Beside the title and on pinned squares")}</small></span>
+                  <label className={row}><span>{t("Favicons")}<small className="block opacity-70">{t("Tabs, pins, bookmarks and history")}</small></span>
                     <select className={field} value={!settings.siteIcons ? "off" : settings.letterIcons ? "letters" : "site"}
                       onChange={e=>update({siteIcons:e.target.value!=="off",letterIcons:e.target.value==="letters"})}>
                       <option value="site">{t("Site icons")}</option>
@@ -626,20 +628,18 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                   </>}
                 </div>}
               {category==="Site customizations" && (profile.identity ?
-                <SiteCustomizations key={profile.identity.id} owner={profile.identity.id} run={profile.siteCustomizations} shortcuts={settings.shortcuts}/> :
+                <SiteCustomizations openPage={onNavigate} key={profile.identity.id} owner={profile.identity.id} run={profile.siteCustomizations} shortcuts={settings.shortcuts}/> :
                 profile.profileError && <p role="alert">{profile.profileError}</p>)}
               {category === "Privacy" && <>
                 <h3 className="general-heading">{t("Ad and tracker protection")}</h3>
                 <div className="settings-card">
                   <BlockingSettings notify={profile.notify} configure={profile.blockerSettings}/>
                 </div>
-                <h3 className="general-heading">{t("Site settings")}</h3>
+                <h3 className="general-heading">{t("Tracking and pop-ups")}</h3>
                 <div className="settings-card">
                 <label className={row}><span>{t("Strict tracking prevention")}<small className="block opacity-70">{t("Block more cross-site trackers. Some sign-ins and embedded content may break. Off uses balanced protection.")}</small></span>
                   <Toggle checked={settings.strictTracking} onChange={e=>update({strictTracking:e.target.checked})}/>
                 </label>
-                <button className={row+" w-full"} onClick={()=>selectSection("Site customizations")}>{t("Site customizations")} <span aria-hidden>›</span></button>
-                <button className={row+" w-full"} onClick={()=>selectSection("Notifications")}>{t("Notification settings")} <span aria-hidden>›</span></button>
                 <label className={row}>{t("Open pop-up links in a new tab")}
                   <Toggle checked={settings.openLinksInNewTab} onChange={(e) => update({openLinksInNewTab: e.target.checked})} />
                 </label>
@@ -658,8 +658,15 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 {shortcutGroups.map(([name,ids]) => {
                   const matches = ids.filter(id=>shortcutRows.includes(id));
                   if (!matches.length) return null;
+                  const open=!!filter||!collapsed.includes(name);
                   return <section key={name} className="shortcut-group settings-card">
-                  <h3>{t(name)}</h3>
+                  <h3><button className="flex w-full items-center gap-2 text-start" aria-expanded={open}
+                    aria-controls={"keys-"+ids[0]} disabled={!!filter}
+                    onClick={()=>setCollapsed(old=>open?[...old,name]:old.filter(n=>n!==name))}>
+                    {t(name)} <span className="opacity-60">{matches.length}</span>
+                    {!filter&&<span aria-hidden className={"ms-auto motion-safe:transition-transform "+(open?"rotate-90":"")}>›</span>}
+                  </button></h3>
+                  <div id={"keys-"+ids[0]} inert={!open} className="grid motion-safe:transition-[grid-template-rows] duration-150" style={{gridTemplateRows:open?"1fr":"0fr"}}><div className="overflow-hidden">
                   {matches.map(id => <div key={id} className="shortcut-row">
                   <span className="flex items-center gap-2"><ShortcutIcon id={id} />{t(actions[id][0])}</span>
                   <div className="ml-auto flex items-center gap-2">
@@ -695,7 +702,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                     }}>{recording === id ? "Press keys..." : settings.shortcuts[id]}</button></div>
                   {recording === id && error && <span role="alert" className="w-full text-xs text-red-500">{error}</span>}
                 </div>)}
-                  </section>;
+                  </div></div></section>;
                 })}
                 <button className={field + " mt-5"} onClick={() => update({ shortcuts: defaults })}>{t("Restore default shortcuts")}</button>
               </>}

@@ -2,7 +2,7 @@
   const auto = AUTO_MODE;
   const player = [...document.querySelectorAll("video")]
     .filter(v => v.readyState >= 2 && !v.ended && !v.disablePictureInPicture &&
-      (!auto || (!v.paused && (!v.muted || v.controls))) && v.videoWidth >= 120)
+      !v.paused && (!v.muted || v.controls) && v.videoWidth >= 120 && v.videoHeight > 0)
     .sort((a,b) => Number(a.paused)-Number(b.paused) ||
       b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0];
   if (!player || document.pictureInPictureElement) return false;

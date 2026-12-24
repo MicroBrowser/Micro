@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { useLayoutEffect, useState, useRef, type KeyboardEvent } from "react";
 import { useTranslate } from "../locale";
 import { CheckIcon } from "./Icons";
 import { useToolRect } from "./useToolRect";
@@ -8,6 +8,7 @@ type MenuItem = {
   id: string;
   label: string;
   enabled: boolean;
+  choices?: {id:string;label:string;checked:boolean;run:()=>void}[];
   shortcut?: string;
   checked?: boolean;
   run: () => void;
@@ -19,6 +20,8 @@ export default function ChromeMenu({ point, groups, close }: {
   close: () => void;
 }) {
   const t = useTranslate();
+  const [layout,setLayout]=useState(false);
+  const visible=groups.map(group=>group.filter(item=>item.enabled||item.id==="reopenTab")).filter(group=>group.length);
   const ref = useToolRect<HTMLDivElement>(true, true, "");
   const previousFocus = useRef<Element | null>(null);
   const enabledItems = () => [...(ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
@@ -35,11 +38,14 @@ export default function ChromeMenu({ point, groups, close }: {
     };
     if (!menu.matches(":popover-open")) menu.showPopover();
     place();
+    const observer=new ResizeObserver(place);
+    observer.observe(menu);
     enabledItems()[0]?.focus({ preventScroll: true });
     window.addEventListener("pointerdown", outside, true);
     window.addEventListener("resize", place);
     window.addEventListener("blur", close);
     return () => {
+      observer.disconnect();
       window.removeEventListener("pointerdown", outside, true);
       window.removeEventListener("resize", place);
       window.removeEventListener("blur", close);
@@ -47,6 +53,14 @@ export default function ChromeMenu({ point, groups, close }: {
   }, [point, close, ref]);
 
   function keys(event: KeyboardEvent<HTMLDivElement>) {
+    if(layout && ["Escape","ArrowLeft"].includes(event.key)){
+      event.preventDefault();event.stopPropagation();setLayout(false);
+      ref.current?.querySelector<HTMLButtonElement>("[aria-expanded]")?.focus();return;
+    }
+    if(event.key==="ArrowRight" && (event.target as HTMLElement).closest("[aria-expanded]")){
+      setLayout(true);
+      requestAnimationFrame(()=>ref.current?.querySelector<HTMLButtonElement>('[role=menuitemradio][aria-checked=true]')?.focus());return;
+    }
     if (event.key === "Escape" || event.key === "Tab") {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -69,9 +83,21 @@ export default function ChromeMenu({ point, groups, close }: {
 
   return <div ref={ref} popover="manual" role="menu" aria-label={t("Browser menu")}
     className="chrome-context-menu" onKeyDown={keys} onContextMenu={event => event.preventDefault()}>
-    {groups.map((group, index) => <div key={group[0].id} role="group">
+    {visible.map((group, index) => <div key={group[0].id} role="group">
       {index > 0 && <hr role="separator" />}
-      {group.map(item => (
+      {group.map(item => item.choices ? <div key={item.id}>
+        <button type="button" role="menuitem" aria-expanded={layout} onClick={()=>setLayout(!layout)}>
+          <span>{t(item.label)}</span><span aria-hidden>{layout?"⌄":"›"}</span>
+        </button>
+        {layout && <div role="group" aria-label={t(item.label)} className="ps-2">
+          {item.choices.map(choice=><button key={choice.id} role="menuitemradio" aria-checked={choice.checked}
+            onClick={()=>{close();choice.run()}}>
+            <span className="flex items-center gap-2"><svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
+              <rect x="1" y="2" width="14" height="12" rx="2"/><path d={choice.id==="top"?"M1 6h14":choice.id==="left"?"M6 2v12":"M10 2v12"}/>
+            </svg>{t(choice.label)}</span>{choice.checked&&<CheckIcon className="size-4"/>}
+          </button>)}
+        </div>}
+      </div> : (
         <button key={item.id} type="button" role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
           aria-checked={item.checked} disabled={!item.enabled} onClick={() => { close(); item.run(); }}>
           <span>{t(item.label)}</span>

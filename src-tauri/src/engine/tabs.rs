@@ -448,18 +448,24 @@ pub fn show_split_menu(
             })
             .build(app)
             .map_err(|e| e.to_string())?;
-        builder = builder.item(&reload).item(&duplicate);
-        handles.extend([reload.kind(), duplicate.kind()]);
+        if web && !current.sleeping.contains(&id) {
+            builder = builder.item(&reload);
+            handles.push(reload.kind());
+        }
+        if state::duplicable_url(&target.url) {
+            builder = builder.item(&duplicate);
+            handles.push(duplicate.kind());
+        }
         for (label, event, enabled) in [
             ("Copy Link", "copy-tab-link", web),
             (
                 if bookmarked {
-                    "Bookmarked"
+                    "Remove Bookmark"
                 } else {
                     "Bookmark Tab"
                 },
                 "bookmark-tab",
-                web && !bookmarked && !in_private,
+                web && !in_private,
             ),
             (
                 "Clear Data for This Site...",
@@ -467,10 +473,12 @@ pub fn show_split_menu(
                 web && !in_private,
             ),
         ] {
+            if !enabled {
+                continue;
+            }
             let owner = app.clone();
             let tab = target.clone();
             let action = MenuItemBuilder::new(label)
-                .enabled(enabled)
                 .handler(move |_, _| {
                     let _ = owner.emit_shell(event, &tab);
                 })

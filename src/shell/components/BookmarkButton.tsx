@@ -15,7 +15,7 @@ export default function BookmarkButton({browser}:{browser:Browser}) {
       onClick={canSave?toggleBookmark:undefined}
       className={"grid size-8 shrink-0 place-items-center rounded-lg transition-colors hover:bg-zinc-500/10 aria-disabled:opacity-55 "+
         (isBookmarked?"bg-amber-500/15 text-amber-700 dark:text-amber-300":"text-zinc-600 dark:text-zinc-300")}>
-      <span className={isBookmarked?"bookmark-saved [&_svg]:fill-current":""}><svg aria-hidden width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill={isBookmarked?"currentColor":"none"} strokeWidth="1.7" strokeLinejoin="round"><path d="m12 2 3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z"/></svg></span>
+      <span className={isBookmarked?"bookmark-saved [&_svg]:fill-current":""}><svg aria-hidden width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill={isBookmarked?"currentColor":"none"} strokeWidth="1.7" strokeLinejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1Z"/></svg></span>
     </button>
     {open && <ChromePanel browser={browser} align={vertical?"above":"right"} label="Bookmarks">
       <BookmarkList browser={browser}/>
@@ -26,7 +26,7 @@ export default function BookmarkButton({browser}:{browser:Browser}) {
 function BookmarkList({browser}:{browser:Browser}) {
   const keys=browser.settings.shortcuts;
   return <div className="library-actions">
-    <button disabled={!/^https?:/.test(browser.active.url)||browser.isBookmarked} onClick={browser.toggleBookmark}>Bookmark this tab <kbd>{keys.bookmark}</kbd></button>
+    <button disabled={!/^https?:/.test(browser.active.url)} onClick={browser.toggleBookmark}>{browser.isBookmarked?"Remove bookmark":"Bookmark this tab"} <kbd>{keys.bookmark}</kbd></button>
     <button onClick={browser.bookmarkAll}>Bookmark all tabs <kbd>{keys.bookmarkAll}</kbd></button>
     <button aria-pressed={browser.vertical?browser.settings.sidebarBookmarks:browser.settings.bookmarkBar}
       onClick={()=>browser.setSettings(s=>browser.vertical?{...s,sidebarBookmarks:!s.sidebarBookmarks}:{...s,bookmarkBar:!s.bookmarkBar})}>

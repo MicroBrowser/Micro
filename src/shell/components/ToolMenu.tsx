@@ -65,7 +65,7 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
       window.removeEventListener("blur", dismiss);
       window.removeEventListener("pointerdown", outside, true);
     };
-  }, [open, vertical, setOpen]);
+  }, [open, vertical, setOpen, settings.sidebarRight]);
   type Item = [Exclude<keyof typeof paths,"profile"|"privateWindow">, string, () => void];
   const items: Item[] = [];
   if (settings.notesEnabled) items.push(["notes", "Notes", () => browser.toggleNotes(false)]);

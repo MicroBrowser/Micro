@@ -1,4 +1,5 @@
-import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {LetterIcons} from "./Tabs";
+import {useContext,useEffect,useLayoutEffect,useRef,useState} from "react";
 import type {BrowserSettings} from "../../browser/types";
 import {companionSites,frequentSites,typedSite} from "../../browser/companion";
 import type {CompanionSearch} from "../useCompanionSearch";
@@ -223,6 +224,7 @@ function Glyph({path}:{path:string}) {
 }
 
 function ProviderIcon({site}:{site:BrowserSettings["searchSites"][number]}) {
+  if (useContext(LetterIcons)) return <span aria-hidden className="grid size-4 place-items-center rounded bg-zinc-500/15 text-[11px] font-semibold">{site.name[0]?.toUpperCase()}</span>;
   if (site.icon) return <img alt="" src={"/"+site.icon+".png"} className="size-4"/>;
   if (!site.custom && site.name==="YouTube") return <svg aria-hidden width="17" height="16" viewBox="0 0 24 24"><rect y="4" width="24" height="16" rx="5" fill="#f03"/><path fill="white" d="M10 8l6 4-6 4z"/></svg>;
   if (!site.custom && site.name==="Reddit") return <svg aria-hidden width="17" height="17" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#ff4500"/><path stroke="white" fill="none" d="M12 10l1-5 4 1"/><g fill="white"><circle cx="18" cy="6" r="1.5"/><ellipse cx="12" cy="14" rx="8" ry="5"/><circle cx="5" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g><g fill="#ff4500"><circle cx="9" cy="13" r="1.3"/><circle cx="15" cy="13" r="1.3"/></g><path stroke="#ff4500" fill="none" d="M9 16q3 2 6 0"/></svg>;

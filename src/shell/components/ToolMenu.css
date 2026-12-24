@@ -16,7 +16,7 @@
   margin: 0;
   width: min(232px, 100vw - 12px);
   max-height: calc(100vh - 12px);
-  overflow: auto;
+  overflow-y:auto; overflow-x:hidden;
   overscroll-behavior: contain;
   border-radius: 18px;
   padding: 7px;
@@ -105,7 +105,7 @@
 .note-surface [data-edge^=s][data-edge$=w], .note-surface [data-edge^=s][data-edge$=e] { width: 15px; height: 15px; }
 
 .tool-recent {
-  position: fixed; width: 280px; padding: 7px; border-radius: 18px;
+  position: fixed; inset:auto; margin:0; border:0; color:inherit; overscroll-behavior:contain; overflow-x:hidden; width: 280px; padding: 7px; border-radius: 18px;
   max-height: calc(100vh - 12px); overflow: auto; font-size: 13px;
   background: inherit; box-shadow: 0 4px 24px #0002, inset 0 0 0 1px #8882;
 }

@@ -2,6 +2,7 @@ import {useContext, useEffect, useLayoutEffect, useRef, useState} from "react";
 import type {CustomizationAction, ElementChange, SiteChanges, SiteCounts, siteCustomizations} from "../../browser/api";
 import type {Shortcuts} from "../../browser/shortcuts";
 import {Locale, useTranslate} from "../locale";
+import {Favicon} from "./Tabs";
 import {SearchIcon} from "./Icons";
 import ShortcutIcon from "./ShortcutIcon";
 import "./SiteCustomizations.css";
@@ -44,7 +45,7 @@ function useSiteTranslate() {
   return useContext(Locale)==="es" ? (text:string)=>spanish[text]??t(text) : t;
 }
 
-type Props = {owner:string; run:typeof siteCustomizations; shortcuts:Shortcuts};
+type Props = {openPage:(url:string)=>void;owner:string; run:typeof siteCustomizations; shortcuts:Shortcuts};
 type Filter = "All"|"Hidden"|"Moved"|"CSS";
 
 function Counts({counts}:{counts:SiteCounts}) {
@@ -61,17 +62,29 @@ function ElementLabel({rule}:{rule:ElementChange}) {
   const hidden=typeof rule==="string";
   const selector=hidden?rule:rule.selector;
   const name=selector.slice(selector.lastIndexOf(">")+1);
+  const [tag,identifier]=name.split(":")[0].split(/[.#]/);
+  const kind:Record<string,string>={a:"Link",img:"Image",video:"Video",p:"Paragraph",button:"Button",
+    header:"Header",nav:"Navigation",footer:"Footer",aside:"Sidebar",section:"Section",form:"Form",input:"Input",li:"List item"};
+  const label=identifier?.replace(/[-_]+/g," ")||t(kind[tag]??(/^h[1-6]$/.test(tag)?"Heading":"Page block"));
+  const number=name.match(/:nth-of-type[(](\d+)[)]/)?.[1];
+  const region=selector.split(">").map(part=>part.split(/[.:#]/)[0]).find(el=>["nav","header","footer","aside"].includes(el));
   return <div className="site-rule">
-    <ShortcutIcon id={hidden?"hideElements":"showHidden"}/>
+    <svg aria-hidden className="shrink-0" style={{width:42,height:32}} viewBox="0 0 42 32" fill="none">
+      <rect x="1" y="1" width="40" height="30" rx="4" stroke="currentColor" opacity=".5"/>
+      <path stroke="currentColor" opacity=".35" d="M1 9h40M1 24h40M12 9v15"/>
+      <rect rx="2" fill="currentColor" x={region==="aside"?3:region==="footer"||region==="header"?4:15}
+        y={region==="header"?3:region==="footer"?26:12} width={region==="aside"?7:region==="footer"||region==="header"?34:23}
+        height={region==="footer"||region==="header"?4:9}/>
+    </svg>
     <div>
       <span>{t(hidden?"Hidden":"Moved")}{!hidden && <span dir="ltr"> · {rule.x}px, {rule.y}px</span>}</span>
-      {selector===name ? <code dir="ltr">{selector}</code> :
-        <details><summary title={selector}><code dir="ltr">{name}</code></summary><code dir="ltr">{selector}</code></details>}
+      <div className="font-medium break-all"><bdi>{label}</bdi>{number&&" · "+number}</div>
+      <details><summary>{t("Technical details")}</summary><code dir="ltr">{selector}</code></details>
     </div>
   </div>;
 }
 
-export default function SiteCustomizations({owner,run,shortcuts}:Props) {
+export default function SiteCustomizations({openPage,owner,run,shortcuts}:Props) {
   const t=useSiteTranslate();
   const [data,setData]=useState<SiteChanges>();
   const [filter,setFilter]=useState<Filter>("All");
@@ -110,6 +123,13 @@ export default function SiteCustomizations({owner,run,shortcuts}:Props) {
     }
   },[site]);
 
+  useEffect(()=>{
+    if(!data||busy||dirty||confirm)return;
+    const refresh=()=>{if(!document.hidden)void execute(site?{kind:"inspect",site}:{kind:"list"})};
+    window.addEventListener("focus",refresh);
+    return ()=>window.removeEventListener("focus",refresh);
+  },[data,busy,dirty,confirm,site,owner,run]);
+
   async function execute(action:CustomizationAction,success="") {
     if(busy)return;
     const index=action.kind==="restore" ? Array.from(root.current?.querySelectorAll(".site-entry button")??[])
@@ -143,7 +163,7 @@ export default function SiteCustomizations({owner,run,shortcuts}:Props) {
 
   function back(discard=false) {
     if(dirty && !discard){setConfirm("leave");return;}
-    setData(current=>current && {...current,detail:null});
+    void execute({kind:"list"});
     setConfirm(undefined);setDraft("");setMessage("");setError("");
   }
 
@@ -176,6 +196,8 @@ export default function SiteCustomizations({owner,run,shortcuts}:Props) {
     {error && <p role="alert">{error} <button onClick={()=>void execute(site?{kind:"inspect",site}:{kind:"list"})}>{t("Refresh")}</button></p>}
     <span className="site-feedback" role="status">{message}</span>
     {data && <fieldset disabled={busy} className="min-w-0">
+      <button className="float-end mb-2 text-xs" disabled={dirty} onClick={()=>void execute(site?{kind:"inspect",site}:{kind:"list"})}>{t("Refresh")}</button>
+      <div className="clear-both"/>
       {!detail ? <>
         {!!sites.length && <>
           <div className="site-toolbar">
@@ -192,7 +214,7 @@ export default function SiteCustomizations({owner,run,shortcuts}:Props) {
           {matches.length ? <div className="settings-card site-list">
             {matches.slice(0,limit).map(([origin,counts])=><button key={origin} data-site={origin} className="site-item"
               onClick={()=>void execute({kind:"inspect",site:origin})}>
-              <span aria-hidden className="site-initial">{origin.split("://")[1]?.[0]?.toUpperCase()}</span>
+              <span aria-hidden className="site-initial"><Favicon url={origin}/></span>
               <bdi>{origin}</bdi>
               <Counts counts={counts}/>
               <span aria-hidden className="site-arrow">›</span>
@@ -237,6 +259,9 @@ export default function SiteCustomizations({owner,run,shortcuts}:Props) {
         </>}
         {Object.entries(detail.pages).map(([path,rules])=><section key={path}>
           <h3 className="general-heading" dir="ltr">{path.slice(detail.site.length)}</h3>
+          {path.startsWith(detail.site+"/")&&/^https?:\/\//.test(path)&&<p className="mb-2 text-xs">
+            <button className="underline" onClick={()=>openPage(path)}>{t("Open page")} ↗</button> · {t("Review page changes")} <kbd>{shortcuts.showHidden}</kbd>
+          </p>}
           <div className="settings-card">
             {rules.map(rule=>{
               const selector=typeof rule==="string"?rule:rule.selector;

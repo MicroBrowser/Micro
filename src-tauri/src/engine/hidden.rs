@@ -27,7 +27,7 @@ pub enum Rule {
 }
 
 impl Rule {
-    fn valid(&self) -> bool {
+    pub(super) fn valid(&self) -> bool {
         match self {
             Self::Hide(selector) => valid(selector),
             Self::Move { selector, x, y, .. } => {
@@ -36,7 +36,7 @@ impl Rule {
         }
     }
 }
-const MAX_RULES: usize = 256;
+pub(super) const MAX_RULES: usize = 256;
 const MAX_SELECTOR: usize = 1024;
 
 #[derive(Default)]

@@ -731,7 +731,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         item("reopenTab", "Reopen closed tab", browserState.canReopen),
       ],
       [
-        item("bookmark", "Bookmark this page", !isPrivate && webPage && !settings.bookmarks.some(bookmark => bookmark.url === active.url)),
+        item("bookmark", settings.bookmarks.some(bookmark => bookmark.url === active.url) ? "Remove bookmark" : "Bookmark this page", !isPrivate && webPage),
         item("copyLink", "Copy link", webPage),
         item("hideElements", "Hide or move page elements", webPage),
         item("showHidden", "Restore hidden or moved elements", webPage),
@@ -742,10 +742,14 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
           (!active.url.startsWith("micro://") && !!findSplitPartner())),
         ...(vertical ? [item("sidebar", "Toggle sidebar")] : []),
         {
-          id: "verticalTabs", label: "Use vertical tabs", enabled: true, checked: vertical,
-          run: () => setSettings(current => ({
-            ...current, tabLayout: current.tabLayout === "horizontal" ? "expanded" : "horizontal",
+          id: "layout", label: "Browser layout", enabled: true,
+          choices: (["left","right","top"] as const).map(side=>({
+            id:side, label:side==="top"?"Top tab bar":side==="right"?"Sidebar on right":"Sidebar on left",
+            checked:side==="top"?!vertical:vertical && settings.sidebarRight===(side==="right"),
+            run:()=>setSettings(current=>side==="top"?{...current,tabLayout:"horizontal"}:
+              {...current,tabLayout:"expanded",sidebarRight:side==="right"}),
           })),
+          run:()=>{},
         },
       ],
       [
@@ -794,7 +798,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
           return;
         }
         case "floatVideo":if(floating)return void returnVideo();
-          return void video("toggle",activeId).catch(e=>notify(String(e)));
+          if(!/^https?:/.test(active.url))return;
+          return void video("toggle",activeId).catch(e=>{if(!String(e).includes("No supported video"))notify(String(e))});
         case "siteStyle":
           if (!/^https?:/.test(active.url)) return notify("Open a website first");
           closeNotes();

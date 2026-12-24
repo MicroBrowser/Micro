@@ -29,6 +29,7 @@ export function RecentItems({browser,kind,anchor}:{browser:Browser;kind:"history
   useLayoutEffect(()=>{
     const el=ref.current;
     if(!anchor||!el)return;
+    if(!el.matches(":popover-open"))el.showPopover();
     const position=()=>{
       const menu=anchor.getBoundingClientRect();
       const x=menu.right+el.offsetWidth+6<=innerWidth?menu.right:menu.left-el.offsetWidth;
@@ -48,7 +49,7 @@ export function RecentItems({browser,kind,anchor}:{browser:Browser;kind:"history
   },[anchor,suggestionBounds]);
   const go=()=>browser.openLibrary(kind);
   const contents=(
-      <div ref={ref} className={"library-actions"+(anchor?" tool-recent":"")} aria-label={"Recent "+kind}>
+      <div ref={ref} popover={anchor?"manual":undefined} className={"library-actions"+(anchor?" tool-recent":"")} aria-label={"Recent "+kind}>
         <button onClick={go}>Open {kind} <kbd>{browser.settings.shortcuts[kind]}</kbd></button>
         <hr className="my-1 opacity-15"/>
         {history?<>{items.slice(0,8).map(i=><button key={i.url} title={i.url} onClick={()=>browser.openBookmark(i.url)} style={{justifyContent:"flex-start",gap:10}}>

@@ -59,8 +59,9 @@
   async function chromeMenu(target, vertical) {
     rightClick(target);
     const menu = await until("browser context menu", () => document.querySelector(".chrome-context-menu:popover-open"));
-    const layout = find('.chrome-context-menu [role="menuitemcheckbox"]', "Use vertical tabs");
-    assert(layout?.getAttribute("aria-checked") === String(vertical), "Wrong layout option in the background menu");
+    find(".chrome-context-menu button span","Browser layout").closest("button").click();
+    const layout=await until("layout choices",()=>find('.chrome-context-menu [role="menuitemradio"]',vertical?"Top tab bar":"Sidebar on left"));
+    assert(layout.getAttribute("aria-checked")==="false","Wrong layout option in the background menu");
     assert(!menu.textContent.includes("Duplicate Tab") && menu.textContent.includes("Toggle sidebar") === vertical && menu.textContent.includes("Show bookmarks"),
       "Incorrect background menu actions");
     const edge = menu.getBoundingClientRect();
@@ -508,7 +509,7 @@
     }
     const preview=panel.querySelector(".theme-previews label > span");
     assert(preview.offsetWidth>=preview.parentElement.clientWidth-1 && preview.offsetHeight>=96 && preview.offsetHeight<=150,"Theme preview did not fill its column");
-    find(".settings-category","Import & export").click();
+    find(".settings-category","Backup & transfer").click();
     const area=await until("browser data",()=>panel.querySelector('[aria-label="Browser data"]'));
     find(".transfer-switch button","Export").click();
     await until("backup form",()=>area.querySelector('[aria-label="Profiles to back up"]'));

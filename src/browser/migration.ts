@@ -95,6 +95,25 @@ export function parseHistory(text:string){
   return {rows:[...visits.values()].sort((a,b)=>b[2]-a[2]),total};
 }
 
+type PortableProfile={sites?:Record<string,{css?:string;pages:unknown}>};
+export function reviewSites(text:string,selection:string){
+  const {profiles}:{profiles:PortableProfile[]}=JSON.parse(text);
+  return profiles.flatMap((profile,index)=>selection!==""&&Number(selection)!==index ? [] :
+    Object.entries(profile.sites??{}).map(([site,edits])=>({
+      index,site,key:JSON.stringify([index,site]),css:!!edits?.css,pages:Object.keys(edits?.pages??{}).length
+    })));
+}
+export function approvedArchive(text:string,selected:readonly string[]){
+  const data=JSON.parse(text);
+  const allowed=new Set(selected);
+  data.profiles.forEach((profile:PortableProfile,index:number)=>{
+    for(const site of Object.keys(profile.sites??{})){
+      if(!allowed.has(JSON.stringify([index,site])))delete profile.sites![site];
+    }
+  });
+  return JSON.stringify(data);
+}
+
 export async function readArchive(file:File,password:string){
   const text=await unlockBackup(file,password);
   let data;

@@ -199,7 +199,7 @@ test("Appearance owns the theme and palette while General keeps startup and data
   }
   assert.match(general,/Reset preferences/);
   assert.doesNotMatch(general,/Import or restore/);
-  assert.match(render("Import & export"),/Import or restore.*HTML or CSV/s);
+  assert.match(render("Backup & transfer"),/Import or restore.*HTML or CSV/s);
   assert.doesNotMatch(theme,/Default page zoom|Tint the browser/);
   assert.match(general,/>Privacy<\/button>/);
 });
@@ -278,7 +278,7 @@ test("bookmark menu shows commands instead of listing saved pages",()=>{
   const html=renderToStaticMarkup(createElement(BookmarkButton,{browser}));
   assert.match(html,/aria-label="Remove bookmark" aria-pressed="true"/);
   assert.doesNotMatch(html,/>Saved</);
-  assert.match(html,/Bookmark this tab.*Bookmark all tabs.*Open bookmarks manager/s);
+  assert.match(html,/Remove bookmark.*Bookmark all tabs.*Open bookmarks manager/s);
   assert.doesNotMatch(html,/Example/);
 });
 

@@ -162,7 +162,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   autoFloat:true,strictTracking:false,darkenPages:false,siteDarkening:{},sidebarBookmarks:false,
   bookmarkBar: false,
   siteIcons: true, letterIcons: false,
-  showFavorites: true,
+  showFavorites: false,
   showSplitTabs: false,
   showAddButton: true,
   searchEngine: "duckduckgo",

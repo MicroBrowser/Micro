@@ -34,9 +34,13 @@
   </sub>
 </details>
 
-Micro is een opensourcebrowser voor Windows, gebouwd met Rust, Tauri en React. Micro toont webpagina’s met Microsoft Edge WebView2 en kan advertenties en trackers blokkeren.
+Micro is een opensourcebrowser voor Windows, gebouwd met Rust, Tauri en React. Micro is geen fork van Chromium of Firefox. Pagina’s draaien in [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/), dat Chromium gebruikt. Het ingebouwde Rust-filter blokkeert standaard verzoeken aan bekende advertentie- en trackingdomeinen.
 
 Geef elk project een eigen **ruimte**. Groepeer voor een reis de tabbladen met vluchten en hotels en open je notities naast een kaart in de **gesplitste weergave**. Je notities blijven op je apparaat.
+
+## Privacy
+
+Micro bewaart geschiedenis, bladwijzers en notities op je pc en heeft geen ingebouwde gebruiksanalyse. WebView2 stuurt [vereiste diagnostische gegevens](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) naar Microsoft. Windows beheert de optionele gegevens. Websites en zoekmachines ontvangen je verzoeken.
 
 ## Starten vanuit de broncode
 

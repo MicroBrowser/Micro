@@ -34,9 +34,13 @@
   </sub>
 </details>
 
-Micro, Rust, Tauri ve React ile geliştirilen açık kaynaklı bir Windows tarayıcısıdır. Web sayfalarını Microsoft Edge WebView2 ile gösterir. İsterseniz reklamları ve izleyicileri engelleyebilirsiniz.
+Micro, Rust, Tauri ve React ile geliştirilen açık kaynaklı bir Windows tarayıcısıdır. Chromium veya Firefox çatallaması değildir. Sayfaları Chromium tabanlı [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) ile gösterir. Rust ile yazılan yerleşik filtre bilinen reklam ve izleme alanlarına yapılan istekleri varsayılan olarak engeller.
 
 Her proje için bir **alan** oluşturun. Seyahat planlarken uçuş ve otel sekmelerini gruplayın, ardından **bölünmüş görünümde** notlarınızı haritanın yanında açın. Notlarınız cihazınızda kalır.
+
+## Gizlilik
+
+Micro geçmişinizi, yer işaretlerinizi ve notlarınızı bilgisayarınızda saklar. Yerleşik kullanım analizi yoktur. WebView2 Microsoft'a [zorunlu tanılama verileri](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) gönderir. İsteğe bağlı verileri Windows ayarlarından yönetebilirsiniz. Siteler ve arama motorları isteklerinizi alır.
 
 ## Kaynak koddan çalıştırma
 

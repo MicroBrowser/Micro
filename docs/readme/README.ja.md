@@ -34,9 +34,13 @@
   </sub>
 </details>
 
-Micro は Rust、Tauri、React で開発した Windows 向けのオープンソースブラウザーです。Microsoft Edge WebView2 でウェブページを表示し、必要に応じて広告やトラッカーをブロックできます。
+Micro は Rust、Tauri、React で開発した Windows 向けのオープンソースブラウザーです。Chromium や Firefox のフォークではありません。ページの表示には Chromium ベースの [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) を使います。Rust で実装した内蔵フィルターが、既知の広告やトラッキング用ドメインへのリクエストを初期設定でブロックします。
 
 プロジェクトごとに**スペース**を作りましょう。旅行の計画なら、航空券とホテルのタブをグループにまとめ、**分割表示**で地図の横にメモを開けます。メモは端末に保存されます。
+
+## プライバシー
+
+Micro は履歴、ブックマーク、メモを PC に保存します。利用状況の分析機能は組み込んでいません。WebView2 は Microsoft に[必須の診断データ](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy)を送信します。任意の診断データは Windows の設定で管理できます。ウェブサイトや検索エンジンには送信したリクエストが届きます。
 
 ## ソースコードから実行する
 

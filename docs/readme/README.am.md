@@ -34,9 +34,13 @@
   </sub>
 </details>
 
-ማይክሮ በRust፣ Tauri እና React የተሠራ ለWindows የሚሆን ክፍት ምንጭ ያለው አሳሽ ነው። ድረ ገጾችን ለማሳየት Microsoft Edge WebView2 ይጠቀማል። ከፈለጉ ማስታወቂያዎችንና መከታተያዎችን ማገድ ይችላሉ።
+ማይክሮ በRust፣ Tauri እና React የተሠራ ለWindows የሚሆን ክፍት ምንጭ ያለው አሳሽ ነው። ከChromium ወይም ከFirefox የተቀዳ ፕሮጀክት አይደለም። ገጾችን ለማሳየት በChromium ላይ የተመሠረተውን [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) ይጠቀማል። በRust የተጻፈው አብሮ የተሠራ ማጣሪያ ወደ የታወቁ የማስታወቂያና የክትትል ጎራዎች የሚላኩ ጥያቄዎችን በነባሪ ያግዳል።
 
 ለእያንዳንዱ ፕሮጀክት የተለየ **ቦታ** ይፍጠሩ። ጉዞ ሲያቅዱ የበረራና የሆቴል ትሮችን ይመድቡ። ከዚያ **ማያ ገጹን በሁለት ከፍለው** ማስታወሻዎችዎን ከካርታው አጠገብ ይክፈቱ። ማስታወሻዎችዎ በመሣሪያዎ ላይ ይቀመጣሉ።
+
+## ግላዊነት
+
+ማይክሮ የአሰሳ ታሪክዎን፣ ዕልባቶችዎንና ማስታወሻዎችዎን በኮምፒውተርዎ ላይ ያስቀምጣል። አብሮ የተሠራ የአጠቃቀም ትንታኔ የለውም። WebView2 [አስፈላጊ የምርመራ ውሂብ](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) ወደ Microsoft ይልካል። አማራጭ ውሂብን በWindows ቅንብሮች ይቆጣጠራሉ። ድረ ገጾችና የፍለጋ ሞተሮች የሚልኩላቸውን ጥያቄዎች ይቀበላሉ።
 
 ## ከምንጭ ኮዱ ማስኬድ
 

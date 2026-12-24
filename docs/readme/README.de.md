@@ -34,9 +34,13 @@
   </sub>
 </details>
 
-Micro ist ein quelloffener Browser für Windows, entwickelt mit Rust, Tauri und React. Er zeigt Webseiten mit Microsoft Edge WebView2 an und kann Werbung und Tracker blockieren.
+Micro ist ein quelloffener Windows-Browser mit einer eigenen Oberfläche auf Basis von Rust, Tauri und React. Micro ist kein Fork von Chromium oder Firefox. [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) nutzt Chromium zur Darstellung von Webseiten. Micro blockiert Anfragen an bekannte Werbe- und Tracking-Domains standardmäßig direkt in Rust.
 
 Gib jedem Projekt einen eigenen **Bereich**. Gruppiere für eine Reise die Tabs mit Flügen und Hotels und öffne deine Notizen in der **geteilten Ansicht** neben einer Karte. Deine Notizen bleiben auf deinem Gerät.
+
+## Datenschutz
+
+Verlauf, Lesezeichen und Notizen bleiben auf deinem PC. Micro hat keine integrierte Nutzungsanalyse. WebView2 sendet [erforderliche Diagnosedaten](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) an Microsoft. Optionale Diagnosedaten steuerst du in Windows. Websites und Suchmaschinen erhalten deine Anfragen.
 
 ## Aus dem Quellcode starten
 

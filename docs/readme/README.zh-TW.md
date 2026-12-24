@@ -34,9 +34,13 @@
   </sub>
 </details>
 
-Micro 是一款以 Rust、Tauri 和 React 開發的 Windows 開放原始碼瀏覽器。它透過 Microsoft Edge WebView2 顯示網頁，你也可以啟用廣告與追蹤器封鎖功能。
+Micro 是一款以 Rust、Tauri 和 React 開發的 Windows 開放原始碼瀏覽器。它不是 Chromium 或 Firefox 的分支，使用以 Chromium 為基礎的 [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) 顯示網頁。內建的 Rust 篩選器預設會封鎖傳送至已知廣告與追蹤網域的要求。
 
 為每個專案建立一個**空間**。規劃旅行時，將航班和飯店的分頁編成群組，再用**分割畫面**在地圖旁開啟筆記。筆記會儲存在你的裝置上。
+
+## 隱私權
+
+Micro 將歷程記錄、書籤和筆記儲存在電腦上，沒有內建使用情況分析功能。WebView2 會將[必要的診斷資料](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy)傳送給 Microsoft。你可以在 Windows 設定中管理選用的診斷資料。網站與搜尋引擎會收到你傳送的要求。
 
 ## 從原始碼執行
 

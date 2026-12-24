@@ -34,9 +34,13 @@
   </sub>
 </details>
 
-Micro est un navigateur open source pour Windows, développé avec Rust, Tauri et React. Il affiche les pages avec Microsoft Edge WebView2 et peut bloquer les publicités et les traqueurs.
+Micro est un navigateur open source pour Windows développé avec Rust, Tauri et React. Ce n’est pas un fork de Chromium ou de Firefox. Les pages utilisent [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/), basé sur Chromium. Le filtre natif en Rust bloque par défaut les requêtes vers les domaines publicitaires et de suivi connus.
 
 Créez un **espace** par projet. Pour préparer un voyage, regroupez les onglets des vols et des hôtels, puis ouvrez vos notes à côté d’une carte en **vue fractionnée**. Vos notes restent sur votre appareil.
+
+## Confidentialité
+
+Micro conserve votre historique, vos favoris et vos notes sur votre PC. Il n’intègre aucun outil d’analyse d’utilisation. WebView2 envoie des [données de diagnostic obligatoires](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) à Microsoft. Windows gère les données facultatives. Les sites et moteurs de recherche reçoivent vos requêtes.
 
 ## Lancer depuis les sources
 

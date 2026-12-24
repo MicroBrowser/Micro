@@ -16,8 +16,12 @@
 - [Vivaldi’s tab stacks](https://help.vivaldi.com/desktop/tabs/tab-stacks/) show a way to preserve strip space with a second level. Micro lets one parent hold ordinary tabs and several child groups. Limit depth to one child level so people can still see the hierarchy in a narrow sidebar. Ungroup preserves tabs. Close includes descendants in its count.
 - [Microsoft’s Acrylic guidance](https://learn.microsoft.com/en-us/windows/apps/design/style/acrylic) informs the temporary blurred surface for the search bubble. Keep text readable when transparency is reduced.
 
+## Site customizations
+
+Settings lists saved origins in the active profile. Open an origin to review page paths, restore a hidden element or its position independently, or edit the saved stylesheet. A link from Privacy leads to the same list. Page editing remains available for live previews. Whole-site reset requires confirmation and keeps other origins separate.
+
 ## Candidates for the next round
 
-1. Give saved site changes a single index across sites. Show the origin, counts of hidden and moved elements, and whether custom CSS is saved. Keep editing next to the page and provide a link from Privacy. Test finding an old change without reopening the site.
+1. Test finding an old change without reopening the site. Check whether people can distinguish a page-specific rule from a style that affects every page on the site.
 2. Keep Downloads in General until there are enough independent tasks to justify another page. Test whether people can find the save location through Settings search and the downloads menu.
 3. Test three tasks on small windows and at high text scaling before adding navigation items. Ask people to change the appearance of pinned tabs, transfer only bookmarks and remove a pet without losing their choice. Record the first section opened, backtracking and task completion.

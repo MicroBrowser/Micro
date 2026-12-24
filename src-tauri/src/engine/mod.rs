@@ -22,6 +22,7 @@ pub(crate) trait ShellEmitter: tauri::Emitter<tauri::Wry> {
 }
 impl<T: tauri::Emitter<tauri::Wry>> ShellEmitter for T {}
 
+pub mod customizations;
 #[cfg(windows)]
 pub mod external;
 pub mod focus;

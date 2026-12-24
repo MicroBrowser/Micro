@@ -677,7 +677,7 @@ pub fn shell_data(
     Ok(Some(shell))
 }
 
-pub fn note_scope(
+pub fn checked_scope(
     app: &AppHandle,
     expected: Option<&str>,
 ) -> Result<std::sync::Arc<super::runtime_profile::Scope>, String> {

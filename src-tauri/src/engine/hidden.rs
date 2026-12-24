@@ -14,9 +14,9 @@ type Rules = HashMap<String, Vec<Rule>>;
 
 // Keep existing hidden selectors as plain strings in the profile. A move is
 // independent so hiding and unhiding a moved element preserves its position.
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
-enum Rule {
+pub enum Rule {
     Hide(String),
     Move {
         selector: String,
@@ -302,6 +302,75 @@ impl Hidden {
             )
         };
         Some((!is_private, others, js))
+    }
+
+    pub(super) fn inspect<T>(&self, read: impl FnOnce(&Rules) -> T) -> T {
+        read(&self.state.lock().unwrap().regular)
+    }
+
+    // Write a new snapshot on the worker thread. Only commit if the picker
+    // has not changed any of the rules while the file was being written.
+    pub(super) fn restore(
+        &self,
+        site: &str,
+        single: Option<(&str, &Rule)>,
+    ) -> Result<Vec<(u32, String)>, String> {
+        let _writer = self.writer.lock().unwrap();
+        let before = self.inspect(Clone::clone);
+        let mut next = before.clone();
+        let prefix = format!("{site}/");
+        if let Some((path, rule)) = single {
+            let list = next
+                .get_mut(path)
+                .filter(|_| path.starts_with(&prefix))
+                .ok_or("This page has no saved changes. Refresh the list.")?;
+            let index = list
+                .iter()
+                .position(|item| item == rule)
+                .ok_or("This change is no longer saved. Refresh the list.")?;
+            list.remove(index);
+            if list.is_empty() {
+                next.remove(path);
+            }
+        } else {
+            next.retain(|path, _| !path.starts_with(&prefix));
+            if next.len() == before.len() {
+                return Ok(Vec::new());
+            }
+        }
+        let tmp = self.path.with_extension("json.tmp");
+        let bytes = serde_json::to_vec(&next).map_err(|e| e.to_string())?;
+        fs::write(&tmp, bytes).map_err(|e| format!("Could not save page changes: {e}"))?;
+        let mut state = self.state.lock().unwrap();
+        if state.regular != before {
+            return Err("Page changes were edited. Refresh the list and try again.".into());
+        }
+        fs::rename(tmp, &self.path).map_err(|e| format!("Could not save page changes: {e}"))?;
+        state.regular = next;
+        let State { views, regular, .. } = &mut *state;
+        Ok(views
+            .iter_mut()
+            .filter_map(|(&id, view)| {
+                if view.private {
+                    return None;
+                }
+                let path = view
+                    .edit
+                    .as_ref()
+                    .map(|(_, path)| path)
+                    .or(view.applied.as_ref())?;
+                if before.get(path) == regular.get(path) {
+                    return None;
+                }
+                let js = script(
+                    path,
+                    regular.get(path).map(Vec::as_slice).unwrap_or_default(),
+                );
+                view.applied = regular.contains_key(path).then(|| path.clone());
+                view.edit = None;
+                Some((id, js))
+            })
+            .collect())
     }
 
     fn save(&self) -> std::io::Result<()> {

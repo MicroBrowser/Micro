@@ -124,6 +124,20 @@ export const windowGlass = (enabled:boolean) => invoke<void>("window_glass",{ena
 
 export type StyleTarget = { id: number; site: string; private: boolean };
 export type StyleEdit = { action: "read" | "cancel" } | { action: "preview" | "save"; css: string };
+export type ElementChange = string | {selector:string; x:number; y:number; inline:boolean};
+export type SiteCounts = {hidden:number; moved:number; css:boolean};
+export type SiteDetail = {site:string; pages:Record<string,ElementChange[]>; css:string|null};
+export type SiteChanges = {sites:Record<string,SiteCounts>; detail:SiteDetail|null};
+export type CustomizationAction =
+  | {kind:"list"}
+  | {kind:"inspect"|"reset"; site:string}
+  | {kind:"restore"; site:string; path:string; rule:ElementChange}
+  | {kind:"saveCss"; site:string; css:string};
+
+export function siteCustomizations(owner:string, action:CustomizationAction) {
+  return invoke<SiteChanges>("site_customizations",{owner,action});
+}
+
 export function siteStyle(target: StyleTarget, edit: StyleEdit) {
   return invoke<string>("site_style", { ...target, edit });
 }

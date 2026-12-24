@@ -13,7 +13,7 @@ import {useNotices} from "./components/Notices";
 import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
-  siteStyle, type StyleTarget,
+  siteStyle, siteCustomizations, type StyleTarget,
   noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,browserUpdates,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, downloads, type Downloads, siteData, clearProfile, activateTab, addSplit, type SplitTarget, fillSplit, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,privateTab,privateWindow,
@@ -963,7 +963,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
 
   return {
     switchSession,privateCount:browserState.privateCount,canReturn:browserState.canReturn,
-    styleTarget,siteStyle,closeStyle:()=>setEditor(null),
+    styleTarget,siteStyle,siteCustomizations,closeStyle:()=>setEditor(null),
     toolsOpen,setToolsOpen,notesView,setNoteMode,closeNotes,dockWidth,toggleNotes,canDock,newNote,requestNote,focus,tasks,openNotes,openTasks,taskStartScope,capturedTaskPage,icons,requestIcon,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       preview:setDropEdge,

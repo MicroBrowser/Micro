@@ -11,6 +11,8 @@ const spanish: Record<string,string> = {
   "Choose what opens when Micro starts.":"Elige lo que se abre al iniciar Micro.",
   "Enter an HTTP or HTTPS address.":"Introduce una direcci\u00f3n HTTP o HTTPS.",
 
+  "Site customizations": "Personalización de sitios",
+  "Review hidden elements, moved elements and custom CSS saved in this profile.": "Revisa los elementos ocultos, los elementos movidos y el CSS guardado en este perfil.",
   "Settings": "Configuración",
   "Settings categories": "Categorías de configuración",
   "Close settings": "Cerrar configuración",

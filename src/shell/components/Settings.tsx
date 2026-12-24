@@ -6,6 +6,7 @@ import Startup from "./Startup";
 import {resolveLocale,useTranslate} from "../locale";
 import Migration, { LanguageSetting } from "./Migration";
 import ShortcutIcon from "./ShortcutIcon";
+import SiteCustomizations from "./SiteCustomizations";
 import UpdateSettings from "./UpdateSettings";
 import Toggle from "./Toggle";
 import { hasWallpaperImage, TexturePicker } from "./Wallpaper";
@@ -25,7 +26,7 @@ type Props = {
   focus: FocusControls;
   openTasks?: () => void;
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "glassStatus"|"companionSearch"|"refreshProfiles"|"space"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"browserUpdates"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData"|"exportBackup"|"restoreBackup">;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "glassStatus"|"companionSearch"|"refreshProfiles"|"space"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"browserUpdates"|"siteCustomizations"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData"|"exportBackup"|"restoreBackup">;
   request: {page:Section};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
@@ -43,6 +44,7 @@ const descriptions = {
   Tabs: "Floating video, bookmarks bar and sidebar bookmarks.",
   "New tab": "Clock, greeting, wordmark, wallpaper, bookmarks and open tabs in split view.",
   Search: "Default search engine and search shortcuts.",
+  "Site customizations": "Review hidden elements, moved elements and custom CSS saved in this profile.",
   Privacy: "Manage ad and tracker protection, site settings and browsing data.",
   Performance: "Keep the browser responsive with automatic tab sleep and site exceptions.",
   Shortcuts: "Choose a shortcut, then press a combination with Ctrl or Alt. Escape cancels.",
@@ -64,6 +66,7 @@ const icons: Record<keyof typeof descriptions,string> = {
   "New tab":"M4 4h16v16H4zM8 12h8m-4-4v8",
   "Time and Focus":"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2",
   Search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6",
+  "Site customizations":"M11 20H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v5M3 9h18M13 21l1-4 6-6 3 3-6 6z",
   Privacy:"M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3",
   Performance:"M3 18a10 10 0 1 1 18 0ZM12 15l5-6",
   Shortcuts:"M2 5h20v14H2zM6 9h1m4 0h1m4 0h1M8 15h8",
@@ -71,7 +74,7 @@ const icons: Record<keyof typeof descriptions,string> = {
 type Section = keyof typeof descriptions;
 const sections: Section[] = [
   "General", "Appearance", "Tabs", "New tab", "Search", "Shortcuts", "Pets",
-  "Profiles", "Import & export", "Privacy", "Performance", "Notifications",
+  "Profiles", "Import & export", "Privacy", "Site customizations", "Performance", "Notifications",
   "Notes", "Tasks", "Time and Focus", "About"
 ];
 const shortcutGroups: [string, Action[]][] = [
@@ -88,6 +91,7 @@ const keywords: Partial<Record<Section,string>> = {
   Appearance: "space colors palette light dark system color tab layout sidebar position width collapse playing media favicons reading progress tab numbers",
   Shortcuts: "keyboard & mouse hotkeys",
   Search: "browsing",
+  "Site customizations": "website page style css hide restore reset move positions",
   "Import & export": "encrypted restore backup csv html bookmarks history transfer password",
   Tabs: "pinned tabs unread badges",
   About: "upgrade automatic updates releases",
@@ -613,6 +617,9 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                     <button className={row+" w-full"} onClick={openTasks}>{t("Open Tasks")} <span aria-hidden>&rsaquo;</span></button>
                   </>}
                 </div>}
+              {category==="Site customizations" && (profile.identity ?
+                <SiteCustomizations key={profile.identity.id} owner={profile.identity.id} run={profile.siteCustomizations} shortcuts={settings.shortcuts}/> :
+                profile.profileError && <p role="alert">{profile.profileError}</p>)}
               {category === "Privacy" && <>
                 <h3 className="general-heading">{t("Ad and tracker protection")}</h3>
                 <div className="settings-card">
@@ -623,6 +630,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <label className={row}><span>{t("Strict tracking prevention")}<small className="block opacity-70">{t("Block more cross-site trackers. Some sign-ins and embedded content may break. Off uses balanced protection.")}</small></span>
                   <Toggle checked={settings.strictTracking} onChange={e=>update({strictTracking:e.target.checked})}/>
                 </label>
+                <button className={row+" w-full"} onClick={()=>selectSection("Site customizations")}>{t("Site customizations")} <span aria-hidden>›</span></button>
                 <button className={row+" w-full"} onClick={()=>selectSection("Notifications")}>{t("Notification settings")} <span aria-hidden>›</span></button>
                 <label className={row}>{t("Open pop-up links in a new tab")}
                   <Toggle checked={settings.openLinksInNewTab} onChange={(e) => update({openLinksInNewTab: e.target.checked})} />

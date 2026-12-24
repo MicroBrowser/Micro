@@ -337,7 +337,7 @@ async fn notes(
         return Err("Notes are unavailable in private browsing.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let scope = engine::profiles::note_scope(&app, expected_profile.as_deref())?;
+        let scope = engine::profiles::checked_scope(&app, expected_profile.as_deref())?;
         engine::notes::run(&app, &scope.notes, action)
     })
     .await
@@ -881,6 +881,7 @@ pub fn run() {
                 window_glass,
                 page_tool,
                 site_style,
+                engine::customizations::site_customizations,
                 video,
                 configure_pages,
                 set_startup,

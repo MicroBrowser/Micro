@@ -5,7 +5,7 @@ use std::{collections::HashMap, fs, path::PathBuf, sync::Mutex};
 use tauri::{Manager, Url, Webview};
 
 type Styles = HashMap<String, String>;
-const MAX_BYTES: usize = 64 * 1024;
+pub(super) const MAX_BYTES: usize = 64 * 1024;
 
 #[derive(serde::Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase")]
@@ -27,7 +27,7 @@ fn origin(url: &Url) -> Option<String> {
     matches!(url.scheme(), "http" | "https").then(|| url.origin().ascii_serialization())
 }
 
-fn script(site: &str, css: Option<&str>, preview: bool) -> String {
+pub(super) fn script(site: &str, css: Option<&str>, preview: bool) -> String {
     let args = serde_json::to_string(&(site, css, preview)).unwrap();
     format!("({})(...{args})", include_str!("site_style.js"))
 }
@@ -48,7 +48,17 @@ impl Store {
         }
     }
 
-    fn get(&self, site: &str, private: bool) -> Result<Option<String>, String> {
+    pub(super) fn sites(&self) -> Result<Vec<String>, String> {
+        let data = self.regular.lock().unwrap();
+        Ok(data
+            .as_ref()
+            .map_err(Clone::clone)?
+            .keys()
+            .cloned()
+            .collect())
+    }
+
+    pub(super) fn get(&self, site: &str, private: bool) -> Result<Option<String>, String> {
         if private {
             return Ok(self.private.lock().unwrap().get(site).cloned());
         }
@@ -75,7 +85,7 @@ impl Store {
         self.private.lock().unwrap().clear();
     }
 
-    fn save(&self, site: &str, private: bool, css: &str) -> Result<(), String> {
+    pub(super) fn save(&self, site: &str, private: bool, css: &str) -> Result<(), String> {
         let update = |styles: &mut Styles| {
             if css.is_empty() {
                 styles.remove(site);

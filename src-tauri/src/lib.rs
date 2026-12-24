@@ -386,6 +386,24 @@ async fn notes(
 }
 
 #[tauri::command]
+async fn note_catalog(
+    app: AppHandle,
+    webview: tauri::Webview,
+    expected_profile: Option<String>,
+    update: Option<engine::notes::Catalog>,
+) -> Result<engine::notes::Catalog, String> {
+    if webview.label() != "main" || engine::snapshot(&app)?.tabs.iter().any(|tab| tab.private) {
+        return Err("Notes are unavailable here.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let scope = engine::profiles::checked_scope(&app, expected_profile.as_deref())?;
+        engine::notes::catalog(&scope.notes, update).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
 async fn configure_browsing_time(
     app: AppHandle,
     track: bool,
@@ -909,6 +927,7 @@ pub fn run() {
                 get_browser_state,
                 focus_status,
                 notes,
+                note_catalog,
                 browsing_time,
                 configure_browsing_time,
                 change_focus,

@@ -52,7 +52,7 @@ type Props = {
 const descriptions = {
   General: "Startup, quitting, confirmations, language, downloads and reset.",
   "Backup & transfer": "Bring in browser data, restore a backup or save a copy of your data.",
-  Notes: "Write beside a page, in a floating preview or in a full tab.",
+  Notes: "Notes, folders, tags and statuses stay on this device. Micro never uploads or syncs them.",
   Tasks: "Organize lists and see what’s due today.",
   Profiles: "Keep sign-ins, tabs, bookmarks, history, notes and tasks separate on this device.",
   Pets: "Choose a companion, preview its reactions and decide where it appears.",

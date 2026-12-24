@@ -21,3 +21,18 @@ test("recency follows local calendar days across month boundaries", () => {
   assert.equal(section(new Date(2025, 11, 31, 23).getTime(), now), "Yesterday");
   assert.equal(section(new Date(2025, 11, 28).getTime(), now), "Previous 7 days");
 });
+
+import { children, folderPath, matches, addTags } from "../src/browser/noteOrganization.ts";
+
+test("folders show one level and filter notes within that level", () => {
+  const catalog = { folders: { a: { name: "Work", parent: "" }, b: { name: "Plans", parent: "a" } } };
+  assert.deepEqual(children(catalog, "").map(([id]) => id), ["a"]);
+  assert.deepEqual(children(catalog, "a").map(([id]) => id), ["b"]);
+  assert.equal(folderPath(catalog, "b"), "Work / Plans");
+  const entry = { folder: "b", status: "Active", tags: addTags([], "Work, #work, Travel") };
+  assert.deepEqual(entry.tags, ["Work", "Travel"]);
+  assert.equal(matches(entry, "a", "", ""), false);
+  assert.equal(matches(entry, "b", "Active", "work"), true);
+  assert.equal(matches(entry, "b", "Completed", "work"), false);
+  assert.equal(matches(undefined, "", "", ""), true);
+});

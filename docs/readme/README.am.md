@@ -36,18 +36,30 @@
 
 ማይክሮ በRust፣ Tauri እና React የተሠራ ለWindows የሚሆን ክፍት ምንጭ ያለው አሳሽ ነው። ከChromium ወይም ከFirefox የተቀዳ ፕሮጀክት አይደለም። ገጾችን ለማሳየት በChromium ላይ የተመሠረተውን [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) ይጠቀማል። በRust የተጻፈው አብሮ የተሠራ ማጣሪያ ወደ የታወቁ የማስታወቂያና የክትትል ጎራዎች የሚላኩ ጥያቄዎችን በነባሪ ያግዳል።
 
-[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+[![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 
 ## ጉዞዎን በማይክሮ ያቅዱ
 
 ለእያንዳንዱ ፕሮጀክት የተለየ **ቦታ** ይፍጠሩ። ጉዞ ሲያቅዱ የበረራና የሆቴል ትሮችን ይመድቡ። ከዚያ **ማያ ገጹን በሁለት ከፍለው** ማስታወሻዎችዎን ከካርታው አጠገብ ይክፈቱ። ማስታወሻዎችዎ በመሣሪያዎ ላይ ይቀመጣሉ።
 
+## አብረው የተካተቱ መሣሪያዎች
+
 <table>
   <tr>
-    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="ተግባራት" /></a><br /><strong>ተግባራት</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="ጊዜ" /></a><br /><strong>ጊዜ</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="ማስታወሻዎች" /></a><br /><strong>ማስታወሻዎች</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="አጋር" /></a><br /><strong>አጋር</strong></td>
+    <td width="50%"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="ተግባራት" /></a></td>
+    <td width="50%"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="ጊዜ" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>ተግባራት</strong><br />ለእያንዳንዱ ቦታ ማስያዣ የጊዜ ገደብ ያስቀምጡ። ሲጨርሱም ምልክት ያድርጉ።</td>
+    <td valign="top"><strong>ጊዜ</strong><br />በእያንዳንዱ ጣቢያ ያሳለፉትን ጊዜ ይመልከቱ። ለማተኮር የጊዜ ቆጣሪውን ያስጀምሩ።</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="ማስታወሻዎች" /></a></td>
+    <td width="50%"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="አጋር" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>ማስታወሻዎች</strong><br />የባቡር ሰዓቶችንና የሻንጣ ዕቃዎች ዝርዝርን ከገጹ ጎን በMarkdown ማስታወሻዎች በመሣሪያዎ ላይ ያስቀምጡ።</td>
+    <td valign="top"><strong>አጋር</strong><br />ከቅንብሮች ጓደኛ ይምረጡ። በማያ ገጹ ላይ ይዘዋወራል። እንቅስቃሴው ያለ ኢንተርኔትም ይሠራል።</td>
   </tr>
 </table>
 

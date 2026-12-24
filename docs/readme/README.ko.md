@@ -36,18 +36,30 @@
 
 Micro는 Rust, Tauri, React로 만든 Windows용 오픈 소스 브라우저입니다. Chromium이나 Firefox를 포크하지 않고 독립적으로 개발했습니다. 웹 페이지는 Chromium 기반 [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/)로 표시합니다. Rust로 작성한 내장 필터가 알려진 광고 및 추적 도메인으로 보내는 요청을 기본적으로 차단합니다.
 
-[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+[![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 
 ## Micro로 여행 계획하기
 
 프로젝트마다 **공간**을 만들어 보세요. 여행을 계획할 때는 항공편과 호텔 탭을 묶고 **분할 보기**로 지도 옆에 메모를 열어 보세요. 메모는 기기에 저장됩니다.
 
+## 내장 도구
+
 <table>
   <tr>
-    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="할 일" /></a><br /><strong>할 일</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="시간" /></a><br /><strong>시간</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="메모" /></a><br /><strong>메모</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="반려동물" /></a><br /><strong>반려동물</strong></td>
+    <td width="50%"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="할 일" /></a></td>
+    <td width="50%"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="시간" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>할 일</strong><br />예약마다 기한을 정하고 예약을 마치면 완료로 표시하세요.</td>
+    <td valign="top"><strong>시간</strong><br />사이트별로 보낸 시간을 확인하고 집중 타이머를 시작하세요.</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="메모" /></a></td>
+    <td width="50%"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="반려동물" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>메모</strong><br />기차 시간표와 짐 목록을 페이지 옆에 있는 로컬 Markdown 노트에 저장하세요.</td>
+    <td valign="top"><strong>반려동물</strong><br />설정에서 친구를 고르세요. 화면을 돌아다니며 다운로드에 반응합니다. 애니메이션은 오프라인에서도 작동합니다.</td>
   </tr>
 </table>
 

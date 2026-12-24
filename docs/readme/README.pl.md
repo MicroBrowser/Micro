@@ -36,18 +36,30 @@
 
 Micro to otwarta przeglądarka dla Windows zbudowana przy użyciu Rust, Tauri i React. Nie jest forkiem Chromium ani Firefoksa. Korzysta z [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) opartego na Chromium. Wbudowany filtr napisany w Rust domyślnie blokuje żądania do znanych domen reklamowych i śledzących.
 
-[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+[![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 
 ## Planowanie podróży z Micro
 
 Utwórz osobną **przestrzeń** dla każdego projektu. Planując podróż, pogrupuj karty z lotami i hotelami, a następnie otwórz notatki obok mapy w **widoku dzielonym**. Notatki pozostają na urządzeniu.
 
+## Wbudowane narzędzia
+
 <table>
   <tr>
-    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Zadania" /></a><br /><strong>Zadania</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Czas" /></a><br /><strong>Czas</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notatki" /></a><br /><strong>Notatki</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Towarzysz" /></a><br /><strong>Towarzysz</strong></td>
+    <td width="50%"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Zadania" /></a></td>
+    <td width="50%"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Czas" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Zadania</strong><br />Wyznacz termin każdej rezerwacji i odhacz ją po dokonaniu.</td>
+    <td valign="top"><strong>Czas</strong><br />Sprawdź czas spędzony w poszczególnych witrynach i uruchom minutnik skupienia.</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notatki" /></a></td>
+    <td width="50%"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Towarzysz" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Notatki</strong><br />Zapisz godziny odjazdów i listę rzeczy do spakowania w lokalnych notatkach Markdown obok strony.</td>
+    <td valign="top"><strong>Towarzysz</strong><br />Wybierz zwierzaka w ustawieniach. Spaceruje po ekranie i reaguje na pobieranie plików. Animacje działają offline.</td>
   </tr>
 </table>
 

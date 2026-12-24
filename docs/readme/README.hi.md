@@ -36,18 +36,30 @@
 
 Micro Windows के लिए एक ओपन सोर्स ब्राउज़र है, जिसे Rust, Tauri और React से बनाया गया है। यह Chromium या Firefox का फ़ोर्क नहीं है। यह पेज दिखाने के लिए Chromium पर आधारित [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) का इस्तेमाल करता है। Rust में लिखा इसका फ़िल्टर डिफ़ॉल्ट रूप से विज्ञापन और ट्रैकिंग के ज्ञात डोमेन के अनुरोध रोकता है।
 
-[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+[![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 
 ## Micro में यात्रा की योजना बनाएँ
 
 हर प्रोजेक्ट के लिए एक अलग **स्पेस** बनाएँ। यात्रा की योजना बनाते समय फ़्लाइट और होटल के टैब एक समूह में रखें और **स्प्लिट व्यू** में नक्शे के बगल में अपने नोट्स खोलें। नोट्स आपके डिवाइस पर ही रहते हैं।
 
+## बिल्ट-इन टूल
+
 <table>
   <tr>
-    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="कार्य" /></a><br /><strong>कार्य</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="समय" /></a><br /><strong>समय</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="नोट्स" /></a><br /><strong>नोट्स</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="साथी" /></a><br /><strong>साथी</strong></td>
+    <td width="50%"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="कार्य" /></a></td>
+    <td width="50%"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="समय" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>कार्य</strong><br />हर बुकिंग की आखिरी तारीख तय करें और बुकिंग होने पर काम को पूरा चिह्नित करें।</td>
+    <td valign="top"><strong>समय</strong><br />देखें कि आपने किस साइट पर कितना समय बिताया और फ़ोकस टाइमर शुरू करें।</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="नोट्स" /></a></td>
+    <td width="50%"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="साथी" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>नोट्स</strong><br />ट्रेन का समय और सामान की सूची पेज के बगल में अपने डिवाइस पर Markdown नोट्स में रखें।</td>
+    <td valign="top"><strong>साथी</strong><br />सेटिंग्स में अपना साथी चुनें। वह स्क्रीन पर घूमता है और डाउनलोड पर प्रतिक्रिया देता है। उसके ऐनिमेशन ऑफ़लाइन भी चलते हैं।</td>
   </tr>
 </table>
 

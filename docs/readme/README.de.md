@@ -36,18 +36,30 @@
 
 Micro ist ein quelloffener Windows-Browser mit einer eigenen Oberfläche auf Basis von Rust, Tauri und React. Micro ist kein Fork von Chromium oder Firefox. [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) nutzt Chromium zur Darstellung von Webseiten. Micro blockiert Anfragen an bekannte Werbe- und Tracking-Domains standardmäßig direkt in Rust.
 
-[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+[![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 
 ## Eine Reise mit Micro planen
 
 Gib jedem Projekt einen eigenen **Bereich**. Gruppiere für eine Reise die Tabs mit Flügen und Hotels und öffne deine Notizen in der **geteilten Ansicht** neben einer Karte. Deine Notizen bleiben auf deinem Gerät.
 
+## Integrierte Funktionen
+
 <table>
   <tr>
-    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Aufgaben" /></a><br /><strong>Aufgaben</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Zeit" /></a><br /><strong>Zeit</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notizen" /></a><br /><strong>Notizen</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Begleiter" /></a><br /><strong>Begleiter</strong></td>
+    <td width="50%"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Aufgaben" /></a></td>
+    <td width="50%"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Zeit" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Aufgaben</strong><br />Lege für jede Buchung eine Frist fest und hake sie danach ab.</td>
+    <td valign="top"><strong>Zeit</strong><br />Sieh nach, wie viel Zeit du auf Websites verbringst, und starte einen Fokus-Timer.</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notizen" /></a></td>
+    <td width="50%"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Begleiter" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Notizen</strong><br />Halte Fahrzeiten und Packlisten in lokalen Markdown-Notizen neben der Seite fest.</td>
+    <td valign="top"><strong>Begleiter</strong><br />Wähle in den Einstellungen ein Tier aus. Es läuft über den Bildschirm und reagiert auf Downloads. Die Animationen funktionieren offline.</td>
   </tr>
 </table>
 

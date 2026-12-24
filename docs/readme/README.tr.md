@@ -36,18 +36,30 @@
 
 Micro, Rust, Tauri ve React ile geliştirilen açık kaynaklı bir Windows tarayıcısıdır. Chromium veya Firefox çatallaması değildir. Sayfaları Chromium tabanlı [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) ile gösterir. Rust ile yazılan yerleşik filtre bilinen reklam ve izleme alanlarına yapılan istekleri varsayılan olarak engeller.
 
-[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+[![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 
 ## Micro ile gezi planlama
 
 Her proje için bir **alan** oluşturun. Seyahat planlarken uçuş ve otel sekmelerini gruplayın, ardından **bölünmüş görünümde** notlarınızı haritanın yanında açın. Notlarınız cihazınızda kalır.
 
+## Yerleşik araçlar
+
 <table>
   <tr>
-    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Görevler" /></a><br /><strong>Görevler</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Zaman" /></a><br /><strong>Zaman</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notlar" /></a><br /><strong>Notlar</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Yoldaş" /></a><br /><strong>Yoldaş</strong></td>
+    <td width="50%"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Görevler" /></a></td>
+    <td width="50%"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Zaman" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Görevler</strong><br />Her rezervasyon için bir son tarih belirleyin ve işi bitirince görevi işaretleyin.</td>
+    <td valign="top"><strong>Zaman</strong><br />Her sitede ne kadar zaman geçirdiğinizi görün ve odaklanma zamanlayıcısını başlatın.</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notlar" /></a></td>
+    <td width="50%"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Yoldaş" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Notlar</strong><br />Tren saatlerini ve valiz listenizi sayfanın yanında yerel Markdown notlarında saklayın.</td>
+    <td valign="top"><strong>Yoldaş</strong><br />Ayarlardan bir evcil hayvan seçin. Ekranda dolaşır ve indirmelere tepki verir. Animasyonlar çevrimdışı çalışır.</td>
   </tr>
 </table>
 

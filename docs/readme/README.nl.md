@@ -36,18 +36,30 @@
 
 Micro is een opensourcebrowser voor Windows, gebouwd met Rust, Tauri en React. Micro is geen fork van Chromium of Firefox. Pagina’s draaien in [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/), dat Chromium gebruikt. Het ingebouwde Rust-filter blokkeert standaard verzoeken aan bekende advertentie- en trackingdomeinen.
 
-[![MicroBrowser](../../.github/readme/micro.webp)](../../.github/readme/micro.webp)
+[![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 
 ## Een reis plannen met Micro
 
 Geef elk project een eigen **ruimte**. Groepeer voor een reis de tabbladen met vluchten en hotels en open je notities naast een kaart in de **gesplitste weergave**. Je notities blijven op je apparaat.
 
+## Ingebouwde hulpmiddelen
+
 <table>
   <tr>
-    <td width="25%" align="center"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Taken" /></a><br /><strong>Taken</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Tijd" /></a><br /><strong>Tijd</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notities" /></a><br /><strong>Notities</strong></td>
-    <td width="25%" align="center"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Maatje" /></a><br /><strong>Maatje</strong></td>
+    <td width="50%"><a href="../../.github/readme/tasks.webp"><img src="../../.github/readme/tasks.webp" alt="Taken" /></a></td>
+    <td width="50%"><a href="../../.github/readme/time.webp"><img src="../../.github/readme/time.webp" alt="Tijd" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Taken</strong><br />Geef elke boeking een deadline en vink hem af zodra je hebt geboekt.</td>
+    <td valign="top"><strong>Tijd</strong><br />Bekijk hoeveel tijd je op elke site doorbrengt en start een focustimer.</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="../../.github/readme/notes.webp"><img src="../../.github/readme/notes.webp" alt="Notities" /></a></td>
+    <td width="50%"><a href="../../.github/readme/pets.webp"><img src="../../.github/readme/pets.webp" alt="Maatje" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><strong>Notities</strong><br />Bewaar treintijden en paklijsten in lokale Markdown-notities naast de pagina.</td>
+    <td valign="top"><strong>Maatje</strong><br />Kies een huisdier in de instellingen. Het loopt over je scherm en reageert op downloads. De animaties werken offline.</td>
   </tr>
 </table>
 

@@ -42,7 +42,7 @@ export type BrowserEventHandlers = {
   onProgress?:(data:[string,number,number,number])=>void;
   onDownloadResult:(result:[string,boolean])=>void;
   onDownloads: (value: import("./api").Downloads) => void;
-  onTabHints?: (held:boolean | "cancel") => void;
+  onTabHints?: (held:boolean) => void;
   onFocusElapsed?: (message:string)=>void;
   onPetCommand?: (command:"settings"|"hide")=>void;
   onPetAt?: (id:number,x:number,y:number)=>void;
@@ -76,7 +76,7 @@ export type ShellAction =
   | ["organizer", ["group", number[]]]
   | ["copy-tab-link" | "clear-tab-site" | "bookmark-tab", Tab]
   | ["bookmark-selection", Tab[]]
-  | ["tab-hints", boolean | "cancel"]
+  | ["tab-hints", boolean]
   | ["focus-elapsed", string]
   | ["pet-command", "settings"|"hide"]
   | ["pet-at", [number,number,number]]

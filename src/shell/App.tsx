@@ -169,7 +169,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           bookmarks={browser.vertical&&!browser.iconRail&&!active.private&&settings.sidebarBookmarks&&<Suspense fallback={null}><BookmarkShelf browser={browser}/></Suspense>}
           clearLoose={ids=>{if(window.confirm("Close "+ids.length+" ungrouped tab"+(ids.length===1?"":"s")+" in this space?"))void browser.organize({kind:"closeTabs",ids}).catch(e=>browser.notify(String(e)))}}
           iconRail={browser.iconRail} readingProgress={settings.readingProgress}
-          numbered={browser.orderedTabs} digits={browser.digits} extended={settings.extendedNumbers}
+          numbered={browser.orderedTabs}
           numberBindings={settings.tabNumbers && browser.ctrlHeld ? settings.shortcuts : undefined}
           smartTabs={settings.smartTabs} pinBadges={settings.pinBadges} onMute={browser.muteTabs} failed={browser.failed} splitDrag={browser.splitDrag} groups={browser.groups}
           companion={active.url ? companion : null}
@@ -540,7 +540,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
               shortcut={settings.shortcuts.newNote} openLink={browser.openBookmark} />
           </Suspense>
         </NoteSurface></Suspense>}
-        {!browser.closePrompt && (browser.tabSearch || browser.digits) && <TabJump browser={browser} />}
+        {!browser.closePrompt && browser.tabSearch && <TabJump browser={browser} />}
         {browser.closePrompt && <CloseDialog prompt={browser.closePrompt}
           canRemember={!active.private} cancel={() => browser.setClosePrompt(null)}
           confirm={browser.confirmClosing} />}

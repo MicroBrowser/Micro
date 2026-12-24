@@ -18,9 +18,7 @@ export function numberedTabs(tabs: Tab[], foldersFirst: boolean, split?: { first
   return pins.concat(grouped, loose);
 }
 
-export function tabIndex(digits: string, extended: boolean, count: number) {
-  if (!/^[1-9][0-9]*$/.test(digits)) return -1;
-  if (!extended && digits.length > 1) return -1;
-  const number = !extended && digits === "9" ? count : Number(digits);
-  return number <= count ? number - 1 : -1;
+export function tabIndex(key: number, count: number) {
+  if (key === 9) return count - 1;
+  return key >= 1 && key <= 8 && key <= count ? key - 1 : -1;
 }

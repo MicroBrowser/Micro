@@ -3,22 +3,21 @@ import { useToolRect } from "./useToolRect";
 import type { Browser } from "./ChromePanel";
 
 export default function TabJump({browser}: {browser: Browser}) {
-  const {tabSearch, setTabSearch, allTabs, spaces, digits, orderedTabs, selectTab} = browser;
+  const {setTabSearch, allTabs, spaces, selectTab} = browser;
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
-  const panel = useToolRect<HTMLDivElement>(true, true, tabSearch ? "search" : digits);
+  const panel = useToolRect<HTMLDivElement>(true, true, "search");
   const names = useMemo(() => new Map(spaces.map(space => [space.id, space.name])), [spaces]);
   const matches = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return tabSearch ? allTabs.filter(t => !term ||
-      [t.title, t.url, names.get(t.space)].some(value => value?.toLowerCase().includes(term))) : [];
-  }, [tabSearch, query, allTabs, names]);
+    return allTabs.filter(t => !term ||
+      [t.title, t.url, names.get(t.space)].some(value => value?.toLowerCase().includes(term)));
+  }, [query, allTabs, names]);
   const current = Math.min(index, matches.length - 1);
   useLayoutEffect(() => {
-    if (tabSearch) panel.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({block:"nearest"});
-  }, [current, tabSearch, panel]);
+    panel.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({block:"nearest"});
+  }, [current, panel]);
   useEffect(() => {
-    if (!tabSearch) return;
     const exit = () => setTabSearch(false);
     const outside = (event: PointerEvent) => { if (!panel.current?.contains(event.target as Node)) exit(); };
     window.addEventListener("pointerdown", outside, true);
@@ -27,17 +26,11 @@ export default function TabJump({browser}: {browser: Browser}) {
       window.removeEventListener("pointerdown", outside, true);
       window.removeEventListener("blur", exit);
     };
-  }, [tabSearch, panel, setTabSearch]);
+  }, [panel, setTabSearch]);
 
   function choose(id: number) {
     setTabSearch(false);
     selectTab(id);
-  }
-  if (!tabSearch) {
-    const target = orderedTabs[Number(digits)-1];
-    return <div ref={panel} role="status" className="tab-jump">
-      <kbd>{digits}</kbd><span className="truncate">{target ? target.title || "New tab" : "No tab with this number"}</span>
-    </div>;
   }
   return <div ref={panel} className="tab-picker tab-search-all" role="dialog" aria-label="Search open tabs"
     onKeyDown={e=>{

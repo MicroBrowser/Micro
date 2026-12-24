@@ -145,7 +145,7 @@ fn action(msg: String) -> Option<String> {
         return None;
     }
     match msg.as_str() {
-        "ctrl-down" | "ctrl-up" | "ctrl-cancel" => Some(msg),
+        "ctrl-down" | "ctrl-up" => Some(msg),
         _ if msg.starts_with("read:")
             && msg.len() <= 8
             && msg[5..].parse::<u8>().is_ok_and(|p| p <= 100) =>
@@ -290,7 +290,6 @@ mod tests {
         for msg in [
             "activate",
             "storage",
-            "ctrl-cancel",
             "ctrl-down",
             "ctrl-up",
             "read:100",

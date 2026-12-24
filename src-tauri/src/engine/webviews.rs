@@ -325,11 +325,6 @@ fn page_signal(app: &AppHandle, id: u32, action: &str) {
     match action {
         status if status.starts_with("playback:") => super::video::report(app, id, &status[9..]),
         "storage" => super::profile::record(app, id),
-        "ctrl-cancel" => {
-            if state::active_id(app) == Some(id) {
-                let _ = app.emit_shell("tab-hints", "cancel");
-            }
-        }
         "ctrl-down" | "ctrl-up" => {
             if state::active_id(app) == Some(id) {
                 let _ = app.emit_shell("tab-hints", action == "ctrl-down");

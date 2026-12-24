@@ -1,5 +1,4 @@
-import { numberedTabs } from "../browser/tabNumbers";
-import { useTabNumbers } from "./useTabNumbers";
+import { numberedTabs, tabIndex } from "../browser/tabNumbers";
 import {afterPaint} from "./afterPaint";
 import {useSiteIcons} from "./useSiteIcons";
 import {usePetEvents} from "./usePetEvents";
@@ -185,6 +184,24 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const {icons,onIcon,requestIcon}=useSiteIcons(browserState.iconScope,space?.id,isPrivate,settings.siteIcons && !settings.letterIcons,hasSites,initialView?.icons);
   const activeId = browserState.activeId;
   const [tabSearch, setTabSearch] = useState(false);
+  const orderedTabs = useMemo(() => numberedTabs(tabs, vertical && !iconRail, browserState.split),
+    [tabs, vertical, iconRail, browserState.split]);
+  const [ctrlHeld,setCtrlHeld] = useState(false);
+  useEffect(() => {
+    if (!settings.tabNumbers) return;
+    const down = (e:KeyboardEvent) => { if (e.key === "Control") setCtrlHeld(true); };
+    const reset = () => setCtrlHeld(false);
+    const up = (e:KeyboardEvent) => { if (e.key === "Control") reset(); };
+    window.addEventListener("keydown",down,true);
+    window.addEventListener("keyup",up,true);
+    window.addEventListener("blur",reset);
+    return () => {
+      window.removeEventListener("keydown",down,true);
+      window.removeEventListener("keyup",up,true);
+      window.removeEventListener("blur",reset);
+      reset();
+    };
+  }, [settings.tabNumbers]);
 
   const [glassStatus, setGlassStatus] = useState<"off" | "ready" | "reduced" | "unavailable">("off");
   const glassEnabled = settings.glass !== "off";
@@ -509,10 +526,6 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     },
     [applyState],
   );
-
-  const orderedTabs = useMemo(() => numberedTabs(tabs, vertical && !iconRail, browserState.split),
-    [tabs, vertical, iconRail, browserState.split]);
-  const numbering = useTabNumbers(orderedTabs, settings, selectTab);
 
   const [clearSite, setClearSite] = useState<string>();
   const openSplitMenu = useCallback((x: number, y: number, selectedIds: number[], targetId = latest.current.activeId) => {
@@ -870,10 +883,6 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   useLayoutEffect(() => {
     run.current = (action) => {
       if (closePrompt) return;
-      if (numbering.handle(action)) {
-        if (searchOpen) dismissSearch();
-        return;
-      }
       if (action==="petSearch" || action==="petVoice" || action==="petHistory" || action==="petListening") {
         setEditing(false);
         setPanel(null);
@@ -888,9 +897,10 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         setTabSearch(open => !open);
         return;
       }
-      if (action === "lastTab") {
-        const last = orderedTabs[orderedTabs.length - 1];
-        if (last) selectTab(last.id);
+      if (/^tab[1-9]$/.test(action)) {
+        const n = Number(action[3]);
+        const target = orderedTabs[tabIndex(n, orderedTabs.length)];
+        if (target) selectTab(target.id);
         return;
       }
       switch (action) {
@@ -1069,7 +1079,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         if((zooms.current.get(id)??settings.zoom)!==percent)showZoom(id,percent);
       },
       onShortcut: action => run.current(action),
-      onTabHints: numbering.hint,
+      onTabHints: held => setCtrlHeld(settings.tabNumbers && held),
       onFocusElapsed: message=>notify(message,undefined,"focus-elapsed"),
       onPetCommand: command=>{
         if (!settings.pet.enabled) return;
@@ -1147,7 +1157,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       setClosePrompt(null);
     },
     collapsed, iconRail, toggleSidebar, sidebarReveal, overlay, addPane,
-    glassStatus, ctrlHeld: numbering.held, digits: numbering.digits, orderedTabs, tabSearch, setTabSearch, pageTool, palettePreview,previewPalette,allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
+    glassStatus, ctrlHeld, orderedTabs, tabSearch, setTabSearch, pageTool, palettePreview,previewPalette,allTabs:browserState.tabs,panel,setPanel,space,spaces:browserState.spaces,groups,
     organize: async (action:import("../browser/types").Organization) => {
       applyState(await organizeTabs(action));
       if(action.kind!=="order") setPanel(null);

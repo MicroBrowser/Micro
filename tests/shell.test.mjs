@@ -957,16 +957,17 @@ test("appearance keeps sidebar choices vertical and offers progress and number h
   assert.match(render("horizontal"),/Show how far[\s\S]*holding Ctrl/);
 });
 
-test("extended numbers follow the strip through pins, groups and reversed splits", async () => {
+test("standard shortcuts follow the strip through pins, groups and reversed splits", async () => {
   const {numberedTabs,tabIndex}=await vite.ssrLoadModule("/src/browser/tabNumbers.ts");
   const tabs=Array.from({length:147},(_,i)=>({id:i+1,group:i===4?1:null,pinned:i===2}));
   assert.deepEqual(numberedTabs(tabs,true,null).slice(0,4).map(t=>t.id),[3,5,1,2]);
   assert.deepEqual(numberedTabs(tabs,false,{firstId:6,secondId:2}).slice(0,4).map(t=>t.id),[3,1,6,2]);
-  for(const n of [1,9,10,100,147])assert.equal(tabIndex(String(n),true,147),n-1);
-  assert.equal(tabIndex("148",true,147),-1);
-  assert.equal(tabIndex("0",true,147),-1);
-  assert.equal(tabIndex("9",false,147),146);
-  assert.equal(tabIndex("10",false,147),-1);
+  for(const count of [1,8,9,40,147]) {
+    assert.equal(tabIndex(9,count),count-1);
+    assert.equal(tabIndex(8,count),count<8?-1:7);
+    assert.equal(tabIndex(0,count),-1);
+    assert.equal(tabIndex(10,count),-1);
+  }
 });
 
 test("legacy profiles default to solid left tabs and keep existing number bindings",t=>{
@@ -975,9 +976,6 @@ test("legacy profiles default to solid left tabs and keep existing number bindin
   Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:()=>JSON.stringify(stored)}});
   t.after(()=>{if(previous)Object.defineProperty(globalThis,"localStorage",previous);else delete globalThis.localStorage;});
   const settings=loadSettings();
-  assert.equal(settings.extendedNumbers,true);
-  stored.extendedNumbers=false;
-  assert.equal(loadSettings().extendedNumbers,false);
   assert.equal(settings.sidebarRight,false);
   assert.equal(settings.sidebarCollapse,"hidden");
   assert.equal(settings.glass,"off");

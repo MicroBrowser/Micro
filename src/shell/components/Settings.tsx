@@ -97,7 +97,7 @@ const sections: Section[] = [
 ];
 const shortcutGroups: [string, Action[]][] = [
   ["Tabs and windows", ["newTab","close","quit","reopenTab","privateWindow","next","previous","sidebar","split","swap"]],
-  ["Jump to a tab", ["tab1","tab2","tab3","tab4","tab5","tab6","tab7","tab8","tab9","lastTab","searchTabs"]],
+  ["Jump to a tab", ["tab1","tab2","tab3","tab4","tab5","tab6","tab7","tab8","tab9","searchTabs"]],
   ["Navigation", ["address","home","back","forward","reload","hardReload","find","copyLink"]],
   ["Page tools", ["zoomIn","zoomOut","zoomReset","capture","floatVideo","keepAwake","hideElements","showHidden","siteStyle","inspect"]],
   ["Bookmarks and history", ["bookmark","bookmarkAll","bookmarkBar","bookmarks","history","downloads","downloadPanel"]],
@@ -499,15 +499,8 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                   <label className={row}>{t("Show how far you’ve read")}
                     <Toggle checked={settings.readingProgress} onChange={e=>update({readingProgress:e.target.checked})}/>
                   </label>
-                  <label className={row}><span>{t("Show tab numbers while holding Ctrl")}<small className="block opacity-70">{t("Show a number on each available tab.")}</small></span>
-                    <Toggle checked={settings.tabNumbers} onChange={e=>update({tabNumbers:e.target.checked})}/></label>
-                  <label className={row}><span>{t("Number shortcuts")}<small className="block opacity-70">
-                    {settings.extendedNumbers ? t("Hold Ctrl, type a tab number, then release Ctrl. Press Esc to cancel.") : t("Ctrl+1 to Ctrl+8 select a tab. Ctrl+9 selects the last tab.")}
-                  </small></span>
-                    <select className={field} value={settings.extendedNumbers?"extended":"standard"}
-                      onChange={e=>update({extendedNumbers:e.target.value==="extended"})}>
-                      <option value="extended">{t("Extended")}</option><option value="standard">{t("Standard")}</option>
-                    </select>
+                  <label className={row}><span>{t("Show tab numbers while holding Ctrl")}<small className="block opacity-70">{t("Ctrl+1 to Ctrl+8 select a tab. Ctrl+9 selects the last tab.")} {settings.shortcuts.searchTabs} {t("searches all spaces.")}</small></span>
+                    <Toggle checked={settings.tabNumbers} onChange={e=>update({tabNumbers:e.target.checked})}/>
                   </label>
                 </div>
                 <h3 className="general-heading">{t("Interface text")}</h3>
@@ -730,7 +723,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                   return <section key={name} className="shortcut-group settings-card">
                   <h3 className="flex items-center gap-2">{t(name)} <span className="ms-auto opacity-60">{matches.length}</span></h3>
                   {matches.map(id => <div key={id} className="shortcut-row">
-                  <span className="flex items-center gap-2"><ShortcutIcon id={id} />{t(id==="tab9"&&!settings.extendedNumbers?"Last tab (standard)":actions[id][0])}</span>
+                  <span className="flex items-center gap-2"><ShortcutIcon id={id} />{t(actions[id][0])}</span>
                   <div className="ml-auto flex items-center gap-2">
                     {settings.shortcuts[id]!==defaults[id]&&<button type="button" aria-label={"Reset "+actions[id][0]}
                       className="rounded-lg px-2 py-1.5 text-xs hover:bg-zinc-500/10"

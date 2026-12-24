@@ -138,7 +138,6 @@ export function loadSettings(): BrowserSettings {
       sidebarMedia: parsed.sidebarMedia !== false,
       readingProgress: parsed.readingProgress !== false,
       tabNumbers: parsed.tabNumbers !== false,
-      extendedNumbers: parsed.extendedNumbers !== false,
       sidebarWidth: Number.isInteger(parsed.sidebarWidth)
         ? Math.min(360, Math.max(176, parsed.sidebarWidth)) : DEFAULT_SETTINGS.sidebarWidth,
       searchEngine:

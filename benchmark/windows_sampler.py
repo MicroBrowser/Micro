@@ -80,7 +80,7 @@ class WindowsRun:
     def poll(self):
         return None if _winapi.WaitForSingleObject(self.process, 0) == 258 else 0
 
-    def stats(self):
+    def stats(self, *, process_cpu=None):
         # JobObjectBasicAccountingInformation includes exited children too.
         accounting = (ct.c_int64 * 6)()
         if not query(self.job, 1, accounting, ct.sizeof(accounting), None):
@@ -102,6 +102,10 @@ class WindowsRun:
             handle = open_process(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
             if handle:
                 try:
+                    if process_cpu is not None:
+                        times = (ct.c_uint64 * 4)()
+                        if kernel.GetProcessTimes(wt.HANDLE(handle), *[ct.byref(times, n*8) for n in range(4)]):
+                            process_cpu[pid] = (times[2] + times[3]) / 10000
                     # PROCESS_MEMORY_COUNTERS: two DWORDs, peak and current working sets.
                     counters = ct.create_string_buffer(8 + 8 * ct.sizeof(ct.c_size_t))
                     if memory(handle, counters, ct.sizeof(counters)):

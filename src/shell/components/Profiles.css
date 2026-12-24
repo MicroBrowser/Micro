@@ -12,7 +12,7 @@
 .profile-name .profile-avatar { width:22px; height:22px; font-size:11px; }
 .profile-others {
   display:flex; flex:none; gap:2px; max-width:min(42%, 90px);
-  overflow-x:auto; scrollbar-width:thin; overscroll-behavior:contain;
+  overflow-x:auto;  overscroll-behavior:contain;
 }
 .tool-profile .switch-profile, .tool-profile .private-chip {
   flex:none; width:28px; height:28px; margin:0; background:transparent;
@@ -62,3 +62,22 @@
 
 .profiles .profile-initial-choice { border-radius:50%; padding:3px }
 .profiles .profile-initial-choice .profile-avatar { width:26px; height:26px; margin:0 }
+
+.profiles { container-type:inline-size }
+.profiles .profile-heading { margin-inline:0 }
+.profiles .profile-current { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding-block:21px }
+.profile-current .profile-avatar { width:48px; height:48px; font-size:18px }
+.profile-current strong { font-size:17px }
+.profile-identity { flex:1 1 100px; min-width:0; }
+.profile-identity small,.profiles .profile-row small { display:block; padding:0; margin-top:3px; font-size:12px; opacity:.7 }
+.profiles .profile-row,.profiles .profile-startup { padding:14px 0; border-bottom:1px solid #8883 }
+.profile-startup>span { flex:1 1 180px }
+.profile-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+.profile-actions .remove { background:none; padding:7px; color:inherit; opacity:.7 }
+.profile-actions .remove:hover:enabled { background:#c222221a; color:light-dark(#9b1e1e,#ff9696); opacity:1 }
+.profile-editor h3,.profile-color-label { display:block; margin-bottom:12px }
+.profile-editor h3 { font-size:16px }
+.profiles :is(button,select,input):focus-visible { outline:2px solid currentColor; outline-offset:2px }
+@container (width<365px) {
+  .profile-row .profile-actions { width:100%; padding-inline-start:46px }
+}

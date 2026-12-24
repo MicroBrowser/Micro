@@ -1,5 +1,78 @@
 # Browser benchmarks
 
+## Packaged Windows startup and restart
+
+Use Python 3.11 or newer and run the first two commands on the original checkout. Repeat the build with the proposed changes under a different output name. Only pass executables created by this script. They use disposable app data and WebView2 storage.
+
+```powershell
+pnpm build
+python -B benchmark/release_startup.py --build "$env:TEMP\micro-before.exe"
+pnpm build
+python -B benchmark/release_startup.py --build "$env:TEMP\micro-after.exe"
+python -B benchmark/release_startup.py --check-policy "$env:TEMP\micro-after.exe"
+python -B benchmark/release_startup.py --before "$env:TEMP\micro-before.exe" --after "$env:TEMP\micro-after.exe" --runs 8 --csv release-startup.csv
+```
+
+The fixture builds with Cargo's release profile and Tauri's custom protocol. It adds a shell timing script and an IPC command only to the disposable copy, preserving the app's CSP. Rebuild both fixtures with the same version of this script. Loopback port 17843 serves a small local website and receives its page timings. Each scenario discards one warmup per build and alternates build order. Use `--scenarios fresh site` to select a subset.
+
+`--check-policy` runs separately from timed launches. It checks that the packaged shell rejects an unapproved inline script, compiles WebAssembly, decodes a bundled icon and loads its styles. It also reports whether the optional pet player mounted. Reduced motion can prevent the player from starting.
+
+- `fresh`, `site` and `240-tabs` start with a new WebView2 directory each time. The site case restores a visible local page. The large session uses the same sleeping tabs and icon cache as the debug benchmark.
+- `clean` and `forced` reuse separate profiles after a window close or termination of the fixture's entire Windows job. Both wait for all child processes to exit. Shutdown time is recorded separately.
+- Optional `--scenarios clean-site forced-site` repeat both shutdown paths with a restored local website. `site_request_ms` runs from the site's navigation time origin until the loopback server receives its GET. `report_delay_ms` runs from the frame to receipt of the timing report, including the shell probe's intentional 250 ms wait.
+
+`ready_ms` estimates launch to the second animation frame after the search input mounts or the website runs its probe. It includes time before the document time origin (`navigation_ms`) and time from that origin to the frame (`render_ms`). For the website the origin belongs to the child page. The probe checks focus on single blank tabs and visibility on websites. The 240-tab check counts rows at report time. A temporary new tab can trigger the frame measurement before the whole strip is ready.
+
+`family_cpu_ms` is cumulative CPU time across the job, including exited children, over the first three seconds. `host_cpu_ms` is the host portion. Check `sample_ms` for scheduling delays and compare the spread across paired launches before attributing small changes to code.
+
+For shell launches, `pre_webview_ms` measures process launch to the call to add the shell child. `webview_ms` measures that call through the native WebView2 callback. It includes Tauri and Wry controller setup. Navigation can overlap this interval. `mount_ms` measures from the document time origin to search input insertion.
+
+### Browser and GPU processes
+
+Use the two packaged fixtures above. Run on a desktop where the test window can be minimized and restored. Keep the machine's power and display settings fixed.
+
+```powershell
+python -B benchmark/release_startup.py --before "$env:TEMP\micro-before.exe" --after "$env:TEMP\micro-after.exe" --process-cpu --scenarios fresh site --csv startup.csv
+python -B benchmark/release_startup.py --before "$env:TEMP\micro-before.exe" --after "$env:TEMP\micro-after.exe" --process-cpu --scenarios rendering --csv rendering.csv
+python -B benchmark/release_startup.py --before "$env:TEMP\micro-before.exe" --after "$env:TEMP\micro-after.exe" --process-cpu --scenarios browsing --csv browsing.csv
+python -B benchmark/release_startup.py --before "$env:TEMP\micro-before.exe" --after "$env:TEMP\micro-after.exe" --process-cpu --darken-pages --scenarios browsing --csv browsing-dark.csv
+```
+
+`--process-cpu` records process CPU time in milliseconds. A Windows CIM query after the timed intervals identifies the browser and GPU processes still alive in the fixture job. The GPU process column measures CPU spent in that process. Hardware GPU utilization requires separate instrumentation.
+
+The rendering scenario restores a local page with a continuous CSS animation. After startup it minimizes the main window, allows 500 ms for the transition and measures two seconds of background activity. It restores the window, waits 600 ms, then issues 120 resize requests over two seconds (`resize`). It repeats the same motion with 60 requests over two seconds (`paced`). Each phase includes 450 ms of settling time in its CPU measurement. Both must return to the starting viewport dimensions. Check that `hidden` is 1.
+
+Compare CPU time with elapsed time, frame counts, the 95th percentile frame interval and resize event counts. Frame counts cover the interval between the first and last page reports in each phase. They count animation callbacks, not physical display presentations. Windows can combine resize events. A stalled application may consume less CPU while processing far fewer frames.
+
+The browsing scenario warms two local tabs and selects them ten times via Windows UI Automation with a 120 ms pause after each switch. It then scrolls a 120-item reading list by 7,500 pixels over two seconds and follows three links. Switch time includes automation and loopback reporting. Page readiness uses two animation frame callbacks. Read scroll frame counts and intervals alongside process CPU. These fixtures exclude public network latency and third-party scripts.
+
+### WebView2 rendering diagnostics
+
+Run a separate pass for compositor work. The trace changes CPU use, so keep the timed comparisons above free of tracing.
+
+```powershell
+python -B benchmark/release_startup.py --before "$env:TEMP\micro-before.exe" --after "$env:TEMP\micro-after.exe" --surface-trace --runs 2 --scenarios rendering --csv resize-events.csv
+python -B benchmark/release_startup.py --before "$env:TEMP\micro-before.exe" --after "$env:TEMP\micro-after.exe" --surface-trace --runs 2 --scenarios browsing --csv scroll-events.csv
+```
+
+This enables Chromium startup tracing only in the disposable job and closes its window to flush the trace. The CSV counts events across the shell and pages during the two resize intervals or the scroll interval. The harness discards the temporary trace after extracting counts. Display resizes, GPU output surface reshapes and shared-image creations are different events. None is a measurement of VRAM bytes. Event names are runtime-specific, so use the same WebView2 version for both builds. Check the untraced frame and resize event counts to see how much work each build completed.
+
+## Windows startup
+
+After `pnpm build`, run `python -B benchmark/startup.py` with Python 3.11 or newer. It uses the same disposable Windows fixture as the app smoke test, a debug native host and production frontend assets served on loopback. One scenario starts empty. The other restores 240 tabs with a blank active tab and a synthetic site-icon cache near the 4 MiB limit. Inactive tabs use test addresses. The sample checks the tab count and confirms the search input can take focus.
+
+Each scenario excludes launch zero and reports medians across five fresh profiles. All times are in milliseconds. `request` measures process launch to the first shell request. `script`, `mount` and `paint` run from navigation to the entry script response, search input insertion and second animation frame respectively. `total` runs from process launch to that frame, an estimate of visual readiness. `requestToPaint` starts at the first shell request and excludes the time spent starting WebView2 before it requests the frontend.
+
+`cpu` sums CPU time across Micro and its WebView2 processes over the first three seconds, including children that already exited. It can exceed 3000 ms on multiple cores. Check `cpuWindow` for sampling delays before comparing runs. Earlier paint-relative measurements used a different window. These measurements do not represent packaged release performance or a cold OS boot. The separate `run.py` page workload starts its timer at navigation and excludes most of browser startup.
+
+## Pet animation
+
+After editing a full-body portrait or walk keyframes, run `node benchmark/pet-strips.mjs` to regenerate the 12 poses in each local SVG under `public/pets/walk`. This optional development tool samples the existing joint animations. The browser loads just the selected pet's strip for the shell and desktop, and uses live joints for reactions and website overlays.
+
+Run `pnpm build` and `node benchmark/pets.mjs` with Edge installed. The script uses Playwright Core for testing only. If needed, install it separately with `npm install --prefix node_modules/.pet-tools playwright-core`. Close other heavy workloads before comparing runs.
+
+The test opens the production shell in headless Edge at 1200 by 780 with full-body Rusty on a new tab. After a warmup, it measures three eight-second walks in fresh contexts. CPU time covers the Edge process family. Main-thread task time and JavaScript heap size come from the page. Frame callbacks measure scheduling, so they cannot establish how many frames reached the display. This test excludes native desktop window movement and website overlays.
+
 ## Windows app smoke
 
 After `pnpm build`, run `python -B benchmark/windows_app.py` on an interactive Windows desktop with WebView2 installed. The fixture opens the real app with a disposable profile and uses loopback pages. It checks native tab and toolbar menus, split focus and swapping, Notes editing, and an isolated profile round trip inside one window. The 240-tab run also reports switch time, strip layout reads, favicon reads and unchanged session writes.

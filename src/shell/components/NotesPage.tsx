@@ -1,3 +1,4 @@
+import {Glyph as UiMark} from "./Glyph";
 import { shellStorageKey } from "../../browser/profiles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Note } from "../../browser/notes";
@@ -5,11 +6,13 @@ import { markdown, nameOf, noteLinks, section, snippet } from "../../browser/not
 import { useNotebook } from "../useNotebook";
 import { SearchIcon } from "./Icons";
 import NoteEditor, { type NoteEditorHandle } from "./NoteEditor";
+import { children, matches, statuses } from "../../browser/noteOrganization";
+import { Labels, NoteOrganization } from "./NoteOrganization";
 import "./NotesPage.css";
 
 type Props = {
-  mode?: "side" | "preview" | "full";
-  setMode?: (mode: "side" | "preview" | "full") => void;
+  mode?: "side" | "right" | "preview" | "full";
+  setMode?: (mode: "side" | "right" | "preview" | "full") => void;
   canDock?: boolean;
   requestNew: boolean;
   consumed: () => void;
@@ -20,12 +23,15 @@ type Props = {
 };
 
 const paths = {
+  enter: "m10 6 6 6-6 6",
+  addFolder: "M3 18V5h7l2 3h9v11H3ZM12 10v7M8.5 13.5h7",
   pencil: "M13 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M17 3l4 4M9 15l1-5L18 2l4 4-8 8z",
   trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
   back: "M4 12h16M11 5l-7 7 7 7",
   close: "M6 6l12 12M6 18 18 6",
   pin: "M14 3l7 7-3 1-4 5v4L4 10h4l5-4zM9 15l-6 6",
   folder: "M3 18V5h7l2 3h9v11H3Z",
+  right: "M3 4h18v16H3zM14 4v16",
   side: "M3 4h18v16H3zM10 4v16",
   full: "M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6",
   preview: "M9 19H3V4h18v6M12 13h10v8H12z",
@@ -63,10 +69,68 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
   const selected = items.find(item => item.id === draft?.id);
   const trash = useMemo(() => items.filter(item => !!item.deleted), [items]);
   const active = useMemo(() => items.filter(item => !item.deleted), [items]);
+  const { catalog } = book;
+  const [folder, setFolder] = useState("");
+  const [status, setStatus] = useState("");
+  const [tag, setTag] = useState("");
+  const [form, setForm] = useState<"create" | "rename">();
+  const [name, setName] = useState("");
+  const here = catalog.folders[folder];
+  const nested = useMemo(() => children(catalog, folder), [catalog, folder]);
+  const tags = useMemo(() => {
+    const found = new Map<string, string>();
+    for (const note of active) {
+      const entry = catalog.entries[note.id];
+      if (entry?.folder === folder) for (const value of entry.tags) found.set(value.toLowerCase(), value);
+    }
+    return [...found].sort(([, a], [, b]) => a.localeCompare(b));
+  }, [active, catalog, folder]);
+  const selectedFolder = draft && catalog.entries[draft.id]?.folder || "";
+  useEffect(() => {
+    if (draft && !deleted && folder !== selectedFolder) navigate(selectedFolder);
+  }, [draft?.id, selectedFolder, deleted]);
+
+  function navigate(id: string) {
+    setFolder(id);
+    setSearch("");
+    setTag("");
+    setStatus("");
+    setForm(undefined);
+  }
+  async function enter(id: string) {
+    if (!await book.flush()) return;
+    await book.open();
+    navigate(id);
+  }
+  async function saveFolder() {
+    const label = name.trim();
+    if (!label) return;
+    const parent = form === "rename" ? here.parent : folder;
+    const id = form === "rename" ? folder : crypto.randomUUID();
+    if (children(catalog, parent).some(([key, f]) => key !== id && f.name.toLowerCase() === label.toLowerCase())) {
+      setMessage("A folder with this name already exists here.");
+      return;
+    }
+    if (await book.organize(data => ({ ...data, folders: { ...data.folders, [id]: { name: label, parent } } }))) {
+      navigate(folder);
+    }
+  }
+  const empty = here && !nested.length && !draft && !items.some(n => catalog.entries[n.id]?.folder === folder);
+  async function removeFolder() {
+    if (!empty) return;
+    if (await book.organize(data => {
+      const folders = { ...data.folders };
+      delete folders[folder];
+      const entries = Object.fromEntries(Object.entries(data.entries).filter(([, entry]) => entry.folder !== folder));
+      return { ...data, folders, entries };
+    })) navigate(here.parent);
+  }
   const query = search.trim();
+  const filtered = !deleted && (tag || status);
   const { groups, visible } = useMemo(() => {
     const groups = new Map<string, Note[]>();
     const visible = (deleted ? trash : active)
+      .filter(item => deleted || matches(catalog.entries[item.id], folder, status, tag))
       .filter(item => !query || item.text?.toLowerCase().includes(query.toLowerCase()))
       .sort((a,b) => Number(!deleted && b.pinned) - Number(!deleted && a.pinned) ||
         (b.deleted ?? b.modified) - (a.deleted ?? a.modified));
@@ -77,7 +141,7 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
     }
 
     return { groups, visible };
-  }, [deleted, trash, active, query]);
+  }, [deleted, trash, active, query, catalog, folder, tag, status]);
   const editable = !deleted && selected?.text !== null;
   const content = draft ? markdown(draft.title, draft.body) : "";
   const names = useMemo(() => active.filter(note => note.id !== draft?.id && note.text !== null), [active, draft?.id]);
@@ -95,8 +159,8 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
   async function create(name = "", body = "") {
     if (!ready || !await book.flush()) return;
     setDeleted(false);
-    setSearch("");
-    await book.create(name, body);
+    navigate(folder);
+    await book.create(name, body, folder);
   }
   useEffect(() => {
     if (ready && requestNew) {
@@ -109,6 +173,7 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
     if (!await book.flush()) return;
     await book.open();
     setSearch("");
+    navigate(folder);
     setDeleted(!deleted);
   }
   async function move(note: Note) {
@@ -138,6 +203,7 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
   }
   const viewOptions = [
     ["side", "Left panel"],
+    ["right", "Right panel"],
     ["full", "Full view"],
     ["preview", "Floating preview"],
   ] as const;
@@ -156,7 +222,7 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
       </summary>
       <div className="note-popup" role="group" aria-label="Notes view">
         {viewOptions.map(([key, label]) => (
-          <button key={key} type="button" disabled={key === "side" && !canDock} aria-pressed={key === mode}
+          <button key={key} type="button" disabled={(key === "side" || key === "right") && !canDock} aria-pressed={key === mode}
             onClick={event => {
               const menu = event.currentTarget.closest("details")!;
               menu.open = false;
@@ -173,7 +239,7 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
   return <div className="notes-page" tabIndex={-1} data-selected={!!draft || undefined} onKeyDown={event => {
     if (event.nativeEvent.isComposing || event.defaultPrevented) return;
     const key = event.key.toLowerCase();
-    const editing = (event.target as HTMLElement).closest("input,textarea,[contenteditable]");
+    const editing = (event.target as HTMLElement).closest("input,textarea,select,[contenteditable]");
     if (event.ctrlKey && key === "s") { event.preventDefault(); void book.flush(); }
     if (key === "n" && (!editing && !event.ctrlKey && !event.altKey)) {
       event.preventDefault(); void create();
@@ -185,7 +251,8 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
       <aside className="notes-list">
         <header>
           {deleted && <button aria-label="Back to Notes" onClick={switchList}><Icon name="back" /></button>}
-          <div className="grow"><h1>{deleted ? "Recently Deleted" : "Notes"}</h1><small>{visible.length} {visible.length === 1 ? "note" : "notes"}</small></div>
+          {!deleted && here && <button aria-label={"Back to " + (catalog.folders[here.parent]?.name ?? "Notes")} onClick={() => enter(here.parent)}><Icon name="back" /></button>}
+          <div className="grow min-w-0"><h1 className="truncate" title={here?.name}>{deleted ? "Recently Deleted" : here?.name ?? "Notes"}</h1><small>{visible.length} {visible.length === 1 ? "note" : "notes"}</small></div>
           {views}
           {!deleted && active.length > 0 && newButton}
           <button aria-label="Close Notes" onClick={async () => { if (await book.flush()) close(); }}><Icon name="close" /></button>
@@ -193,12 +260,37 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
         <label className="note-search"><SearchIcon className="size-4 opacity-60" />
           <input ref={searchBox} type="search" placeholder="Search notes" aria-label="Search notes" value={search} onChange={e => setSearch(e.target.value)} />
         </label>
+        {!deleted && ready && <div className="note-filters">
+          <select aria-label="Filter by status" value={status} onChange={e => setStatus(e.target.value)}>
+            <option value="">All statuses</option>
+            {statuses.map(value => <option key={value}>{value}</option>)}
+          </select>
+          {(tags.length > 0 || tag) && <select aria-label="Filter by tag" value={tag} onChange={e => setTag(e.target.value)}>
+            <option value="">All tags</option>
+            {tag && !tags.some(([key]) => key === tag) && <option value={tag}>{tag}</option>}
+            {tags.map(([key, value]) => <option key={key} value={key}>{value}</option>)}
+          </select>}
+          <button aria-label="New folder" title="New folder" onClick={() => { setName(""); setForm("create"); }}><Icon name="addFolder" /></button>
+        </div>}
         {deleted && <p className="note-hint">Notes here are permanently deleted after 30 days.</p>}
+        {!deleted && form && <form className="note-folder-form" onSubmit={event => { event.preventDefault(); void saveFolder(); }}>
+            <input autoFocus placeholder="Folder name" aria-label="Folder name" value={name} maxLength={80}
+              onChange={e => setName(e.target.value)} onKeyDown={e => {
+                if (e.key === "Escape") { e.stopPropagation(); setForm(undefined); }
+              }} />
+            <button aria-label="Save folder" disabled={!name.trim()}><Icon name="check" /></button>
+            <button type="button" aria-label="Cancel" onClick={() => setForm(undefined)}><Icon name="close" /></button>
+          </form>}
         <div className="note-rows">
+          {!deleted && !query && !filtered && nested.map(([key, child]) =>
+            <button key={key} className="note-folder" onClick={() => enter(key)}>
+              <Icon name="folder" /><span>{child.name}</span><Icon name="enter" />
+            </button>)}
           {ready && !visible.length && <div className="note-blank">
-            <strong>{query ? "No notes match" : deleted ? "Nothing recently deleted" : "No notes yet"}</strong>
-            <p>{query ? "Search titles or text inside a note." : deleted ? "Deleted notes can be restored here." : "Keep a thought, a plan, or a link from the page."}</p>
-            {!query && !deleted && <button className="note-primary" onClick={() => create()}><Icon name="pencil" />New note</button>}
+            <strong>{query || filtered ? "No notes match" : deleted ? "Nothing recently deleted" : "No notes yet"}</strong>
+            <p>{query || filtered ? "Try another search or clear the filters." : deleted ? "Deleted notes can be restored here." : "Keep a thought, a plan, or a link from the page."}</p>
+            {(query || filtered) && <button onClick={() => navigate(folder)}>Clear filters</button>}
+            {!query && !filtered && !deleted && <button className="note-primary" onClick={() => create()}><Icon name="pencil" />New note</button>}
           </div>}
           {[...groups].map(([group, rows]) => <section key={group}><h2>{group}</h2>
             {rows.map(note => <div className="note-row" key={note.id} data-current={note.id === draft?.id || undefined}>
@@ -206,14 +298,19 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
                 <strong>{highlight(nameOf(note.text), query)}</strong>
                 <span><time>{new Date(note.deleted ?? note.modified).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time>
                   {highlight(snippet(note.text ?? "", query), query)}</span>
+                <Labels entry={catalog.entries[note.id]} />
               </button>
               {actions(note)}
             </div>)}
           </section>)}
         </div>
         <footer>
+          {!deleted && here && <div className="note-manage">
+            <button onClick={() => { setName(here.name); setForm("rename"); }}>Rename folder</button>
+            {empty && <button className="danger" onClick={removeFolder}>Delete folder</button>}
+          </div>}
           {!deleted && source && <button onClick={() => create(source.title, "<" + source.url + ">")}><Icon name="pencil" />New note from page</button>}
-          <button onClick={() => book.act({ kind: "reveal", id: null })}><Icon name="folder" />Show Notes folder</button>
+          <button onClick={() => book.act({ kind: "reveal", id: null })}><Icon name="folder" />Show local files</button>
           {!deleted && <button onClick={switchList}><Icon name="trash" />Recently Deleted<small className="ml-auto">{trash.length || ""}</small></button>}
         </footer>
       </aside>
@@ -221,7 +318,7 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
         {!draft ? <div className="note-blank">
           <Icon name={deleted ? "trash" : "pencil"} />
           <h2>{deleted ? "Choose a note to restore" : "Choose a note, or start a new one"}</h2>
-          <p>Each note is saved as a Markdown file on this device.</p>
+          <p>Micro saves Markdown files on this device and never uploads your notes.</p>
           {!deleted && active.length > 0 && <button disabled={!ready} className="note-primary" onClick={() => create()}>New note <kbd>{shortcut}</kbd></button>}
         </div> : <>
           <header>
@@ -246,6 +343,7 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
                   event.preventDefault();
                   editor.current?.focusStart();
                 }} />
+              {editable && <NoteOrganization catalog={catalog} id={draft.id} update={change => book.describe(draft.id, change)} />}
               <NoteEditor ref={editor} body={draft.body} readOnly={!editable} names={names.map(n => nameOf(n.text))}
                 openLink={openLink} onChange={body => book.change({ body })} />
               {!deleted && (links.length > 0 || backlinks.length > 0) && <div className="note-connections">
@@ -274,7 +372,7 @@ export default function NotesPage({ source, close, openLink, mode, setMode, canD
         <button onClick={() => book.resolve(true)}>Keep mine</button><button onClick={() => book.resolve(false)}>Use other version</button></>
         : error ? <>{error}<button onClick={() => ready ? book.flush() : book.load()}>Try again</button></>
         : <>{message}{undo && <button onClick={() => move({ ...undo, deleted: Date.now() })}>Undo</button>}
-          <button aria-label="Dismiss" onClick={() => { setMessage(""); setUndo(undefined); }}>×</button></>}
+          <button aria-label="Dismiss" onClick={() => { setMessage(""); setUndo(undefined); }}><UiMark name="clear"/></button></>}
     </div>}
   </div>;
 }

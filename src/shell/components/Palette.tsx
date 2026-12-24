@@ -1,3 +1,4 @@
+import {Glyph as UiMark} from "./Glyph";
 import type { Collection } from "../../browser/types";
 import "./CollectionEditor.css";
 
@@ -27,7 +28,7 @@ export default function Palette({value,onChange,inherit=false}:{
         <button type="button" key={name} title={name} aria-label={name} aria-pressed={value===color}
           style={{backgroundColor:`color-mix(in srgb,${color} 25%, Canvas)`}} onClick={()=>onChange(color)}>
           <i style={{backgroundColor:color}}/>
-          {value===color&&<b aria-hidden className="bg-black text-white dark:bg-white dark:text-black">✓</b>}
+          {value===color&&<b aria-hidden className="bg-black text-white dark:bg-white dark:text-black"><UiMark name="check"/></b>}
         </button>)}
       <label className="relative grid size-5 place-items-center overflow-hidden rounded-full ring-1 ring-zinc-500/40 focus-within:outline-2"
         style={{backgroundColor:value&&!selected?value:undefined}} title="Custom color">

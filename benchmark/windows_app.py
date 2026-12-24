@@ -89,6 +89,14 @@ def exercise(root):
     profile = root / "profile"
     profile.mkdir(exist_ok=False)
     session = profile / "browser-session.json"
+    (profile / "hidden-elements.json").write_text(json.dumps({
+        "https://changes.test/story": ["header", {"selector": "header", "x": 12, "y": -7, "inline": False}],
+        "https://changes.test/other": ["div#banner"],
+    }), encoding="utf-8")
+    (profile / "site-styles.json").write_text(json.dumps({
+        "https://changes.test": "p { color: teal }",
+        "https://changes.test:8443": "a { color: green }",
+    }), encoding="utf-8")
     # Never navigate this background tab. Its icon must come from this profile alone.
     (profile / "icons.json").write_text(json.dumps([
         ["https://sleeping.invalid", "data:image/png;base64," + base64.b64encode(PNG).decode()],

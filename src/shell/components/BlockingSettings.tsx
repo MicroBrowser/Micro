@@ -31,7 +31,7 @@ export default function BlockingSettings({configure,notify}:{configure:typeof bl
     } finally { setBusy(false); }
   }
   if(!supported)return <p>Request blocking requires WebView2 on Windows.</p>;
-  if(!policy)return <p role="status">{message||"Loading preferences…"}</p>;
+  if(!policy)return message ? <p role="alert">{message}</p> : <span className="sr-only" role="status">Loading preferences…</span>;
   return <fieldset disabled={busy} className="min-w-0 py-4 text-sm">
     <p className="opacity-75">{t("Micro checks requests against a built-in list of known domains. Some ads, including those served by the site itself, may still appear.")}</p>
     {([["ads","Block ads","Prevent requests to known advertising networks."],

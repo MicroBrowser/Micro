@@ -1,8 +1,8 @@
 import {backupSections, minimumPassword, type BackupSection} from "../../browser/backup";
-import {readArchive} from "../../browser/migration";
+import {readArchive,approvedArchive,reviewSites} from "../../browser/migration";
 import {useTranslate} from "../locale";
 import {resolveLocale} from "../locale";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import type { useBrowser } from "../useBrowser";
 import type { BrowserSettings } from "../../browser/types";
 import type { MigrationProfile } from "../../browser/api";
@@ -11,7 +11,7 @@ import "./Migration.css";
 
 const sectionLabels:Record<BackupSection,string>={
   tabs:"Tabs, spaces and groups",bookmarks:"Bookmarks",history:"Browsing history",
-  tasks:"Tasks and lists",notes:"Saved notes",settings:"Settings and profile appearance",wallpaper:"New tab wallpaper",
+  tasks:"Tasks and lists",notes:"Saved notes",settings:"Settings and profile appearance",wallpaper:"New tab wallpaper",customizations:"Site customizations",
 };
 
 type Props = {
@@ -20,7 +20,36 @@ type Props = {
   setLanguage: (value: InterfaceLanguage) => void;
 };
 
-export default function Migration({profile,settings,setLanguage}: Props) {
+// Country marks are decorative. The native name identifies the language.
+const flags:Record<keyof typeof languageNames,string>={
+  de:"de",en:"us",es:"es",fr:"fr",it:"it","pt-BR":"br",tr:"tr",ru:"ru",uk:"ua",ko:"kr",
+  "zh-CN":"cn","zh-TW":"tw",ja:"jp",am:"et",ar:"eg",hi:"in",nl:"nl",pl:"pl",
+};
+const codes=(Object.keys(languageNames) as (keyof typeof languageNames)[])
+  .sort((a,b)=>languageNames[a].localeCompare(languageNames[b],"en"));
+
+export function LanguageSetting({settings,setLanguage}: Pick<Props,"settings"|"setLanguage">) {
+  const t=useTranslate();
+  return <>
+    <h3 className="general-heading">{t("Languages")}</h3>
+    <div className="general-card">
+      <label><span>{t("Interface language")}<small>{t("Websites still use your system preferences.")}</small></span>
+        <select className="preference-select language-select"
+          style={{backgroundImage:"url(/flags/"+flags[resolveLocale(settings.language)]+".svg)",backgroundSize:"18px 14px",
+            backgroundRepeat:"no-repeat",backgroundPosition:"left 10px center",paddingLeft:38}} aria-label={t("Interface language")}
+          value={settings.language} onChange={e=>setLanguage(readLanguage(e.target.value))}>
+          <option value="system">{t("Match system")} ({languageNames[resolveLocale("system")]})</option>
+          {codes.map(code=><option key={code} lang={code} value={code}
+            style={{"--flag":"url(/flags/"+flags[code]+".svg)"} as React.CSSProperties}>{languageNames[code]}</option>)}
+        </select>
+      </label>
+    </div>
+  </>;
+}
+
+export default function Migration({profile,settings}: Omit<Props,"setLanguage">) {
+  const [view,setView] = useState<"import"|"export">("import");
+  const [encrypted,setEncrypted] = useState(true);
   const t=useTranslate();
   const [sources,setSources] = useState<MigrationProfile[]>([]);
   const [selected,select] = useState<string>();
@@ -31,10 +60,12 @@ export default function Migration({profile,settings,setLanguage}: Props) {
   const [confirmation,setConfirmation]=useState("");
   const [unlock,setUnlock]=useState("");
   const validLength=Array.from(password.trim()).length>=minimumPassword;
-  const [sections,setSections]=useState<readonly BackupSection[]>(backupSections);
+  const [sections,setSections]=useState<readonly BackupSection[]>(()=>backupSections.filter(key=>key!=="customizations"));
   const [backupId,setBackupId]=useState("");
   const [archive,setArchive]=useState<Awaited<ReturnType<typeof readArchive>>>();
   const [selection,setSelection]=useState("");
+  const [approved,setApproved]=useState<string[]>([]);
+  const review=useMemo(()=>archive?reviewSites(archive.text,selection):[],[archive,selection]);
   const [fileKey,setFileKey]=useState(0);
   const [busy,setBusy] = useState(false);
   const [message,status] = useState("");
@@ -64,22 +95,20 @@ export default function Migration({profile,settings,setLanguage}: Props) {
   function choose(id:string) {setOperation("import");setUnlock("");setFileKey(n=>n+1);select(id);status("");setFile(undefined);setSelection("");setArchive(undefined);setHistory(false);setBookmarks(true);}
   async function importSelected(){
     if(!archive)return profile.bringData(source,bookmarks,history,file);
-    const result=await profile.restoreBackup(archive.text,selection===""?null:Number(selection));
+    const result=await profile.restoreBackup(review.length?approvedArchive(archive.text,approved):archive.text,selection===""?null:Number(selection));
     choose("micro");
     return result;
   }
   return <>
-    <h3 className="general-heading">{t("Languages")}</h3>
-    <div className="general-card">
-      <label><span>{t("Interface language")}<small>{t("Websites still use your system preferences.")}</small></span>
-        <select className="preference-select language-select" aria-label={t("Interface language")}
-          value={settings.language} onChange={e=>setLanguage(readLanguage(e.target.value))}>
-          <option value="system">{t("Match system")} ({languageNames[resolveLocale("system")]})</option>
-          {Object.entries(languageNames).map(([code,label])=><option key={code} lang={code} value={code}>{label}</option>)}
-        </select>
-      </label>
-    </div>
     <section aria-label={t("Browser data")}>
+      <div className="transfer-switch" role="group" aria-label={t("Import and export")}>
+        {(["import","export"] as const).map(value=><button key={value} type="button" disabled={busy}
+          aria-pressed={view===value} onClick={()=>{
+            if (value===view) return;
+            setView(value); choose(sources[0]?.id??""); setPassword(""); setConfirmation("");
+          }}>{t(value==="import"?"Import":"Export")}</button>)}
+      </div>
+      {view==="import" ? <>
       <h3 className="general-heading">{t("Import or restore")}</h3>
       <div className="general-card">
         <div><span>{backup?t("Restore a Micro backup"):t("Import browser data")}{!backup && profile.identity && " ("+profile.identity.name+")"}<small>{backup?t("Unlock a backup to choose which profiles to restore."):t("Bring bookmarks and recent history into this profile.")}</small></span>
@@ -95,20 +124,22 @@ export default function Migration({profile,settings,setLanguage}: Props) {
               {browserProfiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
             </select></label> :
             <input key={fileKey} type="file" aria-label={backup?"Micro backup":"Bookmarks HTML or history CSV"} disabled={busy}
-              accept={backup?".micro":".html,.htm,.csv,.micro"} onChange={e=>{
+              accept={backup?".micro":".html,.htm,.csv"} onChange={e=>{
                 const f=e.target.files?.[0];
                 setFile(undefined);setArchive(undefined);setSelection("");setUnlock("");status("");
                 if(!f)return;
-                if(f.name.toLowerCase().endsWith(".micro")){
-                  select("micro");
-                  setFile(f);
-                }else if(!backup)setFile(f);
+                if (!(backup ? /\.micro$/i : /\.(html?|csv)$/i).test(f.name)) {
+                  setOperation("import");
+                  status(t(backup?"Choose a .micro backup.":"Choose an HTML bookmarks or CSV history file."));
+                  return;
+                }
+                setFile(f);
               }}/>}
           {backup && <small>Choose a trusted .micro file. Restoring creates new profiles and keeps existing profiles unchanged.</small>}
           {backup && file && !archive && <form className="backup-fields" onSubmit={event=>{
             event.preventDefault();
             if(!busy && unlock) void run(async()=>{
-              try {setArchive(await readArchive(file,unlock));return "";}
+              try {setApproved([]);setArchive(await readArchive(file,unlock));return "";}
               finally {setUnlock("");}
             });
           }}>
@@ -117,11 +148,22 @@ export default function Migration({profile,settings,setLanguage}: Props) {
             <button type="submit" disabled={busy||!unlock}>Unlock</button>
           </form>}
           {archive && <label>Restore profiles
-            <select disabled={busy} value={selection} onChange={e=>setSelection(e.target.value)}>
+            <select disabled={busy} value={selection} onChange={e=>{setApproved([]);setSelection(e.target.value)}}>
               <option value="">All profiles ({archive.names.length})</option>
               {archive.names.map((name,i)=><option key={i} value={i}>{name}</option>)}
             </select>
           </label>}
+          {archive&&review.length>0&&<fieldset className="my-3 min-w-0" disabled={busy}>
+            <legend>{t("Site customizations")}</legend>
+            <small>Choose only websites you trust. Custom CSS can load external resources. Unchecked sites stay out of the restored profile.</small>
+            <div className="mt-2 max-h-52 overflow-y-auto">
+              {review.map(({key,index,site,css,pages})=><label key={key} className="flex gap-2 py-2">
+                <input type="checkbox" className="import-check" checked={approved.includes(key)}
+                  onChange={e=>setApproved(e.target.checked?[...approved,key]:approved.filter(k=>k!==key))}/>
+                <span className="min-w-0 break-all"><bdi>{site}</bdi><small>{archive.names[index]} · {pages} {t("pages")}{css?" · CSS":""}</small></span>
+              </label>)}
+            </div>
+          </fieldset>}
           {!source&&!backup&&<small>Import bookmarks HTML or history CSV into this profile. Existing data stays. History holds 250 unique addresses.</small>}
         </div>
         {source && <div><span>{t("What to bring")}</span>
@@ -131,7 +173,18 @@ export default function Migration({profile,settings,setLanguage}: Props) {
         </div>}
         {operation==="import" && result}
       </div>
-      <h3 className="general-heading">{t("Encrypted backup")}</h3>
+      </> : <>
+      <h3 className="general-heading">{t("Choose a format")}</h3>
+      <div className="general-card">
+        {([true,false] as const).map(locked=><label key={String(locked)}>
+          <input type="radio" name="transfer-format" checked={encrypted===locked} disabled={busy}
+            onChange={()=>{setEncrypted(locked);status("");setPassword("");setConfirmation("");}}/>
+          <span>{t(locked?"Encrypted backup":"Unencrypted files")}
+            <small>{t(locked?"Move selected data and profiles to Micro with a password-protected .micro file.":"Share bookmarks as HTML or history as CSV. Anyone with the file can read it.")}</small>
+          </span>
+        </label>)}
+      </div>
+      {encrypted ? <div className="mt-4">
       <div className="general-card">
         <div><span>Back up Micro<small>Choose what to include for each selected profile. Profile names are always included.</small></span>
           <select className="preference-select" aria-label="Profiles to back up" value={backupId} onChange={e=>setBackupId(e.target.value)} disabled={busy}>
@@ -150,6 +203,7 @@ export default function Migration({profile,settings,setLanguage}: Props) {
                 onChange={()=>setSections(previous=>previous.includes(key)?previous.filter(item=>item!==key):[...previous,key])}/>
               {t(sectionLabels[key])}
             </label>)}</div>
+            {sections.includes("customizations")&&<small>Includes hidden and moved elements and custom CSS. Choose which sites to restore after unlocking.</small>}
             {!sections.length && <small role="status">{t("Select at least one category to export.")}</small>}
             {sections.includes("tabs")&&!sections.includes("history")&&<small>Open tabs keep their current addresses. Back and Forward history stays on this device.</small>}
           </fieldset>
@@ -170,16 +224,16 @@ export default function Migration({profile,settings,setLanguage}: Props) {
         </div>
         {operation==="backup" && result}
       </div>
-      <h3 className="general-heading">{t("Unencrypted exports")}</h3>
-      <div className="general-card">
-        <div><span>{t("Export bookmarks")}<small>{t("Anyone with this unencrypted HTML file can read your bookmarks.")}</small></span>
+      </div> : <div className="general-card mt-4">
+        <div><span>{t("Export bookmarks")}<small>{t("Links and titles from this profile.")}</small></span>
           <button disabled={busy||!settings.bookmarks.length} onClick={()=>run(()=>profile.exportData("bookmarks"),"export")}>{t("Export HTML…")}</button></div>
-        <div><span>{t("Export history")}<small>{t("Anyone with this unencrypted CSV can read visited addresses, titles, dates and visit counts.")}</small></span>
+        <div><span>{t("Export history")}<small>{t("Addresses, titles, dates and visit counts from this profile.")}</small></span>
           <button disabled={busy} onClick={()=>run(()=>profile.exportData("history"),"export")}>{t("Export CSV…")}</button></div>
         {operation==="export" && result}
         <div><button onClick={()=>profile.openLibrary("bookmarks")}>{t("Manage bookmarks")}</button>
           <button onClick={()=>profile.openLibrary("history")}>{t("View history")}</button></div>
-      </div>
+      </div>}
+      </>}
     </section>
   </>;
 }

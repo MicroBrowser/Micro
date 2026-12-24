@@ -1,3 +1,4 @@
+use super::ShellEmitter;
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, webview::WebviewBuilder};
 
@@ -18,6 +19,8 @@ pub(super) fn reset_for_profile_switch(app: &AppHandle) {
 
 #[derive(Default)]
 struct PageConfig {
+    #[cfg(windows)]
+    themes: std::collections::HashMap<String, PageTheme>,
     options: super::tools::Options,
     bindings: std::collections::HashMap<String, String>,
     zoom: u32,
@@ -55,7 +58,7 @@ pub(crate) fn mark_failed(app: &AppHandle, id: u32) {
     if let Some(view) = app.get_webview(&tab_label(id)) {
         let _ = view.hide();
     }
-    let _ = app.emit("tab-load-state", (id, false));
+    let _ = app.emit_shell("tab-load-state", (id, false));
     state::emit_snapshot(app);
 }
 
@@ -95,8 +98,131 @@ pub fn split_guide(app: &AppHandle, id: u32, edge: Option<&str>) -> Result<(), S
     Ok(())
 }
 
-fn apply_preferences(page: &tauri::Webview) -> Result<(), String> {
-    let (bindings, zoom, options) = {
+#[tauri::command]
+pub fn page_pet(
+    webview: tauri::Webview,
+    id: u32,
+    config: Option<serde_json::Value>,
+) -> Result<(), String> {
+    if webview.label() != "main" {
+        return Err("Only the shell can place a pet".into());
+    }
+    let app = webview.app_handle();
+    let Some(view) = app.get_webview(&tab_label(id)) else {
+        return Ok(());
+    };
+    if config.is_none() {
+        return view
+            .eval("window[Symbol.for('micro.page.pet')]?.()")
+            .map_err(|e| e.to_string());
+    }
+    if state::active_id(app) != Some(id) {
+        return Ok(());
+    }
+    let script = include_str!("../../../src/browser/pagePet.js");
+    let css = serde_json::to_string(include_str!("../../../src/browser/petRig.css")).unwrap();
+    let physics = include_str!("../../../src/browser/petFlight.js");
+    let flight = physics.split_once("export ").expect("flight function").1;
+    let data = serde_json::to_string(&config).map_err(|e| e.to_string())?;
+    view.eval(format!("({script})({data},{css},{flight})"))
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
+struct PageTheme {
+    mode: super::tools::Mode,
+    origin: String,
+    recolored: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+#[cfg(windows)]
+fn apply_theme(page: &tauri::Webview, url: &tauri::Url, loaded: bool) {
+    use super::tools::Mode;
+    use std::sync::Arc;
+    let state = page.state::<PagePreferences>();
+    let Ok(mut config) = state.0.lock() else {
+        return;
+    };
+    let mode = config.options.mode(url);
+    let previous = config.themes.get(page.label());
+    let changed = mode != previous.map(|entry| entry.mode).unwrap_or_default();
+    if !changed && mode != Mode::Auto {
+        return;
+    }
+    // Computed CSS colors are original even under Chromium's paint override.
+    // Keep the fallback within one origin until a new sample says otherwise.
+    let origin = url.origin().ascii_serialization();
+    let was_darkened =
+        previous.is_some_and(|entry| entry.recolored.load(std::sync::atomic::Ordering::Relaxed));
+    let darken = mode == Mode::Force
+        || (mode == Mode::Auto
+            && !changed
+            && was_darkened
+            && previous.is_some_and(|entry| entry.origin == origin));
+    let recolored = Arc::new(std::sync::atomic::AtomicBool::new(darken));
+    let current = Arc::downgrade(&recolored);
+    // Replacing the token invalidates probes from earlier navigations.
+    config.themes.insert(
+        page.label().into(),
+        PageTheme {
+            mode,
+            origin,
+            recolored,
+        },
+    );
+    drop(config);
+    let probe = loaded && mode == Mode::Auto;
+    let repaint = (darken != was_darkened).then_some(darken);
+    if changed || probe || repaint.is_some() {
+        super::tools::theme(page, mode, changed, probe, repaint, current);
+    }
+}
+
+pub(super) fn share_playing(app: &AppHandle) -> bool {
+    app.state::<PagePreferences>()
+        .0
+        .lock()
+        .is_ok_and(|config| config.options.share_playing)
+}
+
+pub fn adjacent_tabs(app: &AppHandle) -> bool {
+    app.state::<PagePreferences>()
+        .0
+        .lock()
+        .is_ok_and(|config| config.options.adjacent_tabs)
+}
+
+pub fn confirm_close(app: &AppHandle, window: bool) -> bool {
+    let Some(config) = app.try_state::<PagePreferences>() else {
+        return true;
+    };
+    let enabled = config.0.lock().is_ok_and(|c| {
+        if window {
+            c.options.ask_many
+        } else {
+            c.options.ask_last
+        }
+    });
+    if !enabled {
+        return true;
+    }
+    let Ok(state) = state::snapshot(app) else {
+        return true;
+    };
+    let count = state.tabs.len();
+    if (window && count < 2) || (!window && count != 1) {
+        return true;
+    }
+    let ids: Vec<_> = state.tabs.iter().map(|tab| tab.id).collect();
+    if let Some(shell) = app.get_webview("main") {
+        let _ = shell.set_focus();
+    }
+    let _ = app.emit_shell("confirm-close", (window, state.icon_scope, ids));
+    false
+}
+
+fn apply_preferences(page: &tauri::Webview, turn_off_reading: bool) -> Result<(), String> {
+    let (bindings, zoom, options, progress, warmth) = {
         let state = page.state::<PagePreferences>();
         let config = state.0.lock().map_err(|e| e.to_string())?;
         (
@@ -106,10 +232,21 @@ fn apply_preferences(page: &tauri::Webview) -> Result<(), String> {
                 .get(page.label())
                 .copied()
                 .unwrap_or(config.zoom),
-            config.options,
+            config.options.strict,
+            config.options.reading_progress,
+            config.options.warmth.min(35),
         )
     };
     super::tools::apply(page, options);
+    if warmth > 0 || turn_off_reading {
+        let _ = page.eval(include_str!("night.js").replace("WARMTH", &warmth.to_string()));
+    }
+    if progress || turn_off_reading {
+        page.eval(format!(
+            "window.dispatchEvent(new CustomEvent('micro-reading',{{detail:{progress}}}))"
+        ))
+        .map_err(|e| e.to_string())?;
+    }
     if bindings {
         #[cfg(not(windows))]
         {
@@ -131,7 +268,7 @@ pub fn configure_pages(
     zoom: u32,
     options: super::tools::Options,
 ) -> Result<(), String> {
-    {
+    let turn_off_reading = {
         let state = app.state::<PagePreferences>();
         let mut config = state.0.lock().map_err(|e| e.to_string())?;
         if config.zoom != zoom {
@@ -139,11 +276,18 @@ pub fn configure_pages(
         }
         config.zoom = zoom.clamp(50, 200);
         config.bindings = bindings;
+        let disabled = (config.options.reading_progress && !options.reading_progress)
+            || (config.options.warmth > 0 && options.warmth == 0);
         config.options = options;
-    }
+        disabled
+    };
     for (label, page) in app.webviews() {
         if label.starts_with("tab-") {
-            apply_preferences(&page)?;
+            #[cfg(windows)]
+            if let Ok(url) = page.url() {
+                apply_theme(&page, &url, true);
+            }
+            apply_preferences(&page, turn_off_reading)?;
         }
     }
     Ok(())
@@ -165,6 +309,15 @@ const KEY_SCRIPT: &str = r#"
 mod page_events;
 
 fn page_signal(app: &AppHandle, id: u32, action: &str) {
+    if super::media::retained(app, id) {
+        return;
+    }
+    if let Some(message) = action.strip_prefix("hide-rule:") {
+        super::runtime_profile::scope(app)
+            .hidden
+            .receive(app, id, message);
+        return;
+    }
     if action.starts_with("peek:") || action.starts_with("link-menu:") {
         let _ = super::peek::link(app, id, action);
         return;
@@ -172,6 +325,33 @@ fn page_signal(app: &AppHandle, id: u32, action: &str) {
     match action {
         status if status.starts_with("playback:") => super::video::report(app, id, &status[9..]),
         "storage" => super::profile::record(app, id),
+        "ctrl-down" | "ctrl-up" => {
+            if state::active_id(app) == Some(id) {
+                let _ = app.emit_shell("tab-hints", action == "ctrl-down");
+            }
+        }
+        value if value.starts_with("read:") => {
+            if let Ok(percent @ 0..=100) = value[5..].parse::<u8>() {
+                if state::active_id(app) == Some(id) {
+                    let _ = app.emit_shell("reading", (id, percent));
+                }
+            }
+        }
+        "petMenu" if state::active_id(app) == Some(id) => {
+            if let Some(window) = app.get_window("main") {
+                let _ = super::desktop_pet::show_menu(&window);
+            }
+        }
+        value if value.starts_with("pet-at:") && state::active_id(app) == Some(id) => {
+            if let Some((x, y)) = value[7..].split_once(',') {
+                if let (Ok(x @ 0..=1000), Ok(y @ 0..=1000)) = (x.parse::<u16>(), y.parse::<u16>()) {
+                    if let Some(main) = app.get_webview("main") {
+                        let _ = main.set_focus();
+                    }
+                    let _ = app.emit_shell("pet-at", (id, x, y));
+                }
+            }
+        }
         "activate" => {
             if state::active_id(app) != Some(id)
                 && state::snapshot(app).is_ok_and(|s| {
@@ -184,12 +364,15 @@ fn page_signal(app: &AppHandle, id: u32, action: &str) {
             }
         }
         _ if state::active_id(app) == Some(id) => {
-            if matches!(action, "address" | "find" | "newTab") {
+            if matches!(
+                action,
+                "address" | "find" | "newTab" | "siteStyle" | "searchTabs"
+            ) {
                 if let Some(main) = app.get_webview("main") {
                     let _ = main.set_focus();
                 }
             }
-            let _ = app.emit("browser-shortcut", action);
+            let _ = app.emit_shell("browser-shortcut", action);
         }
         _ => {}
     }
@@ -199,7 +382,7 @@ pub fn load_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<()
     load_page_with_activation(app, id, url, dark, true)
 }
 
-pub fn restore_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<(), String> {
+fn restore_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<(), String> {
     load_page_with_activation(app, id, url, dark, false)
 }
 
@@ -216,7 +399,6 @@ fn load_page_with_activation(
     let window = app
         .get_window("main")
         .ok_or_else(|| "main window not found".to_string())?;
-    let (x, y, width, height) = content_bounds(&window)?;
     let background = webview_background(dark);
     if activate {
         state::activate_tab(app, id)?;
@@ -225,14 +407,8 @@ fn load_page_with_activation(
     if let Some(webview) = app.get_webview(&label) {
         webview.navigate(parsed).map_err(|e| e.to_string())?;
         let _ = webview.set_background_color(Some(background));
-        webview
-            .set_position(tauri::LogicalPosition::new(x, y))
-            .map_err(|e| e.to_string())?;
-        webview
-            .set_size(tauri::LogicalSize::new(width, height))
-            .map_err(|e| e.to_string())?;
-        sync_visible(app)?;
         if activate {
+            sync_visible(app)?;
             webview.set_focus().map_err(|e| e.to_string())?;
         }
         return Ok(());
@@ -253,8 +429,10 @@ fn load_page_with_activation(
     #[cfg(not(windows))]
     let transport = "const send = action => window.location.href='https://micro.internal/'+token+'/?action='+encodeURIComponent(action)";
     let links = include_str!("links.js");
+    let native_link_menu = cfg!(windows);
     let scroll_defaults = include_str!("page_scroll.js");
     let playback = include_str!("playback.js");
+    let indicators = include_str!("indicators.js");
     let script = format!(
         r#"
       (() => {{
@@ -262,9 +440,20 @@ fn load_page_with_activation(
         const token = "{token}";
         {transport};
         {KEY_SCRIPT}
+        const nativeLinkMenu = {native_link_menu};
         {links}
         {scroll_defaults}
         {playback}
+        {indicators}
+        window.addEventListener('click', event => {{
+          if (event.isTrusted && event[Symbol.for('micro.pet.click')]) {{
+            const point = event[Symbol.for('micro.pet.click')];
+            send('pet-at:' + point[0] + ',' + point[1]);
+          }}
+        }});
+        window.addEventListener('contextmenu', event => {{
+          if (event.isTrusted && event[Symbol.for('micro.pet.menu')]) send('petMenu');
+        }});
         window.addEventListener('pointerdown', event => {{ if (event.isTrusted) send('activate'); }}, true);
         window.addEventListener('load', async () => {{
           try {{
@@ -283,13 +472,23 @@ fn load_page_with_activation(
     let verified = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(!private));
     let allowed = verified.clone();
     let storage = super::profiles::active_web(app)?;
-    let downloads = super::runtime_profile::scope(app).downloads.clone();
+    #[cfg(windows)]
+    let environment = super::profiles::page_environment(&storage.directory, private);
+    let scope = super::runtime_profile::scope(app);
+    let downloads = scope.downloads.clone();
+    let download_owner = app.clone();
+    let hidden = scope.hidden.clone();
+    let styles = scope.styles.clone();
+    let channel = token.clone();
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(initial))
         .data_directory(storage.directory)
         .incognito(private)
         .initialization_script(super::sleep::TRACK_INPUT)
         .background_color(background)
         .on_navigation(move |url| {
+            if super::media::retained(&focus_owner, id) {
+                return false;
+            }
             if !allowed.load(std::sync::atomic::Ordering::Acquire) && url.as_str() != "about:blank"
             {
                 return false;
@@ -310,6 +509,9 @@ fn load_page_with_activation(
             false
         })
         .on_page_load(move |webview, payload| {
+            if super::media::retained(&app_nav, id) {
+                return;
+            }
             if payload.url().as_str() == "about:blank"
                 || payload.url().host_str() == Some(INTERNAL_HOST)
             {
@@ -317,6 +519,9 @@ fn load_page_with_activation(
             }
             match payload.event() {
                 PageLoadEvent::Started => {
+                    hidden.navigating(id);
+                    #[cfg(windows)]
+                    apply_theme(&webview, payload.url(), false);
                     if super::video::current(&app_nav) == Some(id) {
                         let _ = super::video::restore(&app_nav, id);
                         let _ = sync_visible(&app_nav);
@@ -331,12 +536,16 @@ fn load_page_with_activation(
                     }
                     let url = payload.url().to_string();
                     let title = title_for(&url);
-                    let _ = app_nav.emit("tab-load-state", (id, true));
+                    let _ = app_nav.emit_shell("tab-load-state", (id, true));
                     if state::set_url(&app_nav, id, url, title).is_ok() {
                         state::emit_snapshot(&app_nav);
                     }
                 }
                 PageLoadEvent::Finished => {
+                    styles.apply(&webview, payload.url(), private);
+                    hidden.apply(&webview, id, payload.url());
+                    #[cfg(windows)]
+                    apply_theme(&webview, payload.url(), true);
                     #[cfg(not(windows))]
                     if !restored.swap(false, std::sync::atomic::Ordering::Relaxed) {
                         super::recent::record(&app_nav, id, payload.url());
@@ -345,12 +554,15 @@ fn load_page_with_activation(
                         .blocker
                         .clone()
                         .hide_banners(&webview, payload.url());
-                    let _ = apply_preferences(&webview);
-                    let _ = app_nav.emit("tab-load-state", (id, false));
+                    let _ = apply_preferences(&webview, false);
+                    let _ = app_nav.emit_shell("tab-load-state", (id, false));
                 }
             }
         })
         .on_document_title_changed(move |_webview, title| {
+            if super::media::retained(&app_title, id) {
+                return;
+            }
             if title.is_empty() || title == "about:blank" {
                 return;
             }
@@ -358,13 +570,19 @@ fn load_page_with_activation(
                 state::emit_snapshot(&app_title);
             }
         })
-        .on_download(move |view, event| private || super::downloads::event(&downloads, view, event))
+        .on_download(move |view, event| {
+            !super::media::retained(&download_owner, id)
+                && (private || super::downloads::event(&downloads, view, event))
+        })
         .on_new_window(move |url, _features| {
-            if private {
-                let _ = app_new_tab.emit("private-link", url.as_str());
+            if super::media::retained(&app_new_tab, id) {
                 return NewWindowResponse::Deny;
             }
-            let _ = app_new_tab.emit(
+            if private {
+                let _ = app_new_tab.emit_shell("private-link", url.as_str());
+                return NewWindowResponse::Deny;
+            }
+            let _ = app_new_tab.emit_shell(
                 "tab-open-request",
                 OpenTabPayload {
                     url: url.to_string(),
@@ -379,10 +597,18 @@ fn load_page_with_activation(
     }
     .initialization_script(&script);
     #[cfg(windows)]
-    // Micro owns the configurable inspector shortcut, including in debug builds.
     let builder = builder
-        .devtools(false)
+        .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
         .additional_browser_args(super::WEBVIEW_ARGS);
+    // The profile identifier and incognito policy are controller settings.
+    // Reuse only the environment, never a page or its controller.
+    #[cfg(windows)]
+    let builder = match environment {
+        Some(environment) => builder.with_environment(environment),
+        None => builder,
+    };
+    let (x, y, width, height) = content_bounds(&window)?;
+    scope.hidden.connect(id, channel, private);
     window
         .add_child(
             builder,
@@ -400,6 +626,18 @@ fn load_page_with_activation(
                 let Ok(core) = view.controller().CoreWebView2() else {
                     return;
                 };
+                // Keep the destination inside the page surface, including in split view.
+                let _ = core
+                    .Settings()
+                    .and_then(|settings| settings.SetIsStatusBarEnabled(true));
+                if !private {
+                    let _ = super::downloads::watch(&core, &app_keys);
+                }
+                if let Err(e) =
+                    super::peek::page_menu(&core, view.environment(), &app_keys, id, private)
+                {
+                    eprintln!("Page menu unavailable: {e}");
+                }
                 // Network failures belong to the shell, including during a retry.
                 if let Err(e) = core
                     .Settings()
@@ -529,10 +767,16 @@ fn load_page_with_activation(
                 })
                 .map_err(|e| e.to_string())?;
         }
-        apply_preferences(&webview)?;
+        #[cfg(windows)]
+        apply_theme(&webview, &parsed, false);
+        apply_preferences(&webview, false)?;
         #[cfg(windows)]
         webview.navigate(parsed).map_err(|e| e.to_string())?;
-        sync_visible(app)?;
+        // Restores run inside sync_visible. Let that pass finish both panes
+        // before updating visibility, bounds and window regions once.
+        if activate {
+            sync_visible(app)?;
+        }
         #[cfg(windows)]
         super::sleep::residency::trim(app, false)?;
         if activate {
@@ -561,6 +805,30 @@ pub fn activate(app: &AppHandle, id: u32) -> Result<(), String> {
     Ok(())
 }
 
+fn set_page_visible(view: &tauri::Webview, visible: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let page = view.clone();
+        view.with_webview(move |native| {
+            let mut current = Default::default();
+            if unsafe { native.controller().IsVisible(&mut current) }.is_ok()
+                && current.as_bool() == visible
+            {
+                return;
+            }
+            let result = if visible { page.show() } else { page.hide() };
+            if let Err(error) = result {
+                eprintln!("Updating tab visibility: {error}");
+            }
+        })
+        .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        (if visible { view.show() } else { view.hide() }).map_err(|e| e.to_string())
+    }
+}
+
 pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
     let state = state::snapshot(app)?;
     let mut visible: Vec<u32> = state.split.as_ref().map_or_else(
@@ -585,6 +853,25 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
             eprintln!("Failed to wake tab {}: {error}", tab.id);
         }
     }
+    #[cfg(windows)]
+    if super::layout::minimized(app) {
+        return hide_all(app);
+    }
+    // Restoring a sleeping view may take long enough for another selection.
+    // Do not reveal the old view or resize it over the new space.
+    if state::active_id(app) != Some(state.active_id) {
+        return Ok(());
+    }
+    // Fit the selected panes before showing their native child windows.
+    if let Some(window) = app.get_window("main") {
+        apply_browser_bounds(
+            &window,
+            &state::PageLayout {
+                active_id: state.active_id,
+                split: state.split,
+            },
+        )?;
+    }
     let failed = failed_pages(app)?;
     let preview = super::search::open(app) || app.get_webview("peek").is_some();
     for (label, view) in app.webviews() {
@@ -595,24 +882,23 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
             if player == Some(id) {
                 continue;
             }
-            if visible.contains(&id) && !failed.contains(&id) && !preview {
-                view.show().map_err(|e| e.to_string())?;
-            } else {
-                view.hide().map_err(|e| e.to_string())?;
-            }
+            set_page_visible(
+                &view,
+                visible.contains(&id) && !failed.contains(&id) && !preview,
+            )?;
         }
-    }
-    if let Some(window) = app.get_window("main") {
-        apply_browser_bounds(&window, &state)?;
     }
     Ok(())
 }
 
 pub fn close_webview(app: &AppHandle, id: u32) -> Result<(), String> {
+    super::runtime_profile::scope(app).hidden.disconnect(id);
     super::video::restore(app, id)?;
     {
         let prefs = app.state::<PagePreferences>();
         let mut config = prefs.0.lock().map_err(|e| e.to_string())?;
+        #[cfg(windows)]
+        config.themes.remove(&tab_label(id));
         config.overrides.remove(&tab_label(id));
         config.navigation.remove(&id);
         config.failed.remove(&id);
@@ -638,7 +924,7 @@ pub fn hide_all(app: &AppHandle) -> Result<(), String> {
         if webview_label.starts_with("tab-")
             && super::video::current(app).is_none_or(|id| tab_label(id) != webview_label)
         {
-            webview.hide().map_err(|e| e.to_string())?;
+            set_page_visible(&webview, false)?;
         }
     }
     Ok(())
@@ -695,7 +981,7 @@ pub fn stop(app: &AppHandle, id: u32) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
         #[cfg(not(windows))]
         webview.eval("window.stop()").map_err(|e| e.to_string())?;
-        let _ = app.emit("tab-load-state", (id, false));
+        let _ = app.emit_shell("tab-load-state", (id, false));
     }
     Ok(())
 }

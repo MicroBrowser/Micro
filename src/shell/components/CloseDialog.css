@@ -1,0 +1,31 @@
+.close-prompt {
+  margin: auto;
+  width: min(356px, calc(100vw - 24px));
+  padding: 24px 24px 20px;
+  border: 1px solid light-dark(#d1d1d6, #47474e);
+  border-radius: 14px;
+  background: light-dark(#fff, #1e1e21);
+  color: light-dark(#202124, #f1f1f5);
+  color-scheme: light;
+  box-shadow: 0 12px 42px #0003;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.dark .close-prompt { color-scheme: dark; }
+.close-prompt::backdrop { background: #0003; }
+.close-prompt h2 { font-weight: 600; }
+.close-prompt p { margin-top: 14px; }
+.close-prompt label { display: flex; align-items: center; gap: 11px; margin-top: 18px; }
+.close-prompt input { width: 16px; height: 16px; accent-color: light-dark(#3455a2, #bdc8ef); }
+.close-prompt footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 32px; }
+.close-prompt button {
+  border-radius: 24px;
+  border: 1px solid light-dark(#b6bed2, #414967);
+  padding: 8px 18px;
+  font-weight: 600;
+  color: light-dark(#294589, #bdc8ef);
+  font-size: 13px;
+}
+.close-prompt button:first-child { background: light-dark(#3455a2, #bdc8ef); color: light-dark(white, #101526); }
+.close-prompt button:hover { filter: brightness(1.09); }
+.close-prompt button:focus-visible { outline: 2px solid light-dark(#3455a2, #bdc8ef); outline-offset: 3px; }

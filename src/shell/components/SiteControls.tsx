@@ -97,6 +97,25 @@ function SiteDetails({browser}:{browser:Browser}) {
         </div>
         <button type="button" className="size-6 shrink-0 rounded-lg text-base hover:bg-zinc-500/10" aria-label="Close site controls" onClick={close}>×</button>
       </header>
+      {navigator.userAgent.includes("Windows") && !browser.active.private &&
+        <label className="flex flex-wrap items-center justify-between gap-1 border-t border-zinc-500/20 py-2">
+          Site colors
+          <select className="rounded-lg bg-zinc-100 px-1 py-1 text-xs dark:bg-zinc-700"
+            value={browser.settings.siteDarkening[origin] ?? "auto"}
+            onChange={event => {
+              const mode = event.target.value;
+              browser.setSettings(current => {
+                const siteDarkening = {...current.siteDarkening};
+                if (mode === "site" || mode === "force") siteDarkening[origin] = mode;
+                else delete siteDarkening[origin];
+                return {...current, siteDarkening};
+              });
+            }}>
+            <option value="auto">Follow settings</option>
+            <option value="site">Use site colors</option>
+            <option value="force">Always darken</option>
+          </select>
+        </label>}
       {policy && <div className="border-t border-zinc-500/20 py-2">
         <label className="flex items-center justify-between gap-1 font-medium">Ads &amp; trackers
           <input type="checkbox" role="switch" aria-label="Block ads and trackers on this site"

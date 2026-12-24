@@ -5,6 +5,9 @@ export type FocusSettings = {
   showOnNewTab: boolean;
   minutes: number;
   repeat: boolean;
+  detectIdle: boolean;
+  shortBreak: number;
+  longBreak: number;
   sites: string;
   goalMinutes: number;
   trackTime: boolean;
@@ -35,7 +38,7 @@ export type FocusSession = {
 };
 
 export type FocusAction =
-  | { kind: "start"; minutes: number; repeat: boolean; sites: string[] }
+  | { kind: "start"; minutes: number; repeat: boolean; detectIdle: boolean; shortBreak: number; longBreak: number; sites: string[] }
   | { kind: "skipBreak" }
   | { kind: "stop" };
 

@@ -58,5 +58,12 @@ export default function Startup({settings,update,login}: Props) {
         {invalid&&<small role="alert">{t("Enter an HTTP or HTTPS address.")}</small>}
       </form>
     </section>
+    <h3 className="general-heading">{t("Ask before closing")}</h3>
+    <section className="general-card">
+      {([["askQuit","Quitting with the keyboard"],["askMany","Closing a window with multiple tabs"],
+        ["askLast","Closing the last tab in a profile"],["askGroup","Closing a tab group"]] as const).map(([key,name])=>
+        <label key={key}><span>{t(name)} {key==="askQuit"&&<kbd>{settings.shortcuts.quit}</kbd>}</span>
+          <Toggle checked={settings[key]} onChange={e=>update({[key]:e.target.checked})}/></label>)}
+    </section>
   </>;
 }

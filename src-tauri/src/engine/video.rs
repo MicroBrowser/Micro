@@ -1,3 +1,4 @@
+use super::ShellEmitter;
 use super::{layout::tab_label, state, webviews};
 use std::sync::atomic::{AtomicU32, Ordering};
 use tauri::{AppHandle, Emitter, Manager, Webview, Window};
@@ -22,7 +23,7 @@ pub fn report(app: &AppHandle, id: u32, raw: &str) {
 
 fn set(app: &AppHandle, id: u32) {
     app.state::<Player>().0.store(id, Ordering::Release);
-    let _ = app.emit("floating-tab", id);
+    let _ = app.emit_shell("floating-tab", id);
 }
 
 fn page(app: &AppHandle, id: u32) -> Result<Webview, String> {
@@ -36,11 +37,13 @@ pub fn resize(window: &Window) {
         if let (Ok(view), Ok(size), Ok(scale)) =
             (page(app, id), window.inner_size(), window.scale_factor())
         {
-            let _ = view.set_position(tauri::LogicalPosition::new(0., 0.));
-            let _ = view.set_size(tauri::LogicalSize::new(
+            let _ = super::layout::set_bounds(
+                &view,
+                0.,
+                0.,
                 size.width as f64 / scale,
                 (size.height as f64 / scale - 64.).max(1.),
-            ));
+            );
         }
     }
 }
@@ -138,6 +141,7 @@ pub fn control(app: &AppHandle, id: u32, action: &str) -> Result<(), String> {
         )
         .data_directory(storage.directory)
         .incognito(super::state::private(app, id))
+        .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
         .additional_browser_args(super::WEBVIEW_ARGS)
         .title("Micro · Floating video")
         .always_on_top(true)

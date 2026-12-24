@@ -86,6 +86,7 @@ fn with_profile_view<T>(
             tauri::WebviewUrl::External("about:blank".parse().unwrap()),
         )
         .data_directory(storage.directory)
+        .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
         .additional_browser_args(super::WEBVIEW_ARGS)
         .on_navigation(|url| url.as_str() == "about:blank");
         let builder = match storage.identifier {
@@ -160,13 +161,36 @@ pub fn clear(app: &AppHandle, options: Clear) -> Result<(), String> {
             }
         }
         if options.cookies {
-            for cookie in page.cookies().map_err(|e| e.to_string())? {
-                if options
+            let matches_site = |domain_name: Option<&str>| {
+                options
                     .site
                     .as_ref()
-                    .is_none_or(|s| cookie.domain().is_some_and(|d| domain(d) == *s))
-                {
+                    .is_none_or(|s| domain_name.is_some_and(|d| domain(d) == *s))
+            };
+            // WebView2 queues deletes. Keep the temporary controller alive
+            // until removal is confirmed, including during a concurrent restore.
+            for attempt in 0..=2 {
+                let pending: Vec<_> = page
+                    .cookies()
+                    .map_err(|e| e.to_string())?
+                    .into_iter()
+                    .filter(|cookie| matches_site(cookie.domain()))
+                    .collect();
+                if pending.is_empty() {
+                    break;
+                }
+                if attempt == 2 {
+                    return Err("The site still has cookies. Close its tabs and try again.".into());
+                }
+                for cookie in pending {
                     page.delete_cookie(cookie).map_err(|e| e.to_string())?;
+                }
+                if !cfg!(windows) {
+                    break;
+                }
+                if attempt == 1 {
+                    // clear_profile runs on a blocking worker, never the UI thread.
+                    std::thread::sleep(std::time::Duration::from_millis(25));
                 }
             }
         }

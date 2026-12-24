@@ -41,6 +41,7 @@ impl TabState {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserState {
+    pub sequence: u64,
     pub icon_scope: u32,
     pub private_count: usize,
     pub can_return: bool,
@@ -57,6 +58,15 @@ pub struct BrowserState {
     pub split: Option<SplitView>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SplitTarget {
+    Webpage,
+    Notes,
+    Tasks,
+    Tab(u32),
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SplitView {
@@ -67,7 +77,21 @@ pub struct SplitView {
     pub orientation: SplitOrientation,
 }
 
-#[derive(Clone, Copy, Serialize, Deserialize, Default)]
+impl SplitView {
+    fn resize(&mut self, target: &Self) -> bool {
+        if self.first_id != target.first_id
+            || self.second_id != target.second_id
+            || self.orientation != target.orientation
+            || !target.ratio.is_finite()
+        {
+            return false;
+        }
+        self.ratio = target.ratio.clamp(0.2, 0.8);
+        true
+    }
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum SplitOrientation {
     #[default]
@@ -120,6 +144,7 @@ pub(super) fn portable_session(raw: serde_json::Value) -> Result<serde_json::Val
     let spaces: HashSet<_> = session.spaces.iter().map(|s| s.id).collect();
     let groups: HashSet<_> = session.groups.iter().map(|s| s.id).collect();
     if !session.is_valid()
+        || !session.valid_hierarchy()
         || session.next_id > u32::MAX / 2
         || session.tabs.len() > 10000
         || session
@@ -244,7 +269,12 @@ impl BrowserInner {
     }
 
     fn snapshot(&self) -> BrowserState {
+        // Allocate under the store lock, before asynchronous view queries or IPC.
+        // Command results and events carrying the same snapshot share its number.
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static SEQUENCE: AtomicU64 = AtomicU64::new(1);
         BrowserState {
+            sequence: SEQUENCE.fetch_add(1, Ordering::Relaxed),
             icon_scope: 0,
             private_count: self
                 .aside
@@ -286,6 +316,19 @@ impl BrowserInner {
         });
         self.active_id = id;
         self.split = None;
+        id
+    }
+
+    fn open_tab(&mut self, title: String, url: String, adjacent: bool) -> u32 {
+        let source = self.active_id;
+        let id = self.add_tab(title, url);
+        if adjacent {
+            if let Some(index) = self.tabs.iter().position(|tab| tab.id == source) {
+                let mut new_tab = self.tabs.pop().expect("just added a tab");
+                new_tab.group = self.tabs[index].group;
+                self.tabs.insert(index + 1, new_tab);
+            }
+        }
         id
     }
 
@@ -351,7 +394,7 @@ impl BrowserInner {
         let tab = self.tabs.remove(index);
         let space = tab.space;
         let journey = self.journeys.remove(&id);
-        if duplicable_url(&tab.url) {
+        if duplicable_url(&tab.url) || (!tab.private && super::tabs::internal(&tab.url).is_some()) {
             if self.recently_closed.len() == RECENTLY_CLOSED_LIMIT {
                 self.recently_closed.remove(0);
             }
@@ -401,40 +444,39 @@ impl BrowserInner {
         }
         self.active_id = id;
         if let Some(group) = self.tabs.iter().find(|t| t.id == id).and_then(|t| t.group) {
-            if let Some(g) = self.groups.iter_mut().find(|g| g.id == group) {
-                g.collapsed = false;
+            let parent = self
+                .groups
+                .iter()
+                .find(|g| g.id == group)
+                .and_then(|g| g.parent);
+            for g in &mut self.groups {
+                if g.id == group || Some(g.id) == parent {
+                    g.collapsed = false;
+                }
             }
         }
     }
 
-    fn split_tabs(&mut self, first_id: u32, second_id: u32) -> bool {
-        if first_id == second_id
-            || !self
-                .tabs
+    fn can_split(&self, first_id: u32, second_id: u32) -> bool {
+        let space = self.space();
+        let find = |id| {
+            self.tabs
                 .iter()
-                .any(|tab| tab.id == first_id && tab.space == self.space())
-            || !self
-                .tabs
-                .iter()
-                .any(|tab| tab.id == second_id && tab.space == self.space())
-        {
+                .find(|tab| tab.id == id && tab.space == space)
+        };
+        let (Some(first), Some(second)) = (find(first_id), find(second_id)) else {
             return false;
-        }
-        let first = self
-            .tabs
-            .iter()
-            .find(|t| t.id == first_id)
-            .map(|t| (t.group, t.pinned, t.url.starts_with("micro://")))
-            .unwrap();
-        if self
-            .tabs
-            .iter()
-            .find(|t| t.id == second_id)
-            .map(|t| (t.group, t.pinned, t.url.starts_with("micro://")))
-            .unwrap()
-            != first
-            || first.2
-        {
+        };
+        first_id != second_id
+            && first.private == second.private
+            && first.group == second.group
+            && first.pinned == second.pinned
+            && first.url != "micro://settings"
+            && second.url != "micro://settings"
+    }
+
+    fn split_tabs(&mut self, first_id: u32, second_id: u32) -> bool {
+        if !self.can_split(first_id, second_id) {
             return false;
         }
         self.openers.clear();
@@ -446,6 +488,87 @@ impl BrowserInner {
             orientation: SplitOrientation::SideBySide,
         });
         self.active_id = second_id;
+        true
+    }
+
+    // Create and pair in one snapshot so the current page never disappears.
+    fn add_split(&mut self, source: u32, target: SplitTarget) -> Option<u32> {
+        if self.active_id != source || self.split.is_some() {
+            return None;
+        }
+        let current = self.tabs.iter().find(|t| t.id == source)?;
+        if current.url == "micro://settings" {
+            return None;
+        }
+        let (space, group, pinned) = (current.space, current.group, current.pinned);
+        let second = match target {
+            SplitTarget::Tab(id) => id,
+            other => {
+                let (title, url) = match other {
+                    SplitTarget::Webpage => ("New Tab", ""),
+                    SplitTarget::Notes if !current.private => ("Notes", "micro://notes"),
+                    SplitTarget::Tasks if !current.private => ("Tasks", "micro://tasks"),
+                    _ => return None,
+                };
+                if !url.is_empty() && current.url == url {
+                    return None;
+                }
+                let existing = self.tabs.iter().find(|t| {
+                    !url.is_empty()
+                        && t.space == space
+                        && t.url == url
+                        && t.group == group
+                        && t.pinned == pinned
+                });
+                if let Some(tab) = existing {
+                    tab.id
+                } else {
+                    let id = self.add_tab(title.into(), url.into());
+                    let tab = self.tab_mut(id)?;
+                    tab.group = group;
+                    tab.pinned = pinned;
+                    if pinned || group.is_some() {
+                        self.pack_groups();
+                    }
+                    id
+                }
+            }
+        };
+        self.split_tabs(source, second).then_some(second)
+    }
+
+    fn fill_split(&mut self, blank_id: u32, partner_id: u32, id: u32) -> bool {
+        let Some(split) = &self.split else {
+            return false;
+        };
+        // A queued click must never discard a tab that has since navigated.
+        let pair = (split.first_id, split.second_id);
+        let Some(blank) = self
+            .tabs
+            .iter()
+            .position(|t| t.id == blank_id && t.url.is_empty())
+        else {
+            return false;
+        };
+        if (pair != (blank_id, partner_id) && pair != (partner_id, blank_id))
+            || !self.can_split(partner_id, id)
+            || !self.tabs.iter().any(|t| t.id == id && !t.url.is_empty())
+            || !self
+                .tabs
+                .iter()
+                .any(|t| t.id == partner_id && !t.url.is_empty())
+        {
+            return false;
+        }
+        self.split = Some(SplitView {
+            first_id: if pair.0 == blank_id { id } else { partner_id },
+            second_id: if pair.1 == blank_id { id } else { partner_id },
+            ..split.clone()
+        });
+        // Consume the placeholder without adding it to recently closed tabs.
+        self.tabs.remove(blank);
+        self.openers.clear();
+        self.focus_tab(id);
         true
     }
 
@@ -503,26 +626,31 @@ impl BrowserStore {
     pub fn open_resuming(session_path: PathBuf, resume: bool) -> Result<Self, String> {
         let fresh =
             !resume && fs::read(session_path.with_file_name("startup")).is_ok_and(|v| v == b"new");
-        let mut inner = {
-            match fs::read(&session_path) {
-                Ok(bytes) => serde_json::from_slice::<BrowserInner>(&bytes)
-                    .ok()
-                    .filter(BrowserInner::is_valid)
-                    .unwrap_or_else(BrowserInner::initial),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                    BrowserInner::initial()
-                }
-                Err(error) => return Err(format!("read browser session: {error}")),
-            }
+        let saved = match fs::read(&session_path) {
+            Ok(bytes) => Some(bytes),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => return Err(format!("read browser session: {error}")),
         };
+        let mut inner = saved
+            .as_deref()
+            .and_then(|bytes| serde_json::from_slice::<BrowserInner>(bytes).ok())
+            .filter(BrowserInner::is_valid)
+            .unwrap_or_else(BrowserInner::initial);
         if fresh {
             let space = inner.space();
             inner.tabs.retain(|tab| tab.pinned);
             inner.blank(space);
         }
-        inner
-            .journeys
-            .retain(|id, h| inner.tabs.iter().any(|t| t.id == *id && h.valid(&t.url)));
+        if !inner.journeys.is_empty() {
+            let urls: std::collections::HashMap<_, _> = inner
+                .tabs
+                .iter()
+                .map(|tab| (tab.id, tab.url.as_str()))
+                .collect();
+            inner
+                .journeys
+                .retain(|id, h| urls.get(id).is_some_and(|url| h.valid(url)));
+        }
         for tab in &mut inner.tabs {
             if let Some(title) = super::tabs::internal(&tab.url) {
                 tab.title = title.into();
@@ -537,7 +665,7 @@ impl BrowserStore {
         Ok(Self {
             inner: Mutex::new(inner),
             session_path,
-            last_saved: Mutex::default(),
+            last_saved: Mutex::new(saved),
         })
     }
 
@@ -581,11 +709,34 @@ impl BrowserStore {
     }
 
     pub fn set_startup(&self, fresh: bool) -> Result<(), String> {
-        fs::write(
-            self.session_path.with_file_name("startup"),
-            if fresh { "new" } else { "restore" },
-        )
-        .map_err(|e| e.to_string())
+        let path = self.session_path.with_file_name("startup");
+        let value = if fresh { "new" } else { "restore" };
+        match fs::read(&path) {
+            Ok(old) if old == value.as_bytes() => return Ok(()),
+            // A missing preference already means restore on startup.
+            Err(error) if !fresh && error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            _ => {}
+        }
+        fs::write(path, value).map_err(|e| e.to_string())
+    }
+
+    pub(super) fn restore_targets(&self) -> Result<Option<(u32, Vec<u32>)>, String> {
+        let state = self.inner.lock().map_err(|e| e.to_string())?;
+        // A first-run blank tab is already selected and has no native page.
+        // A saved session may still need migration or a startup policy applied.
+        if state.tabs.len() == 1
+            && state.tabs[0].url.is_empty()
+            && self.last_saved.lock().map_err(|e| e.to_string())?.is_none()
+        {
+            return Ok(None);
+        }
+        let pages = state
+            .tabs
+            .iter()
+            .filter(|tab| tab.url.starts_with("https://") || tab.url.starts_with("http://"))
+            .map(|tab| tab.id)
+            .collect();
+        Ok(Some((state.active_id, pages)))
     }
 
     fn persist(&self, inner: &BrowserInner) -> Result<bool, String> {
@@ -649,6 +800,19 @@ fn read_browser_store<R>(
     Ok(action(&store))
 }
 
+// Resize and clipping need just the visible pane IDs and their split geometry.
+pub(super) struct PageLayout {
+    pub active_id: u32,
+    pub split: Option<SplitView>,
+}
+
+pub(super) fn page_layout(app: &AppHandle) -> Result<PageLayout, String> {
+    read_browser_store(app, |store| PageLayout {
+        active_id: store.active_id,
+        split: store.split.clone(),
+    })
+}
+
 pub fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
     let scope = super::runtime_profile::scope(app);
     let mut snapshot = scope
@@ -701,11 +865,25 @@ pub fn switch_session(app: &AppHandle, close: bool) -> Result<Vec<u32>, String> 
 }
 
 pub fn add_tab(app: &AppHandle, title: String, url: String) -> Result<u32, String> {
-    with_browser_store(app, |store| store.add_tab(title, url))
+    let adjacent = super::webviews::adjacent_tabs(app);
+    with_browser_store(app, |store| store.open_tab(title, url, adjacent))
 }
 
 pub fn split_tabs(app: &AppHandle, first_id: u32, second_id: u32) -> Result<bool, String> {
     with_browser_store(app, |store| store.split_tabs(first_id, second_id))
+}
+
+pub fn add_split(app: &AppHandle, source: u32, target: SplitTarget) -> Result<Option<u32>, String> {
+    with_browser_store(app, |store| store.add_split(source, target))
+}
+
+pub fn fill_split(
+    app: &AppHandle,
+    blank_id: u32,
+    partner_id: u32,
+    id: u32,
+) -> Result<bool, String> {
+    with_browser_store(app, |store| store.fill_split(blank_id, partner_id, id))
 }
 
 pub fn unsplit_tabs(app: &AppHandle) -> Result<(), String> {
@@ -714,6 +892,30 @@ pub fn unsplit_tabs(app: &AppHandle) -> Result<(), String> {
 
 pub fn reverse_split(app: &AppHandle) -> Result<bool, String> {
     with_browser_store(app, |store| store.reverse_split())
+}
+
+pub(super) fn resize_split(
+    app: &AppHandle,
+    target: &SplitView,
+    commit: bool,
+) -> Result<PageLayout, String> {
+    // Preview only the two bounds. Keep session writes and snapshots off the drag path.
+    let mut layout = page_layout(app)?;
+    if !layout
+        .split
+        .as_mut()
+        .is_some_and(|pair| pair.resize(target))
+    {
+        return Err("The split has changed.".into());
+    }
+    if commit
+        && !with_browser_store(app, |store| {
+            store.split.as_mut().is_some_and(|pair| pair.resize(target))
+        })?
+    {
+        return Err("The split has changed.".into());
+    }
+    Ok(layout)
 }
 
 pub fn set_split_orientation(
@@ -733,6 +935,30 @@ pub fn duplicate_tab(app: &AppHandle, id: u32) -> Result<Option<u32>, String> {
 
 pub fn reopen_tab(app: &AppHandle) -> Result<Option<u32>, String> {
     with_browser_store(app, BrowserInner::reopen_tab)
+}
+
+pub(super) fn close_idle(app: &AppHandle, tab: &TabState) -> Result<bool, String> {
+    with_browser_store(app, |store| {
+        if store.active_id == tab.id
+            || store
+                .split
+                .as_ref()
+                .is_some_and(|s| s.first_id == tab.id || s.second_id == tab.id)
+            || !store.tabs.iter().any(|t| {
+                t.id == tab.id
+                    && t.url == tab.url
+                    && t.space == store.space()
+                    && !t.private
+                    && !t.pinned
+                    && !t.audible
+                    && t.group.is_none()
+            })
+        {
+            return false;
+        }
+        store.close_tab(tab.id);
+        true
+    })
 }
 
 pub fn close_tab(app: &AppHandle, id: u32) -> Result<(), String> {
@@ -789,6 +1015,167 @@ pub fn tabs(app: &AppHandle) -> Result<Vec<TabState>, String> {
 
 #[cfg(test)]
 mod session_tests {
+    #[test]
+    fn resize_limits_and_stale_targets() {
+        let mut pair = super::SplitView {
+            first_id: 1,
+            second_id: 2,
+            ratio: 0.5,
+            orientation: Default::default(),
+        };
+        let mut target = pair.clone();
+        for (ratio, expected) in [(-0.1, 0.2), (1.2, 0.8)] {
+            target.ratio = ratio;
+            assert!(pair.resize(&target));
+            assert_eq!(pair.ratio, expected);
+        }
+        target.ratio = 0.6;
+        target.orientation = super::SplitOrientation::Stacked;
+        assert!(!pair.resize(&target));
+        target.orientation = Default::default();
+        target.second_id = 3;
+        assert!(!pair.resize(&target));
+        assert_eq!(pair.ratio, 0.8);
+    }
+
+    #[test]
+    fn adjacent_open_preserves_group_and_default_appends() {
+        let mut b = BrowserInner::initial();
+        let first = b.active_id;
+        let tail = b.add_tab("Tail".into(), String::new());
+        b.active_id = first;
+        b.tabs[0].group = Some(5);
+        let next = b.open_tab("Related".into(), String::new(), true);
+        assert_eq!(b.tabs[1].id, next);
+        assert_eq!(b.tabs[1].group, Some(5));
+        assert_eq!(b.active_id, next);
+        let last = b.open_tab("Other".into(), String::new(), false);
+        assert_eq!(b.tabs[2].id, tail);
+        assert_eq!(b.tabs[3].id, last);
+        assert_eq!(b.tabs[3].group, None);
+    }
+
+    #[test]
+    fn add_split_pairs_tools_and_reuses_open_notes_without_replacing_a_split() {
+        use super::SplitTarget::*;
+        let mut b = BrowserInner::initial();
+        let blank = b.active_id;
+        let notes = b.add_split(blank, Notes).unwrap();
+        assert_eq!(b.tab_mut(notes).unwrap().url, "micro://notes");
+        assert!(b.add_split(notes, Tasks).is_none());
+        assert_eq!(b.tabs.len(), 2);
+        b.unsplit();
+        let page = b.add_tab("Page".into(), "https://example.org".into());
+        assert!(b.add_split(blank, Webpage).is_none());
+        assert_eq!(b.add_split(page, Notes), Some(notes));
+        assert_eq!(b.tabs.len(), 3);
+        b.unsplit();
+        assert_eq!(b.add_split(notes, Tab(page)), Some(page));
+        b.unsplit();
+        let tasks = b.add_split(page, Tasks).unwrap();
+        b.close_tab(tasks);
+        assert_eq!(b.active_id, page);
+        assert!(b.split.is_none());
+        b.tab_mut(page).unwrap().pinned = true;
+        let next = b.add_split(page, Webpage).unwrap();
+        assert!(b.tab_mut(next).unwrap().pinned);
+        assert!(b.is_valid());
+    }
+
+    #[test]
+    fn add_split_keeps_private_browsing_separate() {
+        use super::SplitTarget::*;
+        let mut b = BrowserInner::initial();
+        b.private_window = true;
+        let id = b.add_tab("Private".into(), String::new());
+        assert!(b.add_split(id, Notes).is_none());
+        assert!(b.add_split(id, Tasks).is_none());
+        assert!(b.add_split(id, Tab(1)).is_none());
+        let next = b.add_split(id, Webpage).unwrap();
+        assert!(b.tab_mut(next).unwrap().private);
+    }
+
+    #[test]
+    fn fill_split_preserves_layout_and_consumes_only_the_placeholder() {
+        for reversed in [false, true] {
+            let mut b = BrowserInner::initial();
+            let blank = b.active_id;
+            let a = b.add_tab("A".into(), "https://a.test".into());
+            let other = b.add_tab("B".into(), "https://b.test".into());
+            assert!(b.split_tabs(a, blank));
+            if reversed {
+                b.reverse_split();
+            }
+            b.set_split_orientation(super::SplitOrientation::Stacked);
+            let pair = b.split.as_mut().unwrap();
+            let mut target = pair.clone();
+            target.ratio = 0.36;
+            assert!(pair.resize(&target));
+            b.activate_tab(a);
+            assert!(b.fill_split(blank, a, other));
+            assert!(!b.fill_split(blank, a, other));
+            let pair = b.split.unwrap();
+            let expected = if reversed { (other, a) } else { (a, other) };
+            assert_eq!((pair.first_id, pair.second_id), expected);
+            assert!(matches!(pair.orientation, super::SplitOrientation::Stacked));
+            assert_eq!(pair.ratio, 0.36);
+            assert_eq!(b.active_id, other);
+            assert_eq!(
+                b.tabs.iter().map(|t| t.id).collect::<Vec<_>>(),
+                vec![a, other]
+            );
+            assert!(b.recently_closed.is_empty());
+        }
+    }
+
+    #[test]
+    fn fill_split_rejects_stale_or_incompatible_choices() {
+        let mut b = BrowserInner::initial();
+        let blank = b.active_id;
+        let a = b.add_tab("A".into(), "https://a.test".into());
+        let other = b.add_tab("B".into(), "https://b.test".into());
+        assert!(b.split_tabs(a, blank));
+        assert!(!b.fill_split(blank, other, a));
+        assert!(!b.fill_split(blank, a, a));
+        assert!(!b.fill_split(blank, a, blank));
+        b.tab_mut(other).unwrap().pinned = true;
+        assert!(!b.fill_split(blank, a, other));
+        b.tab_mut(other).unwrap().pinned = false;
+        b.tab_mut(blank).unwrap().url = "https://new.test".into();
+        assert!(!b.fill_split(blank, a, other));
+        assert_eq!(b.tabs.len(), 3);
+        assert_eq!(b.split.unwrap().second_id, blank);
+    }
+
+    #[test]
+    fn snapshots_order_selection_even_when_a_tab_is_reselected() {
+        let mut store = BrowserInner::initial();
+        let first = store.snapshot();
+        store.add_tab("Other".into(), String::new());
+        let second = store.snapshot();
+        store.activate_tab(first.active_id);
+        let back = store.snapshot();
+        assert_eq!(first.active_id, back.active_id);
+        assert!(first.sequence < second.sequence && second.sequence < back.sequence);
+        assert_eq!(back.clone().sequence, back.sequence);
+    }
+
+    #[test]
+    fn closing_a_library_tab_makes_reopen_available() {
+        let mut store = BrowserInner::initial();
+        let library = store.add_tab("Bookmarks".into(), "micro://bookmarks".into());
+        store.close_tab(library);
+        assert!(store.snapshot().can_reopen);
+        let id = store.reopen_tab().unwrap();
+        assert!(
+            store
+                .tabs
+                .iter()
+                .any(|t| t.id == id && t.url == "micro://bookmarks")
+        );
+        assert!(!store.snapshot().can_reopen);
+    }
+
     #[test]
     fn duplicate_and_reopen_keep_a_distinct_tab_in_order() {
         let mut store = BrowserInner::initial();
@@ -876,6 +1263,8 @@ mod session_tests {
         let mut session = BrowserInner::initial();
         assert!(store.persist(&session).unwrap());
         assert!(!store.persist(&session).unwrap());
+        let reopened = BrowserStore::open(path.clone()).unwrap();
+        assert!(!reopened.persist(&reopened.inner.lock().unwrap()).unwrap());
         session.set_title(1, "Changed".into());
         let blocked = path.with_extension("json.tmp");
         fs::create_dir(&blocked).unwrap();
@@ -946,6 +1335,25 @@ mod session_tests {
     }
 
     use super::*;
+    #[test]
+    fn first_launch_keeps_defaults_in_memory_until_a_change() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("browser-session.json");
+        let store = BrowserStore::open(path.clone()).unwrap();
+        assert_eq!(store.restore_targets().unwrap(), None);
+        store.set_startup(false).unwrap();
+        assert!(!dir.path().join("startup").exists());
+        assert!(!path.exists());
+        store.set_startup(true).unwrap();
+        assert_eq!(fs::read(dir.path().join("startup")).unwrap(), b"new");
+        store.set_startup(false).unwrap();
+        let mut state = BrowserInner::initial();
+        let page = state.add_tab("Saved".into(), "https://example.org".into());
+        store.persist(&state).unwrap();
+        let saved = BrowserStore::open(path).unwrap();
+        assert_eq!(saved.restore_targets().unwrap(), Some((page, vec![page])));
+    }
+
     #[test]
     fn fresh_start_keeps_only_pins_and_a_blank_tab() {
         let path = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());

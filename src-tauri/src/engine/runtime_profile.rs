@@ -21,6 +21,8 @@ pub struct Scope {
     pub icons: Arc<Icons>,
     pub notes: Arc<Notes>,
     pub recent: Arc<Recent>,
+    pub hidden: Arc<super::hidden::Hidden>,
+    pub styles: Arc<super::site_styles::Store>,
 }
 
 impl Scope {
@@ -38,6 +40,12 @@ impl Scope {
             icons: Arc::new(Icons::open(data.join("icons.json"))),
             notes: Arc::new(Notes(std::sync::Mutex::new(data.join("Notes")))),
             recent: Arc::new(Recent::open(data.join("recent.json"))),
+            hidden: Arc::new(super::hidden::Hidden::open(
+                data.join("hidden-elements.json"),
+            )),
+            styles: Arc::new(super::site_styles::Store::open(
+                data.join("site-styles.json"),
+            )),
             data,
             web,
         })

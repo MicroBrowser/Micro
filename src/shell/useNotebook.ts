@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { notes as requestNotes, registerDraftWriter, type Note, type NoteAction } from "../browser/notes";
+import { notes as requestNotes, registerDraftWriter, noteCatalog, type NoteCatalog, type NoteDetails, type Note, type NoteAction } from "../browser/notes";
 import { markdown, splitNote } from "../browser/noteText";
 
 type Draft = { id: string; previous: string | null; title: string; body: string };
@@ -26,7 +26,43 @@ export function useNotebook() {
   const mounted = useRef(true);
   const generation = useRef(0);
 
+  const [catalog, setCatalog] = useState<NoteCatalog>({ revision: 0, folders: {}, entries: {} });
+  const latest = useRef<NoteCatalog | null>(null);
+  const queue = useRef(Promise.resolve(true));
+  const [organizationError, setOrganizationError] = useState("");
+
+  function organize(change: (before: NoteCatalog) => NoteCatalog) {
+    queue.current = queue.current.then(async () => {
+      if (!latest.current) return false;
+      try {
+        const saved = await noteCatalog(owner, change(latest.current));
+        latest.current = saved;
+        setCatalog(saved);
+        setOrganizationError("");
+        return true;
+      } catch (reason) {
+        setOrganizationError(String(reason));
+        return false;
+      }
+    });
+    return queue.current;
+  }
+
+  function describe(id: string, change: (details: NoteDetails) => NoteDetails) {
+    return organize(data => ({ ...data, entries: {
+      ...data.entries, [id]: change(data.entries[id] ?? { folder: "", tags: [], status: "" })
+    }}));
+  }
+
   function replace(value?: Draft) {
+    const previous = current.current;
+    if (previous && previous.previous === null && previous.id !== value?.id && !previous.title.trim() && !previous.body.trim()) {
+      if (latest.current?.entries[previous.id]) void organize(data => {
+        const entries = { ...data.entries };
+        delete entries[previous.id];
+        return { ...data, entries };
+      });
+    }
     current.current = value;
     setDraft(value);
     setVersion(v => v + 1);
@@ -106,6 +142,16 @@ export function useNotebook() {
     try {
       const rows = await notes({ kind: "list" });
       if (!mounted.current || token !== generation.current) return;
+      try {
+        const data = await noteCatalog(owner);
+        if (!mounted.current || token !== generation.current) return;
+        latest.current = data;
+        setCatalog(data);
+        setOrganizationError("");
+      } catch (reason) {
+        setOrganizationError("Folders unavailable. " + String(reason));
+      }
+      if (!mounted.current || token !== generation.current) return;
       setItems(rows);
       setError("");
       const raw = localStorage.getItem(recovery);
@@ -147,9 +193,10 @@ export function useNotebook() {
     replace(note && { id: note.id, previous: note.text, ...splitNote(note.text ?? "") });
   }
 
-  async function create(title = "", body = "") {
+  async function create(title = "", body = "", folder = "") {
     if (!await flush()) return;
     const next = blank(title, body);
+    if (folder && !await describe(next.id, entry => ({ ...entry, folder }))) return;
     replace(next);
     if (title || body) { keep(next); await flush(); }
   }
@@ -159,7 +206,13 @@ export function useNotebook() {
     try {
       const [note] = await notes(action);
       if (note) merge(note);
-      if (action.kind === "delete") setItems(old => old.filter(item => item.id !== action.id));
+      if (action.kind === "delete") {
+        setItems(old => old.filter(item => item.id !== action.id));
+        if (latest.current?.entries[action.id]) {
+          latest.current = await noteCatalog(owner);
+          setCatalog(latest.current);
+        }
+      }
       if (["delete", "trash", "restore"].includes(action.kind) && "id" in action && action.id === current.current?.id) replace();
       return true;
     } catch (reason) { setError(String(reason)); return false; }
@@ -178,5 +231,5 @@ export function useNotebook() {
     }
   }
 
-  return { items, draft, version, error, ready, saving, conflict, resolve, act, create, open, change, flush, load };
+  return { catalog, organize, describe, items, draft, version, error: error || organizationError, ready, saving, conflict, resolve, act, create, open, change, flush, load };
 }

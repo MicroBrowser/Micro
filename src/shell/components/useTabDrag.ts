@@ -8,6 +8,7 @@ export function splitEdge(x:number,y:number) {
 }
 export type Edge=ReturnType<typeof splitEdge>;
 export type SplitDrag={
+  swap:()=>void;
   eligible:(id:number)=>boolean;
   preview:(edge:Edge)=>void;
   commit:(id:number,edge:Edge)=>void;
@@ -25,10 +26,31 @@ export function dropSide(position:number,start:number,size:number) {
   return position >= start + size / 2 ? "after" : "before";
 }
 
-function destination(list:HTMLElement, vertical:boolean, x:number, y:number) {
+function destination(list:HTMLElement, vertical:boolean, x:number, y:number, drag:Drag) {
   const hit=document.elementFromPoint(x,y);
-  const viewport=vertical?list.parentElement!:list;
-  if(!hit || !viewport.contains(hit))return;
+  if(!hit || !list.contains(hit))return;
+  // A split has two independent hit targets but moves as one unit elsewhere.
+  const pane=hit.closest<HTMLElement>("[data-pane]");
+  if(pane && drag.ids.length===1 && drag.source.hasAttribute("data-pane") &&
+     pane!==drag.source && pane.closest(".split-pair")?.contains(drag.source)) {
+    return {node:pane,side:"swap",outside:false};
+  }
+  // Expanded pins run across each row. The collapsed rail runs down.
+  const grid=hit.closest<HTMLElement>(".pin-grid");
+  if(grid && !grid.closest("[data-icon-rail]")){
+    let pin=hit.closest<HTMLElement>("[data-pin]");
+    if(!pin){
+      let nearest=Infinity;
+      for(const child of Array.from(grid.children)){
+        const r=child.getBoundingClientRect();
+        const distance=(x-r.left-r.width/2)**2+(y-r.top-r.height/2)**2;
+        if(distance<nearest){nearest=distance;pin=child as HTMLElement;}
+      }
+    }
+    if(!pin)return;
+    const rect=pin.getBoundingClientRect();
+    return {node:pin,side:dropSide(x,rect.left,rect.width),outside:false};
+  }
   const pos=vertical?y:x;
   const bounds=(node:Element):[number,number]=>{
     const r=node.getBoundingClientRect();
@@ -46,7 +68,7 @@ function destination(list:HTMLElement, vertical:boolean, x:number, y:number) {
   if(unit)return {node:unit,side:dropSide(pos,...bounds(unit)),outside:false};
 
   // Gaps and empty space below the last tab are valid insertion points.
-  const children=(group?.querySelector(".collection-tabs")??list).children;
+  const children=(group?.querySelector(".collection-tabs")??hit.closest(".pin-grid, .pin-strip, .scrolling-tabs, .scrolling-rail")??list).children;
   let nearest:HTMLElement|undefined;
   let distance=Infinity;
   for(const node of Array.from(children)){
@@ -54,7 +76,7 @@ function destination(list:HTMLElement, vertical:boolean, x:number, y:number) {
     const delta=Math.min(Math.abs(pos-start),Math.abs(pos-start-size));
     if(delta<distance){nearest=node as HTMLElement;distance=delta;}
   }
-  if(nearest?.matches(".pin-grid"))return;
+  if(nearest?.matches(".pin-grid, .pin-strip, .scrolling-tabs, .scrolling-rail"))return;
   if(nearest)return {node:nearest,side:dropSide(pos,...bounds(nearest)),outside:!group};
 }
 
@@ -93,7 +115,9 @@ export function useTabDrag(vertical:boolean, selected:number[],
     if(!list.current||!drag.preview)return;
     const {x,y}=drag;
     drag.split?.preview(edgeAt(x,y));
-    const viewport=vertical?list.current.parentElement!:list.current;
+    const pins=list.current.firstElementChild;
+    const viewport=pins?.matches(".pin-strip, .pin-grid") && pins.contains(document.elementFromPoint(x,y))
+      ? pins : list.current.lastElementChild!;
     const rect=viewport.getBoundingClientRect();
     if(x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom){
       const edge=vertical?[y-rect.top,rect.bottom-y]:[x-rect.left,rect.right-x];
@@ -104,7 +128,7 @@ export function useTabDrag(vertical:boolean, selected:number[],
       if(old!==viewport[axis])drag.frame=requestAnimationFrame(()=>paint(drag));
     }
     drag.preview.style.transform="translate("+Math.max(0,Math.min(x+10,innerWidth-172))+"px,"+(y+12)+"px)";
-    const target=destination(list.current,vertical,x,y);
+    const target=destination(list.current,vertical,x,y,drag);
     if(drag.marker)delete drag.marker.dataset.drop;
     if(target && (target.outside || !target.node.contains(drag.source))){
       drag.marker=target.node;
@@ -138,9 +162,10 @@ export function useTabDrag(vertical:boolean, selected:number[],
     if(!drag.preview||!list.current)return;
     const edge=edgeAt(e.clientX,e.clientY);
     if(drag.split&&edge&&edge!=="center")return drag.split.commit(drag.ids[0],edge);
-    const target=destination(list.current,vertical,e.clientX,e.clientY);
+    const target=destination(list.current,vertical,e.clientX,e.clientY,drag);
     if(!target||(!target.outside&&target.node.contains(drag.source)))return;
     const {node,side,outside}=target;
+    if(side==="swap")return split.swap();
     if(side==="join")assign(drag.ids,Number(node.dataset.collection));
     else reorder(drag.ids,Number(node.dataset.anchor??node.dataset.tabId),side==="after",outside);
   }
@@ -148,7 +173,7 @@ export function useTabDrag(vertical:boolean, selected:number[],
   return {list,suppressClick,handlers:(id:number)=>({
     onDragStart:(e:React.DragEvent)=>e.preventDefault(),
     onPointerDown:(e:PointerEvent<HTMLDivElement>)=>{
-      if(e.button!==0||!e.isPrimary||(e.target as HTMLElement).closest("button"))return;
+      if(current.current||e.button!==0||!e.isPrimary||(e.target as HTMLElement).closest("button"))return;
       suppressClick.current=false;
       current.current={pointer:e.pointerId,ids:selected.includes(id)?selected:[id],x:e.clientX,y:e.clientY,source:e.currentTarget};
       e.currentTarget.setPointerCapture(e.pointerId);

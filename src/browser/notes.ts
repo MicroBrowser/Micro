@@ -8,6 +8,19 @@ export type Note = {
   deleted: number | null;
 };
 
+export type NoteDetails = { folder: string; tags: string[]; status: string };
+export type NoteCatalog = {
+  revision: number;
+  folders: Record<string, { name: string; parent: string }>;
+  entries: Record<string, NoteDetails>;
+};
+
+export function noteCatalog(expectedProfile?: string, update?: NoteCatalog) {
+  const result = pending.then(() => invoke<NoteCatalog>("note_catalog", { expectedProfile, update: update ?? null }));
+  pending = result.then(() => {}, () => {});
+  return result;
+}
+
 export type NoteAction =
   | { kind: "list" }
   | { kind: "save"; id: string; previous: string | null; text: string }

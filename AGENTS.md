@@ -21,4 +21,6 @@ Avoid em dashes and emoji in authored UI text, documentation, comments, commits 
 
 ## Verification
 
-Frontend changes require `pnpm test` and `pnpm build`. For Rust, run `cargo check` and `cargo test --locked --lib` in `src-tauri/`. For app flows, native integration or performance, use [targeted checks](.agents/verification.md). Add regression coverage where practical. Report blocked checks and what remains unverified.
+Start with the smallest check that exercises the change and its direct dependents. For isolated styling, inspect the affected states and layouts. For behavior, run focused tests and add regression coverage where practical. Documentation alone needs no build.
+
+Expand verification when shared code, dependencies, packaging, or uncertain impact warrant it. Full frontend checks are `pnpm test` and `pnpm build`. Full Rust checks are `cargo check` and `cargo test --locked --lib` in `src-tauri/`. Use [targeted checks](.agents/verification.md) for affected integrations. Benchmark only relevant performance changes or explicit requests. Report blocked checks and what remains unverified.

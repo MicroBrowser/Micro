@@ -29,6 +29,24 @@ test("new tabs and private sessions respect the configured shortcuts",()=>{
   assert.deepEqual(dispatch({key:"n"},{...defaults,newTab:"Ctrl+N"}).sent,["newTab"]);
 });
 
+test("held shortcuts navigate and zoom without repeatedly toggling tools or closing tabs", () => {
+  for (const key of ["t","w",","]) assert.deepEqual(dispatch({key,repeat:true}).sent,[]);
+  assert.deepEqual(dispatch({key:"s",altKey:true,repeat:true}).sent,[]);
+  assert.deepEqual(dispatch({key:"Tab",repeat:true}).sent,["next"]);
+  assert.deepEqual(dispatch({key:"-",repeat:true}).sent,["zoomOut"]);
+});
+
+test("element picker shortcuts are editable and leave normal undo alone", () => {
+  assert.deepEqual(dispatch({key:"h",shiftKey:true}).sent, ["hideElements"]);
+  assert.deepEqual(dispatch({key:"u",shiftKey:true}).sent, ["showHidden"]);
+  assert.deepEqual(dispatch({key:"y",shiftKey:true}).sent, ["siteStyle"]);
+  assert.deepEqual(dispatch({key:"z"}).sent, []);
+  const custom=loadShortcuts({home:"Ctrl+Shift+H",showHidden:"Ctrl+Alt+U"});
+  assert.deepEqual(dispatch({key:"h",shiftKey:true},custom).sent, ["home"]);
+  assert.deepEqual(dispatch({key:"u",altKey:true},custom).sent, ["showHidden"]);
+  assert.notEqual(custom.hideElements, custom.home);
+});
+
 test("Web Inspector follows the configured shortcut and ignores synthetic input", () => {
   const original = { key: "i", shiftKey: true };
   const custom = loadShortcuts({ inspect: "Ctrl+Shift+Y" });
@@ -68,7 +86,7 @@ test("split preview reuses a transparent overlay and removes it on cancellation"
 });
 
 test("page shortcuts can open library views and toggle the sidebar",()=>{
- for(const [key,options,action] of [["h",{},"history"],["j",{},"downloads"],["o",{shiftKey:true},"bookmarks"],["d",{shiftKey:true},"bookmarkAll"],["s",{altKey:true},"sidebar"]]){
+ for(const [key,options,action] of [["h",{},"history"],["j",{},"downloads"],["o",{shiftKey:true},"bookmarks"],["b",{shiftKey:true},"bookmarkBar"],["d",{shiftKey:true},"bookmarkAll"],["s",{altKey:true},"sidebar"]]){
    assert.deepEqual(dispatch({key,...options}).sent,[action]);
  }
 });
@@ -78,7 +96,8 @@ test("Peek intercepts trusted Shift clicks and link menus only",()=>{
  class HTMLAnchorElement{}
  const anchor=Object.assign(new HTMLAnchorElement(),{href:"https://example.org/a?q=1#two",protocol:"https:",hasAttribute:()=>false});
  const script=readFileSync(new URL("../src-tauri/src/engine/links.js",import.meta.url),"utf8");
- vm.runInNewContext(script,{window:{addEventListener:(name,fn)=>listeners[name]=fn},HTMLAnchorElement,send:x=>sent.push(x)});
+ const install=nativeLinkMenu=>vm.runInNewContext(script,{nativeLinkMenu,window:{addEventListener:(name,fn)=>listeners[name]=fn},HTMLAnchorElement,send:x=>sent.push(x)});
+ install(false);
  const click={button:0,isTrusted:true,composedPath:()=>[{},anchor],preventDefault(){},stopImmediatePropagation(){}};
  listeners.click(click);
  listeners.click({...click,shiftKey:true,isTrusted:false});
@@ -90,6 +109,12 @@ test("Peek intercepts trusted Shift clicks and link menus only",()=>{
  anchor.protocol="file:";
  listeners.click({...click,shiftKey:true});
  assert.deepEqual(sent,["peek:"+anchor.href,"link-menu:"+anchor.href]);
+ delete listeners.contextmenu;
+ install(true);
+ assert.equal(listeners.contextmenu,undefined);
+ anchor.protocol="https:";
+ listeners.click({...click,shiftKey:true});
+ assert.equal(sent[2],"peek:"+anchor.href);
 });
 
 test("changing hard refresh leaves regular reload intact", () => {
@@ -112,6 +137,8 @@ test("slash focuses the address only outside editable content", () => {
 });
 
 test("both keyboard paths support zoom keys and every discrete step",()=>{
+  assert.equal(stepZoom(113,1),125);
+  assert.equal(stepZoom(113,-1),110);
   for(const [key,shiftKey,action] of [["+",false,"zoomIn"],["+",true,"zoomIn"],["=",false,"zoomIn"],["-",false,"zoomOut"],["0",false,"zoomReset"]]){
     const result=dispatch({key,shiftKey});
     assert.deepEqual(result.sent,[action]);

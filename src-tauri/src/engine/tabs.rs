@@ -1,5 +1,6 @@
+use super::ShellEmitter;
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, Manager,
+    AppHandle, LogicalPosition, Manager,
     menu::{ContextMenu, MenuBuilder, MenuItemBuilder, SubmenuBuilder},
 };
 
@@ -57,6 +58,9 @@ pub fn switch_session(app: &AppHandle, close: bool) -> Result<BrowserState, Stri
     let closed = state::switch_session(app, close)?;
     if close {
         super::media::forget_private(app);
+        let scope = super::runtime_profile::scope(app);
+        scope.hidden.clear_private();
+        scope.styles.clear_private();
     }
     for id in closed {
         webviews::close_webview(app, id)?;
@@ -156,6 +160,35 @@ pub fn reopen(app: &AppHandle) -> Result<BrowserState, String> {
 
 pub fn close(app: &AppHandle, id: u32) -> Result<BrowserState, String> {
     let current = state::snapshot(app)?;
+    if current.active_id == id && current.tabs.len() == 1 && !webviews::confirm_close(app, false) {
+        return Ok(current);
+    }
+    close_selected(app, id, current)
+}
+
+pub(crate) fn accept_close(
+    app: &AppHandle,
+    whole_window: bool,
+    scope: u32,
+    ids: Vec<u32>,
+) -> Result<(), String> {
+    let current = state::snapshot(app)?;
+    if current.icon_scope != scope || current.tabs.iter().map(|t| t.id).ne(ids) {
+        return Err("Open tabs changed. Please try again.".into());
+    }
+    if whole_window {
+        app.get_window("main")
+            .ok_or("Window unavailable")?
+            .destroy()
+            .map_err(|e| e.to_string())
+    } else if current.tabs.len() == 1 {
+        close_selected(app, current.active_id, current).map(|_| ())
+    } else {
+        Err("This is no longer the last tab.".into())
+    }
+}
+
+fn close_selected(app: &AppHandle, id: u32, current: BrowserState) -> Result<BrowserState, String> {
     if current.can_return && current.tabs.len() == 1 && current.active_id == id {
         return switch_session(app, true);
     }
@@ -184,6 +217,28 @@ pub fn split(app: &AppHandle, first_id: u32, second_id: u32) -> Result<BrowserSt
     finish(app)
 }
 
+pub fn add_split(
+    app: &AppHandle,
+    source: u32,
+    target: state::SplitTarget,
+) -> Result<BrowserState, String> {
+    let id = state::add_split(app, source, target)?.ok_or("This split is no longer available.")?;
+    activate(app, id)
+}
+
+pub fn fill_split(
+    app: &AppHandle,
+    blank_id: u32,
+    partner_id: u32,
+    id: u32,
+) -> Result<BrowserState, String> {
+    if !state::fill_split(app, blank_id, partner_id, id)? {
+        return Err("That tab is no longer available for this split.".into());
+    }
+    webviews::close_webview(app, blank_id)?;
+    activate(app, id)
+}
+
 pub fn unsplit(app: &AppHandle) -> Result<BrowserState, String> {
     state::unsplit_tabs(app)?;
     webviews::sync_visible(app)?;
@@ -199,6 +254,20 @@ pub fn reverse_split(app: &AppHandle) -> Result<BrowserState, String> {
         webviews::activate(app, id)?;
     }
     finish(app)
+}
+
+pub fn resize_split(
+    window: &tauri::Window,
+    target: state::SplitView,
+    commit: bool,
+) -> Result<(), String> {
+    let app = window.app_handle();
+    let layout = state::resize_split(app, &target, commit)?;
+    super::layout::apply_browser_bounds(window, &layout)?;
+    if commit {
+        finish(app)?;
+    }
+    Ok(())
 }
 
 pub fn set_split_orientation(
@@ -253,7 +322,7 @@ pub fn show_split_menu(
     let menu_app = app.clone();
     let group = MenuItemBuilder::with_id("group", "Add tabs to group…")
         .handler(move |_, _| {
-            let _ = menu_app.emit("organizer", ("group", &selected));
+            let _ = menu_app.emit_shell("organizer", ("group", &selected));
         })
         .build(app)
         .map_err(|e| e.to_string())?;
@@ -408,18 +477,24 @@ pub fn show_split_menu(
             })
             .build(app)
             .map_err(|e| e.to_string())?;
-        builder = builder.item(&reload).item(&duplicate);
-        handles.extend([reload.kind(), duplicate.kind()]);
+        if web && !current.sleeping.contains(&id) {
+            builder = builder.item(&reload);
+            handles.push(reload.kind());
+        }
+        if state::duplicable_url(&target.url) {
+            builder = builder.item(&duplicate);
+            handles.push(duplicate.kind());
+        }
         for (label, event, enabled) in [
             ("Copy Link", "copy-tab-link", web),
             (
                 if bookmarked {
-                    "Bookmarked"
+                    "Remove Bookmark"
                 } else {
                     "Bookmark Tab"
                 },
                 "bookmark-tab",
-                web && !bookmarked && !in_private,
+                web && !in_private,
             ),
             (
                 "Clear Data for This Site...",
@@ -427,12 +502,14 @@ pub fn show_split_menu(
                 web && !in_private,
             ),
         ] {
+            if !enabled {
+                continue;
+            }
             let owner = app.clone();
             let tab = target.clone();
             let action = MenuItemBuilder::new(label)
-                .enabled(enabled)
                 .handler(move |_, _| {
-                    let _ = owner.emit(event, &tab);
+                    let _ = owner.emit_shell(event, &tab);
                 })
                 .build(app)
                 .map_err(|e| e.to_string())?;
@@ -449,7 +526,7 @@ pub fn show_split_menu(
         let save = MenuItemBuilder::new(format!("Bookmark {} Tabs", pages.len()))
             .enabled(!pages.is_empty())
             .handler(move |_, _| {
-                let _ = owner.emit("bookmark-selection", &pages);
+                let _ = owner.emit_shell("bookmark-selection", &pages);
             })
             .build(app)
             .map_err(|e| e.to_string())?;
@@ -614,6 +691,21 @@ pub fn show_split_menu(
         handles.push(item.kind());
         builder = builder.item(&item);
     }
+    let owner = app.clone();
+    let restore = MenuItemBuilder::new("Reopen closed tab")
+        .enabled(current.can_reopen)
+        .handler(move |_, _| {
+            let app = owner.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = reopen(&app) {
+                    eprintln!("Could not reopen closed tab: {error}");
+                }
+            });
+        })
+        .build(app)
+        .map_err(|e| e.to_string())?;
+    handles.push(restore.kind());
+    builder = builder.separator().item(&restore);
     drop(handles);
     let menu = builder.build().map_err(|e| e.to_string())?;
     let window = app
@@ -629,14 +721,15 @@ pub fn activate(app: &AppHandle, id: u32) -> Result<BrowserState, String> {
 }
 
 pub fn restore(app: &AppHandle) -> Result<(), String> {
-    let tabs = state::tabs(app)?;
-    let active_id = state::active_id(app).ok_or_else(|| "no active tab".to_string())?;
+    let store = &super::runtime_profile::scope(app).browser;
+    let Some((active_id, pages)) = store.restore_targets()? else {
+        if let Some(main) = app.get_webview("main") {
+            main.set_focus().map_err(|e| e.to_string())?;
+        }
+        return Ok(());
+    };
 
     // Restore the active page and its split partner on demand in sync_visible.
-    for tab in tabs {
-        if tab.url.starts_with("https://") || tab.url.starts_with("http://") {
-            super::sleep::mark(app, tab.id);
-        }
-    }
+    super::sleep::mark_restored(app, pages);
     webviews::activate(app, active_id)
 }

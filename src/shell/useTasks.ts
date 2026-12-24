@@ -7,12 +7,15 @@ export function useTasks(enabled: boolean, notify: (message: string) => void) {
   const storage = useRef(shellStorage()).current;
   const [store, setStore] = useState(() => enabled ? loadTasks() : EMPTY_TASKS);
   const current = useRef(store);
+  const wasEnabled = useRef(enabled);
   const [today, setToday] = useState(localDay);
 
   useEffect(() => {
-    const data = enabled ? loadTasks() : EMPTY_TASKS;
-    current.current = data;
-    setStore(data);
+    if (wasEnabled.current !== enabled) {
+      wasEnabled.current = enabled;
+      current.current = enabled ? loadTasks() : EMPTY_TASKS;
+      setStore(current.current);
+    }
     if (!enabled) return;
     let timer: number;
     const refresh = () => {

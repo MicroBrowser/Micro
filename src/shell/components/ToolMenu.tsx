@@ -7,7 +7,7 @@ import { useToolRect } from "./useToolRect";
 import { RecentItems } from "./Library";
 import "./ToolMenu.css";
 
-import { ToolIcon as Icon, type paths } from "./ToolIcon";
+import { ToolIcon as Icon, paths } from "./ToolIcon";
 
 export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBrowser> }) {
   const t=useTranslate();
@@ -65,7 +65,7 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
       window.removeEventListener("blur", dismiss);
       window.removeEventListener("pointerdown", outside, true);
     };
-  }, [open, vertical, setOpen]);
+  }, [open, vertical, setOpen, settings.sidebarRight]);
   type Item = [Exclude<keyof typeof paths,"profile"|"privateWindow">, string, () => void];
   const items: Item[] = [];
   if (settings.notesEnabled) items.push(["notes", "Notes", () => browser.toggleNotes(false)]);
@@ -117,6 +117,12 @@ export default function ToolMenu({ browser }: { browser: ReturnType<typeof useBr
         }}
         onPointerLeave={cancel}
         onClick={() => { if (key !== "notes") browser.closeNotes(); run(); }}><Icon name={key} />{t(label)}<kbd>{settings.shortcuts[key]}</kbd></button>)}
+      {browser.microCommands().filter(command=>command.inProfile).map(command=>
+        <button role="menuitem" key={command.label} data-divider={command.icon==="settings"||undefined}
+          onPointerEnter={()=>{cancel();setRecent(null)}} onClick={command.run}>
+          <svg viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={command.icon==="settings"?paths.settings:command.icon}/></svg>
+          {t(command.label)}{command.shortcut&&<kbd>{command.shortcut}</kbd>}
+        </button>)}
       {recent && menu.current && <RecentItems key={recent} browser={browser} kind={recent} anchor={menu.current} />}
     </div>}
   </>;

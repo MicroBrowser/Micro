@@ -1,7 +1,79 @@
 //! Portable profile data. No filesystem paths or WebView storage from the archive.
 use super::*;
+use crate::engine::{
+    hidden::{MAX_RULES, Rule},
+    site_styles,
+};
 use crate::engine::{notes, recent::Recent, state};
 use serde_json::Value;
+use std::collections::BTreeMap;
+
+#[derive(Default, Serialize, Deserialize)]
+struct Edits {
+    pages: BTreeMap<String, Vec<Rule>>,
+    css: Option<String>,
+}
+type Sites = BTreeMap<String, Edits>;
+
+fn origin(path: &str) -> Result<String, String> {
+    let url = tauri::Url::parse(path).map_err(|_| "Invalid site address")?;
+    let site = url.origin().ascii_serialization();
+    if !matches!(url.scheme(), "http" | "https") || format!("{}{}", site, url.path()) != path {
+        return Err("Invalid site path".into());
+    }
+    Ok(site)
+}
+fn export_sites(dir: &Path) -> Result<Sites, String> {
+    let mut sites = Sites::new();
+    let pages: BTreeMap<String, Vec<Rule>> = serde_json::from_value(read_json(
+        dir,
+        "hidden-elements.json",
+        serde_json::json!({}),
+    )?)
+    .map_err(|e| e.to_string())?;
+    let styles: BTreeMap<String, String> =
+        serde_json::from_value(read_json(dir, "site-styles.json", serde_json::json!({}))?)
+            .map_err(|e| e.to_string())?;
+    for (path, rules) in pages {
+        sites
+            .entry(origin(&path)?)
+            .or_default()
+            .pages
+            .insert(path, rules);
+    }
+    for (site, css) in styles {
+        sites.entry(site).or_default().css = Some(css);
+    }
+    Ok(sites)
+}
+fn restore_sites(dir: &Path, sites: Sites) -> Result<(), String> {
+    let mut pages = BTreeMap::new();
+    let mut styles = BTreeMap::new();
+    for (site, edits) in sites {
+        if origin(&format!("{site}/"))? != site {
+            return Err("Invalid website".into());
+        }
+        for (path, rules) in edits.pages {
+            if origin(&path)? != site || rules.len() > MAX_RULES || !rules.iter().all(Rule::valid) {
+                return Err("Invalid element changes".into());
+            }
+            pages.insert(path, rules);
+        }
+        if let Some(css) = edits.css {
+            if css.len() > site_styles::MAX_BYTES {
+                return Err("Site stylesheet too large".into());
+            }
+            styles.insert(site, css);
+        }
+    }
+    if !pages.is_empty() {
+        save(&dir.join("hidden-elements.json"), &pages)?;
+    }
+    if !styles.is_empty() {
+        save(&dir.join("site-styles.json"), &styles)?;
+    }
+    Ok(())
+}
 
 const LIMIT: usize = 64 * 1024 * 1024;
 #[derive(Deserialize, Serialize)]
@@ -18,6 +90,10 @@ struct Portable {
     session: Value,
     history: Vec<HistoryRow>,
     notes: Vec<notes::SavedNote>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    organization: Option<notes::Catalog>,
+    #[serde(default, skip_serializing_if = "Sites::is_empty")]
+    sites: Sites,
 }
 #[derive(Deserialize, Serialize)]
 struct HistoryRow {
@@ -72,6 +148,7 @@ pub enum Section {
     Notes,
     Settings,
     Wallpaper,
+    Customizations,
 }
 
 fn export(
@@ -147,9 +224,20 @@ fn export(
             } else {
                 None
             },
+            sites: if include(Customizations) {
+                export_sites(&dir)?
+            } else {
+                Sites::new()
+            },
             shell,
             session,
             history,
+            organization: if include(Notes) {
+                notes::snapshot_catalog(&dir.join("Notes"), &mut budget)
+                    .map_err(|e| e.to_string())?
+            } else {
+                None
+            },
             notes: if include(Notes) {
                 notes::snapshot(&dir.join("Notes"), &mut budget)
                     .map_err(|e| format!("Cannot back up notes for {}: {e}", p.name))?
@@ -219,6 +307,11 @@ fn restore(
         let temp = tempfile::tempdir_in(&store.root).map_err(|e| e.to_string())?;
         let data = temp.path().join("data");
         fs::create_dir(&data).map_err(|e| e.to_string())?;
+        restore_sites(&data, p.sites)?;
+        if let Some(catalog) = p.organization {
+            notes::restore_catalog(&data.join("Notes"), catalog, &p.notes)
+                .map_err(|e| e.to_string())?;
+        }
         notes::restore_saved(&data.join("Notes"), p.notes).map_err(|e| e.to_string())?;
         save(&data.join("shell-data.json"), &p.shell)?;
         save(&data.join("browser-session.json"), &session)?;
@@ -295,6 +388,20 @@ mod tests {
     use super::*;
     use serde_json::json;
     #[test]
+    fn site_backup_preserves_rules_and_rejects_cross_origin_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let sample = serde_json::json!({"https://example.org":{"css":"body{color:red}","pages":{"https://example.org/a":["header",{"selector":"nav","x":3,"y":4,"inline":false}]}}});
+        restore_sites(dir.path(), serde_json::from_value(sample.clone()).unwrap()).unwrap();
+        assert_eq!(
+            serde_json::to_value(export_sites(dir.path()).unwrap()).unwrap(),
+            sample
+        );
+        let invalid =
+            serde_json::json!({"https://example.org":{"pages":{"https://other.org/a":["header"]}}});
+        assert!(restore_sites(dir.path(), serde_json::from_value(invalid).unwrap()).is_err());
+    }
+
+    #[test]
     fn portable_profile_roundtrip() {
         let source = tempfile::tempdir().unwrap();
         let other = tempfile::tempdir().unwrap();
@@ -306,7 +413,7 @@ mod tests {
         let work = &roster.profiles[1].id;
         let dir = from.root.join(work).join("data");
         fs::create_dir_all(&dir).unwrap();
-        let shell=ShellData{settings:json!({"wallpaperPreset":"fjord","bookmarks":[{"url":"https://one.test/","title":"One"}]}).to_string(),tasks:json!({"tasks":[{"id":"a","title":"Plan"}],"lists":[]}).to_string()};
+        let shell=ShellData{settings:json!({"askLast":false,"askMany":false,"askQuit":true,"askGroup":false,"wallpaperPreset":"fjord","bookmarks":[{"url":"https://one.test/","title":"One"}]}).to_string(),tasks:json!({"tasks":[{"id":"a","title":"Plan"}],"lists":[]}).to_string()};
         save(&from.data.join("shell-data.json"), &shell).unwrap();
         save(&dir.join("shell-data.json"), &shell).unwrap();
         save(
@@ -345,6 +452,10 @@ mod tests {
             );
             assert_eq!(profile.shell.settings.contains("fjord"), *kind == Wallpaper);
             assert_eq!(profile.shell.tasks.contains("Plan"), *kind == Tasks);
+            let settings: Value = serde_json::from_str(&profile.shell.settings).unwrap();
+            for key in ["askLast", "askMany", "askQuit", "askGroup"] {
+                assert_eq!(settings.get(key).is_some(), *kind == Settings);
+            }
             assert_eq!(profile.color == 4, *kind == Settings);
             assert_eq!(!profile.notes.is_empty(), *kind == Notes);
             assert_eq!(!profile.history.is_empty(), *kind == History);

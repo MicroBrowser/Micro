@@ -18,13 +18,19 @@ export function useNotices(bounds?:(rect:number[]|null)=>Promise<void>){
   const current=queue[0];
   useEffect(()=>{
     if(!current||paused)return;
-    const timer=setTimeout(dismiss,current.action?6500:4500);
-    return ()=>clearTimeout(timer);
+    let timer:number;
+    function schedule(){
+      window.clearTimeout(timer);
+      if(!document.hidden)timer=window.setTimeout(dismiss,current?.action?6500:4500);
+    }
+    schedule();
+    document.addEventListener("visibilitychange",schedule);
+    return ()=>{window.clearTimeout(timer);document.removeEventListener("visibilitychange",schedule)};
   },[current,paused,dismiss]);
   return {message:current?.text,action:current?.action,notify,dismiss,pause,pending:queue.length-1,bounds};
 }
 
-export function Notices({notices:n,inline}:{notices:ReturnType<typeof useNotices>;inline?:boolean}){
+export function Notices({notices:n,inline,timer}:{timer?:React.ReactNode;notices:ReturnType<typeof useNotices>;inline?:boolean}){
   const card=useRef<HTMLDivElement>(null);
   useEffect(()=>()=>n.pause(false),[n.pause]);
   useLayoutEffect(()=>{
@@ -42,8 +48,9 @@ export function Notices({notices:n,inline}:{notices:ReturnType<typeof useNotices
       window.removeEventListener("resize",place);
       void send(null).catch(console.error);
     };
-  },[inline,!!n.message,n.bounds]);
-  return <div role="status" aria-live="polite" aria-atomic="true" className={inline?"sticky bottom-0":"pointer-events-none fixed inset-x-4 bottom-6 z-[120] flex justify-center"}>
+  },[inline,!!n.message,!!timer,n.bounds]);
+  return <div role={n.message?"status":undefined} aria-live={n.message?"polite":"off"} aria-atomic="true" className={inline?"sticky bottom-0":"pointer-events-none fixed inset-x-4 bottom-6 z-[120] flex justify-center"}>
+    {!n.message&&timer&&<div className="pointer-events-auto" ref={card}>{timer}</div>}
     {n.message&&<div ref={card} onPointerEnter={()=>n.pause(true)} onPointerLeave={()=>n.pause(false)}
       onFocus={()=>n.pause(true)} onBlur={()=>n.pause(false)}
       className="pointer-events-auto flex min-w-0 max-w-md items-center gap-2.5 rounded-lg bg-zinc-900 pl-3.5 pr-2 py-2 text-[13px] text-white shadow-md dark:bg-zinc-100 dark:text-zinc-900">

@@ -1,49 +1,13 @@
 import { SiteMark, useSiteOrigins } from "./SiteMark";
-import { useEffect, useState } from "react";
-import { readBrowsingTime, type FocusSettings, type TimeOverview } from "../../browser/focus";
-import { BlockedSites, FocusTimer, type FocusControls } from "./Focus";
+import { formatTime, useTimeOverview } from "../useTimeOverview";
+import { useState } from "react";
+import { type FocusSettings } from "../../browser/focus";
+import { DailyGoal, BlockedSites, FocusTimer, type FocusControls } from "./Focus";
 import { ArrowLeftIcon } from "./Icons";
 
 const date = (day: number) => new Date(day * 86_400_000);
 const formatDate = (day: number, options: Intl.DateTimeFormatOptions) =>
   date(day).toLocaleDateString(undefined, { ...options, timeZone: "UTC" });
-
-export function formatTime(ms: number) {
-  const minutes = Math.floor(ms / 60_000);
-  if (ms > 0 && minutes === 0) return "<1 min";
-  const hours = Math.floor(minutes / 60);
-  return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
-}
-
-export function useTimeOverview(end: number | null, days: number, enabled: boolean, revision: unknown) {
-  const [overview, setOverview] = useState<TimeOverview>();
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    if (!enabled) return;
-    let current = true;
-    let request = 0;
-    const refresh = () => {
-      const id = ++request;
-      void readBrowsingTime(end, days).then(value => {
-        if (current && id === request) {
-          setOverview(value);
-          setError(false);
-        }
-      }).catch(() => {
-        if (current && id === request) setError(true);
-      });
-    };
-    refresh();
-    const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 60_000);
-    window.addEventListener("focus", refresh);
-    return () => {
-      current = false;
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [end, days, enabled, revision]);
-  return { overview, error };
-}
 
 const button = "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors hover:bg-zinc-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-30 disabled:hover:bg-transparent";
 const card = "time-card min-w-0 rounded-2xl bg-white shadow-sm ring-1 ring-black/[.035] dark:bg-zinc-900 dark:ring-white/[.065]";
@@ -202,8 +166,9 @@ export default function TimePage({ focus, settings, isPrivate, openSettings, upd
           <aside className="min-w-0 space-y-4 self-start">
             <section className={card}>
               <FocusTimer focus={focus} settings={settings} setMinutes={minutes => updateFocus({ minutes })} />
-              {(focused > 0 || focus.session) && <p className="mt-4 border-t border-zinc-500/15 pt-3 text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
-                {formatTime(focused)} focused {week ? "this week" : "this day"}
+              {overview && <DailyGoal ms={overview.todayFocusMs} goalMinutes={settings.goalMinutes}/>}
+              {(week || (last && last.day !== overview?.today)) && <p className="mt-4 border-t border-zinc-500/15 pt-3 text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
+                {formatTime(focused)} focused {week ? "in the selected week" : "on the selected day"}
               </p>}
             </section>
             <section className={card}>

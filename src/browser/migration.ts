@@ -87,12 +87,31 @@ export function parseHistory(text:string){
     if(!["http:","https:"].includes(url.protocol)||url.username||url.password||url.hostname==="micro.internal")continue;
     url.hash="";
     const old=visits.get(url.href);
-    const label=(row[title]||url.hostname).replace(/^'(?=[=+@-])/,"").slice(0,160);
+    const label=(row[title]||url.hostname).replace(/^'(?=\s*[=+@-])/,"").slice(0,160);
     visits.set(url.href,[url.href,old&&old[2]>time?old[1]:label,Math.max(time,old?.[2]??0),
       Math.min(4294967295,(old?.[3]??0)+n)]);
   }
   if(!visits.size)throw Error("No usable history entries found.");
   return {rows:[...visits.values()].sort((a,b)=>b[2]-a[2]),total};
+}
+
+type PortableProfile={sites?:Record<string,{css?:string;pages:unknown}>};
+export function reviewSites(text:string,selection:string){
+  const {profiles}:{profiles:PortableProfile[]}=JSON.parse(text);
+  return profiles.flatMap((profile,index)=>selection!==""&&Number(selection)!==index ? [] :
+    Object.entries(profile.sites??{}).map(([site,edits])=>({
+      index,site,key:JSON.stringify([index,site]),css:!!edits?.css,pages:Object.keys(edits?.pages??{}).length
+    })));
+}
+export function approvedArchive(text:string,selected:readonly string[]){
+  const data=JSON.parse(text);
+  const allowed=new Set(selected);
+  data.profiles.forEach((profile:PortableProfile,index:number)=>{
+    for(const site of Object.keys(profile.sites??{})){
+      if(!allowed.has(JSON.stringify([index,site])))delete profile.sites![site];
+    }
+  });
+  return JSON.stringify(data);
 }
 
 export async function readArchive(file:File,password:string){

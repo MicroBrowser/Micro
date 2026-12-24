@@ -14,6 +14,9 @@ const RETAIN: u64 = 30 * 86_400_000;
 
 pub struct Notes(pub Mutex<PathBuf>);
 
+mod catalog;
+pub(crate) use catalog::{Catalog, catalog, restore_catalog, snapshot_catalog};
+
 #[derive(serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Action {
@@ -90,7 +93,7 @@ pub(crate) fn restore_saved(root: &Path, notes: Vec<SavedNote>) -> io::Result<()
     if notes.is_empty() {
         return Ok(());
     }
-    fs::create_dir(root)?;
+    fs::create_dir_all(root)?;
     for note in notes {
         if !valid(&note.id) || note.text.len() as u64 > LIMIT {
             return Err(io::Error::other("Invalid note in backup."));
@@ -197,14 +200,17 @@ fn apply(root: &Path, action: Action, app: Option<&AppHandle>) -> io::Result<Vec
     let key = match action {
         Action::List => {
             let mut notes = Vec::new();
+            let mut expired = Vec::new();
             for (id, path, deleted) in files(root)? {
                 if deleted.is_some_and(|when| now.saturating_sub(when) >= RETAIN) {
                     fs::remove_file(path)?;
                     let _ = fs::remove_file(root.join(format!("{id}.pin")));
+                    expired.push(id);
                     continue;
                 }
                 notes.push(entry(root, &path, &id, deleted)?);
             }
+            catalog::forget(root, &expired)?;
             return Ok(notes);
         }
         Action::Save { id, previous, text } => {
@@ -244,6 +250,7 @@ fn apply(root: &Path, action: Action, app: Option<&AppHandle>) -> io::Result<Vec
         Action::Delete { .. } if deleted.is_some() => {
             fs::remove_file(path)?;
             let _ = fs::remove_file(pin);
+            catalog::forget(root, &[id])?;
             return Ok(vec![]);
         }
         Action::Reveal { .. } => {

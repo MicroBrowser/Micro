@@ -3,6 +3,8 @@ use super::*;
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Collection {
     pub id: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) parent: Option<u32>,
     pub(crate) name: String,
     color: String,
     #[serde(default)]
@@ -16,6 +18,7 @@ pub struct Collection {
 pub(super) fn default_spaces() -> Vec<Collection> {
     vec![Collection {
         id: 0,
+        parent: None,
         name: "Space".into(),
         color: "#64748b".into(),
         icon: None,
@@ -36,6 +39,7 @@ pub enum Organization {
         pinned: bool,
     },
     Group {
+        parent: Option<u32>,
         ids: Vec<u32>,
         name: String,
         color: String,
@@ -52,6 +56,7 @@ pub enum Organization {
         index: usize,
     },
     Rename {
+        parent: Option<u32>,
         icon: Option<String>,
         #[serde(default)]
         theme: Option<String>,
@@ -99,22 +104,115 @@ impl BrowserInner {
         {
             default.name = "Space".into();
         }
+        if !self.valid_hierarchy() {
+            for group in &mut self.groups {
+                group.parent = None;
+            }
+        }
         self.prune_groups();
     }
 
-    pub(super) fn prune_groups(&mut self) {
-        self.groups
-            .retain(|g| self.tabs.iter().any(|t| t.group == Some(g.id)));
+    // One level keeps both the icon rail and the horizontal strip usable.
+    pub(super) fn valid_hierarchy(&self) -> bool {
+        use std::collections::HashMap;
+        let parents: HashMap<_, _> = self.groups.iter().map(|g| (g.id, g.parent)).collect();
+        if self.spaces.iter().any(|s| s.parent.is_some())
+            || self
+                .groups
+                .iter()
+                .any(|g| g.parent.is_some_and(|p| parents.get(&p) != Some(&None)))
+        {
+            return false;
+        }
+        let mut spaces = HashMap::new();
+        self.tabs.iter().all(|t| {
+            t.group.is_none_or(|id| {
+                let root = parents.get(&id).copied().flatten().unwrap_or(id);
+                spaces
+                    .insert(root, t.space)
+                    .is_none_or(|other| other == t.space)
+            })
+        })
     }
 
-    // Keep range selection and keyboard navigation in visual order.
-    pub(super) fn pack_groups(&mut self) {
-        let mut ranks = std::collections::HashMap::new();
-        for (i, t) in self.tabs.iter().enumerate() {
-            ranks.entry(t.group.unwrap_or(t.id)).or_insert(i);
+    fn members_of(&self, id: u32) -> std::collections::HashSet<u32> {
+        std::iter::once(id)
+            .chain(
+                self.groups
+                    .iter()
+                    .filter(|g| g.parent == Some(id))
+                    .map(|g| g.id),
+            )
+            .collect()
+    }
+
+    fn local_group(&self, id: u32) -> bool {
+        let members = self.members_of(id);
+        let space = self.space();
+        self.groups.iter().any(|g| g.id == id)
+            && self
+                .tabs
+                .iter()
+                .any(|t| t.space == space && t.group.is_some_and(|g| members.contains(&g)))
+    }
+
+    fn check_parent(&self, parent: Option<u32>, id: u32) -> Result<(), String> {
+        if let Some(p) = parent {
+            if p == id
+                || !self.local_group(p)
+                || !self.groups.iter().any(|g| g.id == p && g.parent.is_none())
+                || self.groups.iter().any(|g| g.parent == Some(id))
+            {
+                return Err("Choose a top-level group in this space.".into());
+            }
         }
-        self.tabs
-            .sort_by_key(|t| (!t.pinned, ranks[&t.group.unwrap_or(t.id)]));
+        Ok(())
+    }
+
+    pub(super) fn prune_groups(&mut self) {
+        if self.groups.is_empty() {
+            return;
+        }
+        let mut used: std::collections::HashSet<_> =
+            self.tabs.iter().filter_map(|t| t.group).collect();
+        for g in &self.groups {
+            if used.contains(&g.id) {
+                if let Some(p) = g.parent {
+                    used.insert(p);
+                }
+            }
+        }
+        self.groups.retain(|g| used.contains(&g.id));
+    }
+
+    // Rank a family by its first tab, then keep each subgroup contiguous.
+    pub(super) fn pack_groups(&mut self) {
+        use std::collections::HashMap;
+        if self.groups.is_empty() {
+            self.tabs.sort_by_key(|t| !t.pinned);
+            return;
+        }
+        let parents: HashMap<_, _> = self
+            .groups
+            .iter()
+            .filter_map(|g| Some((g.id, g.parent?)))
+            .collect();
+        let mut ranks = HashMap::new();
+        for (i, t) in self.tabs.iter().enumerate() {
+            let group = t.group.unwrap_or(t.id);
+            ranks
+                .entry(*parents.get(&group).unwrap_or(&group))
+                .or_insert(i);
+            ranks.entry(group).or_insert(i);
+            if !parents.contains_key(&group) {
+                ranks.insert(t.id, i);
+            }
+        }
+        self.tabs.sort_by_key(|t| {
+            let group = t.group.unwrap_or(t.id);
+            let (root, unit) = parents.get(&group).map_or((group, t.id), |p| (*p, group));
+            (!t.pinned, ranks[&root], ranks[&unit])
+        });
     }
 
     fn switch(&mut self, id: u32) {
@@ -167,6 +265,7 @@ impl BrowserInner {
             }
             Ok(Collection {
                 id,
+                parent: None,
                 name: name.into(),
                 color,
                 icon: None,
@@ -239,10 +338,18 @@ impl BrowserInner {
                 self.switch(id);
             }
             Switch { id } if self.spaces.iter().any(|s| s.id == id) => self.switch(id),
-            Group { ids, name, color } => {
+            Group {
+                ids,
+                name,
+                color,
+                parent,
+            } => {
                 let ids = selection(ids)?;
                 let id = self.next_id;
-                self.groups.push(label(id, name, color)?);
+                self.check_parent(parent, id)?;
+                let mut group = label(id, name, color)?;
+                group.parent = parent;
+                self.groups.push(group);
                 self.next_id += 1;
                 for t in &mut self.tabs {
                     if ids.contains(&t.id) {
@@ -341,11 +448,7 @@ impl BrowserInner {
                 self.tabs = remaining;
             }
             Assign { ids, group }
-                if group.is_none()
-                    || self
-                        .tabs
-                        .iter()
-                        .any(|t| t.space == here && t.group == group) =>
+                if group.is_none() || group.is_some_and(|id| self.local_group(id)) =>
             {
                 let ids = selection(ids)?;
                 if group.is_some() {
@@ -363,26 +466,17 @@ impl BrowserInner {
                     }
                 }
             }
-            NewInGroup { id }
-                if self
-                    .tabs
-                    .iter()
-                    .any(|t| t.space == here && t.group == Some(id)) =>
-            {
+            NewInGroup { id } if self.local_group(id) => {
                 self.add_tab("New Tab".into(), String::new());
                 self.tabs.last_mut().unwrap().group = Some(id);
                 self.activate_tab(self.active_id);
             }
-            CloseGroup { id }
-                if self
-                    .tabs
-                    .iter()
-                    .any(|t| t.space == here && t.group == Some(id)) =>
-            {
+            CloseGroup { id } if self.local_group(id) => {
+                let family = self.members_of(id);
                 let members: Vec<_> = self
                     .tabs
                     .iter()
-                    .filter(|t| t.group == Some(id) && t.space == here)
+                    .filter(|t| t.group.is_some_and(|g| family.contains(&g)) && t.space == here)
                     .map(|t| t.id)
                     .collect();
                 for tab in members {
@@ -398,12 +492,17 @@ impl BrowserInner {
                 g.collapsed = !g.collapsed;
             }
             Rename {
+                parent,
                 id,
                 name,
                 color,
                 icon,
                 theme,
             } => {
+                if parent.is_some() && !self.local_group(id) {
+                    return Err("Unknown group".into());
+                }
+                self.check_parent(parent, id)?;
                 let new = label(id, name, color)?;
                 let current = self
                     .groups
@@ -411,15 +510,26 @@ impl BrowserInner {
                     .chain(&mut self.spaces)
                     .find(|g| g.id == id)
                     .ok_or("Unknown collection")?;
+                current.parent = parent;
                 current.icon = glyph(icon);
                 current.theme = appearance(theme);
                 current.name = new.name;
                 current.color = new.color;
             }
-            Remove { id } if self.groups.iter().any(|g| g.id == id) => {
+            Remove { id } if self.local_group(id) => {
+                let parent = self
+                    .groups
+                    .iter()
+                    .find(|g| g.id == id)
+                    .and_then(|g| g.parent);
+                for g in &mut self.groups {
+                    if g.parent == Some(id) {
+                        g.parent = None;
+                    }
+                }
                 for t in &mut self.tabs {
                     if t.group == Some(id) {
-                        t.group = None;
+                        t.group = parent;
                     }
                 }
             }
@@ -588,11 +698,45 @@ mod tests {
     }
 
     #[test]
+    fn subgroups_survive_restore_and_deleting_the_last_direct_member() {
+        let mut b = BrowserInner::initial();
+        b.blank(0);
+        b.blank(0);
+        let group = |id, parent| Group {
+            ids: vec![id],
+            parent,
+            name: "Work".into(),
+            color: "#123456".into(),
+        };
+        b.organize(group(1, None)).unwrap();
+        let root = b.groups[0].id;
+        b.organize(group(3, Some(root))).unwrap();
+        let child = b.groups[1].id;
+        assert_eq!(
+            b.tabs.iter().map(|t| t.id).collect::<Vec<_>>(),
+            vec![1, 3, 2]
+        );
+        assert!(b.organize(group(2, Some(child))).is_err());
+        b.close_tab(1);
+        let raw = portable_session(serde_json::to_value(&b).unwrap()).unwrap();
+        let mut b: BrowserInner = serde_json::from_value(raw).unwrap();
+        b.migrate_collections();
+        assert_eq!(b.groups[1].parent, Some(root));
+        b.organize(Toggle { id: root }).unwrap();
+        b.activate_tab(3);
+        assert!(!b.groups[0].collapsed);
+        b.organize(NewInGroup { id: root }).unwrap();
+        b.organize(CloseGroup { id: root }).unwrap();
+        assert!(b.groups.is_empty() && b.tabs.len() == 1 && b.tabs[0].id == 2);
+    }
+
+    #[test]
     fn groups_pack_persist_and_disband() {
         let mut b = BrowserInner::initial();
         b.blank(0);
         b.blank(0);
         b.organize(Group {
+            parent: None,
             ids: vec![3, 1],
             name: "Docs".into(),
             color: "#abcdef".into(),
@@ -651,6 +795,7 @@ mod tests {
             b.blank(0);
         }
         b.organize(Group {
+            parent: None,
             ids: vec![2, 3],
             name: "Docs".into(),
             color: "#123abc".into(),
@@ -688,6 +833,7 @@ mod tests {
         let mut b = BrowserInner::initial();
         b.blank(0);
         b.organize(Group {
+            parent: None,
             ids: vec![1, 2],
             name: "Work".into(),
             color: "#123456".into(),
@@ -709,6 +855,7 @@ mod tests {
         b.blank(0);
         b.blank(0);
         b.organize(Group {
+            parent: None,
             ids: vec![3],
             name: "Docs".into(),
             color: "#abcdef".into(),
@@ -730,6 +877,7 @@ mod tests {
     fn group_drop_add_and_close_keep_split_tabs_together() {
         let mut b = BrowserInner::initial();
         b.organize(Group {
+            parent: None,
             ids: vec![1],
             name: "Work".into(),
             color: "#123456".into(),

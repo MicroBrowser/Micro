@@ -28,6 +28,7 @@
   border-radius: 5px;
   text-align: start;
 }
+.chrome-context-menu [data-layout][aria-expanded=true],
 .chrome-context-menu button:enabled:is(:hover, :focus-visible) {
   background: color-mix(in srgb, currentColor 10%, transparent);
   outline: none;

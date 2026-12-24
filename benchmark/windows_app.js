@@ -9,7 +9,7 @@
     return fetchResource(url, options);
   };
   if (!localStorage.getItem("micro-settings")) {
-    localStorage.setItem("micro-settings", JSON.stringify({ tabLayout: "horizontal" }));
+    localStorage.setItem("micro-settings", JSON.stringify({ tabLayout: "horizontal", showSplitTabs: true }));
   }
 
   const request = async (kind, data = {}) => {
@@ -49,18 +49,22 @@
   async function tabMenu(target, vertical = false) {
     rightClick(target);
     await request("menu", {
-      label: "Duplicate Tab", include: ["Reload Tab", "Duplicate Tab", "Copy Link", "Bookmark Tab",
-        "Clear Data for This Site...", "Pin Tab", "Open in Split View", "Move to Space", "Mute Tab",
+      label: "Duplicate Tab", include: ["Reopen closed tab", "Duplicate Tab",
+        "Pin Tab", "Open in Split View", "Move to Space", "Mute Tab",
         "Close Tab", "Close Other Tabs", vertical ? "Close Tabs Below" : "Close Tabs to the Right"],
-      exclude: ["Arrange Split View", "Reopen closed tab", "Use vertical tabs", vertical ? "Close Tabs to the Right" : "Close Tabs Below"],
+      exclude: ["Reload Tab", "Copy Link", "Bookmark Tab", "Clear Data for This Site...", "Arrange Split View", "Use vertical tabs", vertical ? "Close Tabs to the Right" : "Close Tabs Below"],
     });
   }
 
   async function chromeMenu(target, vertical) {
     rightClick(target);
     const menu = await until("browser context menu", () => document.querySelector(".chrome-context-menu:popover-open"));
-    const layout = find('.chrome-context-menu [role="menuitemcheckbox"]', "Use vertical tabs");
-    assert(layout?.getAttribute("aria-checked") === String(vertical), "Wrong layout option in the background menu");
+    const trigger=find(".chrome-context-menu button span","Browser layout").closest("button");
+    trigger.dispatchEvent(new PointerEvent("pointerover",{bubbles:true,pointerType:"mouse"}));
+    const layout=await until("layout choices",()=>find('.chrome-context-menu [role="menuitemradio"]',vertical?"Top tab bar":"Sidebar on left"));
+    const popup=layout.closest(":popover-open");
+    assert(popup && popup!==menu,"Layout should open on hover in its own popover");
+    assert(layout.getAttribute("aria-checked")==="false","Wrong layout option in the background menu");
     assert(!menu.textContent.includes("Duplicate Tab") && menu.textContent.includes("Toggle sidebar") === vertical && menu.textContent.includes("Show bookmarks"),
       "Incorrect background menu actions");
     const edge = menu.getBoundingClientRect();
@@ -113,7 +117,10 @@
     const initial = panel.getBoundingClientRect();
     const viewMenu = await until("Notes view dropdown", () => panel.querySelector(".note-views summary"));
     const options = [...viewMenu.parentElement.querySelectorAll("button")].map(el => el.textContent.trim());
-    assert(options.join("/") === "Left panel/Full view/Floating preview", "Notes view order changed: " + options);
+    assert(options.join("/") === "Left panel/Right panel/Full view/Floating preview", "Notes view order changed: " + options);
+    viewMenu.click();
+    find(".note-views[open] button", "Right panel").click();
+    await until("right Notes dock",()=>panel.getBoundingClientRect().left>initial.right);
     viewMenu.click();
     find(".note-views[open] button", "Full view").click();
     await until("full Notes view", () => panel.dataset.mode === "full");
@@ -148,11 +155,65 @@
     });
   }
 
+  async function checkSplitPicker(left, right) {
+    await invoke("unsplit_tabs");
+    const blank = active(await invoke("create_tab"));
+    await until("ordinary new tab", () => document.querySelector(".micro-home form"));
+    assert(!document.querySelector(".split-choices"), "Picker on an ordinary new tab");
+    await invoke("split_tabs", {firstId: right.id, secondId: blank.id});
+    const choice = await until("open tab below search", () =>
+      [...document.querySelectorAll(".micro-home form + .split-choices button")]
+        .find(button => button.textContent.includes("left-fresh")));
+    const icon = choice.querySelector(".site-icon").getBoundingClientRect();
+    const title = choice.querySelector("[dir=auto]").getBoundingClientRect();
+    assert(icon.width <= 18 && icon.right < title.left && icon.top < title.bottom &&
+      icon.bottom > title.top, "Expected a small icon to the left of the tab title");
+    assert(!document.querySelector(".split-choices").textContent.includes("right-returning"), "Partner offered twice");
+    await invoke("reverse_split");
+    await invoke("set_split_orientation", {orientation: "stacked"});
+    await until("stacked picker", () => tab(blank.id)?.dataset.pane === "Top");
+    await invoke("activate_tab", {id:right.id});
+    await until("focus other pane", () => tab(right.id)?.dataset.active === "true");
+    const button = document.querySelector(".split-choices button");
+    button.focus();
+    assert(document.activeElement === button, "Split choice cannot receive focus");
+    button.click();
+    await until("existing page replaces only the blank pane", async () => {
+      const current = await state();
+      return current.activeId === left.id && current.split?.firstId === left.id &&
+        current.split.secondId === right.id && current.split.orientation === "stacked" &&
+        !current.tabs.some(t => t.id === blank.id) && !document.querySelector(".split-choices");
+    });
+    const resize = async (orientation, key, percent) => {
+      const grip = await until("split divider", () => document.querySelector('.split-grip[aria-orientation="'+orientation+'"]'));
+      grip.focus();
+      grip.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles:true, cancelable:true}));
+      await until("pane ratio " + percent, async () =>
+        grip.getAttribute("aria-valuenow") === String(percent) && Math.round((await state()).split.ratio * 100) === percent);
+    };
+    await resize("horizontal", "ArrowDown", 55);
+    await invoke("set_split_orientation", {orientation:"sideBySide"});
+    await resize("vertical", "ArrowLeft", 50);
+    await until("selected page on the left", () => tab(left.id)?.dataset.pane === "Left");
+  }
+
   async function first(count) {
     await until("long tab strip", () => document.querySelectorAll("[data-tab-id]").length === count);
     await frame();
     await frame();
     await checkSleepingIcon("at startup");
+    async function checkWindowing(strip) {
+      const middle = tab(Math.floor(count / 2));
+      const selected = strip.querySelector('[data-active="true"]');
+      await until("offscreen controls released", () => !middle.querySelector(".tab-name"));
+      middle.scrollIntoView({block:"center", inline:"center"});
+      await until("scrolled tab controls", () => middle.querySelector('button[aria-label^="Close "]'));
+      assert(selected.querySelector(".tab-name"), "The selected tab lost its contents");
+      assert(strip.querySelectorAll('[data-tab-id] .tab-name').length < count / 2, "Too many mounted tabs");
+      selected.scrollIntoView({block:"nearest", inline:"nearest"});
+      await until("offscreen controls released again", () => !middle.querySelector(".tab-name"));
+    }
+    await checkWindowing(document.querySelector('[role=tablist]'));
     const metrics = await measure(count);
     await checkSleepingIcon("after ordinary tab switches");
     const initial = await state();
@@ -174,15 +235,32 @@
     await until("duplicate removed", () => !tab(duplicate.id));
     const toolbar = document.querySelector(".horizontal-toolbar");
     await chromeMenu(toolbar, false);
-    find(".chrome-context-menu button span", "Reopen closed tab").closest("button").click();
+    const reopen = find(".chrome-context-menu button span", "Reopen closed tab").closest("button");
+    assert(!reopen.disabled, "Closed tab was unavailable in the browser menu");
+    reopen.click();
     await until("reopened blank tab", async () => (await state()).tabs.length === count + 1);
     await until("reopened tab rendered", () => document.querySelectorAll("[data-tab-id]").length === count + 1);
     const { layout: enableVertical } = await chromeMenu(document.querySelector(".horizontal-toolbar"), false);
     enableVertical.click();
     const sidebar = await until("vertical sidebar", () => document.querySelector('aside[aria-label="Tabs"]'));
     const rows = sidebar.querySelectorAll('[role=tab]:not([data-pin])');
+    await checkWindowing(sidebar.querySelector('[role=tablist]'));
     assert(rows[0].offsetHeight === 36 && rows[1].offsetTop - rows[0].offsetTop === 38,
       "Vertical tabs should have 36px rows with 2px gaps");
+    // A drop near the upper right of a pin goes after it, even in a vertical sidebar.
+    const pin = tab(2), target = tab(3);
+    const start = pin.getBoundingClientRect(), end = target.getBoundingClientRect();
+    const pointer = (type, x, y) => pin.dispatchEvent(new PointerEvent(type, {
+      bubbles:true, pointerType:"mouse", pointerId:1, isPrimary:true, clientX:x, clientY:y, buttons:type==="pointerup"?0:1,
+    }));
+    pointer("pointerdown", start.x+10, start.y+8);
+    pointer("pointermove", end.right-6, end.top+8);
+    await until("pin drop marker", () => target.dataset.drop === "after");
+    pointer("pointerup", end.right-6, end.top+8);
+    await until("pin order", async () => {
+      const ids = (await state()).tabs.map(t=>t.id);
+      return ids.indexOf(2) === ids.indexOf(3)+1;
+    });
     const verticalActive = active(await state());
     await tabMenu(tab(verticalActive.id), true);
     const verticalCopy = await until("vertical duplicate", async () => {
@@ -213,11 +291,18 @@
     const right = active(await site("right", true));
     await until("right page ready", () => tab(right.id)?.dataset.active === "true" && tab(right.id).textContent.includes("right-returning"));
     rightClick(tab(left.id));
-    await request("menu", { label: "Clear Data for This Site..." });
+    await request("menu", { label: "Clear Data for This Site...", include: ["Reload Tab", "Copy Link", "Bookmark Tab"] });
     const dialog = await until("site confirmation", () => document.querySelector("dialog[open]"));
     assert(dialog.textContent.includes("localhost"), "Confirmation omitted the tab host");
     find("dialog button", "Cancel").click();
     await until("dismiss site confirmation", () => !document.querySelector("dialog[open]"));
+    document.querySelector(".split-add").click();
+    (await until("Add Tasks", () => find(".split-add-menu button", "Tasks"))).click();
+    await until("task pane beside website", () => document.querySelector(".tasks-page input[aria-label='New task']"));
+    const paired = await state();
+    assert(paired.split?.firstId === right.id && !document.querySelector(".split-add"), "Add replaced the page or stayed visible");
+    await invoke("close_tab", {id: paired.activeId});
+    await until("return to website", () => document.querySelector(".split-add") && tab(right.id)?.dataset.active === "true");
     rightClick(tab(left.id));
     await request("menu", { label: "Open in Split View" });
     await until("both split panes shown", () => document.querySelectorAll(".split-pair [role=tab]").length === 2);
@@ -226,8 +311,28 @@
     await until("original pane focused", async () => (await state()).activeId === right.id);
     tab(left.id).click();
     await until("left pane focused", async () => (await state()).activeId === left.id);
-    await invoke("reverse_split");
-    await until("split swap reflected in strip", () => tab(left.id)?.dataset.pane === "Left");
+    const source = tab(left.id);
+    const partner = tab(right.id);
+    // Synthetic pointer events have no OS pointer for setPointerCapture.
+    source.setPointerCapture = () => {};
+    function dragPane(type, node) {
+      const r = node.getBoundingClientRect();
+      source.dispatchEvent(new PointerEvent(type, {
+        pointerId: 33, isPrimary: true, button: 0, buttons: 1, bubbles: true,
+        clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
+      }));
+    }
+    try {
+      dragPane("pointerdown", source);
+      dragPane("pointermove", partner);
+      await until("swap target highlighted", () => partner.dataset.drop === "swap");
+      dragPane("pointerup", partner);
+    } finally {
+      delete source.setPointerCapture;
+    }
+    await until("split swap reflected in strip and panes", async () =>
+      tab(left.id)?.dataset.pane === "Left" && (await state()).split?.firstId === left.id);
+    await checkSplitPicker(left, right);
     rightClick(tab(left.id));
     await request("menu", { label: "Close Other Tabs", include: ["Arrange Split View"], exclude: ["Open in Split View"] });
     await until("bulk close protects pins and split panes", async () => {
@@ -256,6 +361,38 @@
     await until("restore space palette",()=>root.dataset.palette==="#8361cd");
     document.querySelector('button[aria-label="Settings"]').click();
     const panel = await until("Settings panel", () => document.querySelector(".settings-body"));
+    find(".settings-category", "Site customizations").click();
+    const manager = await until("customization index", () => panel.querySelector(".site-list"));
+    const origin = "https://changes.test";
+    assert(manager.querySelectorAll(".site-item").length === 2, "Sites on different ports must stay separate");
+    find(".site-filters button","Moved").click();
+    await until("moved filter", () => manager.querySelectorAll(".site-item").length === 1);
+    manager.querySelector(".site-item").click();
+    const css = await until("saved CSS", () => panel.querySelector(".site-css textarea"));
+    assert(css.value.includes("teal") && panel.querySelectorAll(".site-entry").length === 3, "Missing page changes");
+    const restore = action => panel.querySelector('[aria-label="Restore '+action+' header"]');
+    restore("visibility").click();
+    await until("visibility restored", () => !restore("visibility") && !!restore("position"));
+    const details = () => invoke("site_customizations",{owner:"personal", action:{kind:"inspect",site:origin}});
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(css,"h1 { color: red }");
+    css.dispatchEvent(new Event("input", {bubbles:true}));
+    (await until("save style",()=>panel.querySelector(".site-css .save:enabled"))).click();
+    await until("style saved", async () => (await details()).detail.css.includes("red"));
+    (await until("remove CSS",()=>find(".site-css button","Remove CSS"))).click();
+    (await until("confirm remove",()=>panel.querySelector(".site-confirm .danger"))).click();
+    await until("removed stylesheet",()=>!panel.querySelector(".site-css"));
+    assert(restore("position"), "CSS removal cleared a move");
+    panel.querySelector(".site-title button").click();
+    (await until("cancel reset",()=>find(".site-confirm button","Cancel"))).click();
+    await until("unchanged site",()=>!panel.querySelector(".site-confirm"));
+    assert(restore("position"), "Cancel changed an element");
+    panel.querySelector(".site-title button").click();
+    (await until("confirm reset",()=>panel.querySelector(".site-confirm .danger"))).click();
+    await until("return to sites",()=>panel.querySelector(".site-filters"));
+    const afterReset=await details();
+    assert(!afterReset.detail && afterReset.sites[origin+":8443"]?.css,"Wrong site reset");
+    find(".settings-category", "Appearance").click();
+    await until("appearance controls", () => panel.querySelector(".theme-previews"));
     const bounds = panel.getBoundingClientRect();
     const style = getComputedStyle(panel);
     assert(parseFloat(style.borderTopLeftRadius) > 0 && style.borderTopLeftRadius === style.borderBottomLeftRadius &&
@@ -391,15 +528,17 @@
     size.value="16";
     size.dispatchEvent(new Event("change",{bubbles:true}));
     await until("larger UI",()=>getComputedStyle(panel.querySelector("label")).fontSize==="16px");
-    find(".settings-category","General").click();
-    const area=await until("browser data",()=>panel.querySelector('[aria-label="Browser data"]'));
-    await until("profile roster ready",()=>area.querySelector('[aria-label="Profiles to back up"]').options.length===3);
     for (const card of [panel.querySelector(".theme-previews"),panel.querySelector(".browser-palette")]) {
       const style=getComputedStyle(card);
       assert(parseFloat(style.paddingTop)>=16 && parseFloat(style.paddingBottom)>=16,"Missing theme or palette padding");
     }
     const preview=panel.querySelector(".theme-previews label > span");
     assert(preview.offsetWidth>=preview.parentElement.clientWidth-1 && preview.offsetHeight>=96 && preview.offsetHeight<=150,"Theme preview did not fill its column");
+    find(".settings-category","Backup & transfer").click();
+    const area=await until("browser data",()=>panel.querySelector('[aria-label="Browser data"]'));
+    find(".transfer-switch button","Export").click();
+    await until("backup form",()=>area.querySelector('[aria-label="Profiles to back up"]'));
+    await until("profile roster ready",()=>area.querySelector('[aria-label="Profiles to back up"]').options.length===3);
     const pass="fixture password";
     const typePassword=(input,value)=>{
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,value);
@@ -416,13 +555,20 @@
     await until("matching passwords",()=>!save.disabled);
     const choices=area.querySelector(".backup-choices");
     const checked=()=>Array.from(choices.querySelectorAll("input:checked"),input=>input.value);
-    assert(checked().length===7,"Expected all backup categories on by default");
+    assert(checked().length===7 && !checked().includes("customizations"),"Site edits must start off");
+    choices.querySelector("button").click();
+    await until("select all includes site edits",()=>checked().length===8 && checked().includes("customizations"));
     choices.querySelector("button").click();
     await until("empty export disabled",()=>!checked().length && save.disabled);
     choices.querySelector('input[value="notes"]').click();
     await until("only notes selected",()=>checked().join()==="notes" && !save.disabled);
     choices.querySelector("button").click();
-    await until("all categories restored",()=>checked().length===7);
+    await until("all categories restored",()=>checked().length===8);
+    area.querySelector('input[name="transfer-format"]:not(:checked)').click();
+    await until("plain export choices",()=>find(".general-card button","Export CSV…") && find(".general-card button","Export HTML…"));
+    assert(!area.querySelector('input[type="password"]'),"Password retained in plain export");
+    find(".transfer-switch button","Import").click();
+    await until("import sources",()=>area.querySelector(".browser-choices"));
     async function importFile(label,name,contents,expected){
       find(".browser-choices button",label).click();
       await frame();

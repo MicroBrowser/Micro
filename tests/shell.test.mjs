@@ -19,6 +19,103 @@ const {displayUrl}=await vite.ssrLoadModule("/src/shell/components/AddressInput.
 const {loadSettings}=await vite.ssrLoadModule("/src/shell/settings.ts");
 const {default:Tabs,selectIds,unreadCount}=await vite.ssrLoadModule("/src/shell/components/Tabs.tsx");
 const idleFocus = { session: null, pending: false, deadline: 0 };
+test("startup uses one state listener and replays only the latest update before mount", async t => {
+  const events = await vite.ssrLoadModule("/src/browser/events.ts?startup");
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else delete globalThis.window;
+  });
+  const listeners = new Map();
+  const calls = [];
+  const initial = {iconScope:1, activeId:4};
+  const bridge = {
+    transformCallback: callback => callback,
+    async invoke(command, args) {
+      calls.push(args?.event ?? command);
+      if (command === "get_browser_state") return initial;
+      if (command === "plugin:event|listen") listeners.set(args.event, args.handler);
+      if (command === "plugin:event|unlisten") listeners.delete(args.event);
+    },
+  };
+  Object.defineProperty(globalThis, "window", {configurable:true, value:{
+    __TAURI_INTERNALS__:bridge, __TAURI_EVENT_PLUGIN_INTERNALS__:{unregisterListener(){}},
+  }});
+  assert.deepEqual(await events.prepareBrowserState(), initial);
+  const update = activeId => listeners.get("browser-state")({payload:{...initial, activeId}});
+  update(5);
+  update(6);
+  const selected = [];
+  const stop = await events.listenBrowserEvents(() => ({onBrowserState:state => selected.push(state.activeId)}));
+  update(7);
+  assert.deepEqual(selected, [6,7]);
+  assert.deepEqual(calls, ["browser-state", "get_browser_state", "shell-action"]);
+  stop();
+  assert.equal(listeners.size, 0);
+});
+
+test("a fresh profile writes defaults once and legacy data is saved before rendering", async t => {
+  const profiles = await vite.ssrLoadModule("/src/browser/profiles.ts?firstRun");
+  const values = new Map();
+  const writes = [];
+  const storage = {getItem: key => values.get(key) ?? null};
+  const bridge = {invoke: async (cmd, args) => writes.push([cmd, args])};
+  for (const [key, value] of Object.entries({localStorage:storage, sessionStorage:storage, window:{__TAURI_INTERNALS__:bridge}})) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {configurable:true, value});
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous);
+      else delete globalThis[key];
+    });
+  }
+  assert.equal(profiles.setShellProfile({id:"new", data:null}), undefined);
+  const defaults = JSON.stringify(DEFAULT_SETTINGS);
+  profiles.writeShell(profiles.shellStorage(), "settings", defaults);
+  await profiles.flushShell();
+  assert.deepEqual(writes, [["shell_profile", {id:"new", data:{settings:defaults, tasks:'{"tasks":[],"lists":[]}'}}]]);
+  const settings = '{"tabLayout":"horizontal"}';
+  const tasks = '{"tasks":[{"title":"Draft"}],"lists":[]}';
+  values.set("micro-settings", settings);
+  values.set("micro-tasks-v1", tasks);
+  await profiles.setShellProfile({id:"existing", data:null});
+  assert.deepEqual(writes[1], ["shell_profile", {id:"existing", data:{settings, tasks}}]);
+});
+
+test("long tab strips preserve every accessible row but mount only nearby controls", () => {
+  const tabs = Array.from({length:240}, (_, id) => ({
+    id, title:"Tab "+id, url:"", pinned:id<5, group:null, space:0,
+  }));
+  for (const vertical of [true, false]) {
+    const html = renderToStaticMarkup(createElement(Tabs, {
+      vertical, tabs, groups:[], activeId:239, sleeping:[], failed:[], split:null,
+    }));
+    assert.equal(html.match(/data-tab-id=/g).length, tabs.length);
+    if (vertical) assert.match(html, /pin-grid.*data-tab-id="4".*scrolling-rail.*data-tab-id="5"/s);
+    else assert.match(html, /pin-strip.*data-tab-id="4".*scrolling-tabs.*data-tab-id="5"/s);
+    assert.match(html,/aria-label="Close Tab 239"/);
+    assert.match(html,/aria-label="Close Tab 0"/);
+    assert.match(html,/aria-label="Tab 120"/);
+    assert.doesNotMatch(html,/aria-label="Close Tab 120"/);
+    assert.ok(html.match(/aria-label="Close Tab /g).length < 64);
+  }
+});
+
+test("shell actions retain structured payloads and dispatch to the current handler", async () => {
+  const {dispatchShellAction} = await vite.ssrLoadModule("/src/browser/events.ts");
+  const calls = [];
+  const handlers = {
+    onTabLoading: (...values) => calls.push(values),
+    onIcon: icon => calls.push(icon),
+    onShortcut: action => calls.push(action),
+    onPreview: url => calls.push(url),
+  };
+  const icon = ["https://example.test", "data:image/png;base64,AA", false, 77];
+  dispatchShellAction(handlers, ["tab-load-state", [3, false]]);
+  dispatchShellAction(handlers, ["page-icon", icon]);
+  dispatchShellAction(handlers, ["browser-shortcut", "newTab"]);
+  dispatchShellAction(handlers, ["peek-dismiss", null]);
+  assert.deepEqual(calls, [[3,false], icon, "newTab", null]);
+});
 function home(overrides) {
   return renderToStaticMarkup(createElement(Screen,{
     focus:idleFocus,blocked:42,wallpaperMode:overrides.wallpaperMode,wallpaperImage:overrides.wallpaperImage,wallpaperColor:overrides.wallpaperColor,preferences:{...DEFAULT_SETTINGS,...overrides},sources:{tabs:[],bookmarks:[]},bookmarks:[],
@@ -31,6 +128,37 @@ test("new tab can hide all optional text while keeping search",()=>{
   assert.doesNotMatch(html,/<time|<h1|Good (morning|afternoon|evening)/);
   assert.doesNotMatch(html,/Focused|Ads &amp; trackers blocked/);
   assert.match(html,/Search from new tab/);
+});
+
+test("split picker preference lives with new tab content",()=>{
+  const render=page=>renderToStaticMarkup(createElement(Settings,{
+    request:{page},profile:{},settings:DEFAULT_SETTINGS,
+  }));
+  assert.match(render("New tab"),/Show bookmarks on new tabs[\s\S]*Show open tabs in split view/);
+  assert.doesNotMatch(render("Tabs"),/Show open tabs in split view/);
+});
+
+test("split picker shows compatible pages below search and keeps favorites elsewhere",()=>{
+  const blank={id:1,title:"New Tab",url:"",space:0,pinned:false,group:null};
+  const page={...blank,id:2,title:"Partner",url:"https://a.test"};
+  const choice={...page,id:3,title:"Source",url:"https://b.test"};
+  const render=(tabs,showSplitTabs=true)=>renderToStaticMarkup(createElement(Screen,{
+    focus:idleFocus,preferences:{...DEFAULT_SETTINGS,showSplitTabs},sources:{tabs:[],bookmarks:[]},
+    showFavorites:true,bookmarks:[{title:"Favorite",url:"https://saved.test"}],siteIcons:true,
+    splitPane:{blank,tabs,partnerId:2},
+  }));
+  assert.equal(DEFAULT_SETTINGS.showSplitTabs,false);
+  const off=render([blank,page,choice],false);
+  assert.doesNotMatch(off,/split-choices|Source/);
+  assert.match(off,/Favorite/);
+  const html=render([blank,page,choice,...[{url:""},{url:"micro://settings"},{pinned:true},
+    {space:1},{group:5},{private:true}].map((props,i)=>({...page,...props,id:i+4,title:"Excluded"}))]);
+  assert.match(html,/<\/form>.*Or bring in an open tab.*site-icon.*>Source</s);
+  assert.doesNotMatch(html,/Partner|Excluded|Favorite/);
+  for(const tabs of [[blank,page],[blank,{...page,url:""},choice]]) {
+    assert.doesNotMatch(render(tabs),/split-choices/);
+    assert.match(render(tabs),/Favorite/);
+  }
 });
 
 test("wordmark, greeting and clock render together",()=>{
@@ -50,13 +178,16 @@ test("space palettes inherit, preserve legacy tints and accept custom colors",as
   assert.equal(spacePalette({theme:"unknown"}),null);
 });
 
-test("General offers browser brightness and palette controls",()=>{
-  const html=renderToStaticMarkup(createElement(Settings,{
-    request:{page:"General"},profile:{downloadList:{entries:[]}},settings:DEFAULT_SETTINGS,
+test("Appearance owns the theme and palette while General keeps startup and data controls",()=>{
+  const render = page => renderToStaticMarkup(createElement(Settings,{
+    request:{page},profile:{downloadList:{entries:[]}},settings:DEFAULT_SETTINGS,
   }));
+  const html = render("Appearance");
+  const general = render("General");
+  assert.doesNotMatch(general,/browser-theme|Browser palette|name="browserTheme"/);
+  assert.match(html,/browser-theme[\s\S]+Browser palette[\s\S]+id="tab-layout"/);
   const theme = html.match(/<div[^>]*aria-labelledby="browser-theme"[^>]*>([\s\S]*?)<\/div>/)?.[1];
   assert.ok(theme);
-  assert.match(html,/Browser palette/);
   const labels = theme.match(/<label\b[^>]*>[\s\S]*?<\/label>/g);
   assert.equal(labels.length,3);
   for(const mode of ["Light","Dark","System"]){
@@ -66,9 +197,11 @@ test("General offers browser brightness and palette controls",()=>{
     assert.ok(label.includes('data-mode="'+value+'"'));
     assert.ok(label.includes('>'+mode+'</span>'));
   }
-  assert.match(html,/Import or restore[\s\S]*Encrypted backup[\s\S]*Unencrypted exports[\s\S]*Reset preferences/);
+  assert.match(general,/Reset preferences/);
+  assert.doesNotMatch(general,/Import or restore/);
+  assert.match(render("Backup & transfer"),/Import or restore.*HTML or CSV/s);
   assert.doesNotMatch(theme,/Default page zoom|Tint the browser/);
-  assert.match(html,/Privacy &amp; security/);
+  assert.match(general,/>Privacy<\/button>/);
 });
 
 
@@ -76,18 +209,18 @@ test("search settings put the default engine before shortcuts and custom setup",
   const html=renderToStaticMarkup(createElement(Settings,{
     request:{page:"Search"},profile:{},settings:DEFAULT_SETTINGS,
   }));
-  assert.match(html,/New tab<\/button>[\s\S]*Search<\/button>[\s\S]*Privacy &amp; security<\/button>[\s\S]*Performance<\/button>[\s\S]*Time and Focus<\/button>[\s\S]*Features<\/button>[\s\S]*About<\/button>/);
+  assert.match(html,/Tabs<\/button>.*Search<\/button>.*Shortcuts<\/button>.*Privacy<\/button>.*About<\/button>/s);
   assert.doesNotMatch(html,/Separate keywords with spaces/);
   assert.match(html,/Default search engine[\s\S]*Search shortcuts[\s\S]*Custom search engine/);
 });
 
-test("new tab settings expose the same Tasks footer preference as Features", () => {
+test("new tab settings expose the same Tasks footer preference as Tasks", () => {
   const settings = { ...DEFAULT_SETTINGS, tasksEnabled: true, showDueToday: false };
   const render = (page, overrides = {}) => renderToStaticMarkup(createElement(Settings, {
     request: { page }, profile: {}, settings: { ...settings, ...overrides },
   }));
   assert.match(render("New tab"), /New tab footer[\s\S]*Show ads and trackers blocked[\s\S]*Show focused time[\s\S]*Show tasks due today/);
-  assert.match(render("Features"), /Show tasks due today/);
+  assert.match(render("Tasks"), /Show tasks due today/);
   assert.doesNotMatch(render("New tab", { tasksEnabled: false }), /Show tasks due today/);
 
   const screen = showDueToday => renderToStaticMarkup(createElement(Screen, {
@@ -106,7 +239,7 @@ test("resting addresses retain local ports, paths and internal schemes",()=>{
 
 test("vertical bookmarks are opt-in and independent of the horizontal bar",()=>{
   const html=renderToStaticMarkup(createElement(Settings,{
-    request:{page:"Tabs"},profile:{},settings:{...DEFAULT_SETTINGS,tabLayout:"compact"},
+    request:{page:"Appearance"},profile:{},settings:{...DEFAULT_SETTINGS,tabLayout:"compact"},
   }));
   assert.equal(DEFAULT_SETTINGS.sidebarBookmarks,false);
   assert.match(html,/Show bookmarks in sidebar/);
@@ -127,12 +260,12 @@ test("site controls are a disclosure for web pages only",async()=>{
   assert.match(render("http://localhost"),/data-warning="true"/);
 });
 
-test("vertical space menu identifies the active space and exposes new tab and new space",()=>{
+test("vertical space header includes a New tab action beside the switcher",()=>{
   const space={id:0,name:"Research",color:"#64748b"};
   const browser={vertical:true,space,spaces:[space],allTabs:[],settings:DEFAULT_SETTINGS,
     suggestions:{},panel:{kind:"spaces"}};
   const html=renderToStaticMarkup(createElement(SpaceBar,{browser}));
-  assert.match(html,/aria-label="New tab"/);
+  assert.match(html,/Switch spaces.*aria-label="New tab"/s);
   assert.match(html,/aria-checked="true" aria-label="Research, 0 tabs"/);
   assert.match(html,/New space/);
   assert.match(html,/Edit Research/);
@@ -145,7 +278,7 @@ test("bookmark menu shows commands instead of listing saved pages",()=>{
   const html=renderToStaticMarkup(createElement(BookmarkButton,{browser}));
   assert.match(html,/aria-label="Remove bookmark" aria-pressed="true"/);
   assert.doesNotMatch(html,/>Saved</);
-  assert.match(html,/Bookmark this tab.*Bookmark all tabs.*Open bookmarks manager/s);
+  assert.match(html,/Remove bookmark.*Bookmark all tabs.*Open bookmarks manager/s);
   assert.doesNotMatch(html,/Example/);
 });
 
@@ -322,6 +455,170 @@ test("solid colors keep their original paint and use contrasting text without a 
   }
 });
 
+test("companion search uses selected sites, speech patterns and profile shortcuts", async () => {
+  const {companionQuery,companionSites,typedSite}=await vite.ssrLoadModule("/src/browser/companion.ts");
+  const settings={...DEFAULT_SETTINGS,searchSites:[...DEFAULT_SETTINGS.searchSites,
+    {name:"Research",keys:"rx",url:"https://example.org/search?q={query}",enabled:true}]};
+  const search=input=>companionQuery(input,settings).url;
+  assert.equal(search("Search GitHub for rust & wasm"),search("gh rust & wasm"));
+  assert.equal(search("Find rust on GitHub"),search("rust !gh"));
+  assert.equal(search("play foxes on YouTube"),search("yt foxes"));
+  assert.equal(search("x micro browser"),"https://x.com/search?q=micro%20browser");
+  assert.equal(search("rx cats"),"https://example.org/search?q=cats");
+  assert.throws(()=>search("!missing cats"),/Unknown/);
+  const sites=companionSites(settings);
+  assert.equal(typedSite("  YT",sites)?.name,"YouTube");
+  assert.equal(typedSite("!r jazz",sites)?.name,"Reddit");
+  assert.equal(typedSite("rx cats",sites)?.name,"Research");
+  assert.equal(typedSite("yesterday",sites),undefined);
+  assert.equal(new Set(sites.map(site=>site.keys)).size,sites.length);
+  for (const site of sites) {
+    assert.equal(companionQuery("cats",settings,site.url).url,site.url.replace("{query}","cats"));
+  }
+  settings.companion={...settings.companion,excluded:sites.map(site=>site.url)};
+  assert.throws(()=>search("gh rust"),/disabled/);
+  assert.throws(()=>search("Search GitHub for rust"),/disabled/);
+  assert.throws(()=>search("abc"),/disabled/);
+});
+
+test("history and frequent companion searches can be disabled independently", async () => {
+  const {recordSearch,readLog,frequentSites}=await vite.ssrLoadModule("/src/browser/companion.ts");
+  const prefs=DEFAULT_SETTINGS.companion;
+  let log=readLog(null);
+  for(let i=0;i<60;i++) log=recordSearch(log,prefs,"rust","github");
+  assert.equal(log.recent.length,50);
+  assert.equal(log.frequent[0].count,60);
+  assert.deepEqual(frequentSites(log.frequent,[{url:"github"},{url:"youtube"}]),[{url:"github"}]);
+  assert.deepEqual(frequentSites(log.frequent,[{url:"youtube"}]),[]);
+  log=recordSearch(log,{...prefs,history:false},"cats","youtube");
+  assert.equal(log.recent[0].query,"rust");
+  assert.equal(log.frequent.length,2);
+  log=recordSearch(log,{...prefs,recommend:false},"dogs","youtube");
+  assert.equal(log.frequent.length,2);
+  assert.equal(log.recent[0].query,"dogs");
+  assert.deepEqual(readLog('{"recent":[null,{}]}'),{recent:[],frequent:[]});
+});
+
+test("companion shortcuts preserve an existing custom binding",async()=>{
+  const {loadShortcuts}=await vite.ssrLoadModule("/src/browser/shortcuts.ts");
+  const keys=loadShortcuts({home:"Ctrl+Alt+P"});
+  assert.equal(keys.home,"Ctrl+Alt+P");
+  assert.notEqual(keys.petSearch,keys.home);
+});
+
+test("pets respond to added tabs and new active page failures only once", async () => {
+  const {tabReaction} = await vite.ssrLoadModule("/src/shell/usePetEvents.ts");
+  const initial = {tabs:[{id:1}],activeId:1,failed:[]};
+  const added = {...initial,tabs:[...initial.tabs,{id:2}],activeId:2};
+  const failed = {...added,failed:[2]};
+  assert.equal(tabReaction(initial, added), "newTab");
+  assert.equal(tabReaction(added, failed), "failure");
+  assert.equal(tabReaction(failed, {...failed}), undefined);
+  assert.equal(tabReaction(added, {...added,activeId:1}), undefined);
+  assert.equal(tabReaction(added, initial), undefined);
+});
+
+test("each Masko canvas has local clips for every browser reaction", async () => {
+  const {readFile} = await import("node:fs/promises");
+  const {petNames} = await vite.ssrLoadModule("/src/browser/types.ts");
+  const {petCanvas} = await vite.ssrLoadModule("/src/shell/components/petCanvas.ts");
+  const {Portrait}=await vite.ssrLoadModule("/src/shell/components/Pets.tsx");
+  for (const name of petNames) {
+    const svg=renderToStaticMarkup(createElement(Portrait,{name,size:72,full:true}));
+    for(const joint of ["pet-head","pet-arm","pet-foot","pet-tail","pet-spine"]) assert.ok(svg.includes(joint));
+    const strip=await readFile(new URL(`../public/pets/walk/${name}.svg`,import.meta.url),"utf8");
+    assert.match(strip,/viewBox="0 0 1200 100"/);
+    const poses=strip.split("\n").filter(line=>line.startsWith('<svg x='));
+    assert.equal(poses.length,12);
+    for(const part of [2,3,4,5]) {
+      const matrices=poses.map(p=>p.match(new RegExp(`href="#part${part}" transform="([^"]+)"`))?.[1]);
+      assert.ok(!matrices.includes(undefined) && new Set(matrices).size>=4, name);
+    }
+    const {edges} = petCanvas(name).runtimeGraph;
+    assert.deepEqual(edges.map(edge => edge.conditions[0]?.input),
+      [undefined, "action::click", "action::newTab", "action::download", "action::failure", "behavior::working", "sleeping"]);
+    for (const edge of edges) {
+      assert.equal(edge.videos.webm, `/pets/${name}-${edge.id}.webm`);
+      const clip = await readFile(new URL(`../public${edge.videos.webm}`, import.meta.url));
+      assert.equal(clip.readUInt32BE(), 0x1a45dfa3);
+      assert.ok(clip.includes("V_VP9"));
+      // A short WebM makes Masko report clip_failed and drop the animation.
+      const duration = clip.toString("latin1").match(/00:00:(\d{2}\.\d{3})/);
+      assert.equal(Number(duration?.[1]), edge.duration, edge.videos.webm);
+    }
+  }
+});
+
+test("throws rebound, lean with travel and settle upright on a scaled monitor", async () => {
+  const {petFlight} = await vite.ssrLoadModule("/src/browser/petFlight.js");
+  const bounds = {left:-1920,right:-120,top:-200,bottom:800};
+  for (const direction of [-1,1]) {
+    const edge = direction > 0 ? bounds.right : bounds.left;
+    const frames = petFlight({x:edge-direction*180,y:100},{x:direction*3,y:-2},bounds,1.5);
+    const impact = frames.findIndex(p=>p.x===edge);
+    assert.ok(impact>0 && (frames[impact+1].x-edge)*direction<0);
+    assert.ok(frames.some(p=>p.angle>0) && frames.some(p=>p.angle<0));
+    assert.ok(frames.some(p=>p.squash<1));
+    assert.ok(frames.every(p=>p.x>=bounds.left && p.x<=bounds.right && p.y>=bounds.top && p.y<=bounds.bottom));
+    const last=frames.at(-1);
+    assert.deepEqual([last.y,last.angle,last.squash],[bounds.bottom,0,1]);
+  }
+});
+
+test("desktop pets take distinct paths within the monitor work area", async () => {
+  const {trip,perch,landing} = await vite.ssrLoadModule("/src/shell/petMotion.ts");
+  const {petNames} = await vite.ssrLoadModule("/src/browser/types.ts");
+  const bounds = {left:-1920,right:-120,top:-200,bottom:800,x:-120,y:800,scale:1.5,width:120,height:120};
+  const edge = {left:-1600,right:-200,top:350};
+  assert.equal(perch(bounds,edge),bounds);
+  const air={...bounds,x:-900,y:0};
+  assert.deepEqual(landing(air,edge),{x:-900,y:230});
+  assert.deepEqual(landing(air,null),{x:-900,y:800});
+  const docked = perch({...bounds,x:-350,y:240},edge);
+  assert.equal(docked.y,230);
+  assert.equal(docked.right,-320);
+  assert.equal(docked.left,-1600);
+  const paths = new Set();
+  for (const name of petNames) {
+    const step = trip(name,bounds,1);
+    const points = Array.from({length:101},(_,i)=>step(i/100));
+    paths.add(JSON.stringify(points));
+    assert.ok(points.at(-1).x < bounds.x);
+    assert.equal(Math.round(points.at(-1).y),bounds.bottom);
+    for (const {x,y} of points) {
+      assert.ok(x>=bounds.left && x<=bounds.right && y>=bounds.top && y<=bounds.bottom);
+    }
+    assert.equal(trip(name,{...bounds,y:bounds.top},-1)(.25).y,bounds.top);
+  }
+  assert.equal(paths.size,13);
+});
+
+test("pets are opt-in, validate saved preferences and show all free choices",t=>{
+  let stored={};
+  const previous=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
+  Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:()=>JSON.stringify(stored)}});
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,"localStorage",previous);else delete globalThis.localStorage;});
+  assert.equal(loadSettings().pet.enabled,false);
+  stored.pet={enabled:"yes",character:"unknown",size:150,nickname:10};
+  assert.deepEqual(loadSettings().pet,DEFAULT_SETTINGS.pet);
+  const render=()=>renderToStaticMarkup(createElement(Settings,{
+    request:{page:"Pets"}, profile:{}, settings:loadSettings(),
+  }));
+  const catalog=render();
+  assert.doesNotMatch(catalog,/pet-buddy/);
+  assert.equal((catalog.match(/aria-label="Preview /g)??[]).length,13);
+  assert.match(catalog,/Full body/);
+  assert.match(catalog,/Follow cursor/);
+  assert.match(catalog,/Classic desktop/);
+  stored.pet={enabled:true,character:"Volt",nickname:"Flash",size:30,motion:false};
+  assert.deepEqual(loadSettings().pet,{...stored.pet,desktop:false,follow:false,fullBody:{Rusty:true}});
+  stored.pet.fullBody={Maple:true,Volt:"no",Rusty:false};
+  assert.deepEqual(loadSettings().pet.fullBody,{Maple:true,Rusty:false});
+  stored.pet.desktop=true;
+  assert.equal(loadSettings().pet.desktop,true);
+  assert.match(render(),/aria-label="Pet companion · Flash"[^>]+data-motion="false"/);
+});
+
 test("legacy branding defaults change once and later opt-ins are remembered",t=>{
   let stored={wordmark:true,greeting:true};
   const previous=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
@@ -377,7 +674,7 @@ test("space and group editors put destructive actions before Done",()=>{
   assert.match(space,/aria-label="Follow browser"/);
   assert.doesNotMatch(space,/aria-label="Light"/);
   assert.match(space,/<footer>.*Delete.*Done/);
-  const browser={vertical:true,tabs:[{id:1,group:7}],groups:[item],suggestions:{}};
+  const browser={vertical:true,settings:DEFAULT_SETTINGS,tabs:[{id:1,group:7}],groups:[item],suggestions:{}};
   const edit=renderToStaticMarkup(createElement(Organizer,{browser,panel:{kind:"edit",id:7,ids:[]}}));
   assert.match(edit,/Add a tab.*Ungroup tabs.*<footer>.*Close group.*Done/);
   for(const html of [space,edit])assert.match(html,/aria-label="Slate" aria-pressed="true"/);
@@ -407,12 +704,8 @@ test("settings expose native keyboard-operable switches",t=>{
   for(const page of ["General","New tab","Tabs","Performance","Search"]){
     const html=renderToStaticMarkup(createElement(Settings,{request:{page},profile:{downloadList:{entries:[]}},settings:DEFAULT_SETTINGS}));
     assert.match(html,/role="switch"/,page);
-    // Export categories select file contents, unlike persistent browser preferences.
-    const preferences=html.replace(/<fieldset class="backup-choices"[\s\S]*?<\/fieldset>/,"");
-    if(page==="General") {
-      assert.equal((html.match(/type="checkbox"[^>]*class="import-check"[^>]*checked=""/g)??[]).length,7);
-      assert.match(html,/Deselect all/);
-    }
+    const preferences=html;
+    assert.doesNotMatch(html,/backup-choices/);
     assert.doesNotMatch(preferences,/type="checkbox"(?! role="switch")/);
   }
 });
@@ -473,17 +766,30 @@ test("audio is scoped to tabs and icons come from the local origin cache",async(
  }
 });
 
-test("features are grouped above About and disabled tools leave settings navigation",()=>{
-  const render=enabled=>renderToStaticMarkup(createElement(Settings,{
-    request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,notesEnabled:enabled,tasksEnabled:enabled,timeEnabled:enabled},
+test("About explains the upgrade channel and exposes the automatic update preference",()=>{
+  const html=renderToStaticMarkup(createElement(Settings,{request:{page:"About"},profile:{},settings:DEFAULT_SETTINGS}));
+  assert.match(html,/Browser updates.*microbrowser\.app.*>GitHub<.*Telegram/s);
+  assert.match(html,/Browser updates.*Upgrade.*Update automatically.*role="switch"/s);
+  assert.match(html.split("Update automatically")[1], /<input[^>]+disabled/);
+});
+
+test("Features separates individual tool pages while Pets stays in the main list",()=>{
+  const render=(page,enabled=true)=>renderToStaticMarkup(createElement(Settings,{
+    request:{page},profile:{},focus:idleFocus,
+    settings:{...DEFAULT_SETTINGS,notesEnabled:enabled,tasksEnabled:enabled,timeEnabled:enabled},
   }));
-  const html=render(true);
-  assert.match(html,/Features[\s\S]+About/);
-  assert.equal((html.match(/role="switch"/g)||[]).length,4);
-  assert.match(html,/Enable Notes.*Open Notes in.*Enable Tasks.*Show tasks due today/s);
-  assert.doesNotMatch(html,/>Open Notes<|<nav[^>]*>[\s\S]*?>Notes<\/button>/);
-  assert.doesNotMatch(render(false),/Open Notes in|Show tasks due today/);
-  assert.doesNotMatch(render(false).split("</nav>")[0],/Notes|Tasks|Time and Focus/);
+  for (const [page,label] of [["Pets","Enable browser companion"],["Notes","Open Notes in"],["Tasks","Show tasks due today"],["Time and Focus","Focus length"]]) {
+    const [nav,body]=render(page).split("</nav>");
+    assert.match(nav,/>Pets<.*>Features<.*>Notes<.*>Tasks<.*>Time and Focus</s);
+    assert.doesNotMatch(nav,/Spaces &amp; Pins|Passwords|Extensions|Features<\/button>/);
+    assert.ok(nav.split('aria-current="page"')[1].split("</button>")[0].includes(">"+page));
+    assert.ok(body.includes(label));
+  }
+  assert.match(render("Pets"),/Pets were first suggested by SimretHW/);
+  assert.doesNotMatch(render("Notes",false),/Open Notes in/);
+  assert.doesNotMatch(render("Tasks",false),/Show tasks due today/);
+  assert.match(render("Tabs"),/Unread counts on pinned tabs/);
+  assert.match(render("Appearance"),/Use each space/);
 });
 
 test("interface language follows the operating system unless explicitly selected",async()=>{
@@ -497,13 +803,13 @@ test("interface language follows the operating system unless explicitly selected
   assert.equal(resolveLocale("system","zz-ZZ"),"en");
   assert.equal(resolveLocale("en","es-ES"),"en");
   const html=renderToStaticMarkup(createElement(Locale.Provider,{value:"es"},createElement(Settings,{
-    request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,language:"es"},
+    request:{page:"Notes"},profile:{},settings:{...DEFAULT_SETTINGS,language:"es"},
   })));
   assert.match(html,/Funciones/);
   assert.match(html,/Notas/);
   assert.match(html,/Tareas/);
   const arabic=renderToStaticMarkup(createElement(Locale.Provider,{value:"ar"},createElement(Settings,{
-    request:{page:"Features"},profile:{},settings:{...DEFAULT_SETTINGS,language:"ar"},
+    request:{page:"Notes"},profile:{},settings:{...DEFAULT_SETTINGS,language:"ar"},
   })));
   assert.match(arabic,/dir="rtl"/);
   assert.match(arabic,/الإعدادات/);
@@ -541,4 +847,348 @@ test("history CSV handles portable and per-visit files, quoting and unsafe rows"
   assert.deepEqual(rows.rows,[[url,"New",Date.parse("2025-01-02"),2]]);
   assert.throws(()=>parseHistory("unknown,headers"));
   assert.throws(()=>parseHistory('date,url\n"unclosed'));
+});
+
+test("site colors persist only valid origin choices", t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const siteDarkening = {
+    "https://example.com": "site", "http://localhost:3000": "force",
+    "https://other.org": "auto", "file:///": "force", bad: "force",
+    "https://example.com/path": "site"
+  };
+  Object.defineProperty(globalThis, "localStorage", {configurable:true,
+    value:{getItem:()=>JSON.stringify({siteDarkening})}});
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,"localStorage",previous);else delete globalThis.localStorage;});
+  assert.deepEqual(loadSettings().siteDarkening, {
+    "https://example.com": "site", "http://localhost:3000": "force"
+  });
+});
+
+test("automatic darkening samples native colors once and respects forced colors", async () => {
+  const {readFile} = await import("node:fs/promises");
+  const {runInNewContext} = await import("node:vm");
+  const script = await readFile("src-tauri/src/engine/needs-darkening.js", "utf8");
+  function needs(backgroundColor, colorScheme="normal", theme="", forced=false) {
+    const documentElement = {colorScheme, backgroundColor, dataset:{theme}, classList:{contains:x=>x===theme}};
+    return runInNewContext(script, {document:{documentElement, body:{backgroundColor:"rgba(0, 0, 0, 0)"}},
+      getComputedStyle:x=>x, matchMedia:()=>({matches:forced})});
+  }
+  const white = "rgb(255, 255, 255)";
+  assert.equal(needs(white), true);
+  assert.equal(needs("rgb(9, 9, 11)"), false);
+  assert.equal(needs(white, "light dark"), false);
+  assert.equal(needs(white, "normal", "dark"), false);
+  assert.equal(needs(white, "light", "light"), false);
+  assert.equal(needs(white, "normal", "", true), false);
+});
+
+test("shortcut settings include search and an icon for each editable action", async () => {
+  const {actionNames}=await vite.ssrLoadModule("/src/browser/shortcuts.ts");
+  const html=renderToStaticMarkup(createElement(Settings,{
+    request:{page:"Shortcuts"},profile:{},
+    settings:{...DEFAULT_SETTINGS,timeEnabled:true,tasksEnabled:true,notesEnabled:true},
+  }));
+  const list=html.split('aria-label="Search shortcuts"')[1]?.split("Restore default shortcuts")[0];
+  assert.ok(list);
+  assert.doesNotMatch(list,/aria-expanded|inert=/);
+  assert.match(list,/Tabs and windows.*Jump to a tab.*Navigation.*Page tools.*Bookmarks and history/s);
+  assert.equal(new Set([...list.matchAll(/aria-label="Edit ([^"]+)"/g)].map(m=>m[1])).size,actionNames.length);
+  assert.equal(list.match(/aria-label="Edit /g)?.length,actionNames.length);
+  const rows=list.split('class="shortcut-row"').slice(1);
+  assert.equal(rows.length,actionNames.length);
+  for(const row of rows)assert.match(row.split('aria-label="Edit ')[0],/<svg [^>]*>.*?<path d="/s);
+});
+
+test("letter favicons use the hostname even with a cached image", async () => {
+  const {Favicon, LetterIcons, SiteIcons}=await vite.ssrLoadModule("/src/shell/components/Tabs.tsx");
+  const html=renderToStaticMarkup(createElement(LetterIcons.Provider,{value:true},
+    createElement(SiteIcons.Provider,{value:{"https://www.example.org":"data:image/png;base64,AAAA"}},
+      createElement(Favicon,{url:"https://www.example.org/path"}),
+      createElement(Favicon,{url:"",host:"news.example.org"}))));
+  assert.match(html,/>E<\/span>/);
+  assert.match(html,/>N<\/span>/);
+  assert.doesNotMatch(html,/<img/);
+});
+
+test("short flicks switch while slow drags settle and edges resist", async()=>{
+  const {swipeDirection,swipeOffset}=await vite.ssrLoadModule("/src/shell/useSpaceSwipe.ts");
+  assert.equal(swipeDirection(18,2,.6),1);
+  assert.equal(swipeDirection(18,2,.1),0);
+  assert.equal(swipeDirection(-18,2,.6),0);
+  assert.equal(swipeDirection(18,40,.8),0);
+  assert.ok(swipeOffset(12,false)<swipeOffset(12,true));
+  assert.ok(swipeOffset(-1000,true)<=10);
+});
+
+test("space swipes ignore small movements and vertical scrolling", async () => {
+  const {swipeDirection}=await vite.ssrLoadModule("/src/shell/useSpaceSwipe.ts");
+  assert.equal(swipeDirection(16,0),0);
+  assert.equal(swipeDirection(55,80),0);
+  assert.equal(swipeDirection(80,4),1);
+  assert.equal(swipeDirection(-70,8),-1);
+});
+
+test("rapid swipes distinguish reversals and new gestures from inertia", async () => {
+  const {wheelGesture}=await vite.ssrLoadModule("/src/shell/useSpaceSwipe.ts");
+  const wheel=wheelGesture();
+  assert.deepEqual([60,40,10,4,60,-65,-22,-5].map((x,i)=>wheel(x,0,i*12)),[1,0,0,0,1,-1,0,0]);
+  assert.equal(wheel(0,100,240),0);
+  assert.equal(wheel(62,0,272),1);
+  const tail=wheelGesture();
+  assert.deepEqual([28,19,0,14,7,3,24].map((x,i)=>tail(x,1,i*10)),[1,0,0,0,0,0,1]);
+});
+
+test("appearance keeps sidebar choices vertical and offers progress and number hints",()=>{
+  const render=(tabLayout,glassStatus="off")=>renderToStaticMarkup(createElement(Settings,{
+    request:{page:"Appearance"},profile:{glassStatus},settings:{...DEFAULT_SETTINGS,tabLayout,glass:glassStatus==="off"?"off":"liquid"},
+  }));
+  for(const layout of ["expanded","compact"]) {
+    assert.match(render(layout),/When the sidebar collapses[\s\S]*Hide completely[\s\S]*Show icons only[\s\S]*Glass[\s\S]*Frosted[\s\S]*Liquid[\s\S]*playing in other tabs/);
+  }
+  assert.doesNotMatch(render("horizontal"),/When the sidebar collapses|playing in other tabs/);
+  for(const layout of ["horizontal","expanded","compact"]) {
+    const html=render(layout);
+    assert.match(html,/Show the Add button for split view/);
+    assert.match(html,/role="radiogroup"[\s\S]*value="left"[\s\S]*value="top"[\s\S]*value="right"/);
+  }
+  assert.match(render("horizontal","reduced"),/Transparency effects and Contrast themes/);
+  assert.match(render("expanded","unavailable"),/Glass is unavailable/);
+  assert.match(render("compact","ready"),/Frosted adds more tint than Liquid/);
+  assert.match(render("horizontal"),/Show how far[\s\S]*holding Ctrl/);
+});
+
+test("standard shortcuts follow the strip through pins, groups and reversed splits", async () => {
+  const {numberedTabs,tabIndex}=await vite.ssrLoadModule("/src/browser/tabNumbers.ts");
+  const tabs=Array.from({length:147},(_,i)=>({id:i+1,group:i===4?1:null,pinned:i===2}));
+  assert.deepEqual(numberedTabs(tabs,true,null).slice(0,4).map(t=>t.id),[3,5,1,2]);
+  assert.deepEqual(numberedTabs(tabs,false,{firstId:6,secondId:2}).slice(0,4).map(t=>t.id),[3,1,6,2]);
+  for(const count of [1,8,9,40,147]) {
+    assert.equal(tabIndex(9,count),count-1);
+    assert.equal(tabIndex(8,count),count<8?-1:7);
+    assert.equal(tabIndex(0,count),-1);
+    assert.equal(tabIndex(10,count),-1);
+  }
+});
+
+test("legacy profiles default to solid left tabs and keep existing number bindings",t=>{
+  let stored={shortcuts:{newTab:"Ctrl+1"}};
+  const previous=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
+  Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:()=>JSON.stringify(stored)}});
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,"localStorage",previous);else delete globalThis.localStorage;});
+  const settings=loadSettings();
+  assert.equal(settings.sidebarRight,false);
+  assert.equal(settings.sidebarCollapse,"hidden");
+  assert.equal(settings.glass,"off");
+  assert.equal(settings.readingProgress,true);
+  stored.readingProgress=false;
+  assert.equal(loadSettings().readingProgress,false);
+  assert.equal(settings.showSplitTabs,false);
+  assert.equal(DEFAULT_SETTINGS.showAddButton,true);
+  assert.equal(settings.showAddButton,true);
+  assert.equal(settings.shortcuts.newTab,"Ctrl+1");
+  assert.notEqual(settings.shortcuts.tab1,"Ctrl+1");
+  stored={showAddButton:false,showSplitTabs:true,sidebarRight:true,sidebarCollapse:"icons",glass:"liquid",readingProgress:true,sidebarMedia:false,tabNumbers:false};
+  for(const [key,value] of Object.entries(stored))assert.equal(loadSettings()[key],value);
+});
+
+test("short trackpad strokes switch once and accumulate small reversals",async()=>{
+  const {wheelGesture}=await vite.ssrLoadModule("/src/shell/useSpaceSwipe.ts");
+  const wheel=wheelGesture();
+  const input=[3,5,8,14,10,7,5,2,-3,-5,-8,-9,-4,-2,7,9];
+  assert.deepEqual(input.map((dx,i)=>wheel(dx,0,i*9)),
+    [0,0,1,0,0,0,0,0,0,0,-1,0,0,0,0,1]);
+  assert.equal(wheel(8,0,300),0);
+  assert.equal(wheel(8,0,500),0);
+  assert.equal(wheel(10,15,508),0);
+  assert.equal(wheel(10,-15,516),0);
+});
+
+test("late switch replies cannot rewind the active space or its tabs", async()=>{
+  const {latestSnapshot}=await vite.ssrLoadModule("/src/browser/events.ts");
+  const tabs=[{id:1,space:0},{id:3,space:2},{id:5,space:4}];
+  const first={tabs,sequence:10,activeId:1};
+  const second={tabs,sequence:11,activeId:3};
+  const third={tabs,sequence:12,activeId:5};
+  const back={tabs,sequence:13,activeId:3};
+  let current=first;
+  const visible=[second,third,{...second},{...third},first,back,third].map(snapshot=>{
+    current=latestSnapshot(current,snapshot);
+    return current.tabs.find(tab=>tab.id===current.activeId).space;
+  });
+  assert.deepEqual(visible,[2,4,4,4,4,2,2]);
+  assert.equal(latestSnapshot(back,{...back}),back);
+});
+
+test("sidebar and native content reserve matching gutters in every layout",async()=>{
+  const {sidebarLayout}=await vite.ssrLoadModule("/src/shell/settings.ts");
+  for(const sidebarRight of [false,true]){
+    const s={...DEFAULT_SETTINGS,sidebarRight,sidebarWidth:360};
+    assert.equal(sidebarLayout(s,false,false).sidebarWidth,376);
+    s.tabLayout="compact";
+    assert.equal(sidebarLayout(s,false,false).sidebarWidth,8);
+    s.sidebarCollapse="icons";
+    assert.equal(sidebarLayout(s,false,false).sidebarWidth,64);
+    assert.equal(sidebarLayout(s,true,true).sidebarWidth,192);
+    s.tabLayout="horizontal";
+    assert.equal(sidebarLayout(s,false,false).sidebarWidth,0);
+  }
+});
+
+test("vertical folders follow bookmarks and precede the loose tab section",()=>{
+  const tabs=[null,null,2].map((group,id)=>({id,group,pinned:id===0,title:"Example "+id,url:"",space:0}));
+  const html=renderToStaticMarkup(createElement(Tabs,{
+    vertical:true,tabs,groups:[{id:2,name:"Folder",color:"#888",collapsed:false}],
+    activeId:1,sleeping:[],failed:[],split:null,bookmarks:"Saved bookmarks",clearLoose:()=>{}
+  }));
+  assert.match(html,/pin-grid.*Saved bookmarks.*data-collection="2".*loose-tabs.*Clear.*data-tab-id="1"/s);
+  assert.equal(html.match(/data-tab-id=/g).length,3);
+});
+test("download filters match file extensions and local calendar dates",async()=>{
+  const {accepts}=await vite.ssrLoadModule("/src/shell/components/DownloadFilters.tsx");
+  const now=new Date(2026,11,24,15);
+  const match=(file,day,when)=>accepts(file,new Date(2026,11,day).getTime(),{types:["Documents","Images"],when},now);
+  assert.equal(match("a.PDF",24,"Today"),true);
+  assert.equal(match("a.jpg",21,"This week"),true);
+  assert.equal(match("a.png",20,"This week"),false);
+  assert.equal(match("a.pdf",1,"This month"),true);
+  assert.equal(match("a.exe",24,"Today"),false);
+});
+
+test("close prompts show the action first and keep private changes out of settings", async () => {
+  const {default:CloseDialog}=await vite.ssrLoadModule("/src/shell/components/CloseDialog.tsx");
+  const prompt={title:"Close all tabs?", detail:"You have 47 tabs open in this browser window.", action:"Close all"};
+  for (const canRemember of [true,false]) {
+    const html=renderToStaticMarkup(createElement(CloseDialog,{prompt,canRemember}));
+    assert.match(html,/role="alertdialog".*47 tabs.*Close all<.*Cancel</);
+    assert.equal(html.includes("checkbox"),canRemember);
+  }
+});
+
+test("missing confirmation preferences protect tabs and preserve explicit choices",()=>{
+  const previous=globalThis.localStorage;
+  try{
+    for(const stored of [{},{askMany:false,askLast:false,askQuit:true,askGroup:false}]){
+      globalThis.localStorage={getItem:()=>JSON.stringify(stored)};
+      const {askMany,askLast,askQuit,askGroup}=loadSettings();
+      assert.deepEqual({askMany,askLast,askQuit,askGroup},{askMany:true,askLast:true,askQuit:false,askGroup:true,...stored});
+    }
+  }finally{globalThis.localStorage=previous}
+});
+
+test("shortcut groups expose their actions without expanding a section",()=>{
+  const html=renderToStaticMarkup(createElement(Settings,{
+    request:{page:"Shortcuts"},profile:{},settings:DEFAULT_SETTINGS,
+  }));
+  const groups=html.split('class="shortcut-group settings-card"').slice(1);
+  assert.ok(groups.length>1);
+  for(const group of groups){
+    const section=group.split("</section>")[0];
+    assert.match(section,/<h3[^>]*>.*aria-label="Edit /s);
+    assert.doesNotMatch(section,/aria-expanded=|aria-hidden="true"[^>]*class="shortcut-row"|<details|inert=/);
+  }
+});
+
+test("smart tabs fold only sleeping background tabs across the top",()=>{
+  const tabs=[1,2,3,4].map(id=>({id,title:"Page "+id,url:"https://example.org",space:0,pinned:id===1,group:null}));
+  const render=(vertical,smartTabs)=>renderToStaticMarkup(createElement(Tabs,{
+    tabs,vertical,smartTabs,groups:[],activeId:3,sleeping:[1,2,3],failed:[],split:null,
+  }));
+  assert.equal(DEFAULT_SETTINGS.smartTabs,false);
+  assert.doesNotMatch(render(false,false),/data-folded|tab-count/);
+  assert.doesNotMatch(render(true,true),/data-folded|tab-count/);
+  const smart=render(false,true);
+  assert.equal(smart.match(/data-folded=/g)?.length,1);
+  assert.match(smart,/data-tab-id="2"[^>]*data-folded/);
+  assert.match(smart,/Show all 4 tabs/);
+});
+
+test("automatic closure and cross-profile playback require opt-in",()=>{
+  const previous=globalThis.localStorage;
+  try{
+    for(const [raw,hours] of [[{},0],[{cleanupHours:-1},0],[{cleanupHours:1.5},0],[{cleanupHours:168},168]]){
+      globalThis.localStorage={getItem:()=>JSON.stringify(raw)};
+      const saved=loadSettings();
+      assert.equal(saved.cleanupHours,hours);
+      assert.equal(saved.sharePlaying,false);
+      assert.equal(saved.suggestCleanup,false);
+      assert.equal(saved.autoFloat,true);
+    }
+  }finally{globalThis.localStorage=previous}
+});
+
+test("focus shows configured breaks and combines short sessions against a daily goal",async()=>{
+  const {DailyGoal}=await vite.ssrLoadModule("/src/shell/components/Focus.tsx");
+  const html=renderToStaticMarkup(createElement(Settings,{
+    request:{page:"Time and Focus"},profile:{},focus:idleFocus,
+    settings:{...DEFAULT_SETTINGS,timeEnabled:true,focus:{...DEFAULT_SETTINGS.focus,repeat:true,shortBreak:7,longBreak:20}},
+  }));
+  assert.match(html,/Short break.*7 min.*Long break.*20 min.*Daily target/s);
+  const progress=minutes=>renderToStaticMarkup(createElement(DailyGoal,{ms:minutes*60000,goalMinutes:120}));
+  assert.match(progress(50),/50 min of 2 h.*1 h 10 min remaining/s);
+  assert.match(progress(125),/2 h 5 min of 2 h.*Daily goal reached/s);
+});
+
+test("Help, toolbar recovery and focus duration controls",()=>{
+  const render=page=>renderToStaticMarkup(createElement(Settings,{
+    request:{page},profile:{},focus:idleFocus,settings:{...DEFAULT_SETTINGS,toolbar:[],timeEnabled:true},
+  })).split("</nav>").pop();
+  assert.match(render("Help"),/Take the Micro tour/);
+  assert.doesNotMatch(render("Help"),/Import from another browser/);
+  assert.match(render("Appearance"),/Toolbar buttons.*Restore defaults.*Show Settings/s);
+  assert.match(render("Time and Focus"),/role="slider" aria-label="Focus length" aria-valuemin="5" aria-valuemax="90"/);
+});
+
+test("companion suggestions match typing, deduplicate and respect providers",async()=>{
+  const {matchingSearches}=await vite.ssrLoadModule("/src/browser/companion.ts");
+  const entry=(query,provider="one")=>({query,provider,count:1,time:5});
+  const log={recent:[entry("Cats"),entry("cat food"),entry("cat toys","two")],
+    frequent:[entry("wild cats"),entry("cats"),entry("cat","off")]};
+  const sites=[{url:"one"},{url:"two"}];
+  const results=(text,provider="",history=true)=>matchingSearches(log,text,sites,provider,history).map(e=>e.query);
+  assert.deepEqual(results(" "),[]);
+  assert.deepEqual(results("CAT"),["cats","cat food","cat toys"]);
+  assert.deepEqual(results("cat","one"),["cats","cat food","wild cats"]);
+  assert.deepEqual(results("cat","one",false),["cats","wild cats"]);
+  assert.deepEqual(results("cat","off"),[]);
+});
+
+test("pet providers filter on prefixes without routing partial shortcuts",async()=>{
+  const {providerMatches,typedSite}=await vite.ssrLoadModule("/src/browser/companion.ts");
+  const sites=[{name:"YouTube",keys:"yt youtube",enabled:true},{name:"Yahoo",keys:"yh",enabled:false},{name:"GitHub",keys:"gh",enabled:true}];
+  assert.deepEqual(providerMatches("y",sites),[sites[0]]);
+  assert.deepEqual(providerMatches("!YT",sites),[sites[0]]);
+  assert.deepEqual(providerMatches("yt dogs",sites),[]);
+  assert.equal(typedSite("y",sites),undefined);
+  assert.equal(typedSite("yt dogs",sites),sites[0]);
+});
+
+test("page zoom shows the current percentage and reset in either layout",async()=>{
+  const {default:PageZoom}=await vite.ssrLoadModule("/src/shell/components/PageZoom.tsx");
+  for(const vertical of [true,false]){
+    const browser={vertical,active:{url:"https://example.org"},pageZoom:75,panel:{kind:"zoom"},settings:DEFAULT_SETTINGS,suggestions:{}};
+    const render=()=>renderToStaticMarkup(createElement(PageZoom,{browser}));
+    assert.match(render(),/Page zoom, 75%.*<output.*75%.*Zoom out.*Zoom in.*Reset/s);
+    browser.pageZoom=200;
+    assert.match(render(),/aria-label="Zoom in"[^>]*disabled/);
+    browser.active.url="";
+    assert.equal(render(),"");
+  }
+});
+
+test("space shows the folders and ungrouped tabs with their own controls",()=>{
+  const tabs=[null,null,2,2].map((group,id)=>({id,group,pinned:id===0,title:"Example "+id,url:"",space:0}));
+  const html=renderToStaticMarkup(createElement(Tabs,{
+    vertical:true,tabs,groups:[{id:2,name:"Folder",color:"#888",collapsed:false}],
+    activeId:2,sleeping:[],failed:[],split:null,clearLoose:()=>{}
+  }));
+  for(const tab of tabs) assert.ok(html.includes('data-tab-id="'+tab.id+'"'));
+  assert.match(html,/Folder.*clear-loose/s);
+});
+
+test("space symbols have names and fit the native icon field",()=>{
+  const editor=renderToStaticMarkup(createElement(SpaceEditor,{item:null,count:0,error:"",canDelete:false}));
+  assert.ok((editor.match(/aria-pressed=/g)??[]).length>=36);
+  assert.match(editor,/aria-label="Compass"/);
+  const header=renderToStaticMarkup(createElement(SpaceBar,{browser:{vertical:true,space:{name:"Travel",id:1,icon:":compass"}}}));
+  assert.doesNotMatch(header,/:compass|Collapse space|Expand space/);
 });

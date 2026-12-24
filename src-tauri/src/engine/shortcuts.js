@@ -9,5 +9,6 @@ window.addEventListener("keydown", function(event) {
   if (!action) return;
   event.preventDefault();
   event.stopPropagation();
+  if (event.repeat && !["next","previous","zoomIn","zoomOut"].includes(action)) return;
   send(action);
 }, true);

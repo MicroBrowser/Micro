@@ -16,34 +16,35 @@ export default function Organizer({browser,panel}:{browser:Browser;panel:NonNull
   const {groups,tabs}=browser;
   const {ids}=panel;
   const edit=groups.find(group=>group.id===panel.id);
-  const [confirmClose,setConfirmClose]=useState(false);
   const [error,setError]=useState("");
   const [color,setColor]=useState(edit?.color??colors.find(c=>!groups.some(g=>g.color===c))??colors[0]);
   const [draft,setDraft]=useState(edit?.name??"");
   const suggested=availableGroupName(groups);
-  const count=edit?tabs.filter(t=>t.group===edit.id).length:ids.length;
+  const children=new Set(groups.filter(g=>g.parent===edit?.id && edit).map(g=>g.id));
+  const parents=groups.filter(g=>g.parent==null && g.id!==edit?.id);
+  const [parent,setParent]=useState<number|null>(edit?.parent??null);
+  const count=edit?tabs.filter(t=>t.group===edit.id || (t.group!==null && children.has(t.group))).length:ids.length;
   const submit=(action:Organization)=>browser.organize(action).catch(e=>setError(String(e)));
   const title=edit?"Edit group":"New group";
   const anchor=edit?'[data-group-id="'+edit.id+'"]':'[data-tab-id="'+ids[0]+'"]';
 
-  if(edit && confirmClose)return <ChromePanel browser={browser} label="Close group" anchor={anchor}>
-    <div role="alertdialog" aria-label="Close group" className="collection-editor"
-      onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();setConfirmClose(false);}}}>
-      <h2 className="break-words font-semibold">Close “{edit.name}”?</h2>
-      <p>{count===1?"The tab will close.":`All ${count} tabs will close.`} To keep them open, choose Ungroup tabs.</p>
-      {error&&<p role="alert">{error}</p>}
-      <footer>
-        <button autoFocus onClick={()=>setConfirmClose(false)}>Cancel</button>
-        <button className="confirm" onClick={()=>submit({kind:"closeGroup",id:edit.id})}>Close group</button>
-      </footer>
-    </div>
-  </ChromePanel>;
+  function closeGroup() {
+    if (!edit) return;
+    const action = { kind: "closeGroup", id: edit.id } as const;
+    if (!browser.settings.askGroup) return submit(action);
+    browser.setPanel(null);
+    browser.setClosePrompt({
+      key: "askGroup", title: "Close “" + edit.name + "”?",
+      detail: (count === 1 ? "One tab will close." : count + " tabs will close.") + " To keep them open, choose Ungroup tabs.",
+      action: "Close group", confirm: () => browser.organize(action),
+    });
+  }
 
   return <ChromePanel browser={browser} label={title} anchor={anchor}>
     <form className="collection-editor group-editor" onSubmit={event=>{
       event.preventDefault();
       const name=draft.trim()||suggested;
-      void submit(edit?{kind:"rename",id:edit.id,name,color}:{kind:"group",ids,name,color});
+      void submit(edit?{kind:"rename",id:edit.id,name,color,parent}:{kind:"group",ids,name,color,parent});
     }}>
       <label className="name">
         <span className="size-2.5 shrink-0 rounded-full" style={{backgroundColor:color}}/>
@@ -51,6 +52,14 @@ export default function Organizer({browser,panel}:{browser:Browser;panel:NonNull
           onFocus={e=>e.target.select()} placeholder={suggested} aria-label="Group name"/>
         <span className="text-xs opacity-60">{count} {count===1?"tab":"tabs"}</span>
       </label>
+      {!children.size && parents.length>0 && <label className="flex items-center gap-2 px-1 py-1.5 text-xs">
+        <span className="shrink-0">Parent group</span>
+        <select className="min-w-0 flex-1 rounded-md bg-zinc-500/10 p-1" value={parent??""}
+          onChange={event=>setParent(event.target.value?Number(event.target.value):null)}>
+          <option value="">Top level</option>
+          {parents.map(group=><option key={group.id} value={group.id}>{group.name}</option>)}
+        </select>
+      </label>}
       <ColorPicker value={color} onChange={setColor}/>
       {edit&&<div className="border-y border-zinc-500/15 py-0.5">
         <button type="button" className={row} onClick={()=>submit({kind:"newInGroup",id:edit.id})}>
@@ -64,7 +73,7 @@ export default function Organizer({browser,panel}:{browser:Browser;panel:NonNull
       </div>}
       {error&&<p role="alert">{error}</p>}
       <footer>
-        {edit?<button type="button" className="danger" onClick={()=>setConfirmClose(true)}>Close group…</button>
+        {edit?<button type="button" className="danger" onClick={closeGroup}>Close group{browser.settings.askGroup?"…":""}</button>
           :<button type="button" onClick={()=>browser.setPanel(null)}>Cancel</button>}
         <button className="primary">{edit?"Done":"Create"}</button>
       </footer>

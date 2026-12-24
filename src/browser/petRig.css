@@ -1,0 +1,61 @@
+/* SVG joint coordinates are in the shared 100-unit viewBox. */
+.pet-rig, .pet-walk { --cycle: .8s; --lean: 5deg; }
+.pet-rig, .pet-rig span { display:grid; line-height:0; }
+.pet-rig :is(span,svg) { grid-area:1/1; overflow:visible; }
+.pet-rig .left-side { transform:scaleX(-1); }
+:is(.pet-rig,.pet-walk)[data-kind=Rusty] { --cycle: .64s; }
+:is(.pet-rig,.pet-walk)[data-kind=Volt] { --cycle: .42s; --lean: 10deg; }
+:is(.pet-rig,.pet-walk):is([data-kind=Jelly],[data-kind=Fern],[data-kind=Pip]) { --cycle: 1.2s; }
+.pet-rig:is([data-kind=Orbit],[data-kind=Dot],[data-kind=Mac]) { --lean: 2deg; }
+.pet-rig:is([data-kind=Sunny],[data-kind=Mochi],[data-kind=Wisp]) { --lean: 8deg; }
+.pet-tail { transform-origin: 62% 82%; }
+.pet-arm { transform-origin: 65% 63%; }
+.pet-foot { transform-origin: 61% 81%; }
+.pet-head { transform-origin: 50% 60%; }
+.pet-spine { transform-origin: 50% 96%; }
+.pet-buddy .pet-eyes { transform-origin: 32px 35px; }
+.pet-buddy [data-pose=sleep] .pet-eyes { transform:scaleY(.12); }
+
+@media (prefers-reduced-motion:no-preference) {
+  .pet-buddy[data-motion=true] {
+    & .pet-tail { animation: tail-wag 4s steps(4) infinite; }
+    & .pet-head { animation: head-rest 4s steps(8) infinite; }
+    & .pet-eyes { animation: eyes-blink 5.4s infinite; }
+    & [data-pose=sleep] .pet-eyes { animation:none; }
+    & [data-pose=sleep] .pet-tail { animation:none; }
+    & [data-pose=click] > svg { animation: cheer .8s ease-in-out; }
+    & [data-pose=sleep] .pet-head { transform:translateY(5px) rotate(-9deg); animation:none; }
+    & [data-pose=working] .pet-head { animation: head-scan 1.35s ease-in-out infinite; }
+    & [data-pose=newTab] .pet-head { animation: head-scan 1.2s ease-in-out; }
+    & [data-pose=failure] .pet-head { animation: head-no .4s ease-in-out 3; }
+    &[data-walking=true] {
+      /* Sample all joints together, independently of the smooth travel path. */
+      & :is(.pet-head,.pet-chest) { animation: stride-bob calc(var(--cycle)/2) steps(3) infinite; }
+      & .pet-arm { animation: arm-swing var(--cycle) steps(6) infinite; }
+      & .pet-foot { animation: foot-step var(--cycle) steps(3) infinite; }
+      & .left-paw { animation-delay: calc(var(--cycle)*-.5); }
+      & .pet-tail { animation: stride-tail var(--cycle) steps(6) infinite; }
+      & :is([data-kind=Bit],[data-kind=Pip]) :is(span,svg) { animation-timing-function:steps(4); }
+    }
+    & [data-pose=click] .pet-arm.right-paw { animation: paw-wave .8s ease-in-out; }
+    & [data-pose=download] .pet-arm { animation: paw-wave .8s ease-in-out 2; }
+    & [data-pose=download] .pet-spine { animation: cheer .8s ease-in-out 2; }
+    &:hover [data-pose=idle] .pet-head { animation:none; transform:rotate(var(--lean)); }
+  }
+}
+@keyframes tail-wag { 25% {transform:rotate(8deg)} 50% {transform:rotate(0)} 75% {transform:rotate(-13deg)} }
+@keyframes stride-tail { 0%,100% {transform:rotate(8deg)} 50% {transform:rotate(-13deg)} }
+@keyframes head-rest { 50% {transform:translateY(1.8%) rotate(var(--lean))} }
+@keyframes eyes-blink { 0%,67%,71%,100% {transform:scaleY(1)} 69% {transform:scaleY(.08)} }
+@keyframes head-scan { 25% {transform:rotate(-10deg)} 75% {transform:rotate(10deg)} }
+@keyframes head-no { 25% {transform:translateX(3%)} 75% {transform:translateX(-3%)} }
+@keyframes stride-bob { 0%,100% {transform:translateY(-3%)} 50% {transform:translateY(-6%)} }
+@keyframes arm-swing { 0%,100% {transform:rotate(-49deg)} 50% {transform:rotate(18deg)} }
+@keyframes foot-step {
+  0%,100% {transform:translate(4%,0) rotate(-7deg)}
+  25% {transform:translate(1%,0)}
+  50% {transform:translate(-2%,0) rotate(6deg)}
+  75% {transform:translate(0,-9%) rotate(-17deg)}
+}
+@keyframes paw-wave { 20%,68% {transform:rotate(-109deg)} 44%,83% {transform:rotate(-75deg)} }
+@keyframes cheer { 18%,78% {transform:scale(1.04,.93)} 44% {transform:translateY(-6px)} }

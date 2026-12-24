@@ -1,0 +1,23 @@
+.general-card .night-time { display:inline-flex; align-items:center; gap:8px; font-variant-numeric:tabular-nums }
+.night-times { position:fixed; inset:auto; margin:0; width:min(232px,95vw); max-height:90vh; padding:0; border-radius:16px; background:var(--home-paper); color:inherit; box-shadow:0 12px 40px #0003; border:1px solid #8883 }
+.night-times::backdrop { background:transparent }
+.night-times form { padding:10px }
+.night-times label { justify-content:space-between; font-weight:500 }
+.night-times input { width:10ch; font-variant-numeric:tabular-nums; background:#8882; border-radius:8px; padding:7px }
+.night-times ul { max-height:min(210px,36vh); overflow:auto; margin:10px 0;  overscroll-behavior:contain }
+.general-card .night-times li button { width:100%; text-align:start; font-variant-numeric:tabular-nums; padding:7px 12px; background:transparent }
+.general-card .night-times li button:is([aria-pressed=true],:hover) { background:#8883 }
+.night-times li button[aria-pressed=true] { font-weight:650 }
+.general-card .night-times footer { display:flex; justify-content:flex-end; gap:6px; padding:0 }
+.font-actions,.font-actions button { display:flex; align-items:center; gap:8px }
+.font-actions { justify-content:space-between; flex-wrap:wrap; padding:12px 0 }
+.font-actions small { opacity:.75; font-size:13px }
+.font-options button { border-radius:9px; font-size:13px; font-weight:500; padding:7px 11px; background:#8882 }
+.font-options button:enabled:hover { background:#8883 }
+.font-options button:disabled { opacity:.55 }
+.font-options { font-family:system-ui; border-bottom:1px solid #8882 }
+.font-actions { padding-inline:0; font-size:13px }
+.font-options :is(bdi,select) { overflow-wrap:anywhere; max-width:60% }
+.font-preview { border-radius:14px; background:#8881; padding:16px; margin-bottom:12px; font-size:13px }
+.font-preview p { margin-block:12px; font-size:20px; max-height:120px; overflow:auto }
+.font-preview button+button { margin-inline-start:8px }

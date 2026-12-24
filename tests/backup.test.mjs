@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {protectBackup} from "../src/browser/backup.ts";
-import {readArchive} from "../src/browser/migration.ts";
+import {readArchive,reviewSites,approvedArchive} from "../src/browser/migration.ts";
 
 const secret = "quiet green forest";
 const data = JSON.stringify({version:1,profiles:[{name:"Personal",text:"ሰላም".repeat(18000)},{name:"Work"}]});
@@ -22,4 +22,13 @@ test("no plaintext fallback or empty export password",async()=>{
   await assert.rejects(readArchive(file(data),secret),/password-protected/);
   await assert.rejects(protectBackup(data,"short"),/12 characters/);
   await assert.rejects(protectBackup(data," ".repeat(12)),/12 characters/);
+});
+
+test("site approvals are opt-in and isolated by profile",()=>{
+  const profile={sites:{"https://one.test":{css:"nav{}",pages:{}}}};
+  const text=JSON.stringify({profiles:[profile,profile]});
+  const [one,two]=reviewSites(text,"");
+  assert.equal(reviewSites(approvedArchive(text,[]),"").length,0);
+  assert.deepEqual(reviewSites(approvedArchive(text,[two.key]),""),[two]);
+  assert.deepEqual(reviewSites(text,"0"),[one]);
 });

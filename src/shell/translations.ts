@@ -1,6 +1,14 @@
 // Keys are the English interface strings. Missing entries fall back to English.
 export const translations: Record<string, Record<string,string>> = {
   "ar": {
+    "Add": "إضافة",
+    "Add to split view": "إضافة إلى العرض المنقسم",
+    "Webpage": "صفحة ويب",
+    "Search tabs": "البحث في علامات التبويب",
+    "No matching tabs": "لا توجد علامات تبويب مطابقة",
+    "Show the Add button for split view": "إظهار زر الإضافة للعرض المنقسم",
+    "Show open tabs in split view": "إظهار علامات التبويب المفتوحة في العرض المنقسم",
+    "Or bring in an open tab": "أو أضف علامة تبويب مفتوحة",
     "Settings": "الإعدادات",
     "General": "عام",
     "Appearance": "المظهر",
@@ -66,6 +74,14 @@ export const translations: Record<string, Record<string,string>> = {
     "Pin sidebar": "تثبيت الشريط الجانبي"
   },
   "hi": {
+    "Add": "जोड़ें",
+    "Add to split view": "स्प्लिट व्यू में जोड़ें",
+    "Webpage": "वेबपेज",
+    "Search tabs": "टैब खोजें",
+    "No matching tabs": "कोई मेल खाता टैब नहीं",
+    "Show the Add button for split view": "स्प्लिट व्यू के लिए जोड़ें बटन दिखाएँ",
+    "Show open tabs in split view": "स्प्लिट व्यू में खुले टैब दिखाएँ",
+    "Or bring in an open tab": "या कोई खुला टैब जोड़ें",
     "Settings": "सेटिंग",
     "General": "सामान्य",
     "Appearance": "दिखावट",
@@ -131,6 +147,14 @@ export const translations: Record<string, Record<string,string>> = {
     "Pin sidebar": "साइडबार पिन करें"
   },
   "nl": {
+    "Add": "Toevoegen",
+    "Add to split view": "Toevoegen aan gesplitste weergave",
+    "Webpage": "Webpagina",
+    "Search tabs": "Tabbladen zoeken",
+    "No matching tabs": "Geen overeenkomende tabbladen",
+    "Show the Add button for split view": "Knop Toevoegen voor gesplitste weergave tonen",
+    "Show open tabs in split view": "Open tabbladen weergeven in gesplitste weergave",
+    "Or bring in an open tab": "Of voeg een open tabblad toe",
     "Settings": "Instellingen",
     "General": "Algemeen",
     "Appearance": "Uiterlijk",
@@ -196,6 +220,14 @@ export const translations: Record<string, Record<string,string>> = {
     "Pin sidebar": "Zijbalk vastzetten"
   },
   "pl": {
+    "Add": "Dodaj",
+    "Add to split view": "Dodaj do widoku podzielonego",
+    "Webpage": "Strona WWW",
+    "Search tabs": "Szukaj kart",
+    "No matching tabs": "Brak pasujących kart",
+    "Show the Add button for split view": "Pokaż przycisk Dodaj dla widoku podzielonego",
+    "Show open tabs in split view": "Pokaż otwarte karty w widoku podzielonym",
+    "Or bring in an open tab": "Lub dodaj otwartą kartę",
     "Settings": "Ustawienia",
     "General": "Ogólne",
     "Appearance": "Wygląd",
@@ -261,6 +293,14 @@ export const translations: Record<string, Record<string,string>> = {
     "Pin sidebar": "Przypnij pasek boczny"
   },
   "de": {
+    "Add": "Hinzufügen",
+    "Add to split view": "Zur geteilten Ansicht hinzufügen",
+    "Webpage": "Webseite",
+    "Search tabs": "Tabs suchen",
+    "No matching tabs": "Keine passenden Tabs",
+    "Show the Add button for split view": "Schaltfläche „Hinzufügen“ für die geteilte Ansicht anzeigen",
+    "Show open tabs in split view": "Offene Tabs in der geteilten Ansicht anzeigen",
+    "Or bring in an open tab": "Oder einen offenen Tab hinzufügen",
     "Settings": "Einstellungen",
     "General": "Allgemein",
     "Appearance": "Erscheinungsbild",
@@ -318,6 +358,14 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Suchkürzel"
   },
   "fr": {
+    "Add": "Ajouter",
+    "Add to split view": "Ajouter à la vue partagée",
+    "Webpage": "Page web",
+    "Search tabs": "Rechercher des onglets",
+    "No matching tabs": "Aucun onglet correspondant",
+    "Show the Add button for split view": "Afficher le bouton Ajouter pour la vue partagée",
+    "Show open tabs in split view": "Afficher les onglets ouverts en vue partagée",
+    "Or bring in an open tab": "Ou ajoutez un onglet ouvert",
     "Settings": "Paramètres",
     "General": "Général",
     "Appearance": "Apparence",
@@ -375,6 +423,14 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Raccourcis de recherche"
   },
   "it": {
+    "Add": "Aggiungi",
+    "Add to split view": "Aggiungi alla vista divisa",
+    "Webpage": "Pagina web",
+    "Search tabs": "Cerca schede",
+    "No matching tabs": "Nessuna scheda corrispondente",
+    "Show the Add button for split view": "Mostra il pulsante Aggiungi per la vista divisa",
+    "Show open tabs in split view": "Mostra le schede aperte in vista divisa",
+    "Or bring in an open tab": "Oppure aggiungi una scheda aperta",
     "Settings": "Impostazioni",
     "General": "Generali",
     "Appearance": "Aspetto",
@@ -432,6 +488,14 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Scorciatoie di ricerca"
   },
   "pt-BR": {
+    "Add": "Adicionar",
+    "Add to split view": "Adicionar à visualização dividida",
+    "Webpage": "Página da Web",
+    "Search tabs": "Buscar abas",
+    "No matching tabs": "Nenhuma aba encontrada",
+    "Show the Add button for split view": "Mostrar o botão Adicionar para a visualização dividida",
+    "Show open tabs in split view": "Mostrar abas abertas na visualização dividida",
+    "Or bring in an open tab": "Ou adicione uma aba aberta",
     "Settings": "Configurações",
     "General": "Geral",
     "Appearance": "Aparência",
@@ -489,6 +553,14 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Atalhos de pesquisa"
   },
   "tr": {
+    "Add": "Ekle",
+    "Add to split view": "Bölünmüş görünüme ekle",
+    "Webpage": "Web sayfası",
+    "Search tabs": "Sekmelerde ara",
+    "No matching tabs": "Eşleşen sekme yok",
+    "Show the Add button for split view": "Bölünmüş görünüm için Ekle düğmesini göster",
+    "Show open tabs in split view": "Bölünmüş görünümde açık sekmeleri göster",
+    "Or bring in an open tab": "Veya açık bir sekme ekleyin",
     "Settings": "Ayarlar",
     "General": "Genel",
     "Appearance": "Görünüm",
@@ -546,6 +618,14 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Arama kısayolları"
   },
   "ru": {
+    "Add": "Добавить",
+    "Add to split view": "Добавить в разделённый режим",
+    "Webpage": "Веб-страница",
+    "Search tabs": "Поиск вкладок",
+    "No matching tabs": "Нет подходящих вкладок",
+    "Show the Add button for split view": "Показывать кнопку «Добавить» для разделённого режима",
+    "Show open tabs in split view": "Показывать открытые вкладки в разделённом режиме",
+    "Or bring in an open tab": "Или добавьте открытую вкладку",
     "Settings": "Настройки",
     "General": "Основные",
     "Appearance": "Внешний вид",
@@ -603,6 +683,14 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Ярлыки поиска"
   },
   "uk": {
+    "Add": "Додати",
+    "Add to split view": "Додати до розділеного режиму",
+    "Webpage": "Вебсторінка",
+    "Search tabs": "Пошук вкладок",
+    "No matching tabs": "Немає відповідних вкладок",
+    "Show the Add button for split view": "Показувати кнопку «Додати» для розділеного режиму",
+    "Show open tabs in split view": "Показувати відкриті вкладки в розділеному режимі",
+    "Or bring in an open tab": "Або додайте відкриту вкладку",
     "Settings": "Налаштування",
     "General": "Загальні",
     "Appearance": "Вигляд",
@@ -660,6 +748,14 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "Пошукові скорочення"
   },
   "ko": {
+    "Add": "추가",
+    "Add to split view": "분할 보기에 추가",
+    "Webpage": "웹페이지",
+    "Search tabs": "탭 검색",
+    "No matching tabs": "일치하는 탭 없음",
+    "Show the Add button for split view": "분할 보기용 추가 버튼 표시",
+    "Show open tabs in split view": "분할 보기에서 열린 탭 표시",
+    "Or bring in an open tab": "또는 열린 탭 가져오기",
     "Settings": "설정",
     "General": "일반",
     "Appearance": "모양",
@@ -717,6 +813,14 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "검색 단축키"
   },
   "zh-CN": {
+    "Add": "添加",
+    "Add to split view": "添加到拆分视图",
+    "Webpage": "网页",
+    "Search tabs": "搜索标签页",
+    "No matching tabs": "没有匹配的标签页",
+    "Show the Add button for split view": "显示拆分视图的“添加”按钮",
+    "Show open tabs in split view": "在拆分视图中显示已打开的标签页",
+    "Or bring in an open tab": "或添加已打开的标签页",
     "Settings": "设置",
     "General": "常规",
     "Appearance": "外观",
@@ -774,6 +878,14 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "搜索快捷方式"
   },
   "zh-TW": {
+    "Add": "新增",
+    "Add to split view": "加入分割畫面",
+    "Webpage": "網頁",
+    "Search tabs": "搜尋分頁",
+    "No matching tabs": "沒有符合的分頁",
+    "Show the Add button for split view": "顯示分割畫面的「新增」按鈕",
+    "Show open tabs in split view": "在分割畫面中顯示已開啟的分頁",
+    "Or bring in an open tab": "或加入已開啟的分頁",
     "Settings": "設定",
     "General": "一般",
     "Appearance": "外觀",
@@ -831,6 +943,14 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "搜尋捷徑"
   },
   "ja": {
+    "Add": "追加",
+    "Add to split view": "分割表示に追加",
+    "Webpage": "ウェブページ",
+    "Search tabs": "タブを検索",
+    "No matching tabs": "一致するタブはありません",
+    "Show the Add button for split view": "分割表示の追加ボタンを表示",
+    "Show open tabs in split view": "分割表示で開いているタブを表示",
+    "Or bring in an open tab": "または開いているタブを追加",
     "Settings": "設定",
     "General": "一般",
     "Appearance": "外観",
@@ -888,6 +1008,13 @@ export const translations: Record<string, Record<string,string>> = {
     "Search shortcuts": "検索ショートカット"
   },
   "am": {
+    "Add to split view": "ወደ ተከፈለ እይታ አክል",
+    "Webpage": "ድረ ገጽ",
+    "Search tabs": "ትሮችን ፈልግ",
+    "No matching tabs": "የሚዛመዱ ትሮች የሉም",
+    "Show the Add button for split view": "ለተከፈለ እይታ የጨምር አዝራርን አሳይ",
+    "Show open tabs in split view": "በተከፈለ እይታ የተከፈቱ ትሮችን አሳይ",
+    "Or bring in an open tab": "ወይም የተከፈተ ትር ያክሉ",
     "Startup, languages, bookmarks, history, import, export and downloads.": "ማስጀመሪያ፣ ቋንቋዎች፣ ዕልባቶች፣ ታሪክ፣ ውሂብ ማስገባትና ማውጣት እና ውርዶች።",
     "Make Micro your default browser": "ማይክሮን ነባሪ አሳሽዎ ያድርጉ",
     "Micro is your default browser": "ማይክሮ ነባሪ አሳሽዎ ነው",

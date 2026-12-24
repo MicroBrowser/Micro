@@ -1,3 +1,4 @@
+import {Glyph as UiMark} from "./Glyph";
 import type { BrowserSettings } from "../../browser/types";
 
 type Background = Pick<BrowserSettings,"wallpaperMode"|"wallpaperPreset"|"wallpaperImage"|"wallpaperColor">;
@@ -38,10 +39,11 @@ function orderedMask() {
   const tile='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges">'+cells.join("")+'</svg>';
   return 'url("data:image/svg+xml,'+encodeURIComponent(tile)+'")';
 }
-const threshold=orderedMask();
+let threshold: string | undefined;
 
 export function EdgeDither({edgeTexture,edgeStrength}: Texture) {
   if (edgeTexture==="off" || edgeStrength<=0) return null;
+  threshold ??= orderedMask();
   return <div aria-hidden="true" className="edge-dither pointer-events-none" data-texture={edgeTexture} style={{opacity:edgeStrength/100}}>
     <span style={{maskImage:threshold}}/>
   </div>;
@@ -59,7 +61,7 @@ export function TexturePicker({settings,update}:{settings:BrowserSettings;update
           <span className="relative mb-2 block h-24 overflow-hidden rounded-xl bg-cover bg-center ring-1 ring-zinc-500/25 peer-checked:ring-2 peer-checked:ring-indigo-500 peer-checked:ring-offset-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 dark:ring-offset-zinc-800"
             style={wallpaperStyle(settings)}>
             <EdgeDither edgeTexture={mode} edgeStrength={settings.edgeStrength}/>
-            {mode===settings.edgeTexture&&<span aria-hidden className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-indigo-600 text-white">✓</span>}
+            {mode===settings.edgeTexture&&<span aria-hidden className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-indigo-600 text-white"><UiMark name="check"/></span>}
           </span>
           <span className="peer-checked:font-semibold">{["Off","Fine","Bold"][index]}</span>
         </label>)}

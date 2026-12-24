@@ -28,6 +28,7 @@ pub fn run(mut context: tauri::Context<tauri::Wry>, raw: &str) {
                 None => builder,
             };
             builder
+                .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
                 .additional_browser_args(super::WEBVIEW_ARGS)
                 .title(title)
                 .inner_size(580., 700.)

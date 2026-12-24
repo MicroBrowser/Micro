@@ -1,10 +1,11 @@
+use super::ShellEmitter;
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
     path::{Path, PathBuf},
     sync::Mutex,
 };
-use tauri::{AppHandle, Emitter, Manager, webview::DownloadEvent};
+use tauri::{AppHandle, Manager, webview::DownloadEvent};
 use tauri_plugin_opener::OpenerExt;
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -15,6 +16,8 @@ struct Entry {
     status: String,
     #[serde(skip)]
     source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    link: Option<String>,
 }
 
 #[derive(Default, Serialize, Deserialize, Clone)]
@@ -92,7 +95,7 @@ fn save(app: &AppHandle, store: &Store, data: &Downloads) -> Result<(), String> 
         .map_err(|e| e.to_string())?;
     fs::rename(tmp, path).map_err(|e| e.to_string())?;
     if std::ptr::eq(store, super::runtime_profile::scope(app).downloads.as_ref()) {
-        let _ = app.emit("downloads-changed", data);
+        let _ = app.emit_shell("downloads-changed", data);
     }
     Ok(())
 }
@@ -115,6 +118,7 @@ pub(super) fn capture(app: &AppHandle, bytes: &[u8]) -> Result<String, String> {
             path,
             status: "Completed".into(),
             source: String::new(),
+            link: None,
         },
     );
     save(app, &state, &data)?;
@@ -177,6 +181,11 @@ pub fn event(
                     path,
                     status: "Downloading".into(),
                     source: url.to_string(),
+                    link: (matches!(url.scheme(), "http" | "https")
+                        && url.username().is_empty()
+                        && url.password().is_none()
+                        && url.as_str().len() <= 8192)
+                        .then(|| url.to_string()),
                 },
             );
         }
@@ -189,8 +198,7 @@ pub fn event(
             }) {
                 entry.status = if success { "Completed" } else { "Failed" }.into();
                 entry.source.clear();
-                let _ = app.emit_to(
-                    "main",
+                let _ = app.emit_shell(
                     "download-result",
                     (
                         entry.path.file_name().unwrap_or_default().to_string_lossy(),
@@ -286,4 +294,68 @@ pub fn busy(app: &AppHandle) -> bool {
         .map_or(true, |d| {
             d.entries.iter().any(|e| e.status == "Downloading")
         })
+}
+
+#[cfg(windows)]
+pub fn watch(
+    core: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2,
+    app: &AppHandle,
+) -> windows::core::Result<()> {
+    use std::time::{Duration, Instant};
+    use webview2_com::{
+        BytesReceivedChangedEventHandler, DownloadStartingEventHandler,
+        Microsoft::Web::WebView2::Win32::ICoreWebView2_4, take_pwstr,
+    };
+    use windows::core::{Interface, PWSTR};
+    let owner = app.clone();
+    let scope = std::sync::Arc::downgrade(&super::runtime_profile::scope(app).downloads);
+    unsafe {
+        core.cast::<ICoreWebView2_4>()?.add_DownloadStarting(
+            &DownloadStartingEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let operation = args.DownloadOperation()?;
+                let owner = owner.clone();
+                let scope = scope.clone();
+                let mut last: Option<Instant> = None;
+                operation.add_BytesReceivedChanged(
+                    &BytesReceivedChangedEventHandler::create(Box::new(move |op, _| {
+                        if last.is_some_and(|t| t.elapsed() < Duration::from_millis(250)) {
+                            return Ok(());
+                        }
+                        last = Some(Instant::now());
+                        let (Some(op), Some(store)) = (op, scope.upgrade()) else {
+                            return Ok(());
+                        };
+                        if !std::sync::Arc::ptr_eq(
+                            &store,
+                            &super::runtime_profile::scope(&owner).downloads,
+                        ) {
+                            return Ok(());
+                        }
+                        let (mut path, mut received, mut total) = (PWSTR::null(), 0, -1);
+                        op.ResultFilePath(&mut path)?;
+                        let path = PathBuf::from(take_pwstr(path));
+                        op.BytesReceived(&mut received)?;
+                        let _ = op.TotalBytesToReceive(&mut total);
+                        if let Ok(data) = store.0.try_lock() {
+                            if let Some(entry) = data
+                                .entries
+                                .iter()
+                                .find(|e| e.status == "Downloading" && e.path == path)
+                            {
+                                let _ = owner.emit_shell(
+                                    "download-progress",
+                                    (&entry.path, entry.time, received, total),
+                                );
+                            }
+                        }
+                        Ok(())
+                    })),
+                    &mut 0,
+                )?;
+                Ok(())
+            })),
+            &mut 0,
+        )
+    }
 }

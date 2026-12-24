@@ -1,5 +1,16 @@
 mod engine;
 
+#[cfg(all(windows, feature = "signed-updates", not(debug_assertions)))]
+mod updates;
+#[cfg(all(windows, feature = "signed-updates", not(debug_assertions)))]
+use updates::browser_updates;
+
+#[cfg(not(all(windows, feature = "signed-updates", not(debug_assertions))))]
+#[tauri::command]
+fn browser_updates() -> Option<()> {
+    None
+}
+
 use std::io;
 
 use tauri::{
@@ -34,8 +45,36 @@ fn blocker_settings(
 }
 
 #[tauri::command]
-fn check_inactive_tabs(app: AppHandle, policy: engine::sleep::Policy) -> Result<(), String> {
-    engine::sleep::check(&app, policy)
+fn shared_playback(
+    webview: tauri::Webview,
+    app: AppHandle,
+    stop: Option<u32>,
+) -> Result<Option<engine::media::Playing>, String> {
+    if webview.label() != "main" || engine::snapshot(&app)?.tabs.iter().any(|t| t.private) {
+        return Ok(None);
+    }
+    if let Some(id) = stop {
+        engine::media::stop_playing(&app, id)?
+    }
+    Ok(engine::media::playing(&app))
+}
+
+#[tauri::command]
+fn check_inactive_tabs(
+    webview: tauri::Webview,
+    app: AppHandle,
+    policy: engine::sleep::Policy,
+    cleanup: Option<engine::sleep::Cleanup>,
+) -> Result<Vec<u32>, String> {
+    if webview.label() != "main" {
+        return Err("Unavailable".into());
+    }
+    let ids = match cleanup {
+        Some(options) => engine::sleep::cleanup(&app, &policy, options)?,
+        None => vec![],
+    };
+    engine::sleep::check(&app, policy)?;
+    Ok(ids)
 }
 
 #[tauri::command]
@@ -154,10 +193,10 @@ async fn video(webview: tauri::Webview, id: u32, action: String) -> Result<(), S
     }
     let app = webview.app_handle().clone();
     if webview.label() == "player" && action == "return" {
-        use tauri::Emitter;
+        use engine::ShellEmitter;
         // Keep the IPC caller alive until the command has been acknowledged.
         return app
-            .emit_to("main", "return-video", ())
+            .emit_shell("return-video", ())
             .map_err(|e| e.to_string());
     }
     tauri::async_runtime::spawn_blocking(move || engine::video::control(&app, id, &action))
@@ -166,11 +205,13 @@ async fn video(webview: tauri::Webview, id: u32, action: String) -> Result<(), S
 }
 
 #[tauri::command]
-fn page_icons(
+async fn page_icons(
     app: AppHandle,
     request: engine::media::IconRequest,
 ) -> Result<std::collections::BTreeMap<String, String>, String> {
-    engine::media::icons(&app, request)
+    tauri::async_runtime::spawn_blocking(move || engine::media::icons(&app, request))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -188,6 +229,17 @@ async fn is_default_browser() -> bool {
     }
     #[cfg(not(windows))]
     false
+}
+
+#[tauri::command]
+fn application_bytes(webview: tauri::Webview) -> Result<u64, String> {
+    if webview.label() != "main" {
+        return Err("Unavailable".into());
+    }
+    std::env::current_exe()
+        .and_then(std::fs::metadata)
+        .map(|m| m.len())
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -226,6 +278,22 @@ async fn default_browser(webview: tauri::Webview) -> Result<(), String> {
     }
     #[cfg(not(windows))]
     Err("Available on Windows".into())
+}
+
+#[tauri::command]
+fn window_glass(webview: tauri::Webview, enabled: bool) -> Result<(), String> {
+    engine::layout::window_glass(webview, enabled)
+}
+
+#[tauri::command]
+async fn site_style(
+    webview: tauri::Webview,
+    id: u32,
+    site: String,
+    private: bool,
+    edit: engine::site_styles::Edit,
+) -> Result<String, String> {
+    engine::site_styles::edit(webview, id, site, private, edit).await
 }
 
 #[tauri::command]
@@ -277,6 +345,8 @@ fn set_insets(
     overlay: u32,
     controls: bool,
     panel: Option<u32>,
+    sidebar_right: Option<bool>,
+    panel_right: Option<bool>,
 ) -> Result<(), String> {
     engine::layout::set_insets(
         &window,
@@ -285,6 +355,8 @@ fn set_insets(
         overlay,
         controls,
         panel.unwrap_or_default(),
+        sidebar_right.unwrap_or_default(),
+        panel_right.unwrap_or_default(),
     )
 }
 
@@ -306,8 +378,26 @@ async fn notes(
         return Err("Notes are unavailable in private browsing.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let scope = engine::profiles::note_scope(&app, expected_profile.as_deref())?;
+        let scope = engine::profiles::checked_scope(&app, expected_profile.as_deref())?;
         engine::notes::run(&app, &scope.notes, action)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn note_catalog(
+    app: AppHandle,
+    webview: tauri::Webview,
+    expected_profile: Option<String>,
+    update: Option<engine::notes::Catalog>,
+) -> Result<engine::notes::Catalog, String> {
+    if webview.label() != "main" || engine::snapshot(&app)?.tabs.iter().any(|tab| tab.private) {
+        return Err("Notes are unavailable here.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let scope = engine::profiles::checked_scope(&app, expected_profile.as_deref())?;
+        engine::notes::catalog(&scope.notes, update).map_err(|e| e.to_string())
     })
     .await
     .map_err(|error| error.to_string())?
@@ -369,6 +459,19 @@ fn create_tab(app: AppHandle) -> Result<BrowserState, String> {
 }
 
 #[tauri::command]
+async fn accept_close(
+    webview: tauri::Webview,
+    whole_window: bool,
+    scope: u32,
+    ids: Vec<u32>,
+) -> Result<(), String> {
+    if webview.label() != "main" {
+        return Err("Only Micro can confirm closing tabs.".into());
+    }
+    engine::accept_close(webview.app_handle(), whole_window, scope, ids)
+}
+
+#[tauri::command]
 async fn close_tab(app: AppHandle, id: u32) -> Result<BrowserState, String> {
     engine::close(&app, id)
 }
@@ -389,6 +492,25 @@ async fn split_tabs(app: AppHandle, first_id: u32, second_id: u32) -> Result<Bro
 }
 
 #[tauri::command]
+async fn add_split(
+    app: AppHandle,
+    source: u32,
+    target: engine::SplitTarget,
+) -> Result<BrowserState, String> {
+    engine::add_split(&app, source, target)
+}
+
+#[tauri::command]
+async fn fill_split(
+    app: AppHandle,
+    blank_id: u32,
+    partner_id: u32,
+    id: u32,
+) -> Result<BrowserState, String> {
+    engine::fill_split(&app, blank_id, partner_id, id)
+}
+
+#[tauri::command]
 fn unsplit_tabs(app: AppHandle) -> Result<BrowserState, String> {
     engine::unsplit(&app)
 }
@@ -396,6 +518,15 @@ fn unsplit_tabs(app: AppHandle) -> Result<BrowserState, String> {
 #[tauri::command]
 fn reverse_split(app: AppHandle) -> Result<BrowserState, String> {
     engine::reverse_split(&app)
+}
+
+#[tauri::command]
+fn resize_split(
+    window: tauri::Window,
+    target: engine::SplitView,
+    commit: bool,
+) -> Result<(), String> {
+    engine::resize_split(&window, target, commit)
 }
 
 #[tauri::command]
@@ -620,6 +751,7 @@ pub fn run() {
         .manage(engine::layout::ToolBounds::default())
         .manage(engine::layout::NoticeBounds::default())
         .manage(engine::video::Player::default())
+        .manage(engine::media::BackgroundPlayer::default())
         .manage(engine::sleep::Activity::default())
         .manage(engine::focus::Focus::default())
         .manage(engine::profile::Sites::default())
@@ -627,6 +759,7 @@ pub fn run() {
         .manage(engine::PagePreferences::default())
         .manage(engine::peek::LinkMenu::default())
         .manage(engine::TabMenu::default())
+        .manage(engine::desktop_pet::PetMenu::default())
         .manage(engine::layout::SuggestionBounds::default())
         .manage(engine::layout::Insets::default())
         .plugin(tauri_plugin_opener::init())
@@ -641,6 +774,8 @@ pub fn run() {
                 };
             let mut resume = false;
             if !private && benchmark_url.is_none() {
+                #[cfg(all(windows, feature = "signed-updates", not(debug_assertions)))]
+                updates::init(app.handle(), &app_data_dir)?;
                 let profiles = engine::profiles::Profiles::open(
                     app_data_dir.clone(),
                     app.path().app_local_data_dir()?,
@@ -671,9 +806,13 @@ pub fn run() {
             engine::browsing_time::schedule(app.handle().clone());
             if cfg!(windows) && !private && benchmark_url.is_none() {
                 // Keep the native frame independent of its replaceable browser shell.
-                let window =
-                    tauri::window::WindowBuilder::from_config(app, &app.config().app.windows[0])?
-                        .build()?;
+                let config = &app.config().app.windows[0];
+                let frame = tauri::window::WindowBuilder::from_config(app, config)?;
+                // The standalone Windows frame has a separate OLE drop target
+                // from the WebView2 child. Honor the same policy on both.
+                #[cfg(windows)]
+                let frame = frame.drag_and_drop(config.drag_drop_enabled);
+                let window = frame.build()?;
                 engine::profiles::attach_shell(app.handle(), &window, storage).map_err(io_error)?;
             } else {
                 let window =
@@ -712,7 +851,9 @@ pub fn run() {
                 // WebView2 requires matching environment arguments for a shared user data folder.
                 let builder = WebviewBuilder::new("benchmark", WebviewUrl::External(url));
                 #[cfg(windows)]
-                let builder = builder.additional_browser_args(engine::WEBVIEW_ARGS);
+                let builder = builder
+                    .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
+                    .additional_browser_args(engine::WEBVIEW_ARGS);
                 window
                     .add_child(
                         builder,
@@ -725,6 +866,14 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() == engine::desktop_pet::LABEL {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    use tauri::Emitter;
+                    api.prevent_close();
+                    let _ = window.emit_to("main", "desktop-pet-dismiss", ());
+                }
+                return;
+            }
             if window.label() == "player" {
                 match event {
                     WindowEvent::Resized(_) => engine::video::resize(window),
@@ -742,10 +891,21 @@ pub fn run() {
             if window.label() != "main" {
                 return;
             }
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if !engine::webviews::confirm_close(window.app_handle(), true) {
+                    api.prevent_close();
+                    return;
+                }
+            }
             if let WindowEvent::Focused(active) = event {
                 engine::browsing_time::foreground(window.app_handle(), *active);
             }
             if matches!(event, WindowEvent::Destroyed) {
+                #[cfg(windows)]
+                engine::profiles::release_environment();
+                if let Some(pet) = window.get_window(engine::desktop_pet::LABEL) {
+                    let _ = pet.destroy();
+                }
                 if let Some(player) = window.get_window("player") {
                     let _ = player.destroy();
                 }
@@ -761,19 +921,26 @@ pub fn run() {
                 }
             }
             if matches!(event, WindowEvent::Resized(_)) {
-                let app = window.app_handle();
-                if let Ok(state) = engine::snapshot(app) {
-                    let _ = engine::layout::apply_browser_bounds(window, &state);
+                if let Err(error) = engine::layout::resized(window) {
+                    eprintln!("Resizing browser panes: {error}");
                 }
             }
         })
         .invoke_handler({
             let handle: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![
+                browser_updates,
+                engine::desktop_pet::pet_menu,
+                engine::desktop_pet::desktop_pet,
+                engine::desktop_pet::desktop_pet_ready,
+                engine::webviews::page_pet,
+                engine::speech::pet_speech,
+                engine::desktop_pet::desktop_pet_search,
                 shell_profile,
                 organize_tabs,
                 get_browser_state,
                 focus_status,
                 notes,
+                note_catalog,
                 browsing_time,
                 configure_browsing_time,
                 change_focus,
@@ -792,14 +959,19 @@ pub fn run() {
                 mute_tabs,
                 is_default_browser,
                 login_start,
+                application_bytes,
                 default_browser,
+                window_glass,
                 page_tool,
+                site_style,
+                engine::customizations::site_customizations,
                 video,
                 configure_pages,
                 set_startup,
                 blocked_count,
                 peek,
                 blocker_settings,
+                shared_playback,
                 check_inactive_tabs,
                 downloads,
                 site_data,
@@ -809,11 +981,15 @@ pub fn run() {
                 private_window,
                 private_tab,
                 close_tab,
+                accept_close,
                 reopen_tab,
                 activate_tab,
                 split_tabs,
+                add_split,
+                fill_split,
                 unsplit_tabs,
                 reverse_split,
+                resize_split,
                 set_split_orientation,
                 show_split_menu,
                 navigate,
@@ -841,6 +1017,8 @@ pub fn run() {
         .run_return(move |_app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 drop(root.take());
+                #[cfg(all(windows, feature = "signed-updates", not(debug_assertions)))]
+                updates::install_on_exit(_app);
             }
         });
     if exit_code == 73 {

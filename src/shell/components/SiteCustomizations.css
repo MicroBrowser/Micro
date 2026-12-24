@@ -1,0 +1,84 @@
+
+.site-changes { font-size:14px; overflow-wrap:anywhere; container-type:inline-size }
+.site-changes button {
+  font-size:13px; padding:6px 11px; border-radius:9px;
+  background:color-mix(in srgb,currentColor 7%,transparent);
+}
+.site-changes button:hover:enabled { background:color-mix(in srgb,currentColor 12%,transparent) }
+.site-changes button:disabled { opacity:.5 }
+.site-changes :is(button,summary,textarea):focus-visible { outline:2px solid currentColor; outline-offset:2px }
+.site-changes :is(.site-toolbar,.site-actions,.site-title,.site-entry,.site-empty>div) {
+  display:flex; align-items:center; flex-wrap:wrap; gap:10px;
+}
+.site-toolbar { margin-bottom:16px }
+.site-toolbar label { flex:1 1 180px; min-width:0; height:36px }
+.site-filters { display:flex; flex-wrap:wrap; padding:3px; border-radius:11px; background:#8882 }
+.site-filters button { background:transparent; padding:5px 10px; opacity:.75 }
+.site-filters button[aria-pressed=true] { background:var(--browser-chrome); box-shadow:0 1px 3px #0002; opacity:1; font-weight:500 }
+.site-changes .site-list { padding:5px }
+.site-changes .site-item {
+  display:grid; grid-template-columns:32px 1fr auto 14px; align-items:center; gap:10px;
+  width:100%; background:none; padding:14px; text-align:start; border-radius:14px;
+}
+.site-changes .site-item:focus-visible { outline-offset:-2px }
+.site-initial { background:#8882; border-radius:10px; display:grid; place-items:center; height:32px; font-size:15px }
+.site-item bdi { font-size:14px; font-weight:500; direction:ltr }
+.site-counts { display:flex; gap:7px; font-size:12px; opacity:.72 }
+.site-counts span+span::before { content:"·"; margin-inline-end:7px }
+.site-arrow,.site-back span { font-size:20px; line-height:1; opacity:.6 }
+.site-changes .site-back { display:inline-flex; align-items:center; gap:7px; background:none; margin-inline-start:-10px }
+[dir=rtl] :is(.site-arrow,.site-back span) { transform:scaleX(-1) }
+.site-title { margin:16px 0; justify-content:space-between }
+.site-title h3 { font-size:18px; font-weight:600; letter-spacing:-.02em }
+.site-entry,.site-empty>div { padding:14px 0; border-bottom:1px solid #8882 }
+.site-empty,.site-css { padding-block:18px }
+.site-empty p,.site-rule code,.site-css label { font-size:13px; opacity:.76 }
+.site-empty p { margin:5px 0 16px }
+.site-empty kbd { margin-inline-start:auto }
+.site-rule { min-width:0; flex:1 1 140px; display:flex; align-items:center; gap:12px }
+.site-rule>div { min-width:0 }
+.site-rule svg,.site-empty svg { width:17px; height:17px; flex:none; opacity:.75 }
+.site-rule summary { cursor:pointer; font-size:12px }
+.site-rule>div>code,.site-rule details>code { display:block; margin-top:3px }
+.site-rule details>code { user-select:text; padding:7px; background:#8881; border-radius:6px }
+.site-changes section .general-heading { text-transform:none; letter-spacing:normal; overflow-wrap:anywhere }
+.site-css textarea {
+  display:block; width:100%; margin:10px 0 14px; resize:vertical; min-height:90px;
+  padding:12px; border:1px solid #8883; background:#8881; border-radius:10px; color:inherit;
+  font:13px/1.6 Consolas,monospace; tab-size:2; user-select:text;
+}
+.site-actions { justify-content:flex-end }
+.site-css>.site-actions button:first-child { margin-inline-end:auto }
+.site-changes .save:enabled { background:CanvasText; color:Canvas }
+.site-confirm { margin-block:16px; background:#8881; border:1px solid #8883; border-radius:14px; padding:16px }
+.site-confirm bdi { display:block; font-weight:500; margin:5px 0 14px }
+.site-changes .danger:enabled { background:#b62424; color:white }
+.site-feedback:not(:empty) { display:block; font-size:13px; margin-bottom:12px; opacity:.78 }
+.site-changes [role=alert] { padding:12px; margin-bottom:16px; border-radius:12px; background:#e1404018 }
+@container (width<490px) {
+  .site-changes .site-item { grid-template-columns:32px 1fr 14px; row-gap:4px; padding:12px }
+  .site-counts { grid-column:2; flex-wrap:wrap }
+  .site-initial,.site-arrow { grid-row:1 / 3 }
+  .site-arrow { grid-column:3 }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .site-changes button { transition:background-color .13s }
+}
+
+.site-nav,.site-nav button,.site-page,.site-page button,.rule-info { display:flex; align-items:center; gap:8px }
+.site-nav { margin-bottom:14px }
+.site-nav button:last-child { margin-inline-start:auto }
+.site-changes .site-nav button,.site-changes .site-page button { background:transparent }
+.site-changes .site-title { padding:18px; gap:14px; background:#8881; border:1px solid #8882; border-radius:16px }
+.site-identity { flex:1 1 140px; min-width:0; display:grid; gap:4px }
+.site-identity .site-counts { grid-column:auto; flex-wrap:wrap }
+.site-page { margin:22px 0 8px; justify-content:space-between; flex-wrap:wrap }
+.site-page h3 { flex:1 1 120px; font-weight:600; font-size:15px }
+.site-tip { font-size:13px; opacity:.78 }
+.site-tip kbd { background:#8882; padding:2px 6px; border-radius:5px }
+.rule-info { flex-wrap:wrap; row-gap:4px; font-size:12px }
+.rule-info strong { font-size:14px; font-weight:550 }
+.rule-state { padding:2px 7px; background:#8882; border-radius:6px }
+.site-rule summary { margin-top:4px; opacity:.72; width:fit-content }
+.site-rule summary:hover { opacity:1 }
+.site-entry:last-child { border:0 }

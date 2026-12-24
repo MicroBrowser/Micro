@@ -1,10 +1,10 @@
 # Integration and performance checks
 
-Run the relevant checks from the repository root in addition to the [layer checks](../AGENTS.md#verification). Reuse a successful build of the same revision.
+Choose checks by [change impact](../AGENTS.md#verification) and run them from the repository root. Reuse a successful build of the same revision.
 
 | Change | Checks |
 | --- | --- |
-| Command or event contract | Run both frontend and Rust checks. Exercise the changed action in the app. |
+| Command or event contract | Test the affected frontend and Rust paths. Exercise the changed action in the app. |
 | Windows menus, split view or profile switching | Run `pnpm build` then `python -B benchmark/windows_app.py` |
 | Windows profile isolation | Run `pnpm build` then `python -B benchmark/profiles.py` with Python 3.11 or newer |
 | Performance | Run `python3 benchmark/run.py` or `python benchmark/run.py` on Windows. Follow the [benchmark guide](../benchmark/README.md) for lifecycle and profile comparisons. |

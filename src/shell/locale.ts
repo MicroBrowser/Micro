@@ -11,6 +11,8 @@ const spanish: Record<string,string> = {
   "Choose what opens when Micro starts.":"Elige lo que se abre al iniciar Micro.",
   "Enter an HTTP or HTTPS address.":"Introduce una direcci\u00f3n HTTP o HTTPS.",
 
+  "Site customizations": "Personalización de sitios",
+  "Review hidden elements, moved elements and custom CSS saved in this profile.": "Revisa los elementos ocultos, los elementos movidos y el CSS guardado en este perfil.",
   "Settings": "Configuración",
   "Settings categories": "Categorías de configuración",
   "Close settings": "Cerrar configuración",
@@ -20,6 +22,13 @@ const spanish: Record<string,string> = {
   "Appearance": "Apariencia",
   "Tabs": "Pestañas",
   "New tab": "Nueva pestaña",
+  "Add to split view": "Añadir a la vista dividida",
+  "Webpage": "Página web",
+  "Search tabs": "Buscar pestañas",
+  "No matching tabs": "No hay pestañas coincidentes",
+  "Show the Add button for split view": "Mostrar el botón Añadir para la vista dividida",
+  "Show open tabs in split view": "Mostrar pestañas abiertas en la vista dividida",
+  "Or bring in an open tab": "O añade una pestaña abierta",
   "Time and Focus": "Tiempo y concentración",
   "Notes": "Notas",
   "Tasks": "Tareas",
@@ -166,6 +175,7 @@ const spanish: Record<string,string> = {
   "Background color": "Color de fondo",
   "Choose wallpaper": "Elegir fondo",
   "Show site icons": "Mostrar iconos de sitios",
+  "Right panel": "Panel derecho",
   "Left panel": "Panel izquierdo",
   "Preview": "Vista previa",
   "Full view": "Vista completa",
@@ -188,7 +198,11 @@ const spanish: Record<string,string> = {
   "Greeting name (optional)": "Nombre del saludo (opcional)",
   "Leave blank for a simple greeting.": "Déjalo en blanco para un saludo sencillo.",
   "Your name": "Tu nombre",
-  "Manage Notes, Tasks and Time and Focus. Turning a tool off keeps its data.": "Gestiona las notas, tareas, y tiempo y concentración. Desactivar una herramienta conserva sus datos.",
+  "Choose your tools. Turning a feature off keeps its data.": "Elige tus herramientas. Desactivar una función conserva sus datos.",
+  "Theme, browser palette, layout, glass, fonts and page zoom.": "Tema, paleta del navegador, diseño, transparencia, fuentes y zoom de página.",
+  "Pets": "Mascotas",
+  "Enable browser companion": "Activar la mascota del navegador",
+  "Choose a companion and how it behaves.": "Elige una mascota y cómo se comporta.",
   "Enable Notes": "Activar notas",
   "Enable Tasks": "Activar tareas",
   "Enable Time and Focus": "Activar tiempo y concentración",
@@ -287,7 +301,7 @@ const spanish: Record<string,string> = {
   "New tab in group": "Nueva pestaña en el grupo",
   "Group options": "Opciones del grupo",
   "Privacy": "Privacidad",
-  "Time is turned off in Settings > Features.": "Tiempo está desactivado en Configuración > Funciones."
+  "Time is turned off in Settings > Time and Focus.": "Tiempo está desactivado en Configuración > Tiempo y concentración."
 };
 
 const english = (text:string) => text;

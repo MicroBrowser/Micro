@@ -1,32 +1,38 @@
 import {Locale,resolveLocale,translator} from "./locale";
+import AddMenu from "./components/AddMenu";
 import ToolMenu from "./components/ToolMenu";
-import ClearSiteDialog from "./components/ClearSiteDialog";
 import ChromeMenu from "./components/ChromeMenu";
-import NoteSurface from "./components/NoteSurface";
 import { SEARCH_LABELS as SEARCH_LABEL } from "../browser/types";
 import "./components/SearchOverlay.css";
+import {Toolbar} from "./components/Toolbar";
 import AddressInput,{ displayUrl } from "./components/AddressInput";
-import { lazy, Suspense, useCallback, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useEffect, useCallback, useState, type MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { MinimizeIcon, MaximizeIcon, CloseWindowIcon } from "./components/WindowIcons";
+import SplitGrip from "./components/SplitGrip";
 import SidebarGrip from "./components/SidebarGrip";
-import Peek from "./components/Peek";
+import {TimerOverlay} from "./components/Focus";
 import {Notices} from "./components/Notices";
 import Library from "./components/Library";
+import {ToolIcon} from "./components/ToolIcon";
+import CopyLink from "./components/CopyLink";
+import DownloadIndicator from "./components/DownloadIndicator";
 import BookmarkButton from "./components/BookmarkButton";
 import PrivateBar from "./components/PrivateBar";
 import {spacePalette} from "./components/Palette";
 import SpaceBar from "./components/SpaceBar";
+import PageZoom from "./components/PageZoom";
 import SiteControls from "./components/SiteControls";
-import Organizer from "./components/Organizer";
-import Tabs, {SiteIcons} from "./components/Tabs";
+import SidebarMedia from "./components/SidebarMedia";
+import {useSpaceSwipe} from "./useSpaceSwipe";
+import Tabs, {LetterIcons, SiteIcons} from "./components/Tabs";
 import { hasWallpaperImage, wallpaperStyle } from "./components/Wallpaper";
 import Screen from "./components/Screen";
 import { matchesFocusSite } from "../browser/focus";
 import { FocusActions } from "./components/Focus";
-import TimePage from "./components/TimePage";
 import { dueSummary } from "../browser/tasks";
 import {
+  PlusIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   GlobeIcon,
@@ -39,23 +45,137 @@ import {
 import {IconRequests} from "./useSiteIcons";
 import { useBrowser } from "./useBrowser";
 
+const SiteStyleEditor = lazy(() => import("./components/SiteStyleEditor"));
+const NoteSurface = lazy(() => import("./components/NoteSurface"));
+const ClearSiteDialog = lazy(() => import("./components/ClearSiteDialog"));
+const Peek = lazy(() => import("./components/Peek"));
+const Organizer = lazy(() => import("./components/Organizer"));
+const TimePage = lazy(() => import("./components/TimePage"));
+const BookmarkShelf=lazy(()=>import("./components/BookmarkShelf"));
 const Settings = lazy(() => import("./components/Settings"));
+function prepareSettings() {
+  void import("./components/Settings").catch(console.error);
+}
+
+function SettingsSurface() {
+  return (
+    <div aria-busy="true" className="flex h-full rounded-xl bg-[var(--browser-chrome)]">
+      <div aria-hidden="true" className="hidden w-60 shrink-0 px-4 pt-2 md:block">
+        <img src="/micro-icon.png" alt="" className="m-1.5 size-5" />
+        <div className="mt-5 h-7 rounded-lg bg-white/65 dark:bg-white/10" />
+      </div>
+      <div className="m-2 flex-1 rounded-2xl bg-[#f1f1f3] md:ml-0 dark:bg-[#17181b]" />
+    </div>
+  );
+}
+const RoamingPet = lazy(() => import("./components/RoamingPet"));
+const CompanionDialog = lazy(() => import("./components/CompanionSearch"));
 const NotesPage = lazy(() => import("./components/NotesPage"));
 const TasksPage = lazy(() => import("./components/TasksPage"));
 
+function showDestination(event:React.SyntheticEvent<HTMLElement>){
+  const el=(event.target as Element).closest<HTMLElement>("[data-href],a[href]");
+  if(!el)return;
+  const url=el.dataset.href||el.getAttribute("href")||"";
+  if(!/^https?:\/\//.test(url))return;
+  const output=event.currentTarget.querySelector("output.link-destination");
+  if(output)output.textContent=url;
+}
+function clearDestination(event:React.SyntheticEvent<HTMLElement>){
+  if(!(event.target as Element).closest("[data-href],a[href]"))return;
+  const output=event.currentTarget.querySelector("output.link-destination");
+  if(output)output.textContent="";
+}
+
+const BrowserTour=lazy(()=>import("./components/BrowserTour"));
+const Welcome=lazy(()=>import("./components/Welcome"));
+
+import TabJump from "./components/TabJump";
+import CloseDialog from "./components/CloseDialog";
+
 export default function App({initialView}:{initialView?:import("../browser/profiles").ProfileView}) {
   const browser = useBrowser(initialView);
-  const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
+  useEffect(()=>{
+    const root=document.documentElement;
+    let timer=0;
+    let last=0;
+    function reveal(){
+      const now=performance.now();
+      if(timer&&now-last<100)return;
+      last=now;
+      if(!timer)root.setAttribute("data-scroll-active","");
+      clearTimeout(timer);
+      timer=window.setTimeout(()=>{
+        root.removeAttribute("data-scroll-active");
+        timer=0;
+      },950);
+    }
+    document.addEventListener("pointermove",reveal,{passive:true});
+    document.addEventListener("scroll",reveal,true);
+    return ()=>{
+      document.removeEventListener("pointermove",reveal);
+      document.removeEventListener("scroll",reveal,true);
+      clearTimeout(timer);
+      root.removeAttribute("data-scroll-active");
+    };
+  },[]);
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number; failure?:number }>();
   const closeChromeMenu = useCallback(() => setMenuAt(undefined), []);
-  const { active, settings } = browser;
+  const { active, settings, split } = browser;
+  const owner=browser.identity?.id;
+  useEffect(()=>{
+    if(!owner||settings.font!=="MicroImported")return;
+    let face:FontFace|undefined;
+    let generation=0;
+    async function load(){
+      const ticket=++generation;
+      try{
+        const {fontStore,decodeFont}=await import("./components/fonts");
+        const file=await fontStore(owner!);
+        if(!file)throw Error();
+        const next=await decodeFont(file);
+        if(ticket!==generation)return;
+        if(face)document.fonts.delete(face);
+        document.fonts.add(next);
+        face=next;
+      }catch{
+        if(ticket===generation)browser.notify("The imported font is unavailable. Using the system font.");
+      }
+    }
+    void load();
+    window.addEventListener("micro-font-changed",load);
+    return ()=>{
+      generation++;
+      window.removeEventListener("micro-font-changed",load);
+      if(face)document.fonts.delete(face);
+    };
+  },[owner,settings.font]);
+  const swipe = useSpaceSwipe(browser);
   const locale = resolveLocale(settings.language);
   const t = translator(locale);
 
+  const onPage = /^https?:/.test(active.url) && !browser.loading && !browser.failed.includes(active.id)
+    && !browser.sleeping.includes(active.id) && browser.floating!==active.id && !browser.searchOpen && !browser.dropEdge;
+  const buddy = settings.pet.enabled && !browser.companionSearch.view && !settings.pet.desktop && <Suspense fallback={null}><RoamingPet
+    pageId={onPage ? active.id : undefined}
+    listening={browser.companionSearch.listening}
+    onMenu={browser.showPetMenu}
+    onSearch={browser.companionSearch.enabled?rect=>browser.companionSearch.open("search",false,{x:rect.left+rect.width/2,y:rect.top}):undefined}
+    pet={active.url ? settings.pet : {...settings.pet,size:settings.pet.size*2}}
+    loading={browser.loading} sleeping={browser.petEvents.sleeping} event={browser.petEvents.event}/></Suspense>;
+  const companion = !onPage && buddy;
   const tabList = (
-    <><Tabs pinBadges={settings.pinBadges} onMute={browser.muteTabs} failed={browser.failed} splitDrag={browser.splitDrag} groups={browser.groups}
+    <><Tabs
+          bookmarks={browser.vertical&&!browser.iconRail&&!active.private&&settings.sidebarBookmarks&&<Suspense fallback={null}><BookmarkShelf browser={browser}/></Suspense>}
+          clearLoose={ids=>{if(window.confirm("Close "+ids.length+" ungrouped tab"+(ids.length===1?"":"s")+" in this space?"))void browser.organize({kind:"closeTabs",ids}).catch(e=>browser.notify(String(e)))}}
+          iconRail={browser.iconRail} readingProgress={settings.readingProgress}
+          numbered={browser.orderedTabs}
+          numberBindings={settings.tabNumbers && browser.ctrlHeld ? settings.shortcuts : undefined}
+          smartTabs={settings.smartTabs} pinBadges={settings.pinBadges} onMute={browser.muteTabs} failed={browser.failed} splitDrag={browser.splitDrag} groups={browser.groups}
+          companion={active.url ? companion : null}
           onAssign={(ids,group)=>void browser.organize({kind:"assign",ids,group}).catch(console.error)}
           onNewInGroup={id=>void browser.organize({kind:"newInGroup",id}).catch(console.error)}
-          onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden}
+          onGroup={(id,edit)=>edit ? browser.setPanel({kind:"edit",id,ids:[]}) : void browser.organize({kind:"toggle",id}).catch(console.error)} sleeping={browser.sleeping} siteIcons={settings.siteIcons} newTabKey={settings.shortcuts.newTab} vertical={browser.vertical} hidden={browser.sidebarHidden && !browser.overlay}
           tabs={browser.tabs}
           activeId={browser.activeId}
           onSelect={browser.selectTab}
@@ -66,19 +186,18 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           onOpenSplitMenu={browser.openSplitMenu}
     />
     {(browser.panel?.kind==="group"||browser.panel?.kind==="edit") &&
-      <Organizer browser={browser} panel={browser.panel}/>}</>
+      <Suspense fallback={null}><Organizer browser={browser} panel={browser.panel}/></Suspense>}</>
   );
-  const changeLayout = (tabLayout: typeof settings.tabLayout) =>
-    browser.setSettings({ ...settings, tabLayout });
-
-
-  const { vertical, autoHide, sidebarHidden, sidebar, caption, settingsOpen } = browser;
-  const library=/^micro:\/\/(history|bookmarks|downloads)$/.test(active.url);
-  const timePage = active.url === "micro://time";
-  const notesPage = active.url === "micro://notes";
-  const tasksPage = active.url === "micro://tasks";
+  const right = settings.sidebarRight;
+  const glass = browser.glassStatus === "ready" && settings.glass !== "off" ? settings.glass : undefined;
+  const { vertical, collapsed, iconRail, sidebarHidden, caption, settingsOpen, sidebarReveal, overlay } = browser;
+  const showCaption=caption.shown || (vertical && browser.panel?.kind==="zoom");
+  const add = settings.showAddButton && !browser.split && !settingsOpen &&
+    <AddMenu key={active.id} browser={browser} compact={!vertical && browser.narrow}/>;
+  const sidebarAction = collapsed ? t("Show sidebar") :
+    settings.sidebarCollapse === "icons" ? t("Show icons only") : t("Hide sidebar");
   const taskCounts = dueSummary(browser.tasks.store.tasks, browser.tasks.today);
-  const page = Boolean(active.url) && !settingsOpen && !library && !timePage && !notesPage && !tasksPage;
+  const page = Boolean(active.url) && !active.url.startsWith("micro://");
   const button = "grid size-8 shrink-0 place-items-center rounded-lg text-zinc-600 hover:bg-black/5 disabled:opacity-35 dark:text-zinc-300 dark:hover:bg-white/10";
   function contextMenu(event: MouseEvent) {
     if (event.defaultPrevented || (event.target as HTMLElement).closest("input,textarea,[contenteditable]")) return;
@@ -124,27 +243,33 @@ export default function App({initialView}:{initialView?:import("../browser/profi
         current={active.url} setAddress={browser.setAddress} onNavigate={browser.navigate}
         dismiss={browser.searchOpen ? browser.dismissSearch : undefined}
         placeholder={vertical ? t("Search or enter URL") : t("Search with")+" " + (settings.provider?.enabled?settings.provider.name:SEARCH_LABEL[settings.searchEngine]) + " "+t("or type a URL")} />
+      {!browser.searchOpen&&<PageZoom browser={browser}/>}
+      {!browser.searchOpen&&<CopyLink url={active.url}/>}
       <SiteControls browser={browser} editor={browser.searchOpen}/>
     </form>
   );
+  const transfer=!active.private&&browser.downloadList.entries.some(e=>e.status==="Downloading")
+    ? <DownloadIndicator browser={browser}/> : null;
   const tools = active.private ? null : (
     <>
       {vertical && <ToolMenu browser={browser}/>}
       <div className="ml-auto flex items-center gap-1">
-        <BookmarkButton browser={browser}/>
-        <button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label={t("Find in page")} className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>
-        <button className={button} title={t("Settings")+" ("+settings.shortcuts.settings+")"} aria-label={t("Settings")}
+        {!vertical && add}
+        <Toolbar browser={browser} actions={{
+        history:<button className={button} title={"History ("+settings.shortcuts.history+")"} aria-label="History" onClick={()=>browser.openLibrary("history")}><ToolIcon name="history"/></button>,
+        downloads:transfer||<button className={button} title={"Downloads ("+settings.shortcuts.downloads+")"} aria-label="Downloads" onClick={browser.openDownloads}><ToolIcon name="downloads"/></button>,
+        bookmarks:<BookmarkButton browser={browser}/>,
+        find:<button title={"Find in page (" + settings.shortcuts.find + ")"} aria-label={t("Find in page")} className={button} disabled={!page} onClick={browser.openFind}><SearchIcon className="size-4" /></button>,
+        settings:<button className={button} title={t("Settings")+" ("+settings.shortcuts.settings+")"} aria-label={t("Settings")}
+          onPointerEnter={prepareSettings} onFocus={prepareSettings}
           onClick={()=>{browser.closeNotes();browser.openSettings()}}><SettingsIcon className="size-4"/></button>
+        }}/>
         {!vertical && <ToolMenu browser={browser}/>}
       </div>
     </>
   );
-  const bookmarks = browser.bookmarks.map((item) => (
-    <button key={item.url} type="button" title={item.url} onContextMenu={event=>browser.bookmarkMenu(event,item.url)} onClick={() => browser.openBookmark(item.url)}
-      className="max-w-36 shrink-0 truncate rounded-md px-2 py-1 text-xs hover:bg-black/5 dark:hover:bg-white/10">{item.title}</button>
-  ));
   const findBar = (
-          <div className={"ml-auto flex min-w-0 max-w-lg flex-1 items-center gap-2 px-2" + (vertical ? " pr-36" : "")}>
+          <div className={"ml-auto flex min-w-0 max-w-lg flex-1 items-center gap-2 px-2" + (vertical ? " pr-56" : "")}>
             <SearchIcon className="size-4 shrink-0 text-zinc-500" />
             <input
               ref={browser.findRef}
@@ -165,75 +290,109 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   );
 
   return (
-    <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><SiteIcons.Provider value={settings.siteIcons ? browser.icons : {}}><div lang={locale} data-compact={autoHide && !settingsOpen || undefined} data-palette={palette||undefined} style={{fontFamily:settings.font+", system-ui", "--ui-size":settings.fontSize+"px","--space-tone":palette??undefined} as React.CSSProperties} onContextMenu={event => {
+    <Locale.Provider value={locale}><IconRequests.Provider value={browser.requestIcon}><LetterIcons.Provider value={settings.letterIcons}><SiteIcons.Provider value={settings.siteIcons && !settings.letterIcons ? browser.icons : {}}><div lang={locale} data-glass={glass} data-palette={palette||undefined} style={{fontFamily:settings.font+", system-ui", "--ui-size":settings.fontSize+"px","--space-tone":palette??undefined} as React.CSSProperties} onContextMenu={event => {
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
-    }} className="flex h-screen overflow-hidden browser-chrome text-zinc-900 dark:text-zinc-100">
-      {browser.clearSite && !browser.active.private && <ClearSiteDialog site={browser.clearSite}
+    }} onPointerOver={showDestination} onPointerOut={clearDestination} onFocus={showDestination} onBlur={clearDestination} className="flex h-screen overflow-hidden browser-chrome text-zinc-900 dark:text-zinc-100">
+      <output key={active.id} className="link-destination" aria-hidden/>
+      {browser.setup==="tour"&&<Suspense fallback={null}><BrowserTour browser={browser}/></Suspense>}
+      {browser.setup===true&&!active.private&&(!active.url||settingsOpen)&&!browser.split&&<Suspense fallback={null}><Welcome browser={browser}/></Suspense>}
+      {browser.tone>0&&<div aria-hidden className="pointer-events-none fixed inset-0 z-[9999] mix-blend-multiply" style={{backgroundColor:"rgb(255 157 54 / "+browser.tone+"%)"}}/>}
+      {browser.sessionMotion&&<div key={active.private?"private":"regular"} aria-hidden className="session-curtain"/>}
+      {browser.clearSite && !browser.active.private && <Suspense fallback={null}><ClearSiteDialog site={browser.clearSite}
         close={() => browser.setClearSite(undefined)}
         clear={async site => {
           await browser.clearProfile({site, cookies:true, storage:true, history:false, cache:false});
           browser.notify("Cleared data for " + site);
-        }}/>}
-      {menuAt && <ChromeMenu point={menuAt} groups={browser.chromeMenuItems()} close={closeChromeMenu}/>}
-      {browser.preview&&<Peek browser={browser}/>}
-      {browser.panel?.kind!=="site"&&<Notices notices={browser.notices}/>}
+        }}/></Suspense>}
+      {menuAt && <ChromeMenu point={menuAt} groups={browser.chromeMenuItems(menuAt.failure)} close={closeChromeMenu}/>}
+      {browser.preview&&<Suspense fallback={null}><Peek browser={browser}/></Suspense>}
+      {browser.panel?.kind!=="site"&&<Notices notices={browser.notices}
+        timer={browser.focus.session && settings.timeEnabled && active.url!=="micro://time" && !browser.searchOpen ?
+          <TimerOverlay focus={browser.focus} onOpen={()=>{
+            const time=browser.tabs.find(tab=>tab.url==="micro://time");
+            if(time) browser.selectTab(time.id);
+            else browser.openLibrary("time");
+          }}/> : null}/>}
       {vertical && !settingsOpen && (
-        <aside aria-label={t("Tabs")} onContextMenu={contextMenu} style={{ width: browser.sidebarWidth }}
-          onPointerEnter={autoHide ? sidebar.onPointerEnter : undefined}
-          onPointerDown={autoHide ? sidebar.onPointerDown : undefined}
-          onPointerLeave={sidebar.onPointerLeave}
-          onFocus={autoHide ? sidebar.onPointerEnter : undefined}
-          onBlur={(event) => { if (!event.currentTarget.matches(":hover")) sidebar.onPointerLeave(); }}
-          className="relative z-30 flex shrink-0 flex-col transition-[width] duration-200 ease-out motion-reduce:transition-none">
-          {autoHide && <button aria-label="Show sidebar" tabIndex={sidebarHidden ? 0 : -1} className="absolute inset-0 cursor-e-resize" onClick={sidebar.onPointerEnter} />}
-          <div ref={browser.cardRef} inert={sidebarHidden}
-            style={{ width: settings.sidebarWidth, transform: sidebarHidden ? "translateX(calc(-100% - 8px))" : "translateX(0)" }}
-            className="absolute inset-y-2 left-2 flex flex-col rounded-xl browser-chrome sidebar-glass transition-transform duration-200 ease-out data-[overlay]:shadow-xl motion-reduce:transition-none"
-            data-expanded={!autoHide || undefined}
-            data-overlay={(autoHide && !sidebarHidden) || undefined}>
-          {!autoHide && !active.url && !active.private && hasWallpaperImage(settings) &&
+        <aside aria-label={t("Tabs")} onContextMenu={contextMenu} style={{ width: browser.sidebarWidth, order:right ? 1 : 0 }}
+          onPointerEnter={sidebarHidden ? event => { if (event.pointerType !== "touch") sidebarReveal.onPointerEnter(); } : undefined}
+          onPointerLeave={sidebarHidden ? event => {
+            if (!event.currentTarget.querySelector(":focus-visible")) sidebarReveal.onPointerLeave();
+          } : undefined}
+          onFocus={sidebarHidden ? event => {
+            if (event.target.matches(":focus-visible")) sidebarReveal.onPointerEnter();
+          } : undefined}
+          onBlur={sidebarHidden ? event => {
+            if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(":hover")) sidebarReveal.onPointerLeave();
+          } : undefined}
+          onKeyDown={event => {
+            if (overlay && event.key === "Escape" && !event.defaultPrevented && !browser.panel) {
+              event.currentTarget.querySelector<HTMLButtonElement>(".sidebar-restore")?.focus();
+              sidebarReveal.hide();
+            }
+          }}
+          className="relative z-30 flex shrink-0 flex-col">
+          {sidebarHidden && <button aria-label={t("Show sidebar")} title={t("Show sidebar")+" ("+settings.shortcuts.sidebar+")"}
+            className="sidebar-restore absolute inset-0 cursor-pointer" onClick={browser.toggleSidebar}/>}
+          {(!sidebarHidden || !!overlay) && <div {...swipe} data-icon-rail={iconRail || undefined} data-expanded
+            data-overlay={overlay ? (right ? "right" : "left") : undefined}
+            style={overlay ? {width: overlay - 8, left: right ? "auto" : 8, right: right ? 8 : "auto"} : undefined}
+            className="absolute inset-2 flex flex-col rounded-xl browser-chrome sidebar-glass">
+          {!glass && !iconRail && !active.url && !active.private && hasWallpaperImage(settings) &&
             <div className="rail-reflection" aria-hidden><div style={wallpaperStyle(settings)}/></div>}
           <div data-tauri-drag-region className="flex h-10 shrink-0 items-center px-2">
-            <button disabled={browser.narrow} aria-label={autoHide ? t("Pin sidebar") : t("Hide sidebar")}
-              title={browser.narrow ? "Widen window to expand tabs" : autoHide ? t("Pin sidebar") : t("Hide sidebar")}
-              className={button} onClick={() => { sidebar.hide(); changeLayout(autoHide ? "expanded" : "compact"); }}>
-              <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <button aria-label={sidebarAction} aria-expanded={!collapsed} title={sidebarAction+" ("+settings.shortcuts.sidebar+")"}
+              className={button} onClick={browser.toggleSidebar}>
+              <svg viewBox="0 0 20 20" className="size-4" style={{transform:right?"scaleX(-1)":undefined}} fill="none" stroke="currentColor" strokeWidth="1.5">
                 <rect x="1" y="2" width="18" height="16" rx="3" /><path d="M7 2v16" />
               </svg>
             </button>
-            <div className="h-full flex-1" data-tauri-drag-region />
-            {navigation}
+            {!iconRail && <><div className="h-full flex-1" data-tauri-drag-region />{navigation}</>}
           </div>
-          <div className="address-field relative z-40 mx-2 mb-2 mt-1 flex h-[34px] shrink-0 items-center gap-1 rounded-[10px] bg-black/5 pl-2.5 pr-1 shadow-[inset_0_0_0_1px_#80808012] hover:bg-black/[.08] dark:bg-white/10 dark:hover:bg-white/15">
+          {iconRail ? <div className="flex shrink-0 flex-col items-center gap-0.5">
+            <button className={button} aria-label={t("Search or edit address")} title={t("Search or edit address")} onClick={browser.focusSearch}><SearchIcon className="size-4"/></button>
+            <button className={button} aria-label={t("New tab")} title={t("New tab")+" ("+settings.shortcuts.newTab+")"} onClick={browser.addTab}><PlusIcon className="size-4"/></button>
+          </div> : <div className="address-field relative z-40 mx-2 mb-2 mt-1 flex h-[34px] shrink-0 items-center gap-1 rounded-[10px] bg-black/5 pl-2.5 pr-1 shadow-[inset_0_0_0_1px_#80808012] hover:bg-black/[.08] dark:bg-white/10 dark:hover:bg-white/15">
           <button className="flex h-full min-w-0 flex-1 items-center gap-2 text-[13px] text-zinc-600 dark:text-zinc-300"
             title={active.url || t("Search or enter URL")} aria-label={t("Search or edit address")} onClick={browser.focusSearch}>
             <SearchIcon className="size-4 shrink-0 opacity-60" />
 
             <span className="truncate">{displayUrl(active.url) || t("Search or enter URL")}</span>
           </button>
-          {progress}<SiteControls browser={browser}/></div>
-          {!active.private&&settings.sidebarBookmarks&&bookmarks.length>0&&<nav aria-label="Saved bookmarks" className="mx-2 mb-1 flex max-h-28 shrink-0 flex-col overflow-auto border-b border-zinc-500/15 pb-1 [&_button]:text-left">{bookmarks}</nav>}
+          {progress}<CopyLink url={active.url}/><SiteControls browser={browser}/></div>}
+
           {spaces}{tabList}
-          <footer className="mt-auto flex shrink-0 flex-col">{sessionBar}
+          {!iconRail && active.url && companion && <div className="mx-3 shrink-0">{companion}</div>}
+          <footer className="mt-auto flex shrink-0 flex-col">
+          {iconRail&&transfer&&<div className="mx-auto">{transfer}</div>}
+          {iconRail ? !active.private && <button className={button+" mx-auto my-1"} aria-label={t("Settings")} title={t("Settings")}
+            onPointerEnter={prepareSettings} onFocus={prepareSettings}
+            onClick={()=>{browser.closeNotes();browser.openSettings()}}><SettingsIcon className="size-4"/></button> : <>
+          {settings.sidebarMedia && <SidebarMedia browser={browser}/>}
+          {sessionBar}
           {!active.private&&<div className="sidebar-tools relative mx-2 flex shrink-0 items-center justify-between gap-0.5 border-t border-black/10 py-1.5 dark:border-white/10">
             {tools}
-          </div>}</footer>
-          {!autoHide && <SidebarGrip width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
-          </div>
+          </div>}</>}</footer>
+          {!overlay && !iconRail && !browser.narrow && <SidebarGrip right={right} width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
+          </div>}
         </aside>
       )}
-      <div className={vertical && !settingsOpen ? "relative flex min-w-0 flex-1 flex-col pb-2 pr-2" : "relative flex min-w-0 flex-1 flex-col"}>
+      <div className={vertical && !settingsOpen ? "relative flex min-w-0 flex-1 flex-col pb-2 "+(right?"pl-2":"pr-2") : "relative flex min-w-0 flex-1 flex-col"}>
         <header data-tab-strip={!vertical && !settingsOpen || undefined} ref={browser.headerRef} onContextMenu={settingsOpen?undefined:contextMenu} data-tauri-drag-region
-          onPointerEnter={caption.onPointerEnter} onPointerLeave={caption.onPointerLeave}
+          onPointerEnter={caption.onPointerEnter} onPointerLeave={event => {
+            if (!event.currentTarget.querySelector(".split-add-menu:popover-open")) caption.onPointerLeave();
+          }}
           onPointerDown={caption.onPointerDown} onFocus={caption.onPointerEnter}
-          onBlur={(event) => { if (!event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
-          style={{ height: settingsOpen ? 6 : vertical ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen ? -8 : 0, transition: browser.slidePage ? "height 180ms ease-out" : undefined }}
+          onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
+          style={{ height: settingsOpen ? 6 : vertical ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen && !right ? -8 : 0, transition: browser.slidePage ? "height 180ms ease-out" : undefined }}
           className={"group flex shrink-0 items-center bg-transparent pl-2 "+(settingsOpen?"absolute inset-x-0 top-0 ":"relative ")+(browser.panel&&!vertical?"z-50":"z-20")}>
           {settingsOpen ? null : !vertical ? <>{sessionBar}{spaces}{tabList}</> : browser.findOpen ? findBar : null}
           <div className={"h-full min-w-8 " + (vertical || settingsOpen ? "flex-1" : "w-8 shrink-0")} data-tauri-drag-region />
-        <div inert={(vertical || settingsOpen) && !caption.shown}
+        <div inert={(vertical || settingsOpen) && !showCaption}
           className={"window-actions flex h-10 shrink-0 overflow-hidden rounded-bl-lg bg-transparent " +
-            (vertical || settingsOpen ? "absolute right-0 top-0 "+(caption.shown?"":"concealed"):"relative")}>
+            (vertical || settingsOpen ? "absolute right-0 top-0 "+(showCaption?"":"concealed"):"relative")}>
+          {vertical && !settingsOpen && !!active.url && <PageZoom browser={browser}/>}
+          {vertical && !!active.url && add && <div className="caption-add">{add}</div>}
           <button
             aria-label={t("Minimize")} title={t("Minimize")}
             onClick={() => getCurrentWindow().minimize()}
@@ -265,62 +424,77 @@ export default function App({initialView}:{initialView?:import("../browser/profi
               <div className="horizontal-address flex min-w-0">{browser.searchOpen
               ? <div className="min-w-0 flex-1 truncate rounded-lg bg-black/5 px-3 py-2 text-[13px] dark:bg-white/10">{displayUrl(active.url)}</div>
               : address}</div>
-              <div className="relative flex flex-1 items-center justify-end gap-1">{tools}</div>
+              <div className="relative flex flex-1 items-center justify-end gap-1">{active.private && add}{tools}</div>
             </>}
           </div>
-          {!active.private && settings.bookmarkBar && bookmarks.length > 0 && <div onContextMenu={contextMenu} className="flex h-7 shrink-0 items-center overflow-x-auto px-2 [scrollbar-width:none]">{bookmarks}</div>}
+          {!active.private && settings.bookmarkBar && <Suspense fallback={<div className="h-7 shrink-0"/>}><BookmarkShelf browser={browser} onContextMenu={contextMenu}/></Suspense>}
         </>}
-        <main className="relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg bg-white dark:bg-[#151517]"
+        <main className={`relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg ${(onPage && !browser.split) || (settingsOpen && glass) ? "" : "bg-white dark:bg-[#151517]"}`}
           style={{
-            marginLeft: browser.notesWidth + (!vertical && !settingsOpen ? 8 : 0),
-            marginRight: !vertical && !settingsOpen ? 8 : 0,
-            outline: !vertical && !settingsOpen ? "1px solid #8884" : undefined,
+            marginLeft: (browser.dockRight ? 0 : browser.dockWidth) + (!vertical && !settingsOpen ? 8 : 0),
+            marginRight: (browser.dockRight ? browser.dockWidth : 0) + (!vertical && !settingsOpen ? 8 : 0),
+            outline: !settingsOpen ? "1px solid color-mix(in srgb,var(--frame) 70%,transparent)" : undefined,
             marginBottom: browser.slidePage ? 8 - browser.headerHeight : !vertical && !settingsOpen ? 8 : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
             ...(browser.split && {
+              "--ratio": browser.split.ratio,
               [browser.split.orientation === "stacked" ? "gridTemplateRows" : "gridTemplateColumns"]:
-                browser.split.ratio + "fr " + (1 - browser.split.ratio) + "fr",
+                "calc((100% - 6px) * var(--preview, var(--ratio))) minmax(0,1fr)",
             }),
           }}>
-          {settingsOpen && <Suspense fallback={<p role="status">Loading settings…</p>}><Settings focus={browser.focus} openTasks={() => browser.openTasks()} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} /></Suspense>}
-          {library && <Library browser={browser} key={active.id}/>}
-          {timePage && !settings.timeEnabled && <p className="m-auto text-sm">{t("Time is turned off in Settings > Features.")}</p>}
-          {timePage && settings.timeEnabled && <TimePage focus={browser.focus} settings={settings.focus} isPrivate={!!active.private}
-            openSettings={browser.openTimeSettings} updateFocus={patch => browser.setSettings(current => ({
-              ...current, focus: { ...current.focus, ...patch },
-            }))} />}
-          {notesPage && (settings.notesEnabled && !active.private
-            ? <Suspense fallback={<p role="status" className="p-5 text-sm opacity-65">Loading notes...</p>}>
-                <NotesPage requestNew={browser.newNote} consumed={() => browser.requestNote(false)} shortcut={settings.shortcuts.newNote}
-                  source={null} close={() => browser.closeTab(active.id)} openLink={browser.openBookmark} />
-              </Suspense>
-            : <div className="grid h-full place-content-center justify-items-center gap-3 text-sm">
-                <p>{active.private ? "Notes are unavailable in private browsing." : "Notes are turned off."}</p>
-                {!active.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
-              </div>)}
-          {tasksPage && (settings.tasksEnabled && !active.private
-            ? <Suspense fallback={<p role="status" className="p-5 text-sm opacity-65">Loading tasks…</p>}>
-                <TasksPage key={browser.taskStartScope} startScope={browser.taskStartScope} workspace={browser.tasks}
-                  captured={browser.capturedTaskPage} close={() => browser.closeTab(active.id)} openLink={browser.openBookmark} />
-              </Suspense>
-            : <div className="grid h-full place-content-center justify-items-center gap-3 text-sm">
-                <p>{active.private ? "Tasks are unavailable in private browsing." : "Tasks are turned off."}</p>
-                {!active.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
-              </div>)}
-          {!settingsOpen && !library && !timePage && !notesPage && !tasksPage && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
+          {vertical && !active.url && add && <div className="absolute right-3 top-3 z-20">{add}</div>}
+          {settingsOpen && <Suspense fallback={<SettingsSurface />}><Settings focus={browser.focus} openTasks={() => browser.openTasks()} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} /></Suspense>}
+          {!settingsOpen && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
             const tab = browser.tabs.find(item => item.id === id);
-            return <div key={id} data-leaving-home={!tab?.url && browser.loadingTabs[id] || undefined} className="min-h-0 min-w-0 overflow-hidden rounded-lg"
+            if (!tab) return null;
+            const notesPage = tab.url === "micro://notes";
+            const tasksPage = tab.url === "micro://tasks";
+            const timePage = tab.url === "micro://time";
+            const library = /^micro:\/\/(history|bookmarks|downloads)$/.test(tab.url);
+            const partner = split && (notesPage || tasksPage) ? browser.tabs.find(item =>
+              item.id === (id === split.firstId ? split.secondId : split.firstId)) : null;
+            const source = partner && /^https?:/.test(partner.url) ? {title:partner.title, url:partner.url} : null;
+            return <div key={id} data-content-id={id} data-leaving-home={!tab.url && browser.loadingTabs[id] || undefined}
+              className={"min-h-0 min-w-0 overflow-hidden rounded-lg" + (library || timePage ? " grid" : "")}
               onPointerDown={() => { if (id !== active.id) browser.selectTab(id); }}>
+              {library && <Library browser={browser} tab={tab} key={id}/>}
+              {timePage && !settings.timeEnabled && <p className="m-auto text-sm">{t("Time is turned off in Settings > Time and Focus.")}</p>}
+              {timePage && settings.timeEnabled && <Suspense fallback={null}><TimePage focus={browser.focus} settings={settings.focus} isPrivate={!!tab.private}
+                openSettings={browser.openTimeSettings} updateFocus={patch => browser.setSettings(current => ({
+                  ...current, focus: { ...current.focus, ...patch },
+                }))} /></Suspense>}
+              {notesPage && (settings.notesEnabled && !tab.private
+                ? <Suspense fallback={null}>
+                    <NotesPage requestNew={browser.newNote} consumed={() => browser.requestNote(false)} shortcut={settings.shortcuts.newNote}
+                      source={source} close={() => browser.closeTab(id)} openLink={browser.openBookmark} />
+                  </Suspense>
+                : <div className="grid h-full place-content-center justify-items-center gap-3 text-sm">
+                    <p>{tab.private ? "Notes are unavailable in private browsing." : "Notes are turned off."}</p>
+                    {!tab.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
+                  </div>)}
+              {tasksPage && (settings.tasksEnabled && !tab.private
+                ? <Suspense fallback={null}>
+                    <TasksPage key={browser.taskStartScope} startScope={browser.taskStartScope} workspace={browser.tasks}
+                      captured={browser.split ? source : browser.capturedTaskPage} close={() => browser.closeTab(id)} openLink={browser.openBookmark} />
+                  </Suspense>
+                : <div className="grid h-full place-content-center justify-items-center gap-3 text-sm">
+                    <p>{tab.private ? "Tasks are unavailable in private browsing." : "Tasks are turned off."}</p>
+                    {!tab.private && <button className="rounded-lg bg-zinc-500/10 px-3 py-2" onClick={browser.openSettings}>Open Settings</button>}
+                  </div>)}
               {browser.searchOpen && browser.backdrop[id] && <img alt="" draggable={false}
                 className="pointer-events-none size-full select-none object-fill" src={browser.backdrop[id]}/>}
               {browser.floating===id&&<div className="grid h-full place-content-center gap-3 text-center text-sm"><p>Playing in a floating window</p>
                 <button className="rounded-lg bg-zinc-500/15 px-4 py-2 hover:bg-zinc-500/25" onClick={browser.returnVideo}>Bring video back</button></div>}
-              {tab && matchesFocusSite(tab.url, browser.focus.session) ? (
+              {matchesFocusSite(tab.url, browser.focus.session) ? (
                 <div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
                   <h2 className="text-lg font-semibold">Site blocked during Focus</h2>
                   <p className="text-sm opacity-70">{new URL(tab.url).hostname} is available again when this focus round ends.</p>
                   <FocusActions focus={browser.focus} settings={settings.focus} />
                 </div>
-              ) : tab&&browser.failed.includes(id)&&<div className="grid h-full place-content-center justify-items-center gap-3 px-6 text-center">
+              ) : browser.failed.includes(id)&&<div onContextMenu={e=>{
+                e.preventDefault();e.stopPropagation();browser.setToolsOpen(false);browser.setPanel(null);
+                setMenuAt({x:e.clientX,y:e.clientY,failure:id});
+              }} style={active.private?undefined:wallpaperStyle(settings)} className="micro-home grid h-full place-items-center bg-cover bg-center overflow-auto px-6">
+                <div className="failure-panel grid justify-items-center gap-3 text-center">
                 <img src="/micro-icon.png" alt="Micro" className="mb-1 size-10" />
                 <h2 className="text-lg font-semibold">Micro couldn’t load this page</h2>
                 <p className="max-w-md break-all text-sm opacity-70">{URL.canParse(tab.url) && ["localhost","127.0.0.1","[::1]"].includes(new URL(tab.url).hostname)
@@ -331,27 +505,49 @@ export default function App({initialView}:{initialView?:import("../browser/profi
                   onClick={()=>browser.navigate(tab.url,id)}>
                   <ReloadIcon className="size-3.5"/>{browser.loadingTabs[id]?"Retrying…":"Try again"}
                 </button>
+                </div>
               </div>}
-              {tab && !tab.url && <Screen focus={browser.focus} openTime={() => browser.openLibrary("time")} openTasks={() => browser.openTasks("today")} taskCounts={taskCounts}
+              {!tab.url && <Screen focus={browser.focus} openTime={() => browser.openLibrary("time")} openTasks={() => browser.openTasks("today")} taskCounts={taskCounts}
+                splitPane={browser.split ? {
+                  blank: tab, tabs: browser.tabs, choose: browser.bringIntoSplit,
+                  partnerId: id === browser.split.firstId ? browser.split.secondId : browser.split.firstId,
+                } : undefined}
+                companion={id===active.id ? companion : null}
                 isPrivate={tab.private} blocked={browser.blocked} sources={browser.suggestions} preferences={settings} siteIcons={!tab.private&&settings.siteIcons} inputRef={id === active.id ? browser.homeRef : undefined} picker={picker}
                 wallpaperMode={settings.wallpaperMode} wallpaperColor={settings.wallpaperColor}
                 wallpaperImage={settings.wallpaperImage} showFavorites={!tab.private&&settings.showFavorites} bookmarks={browser.bookmarks}
                 onNavigate={raw => browser.navigate(raw, id)} />}
             </div>;
           })}
+          {browser.split && !settingsOpen && <SplitGrip
+            key={[browser.split.firstId,browser.split.secondId,browser.split.orientation].join("/")}
+            split={browser.split} resize={browser.resizeSplit} notify={browser.notify}/>}
           {browser.dropEdge && (!active.url||browser.failed.includes(active.id)) && <div className="split-guide" data-edge={browser.dropEdge}>
             <div><span>{browser.dropEdge==="center"?"Move to an edge to split":"Split "+browser.dropEdge}</span></div>
           </div>}
         </main>
-        {browser.notesView && <NoteSurface browser={browser} pageId={active.id}>
-          <Suspense fallback={<p role="status">Loading notes...</p>}>
+        {browser.styleTarget && <Suspense fallback={null}>
+          <NoteSurface browser={browser} pageId={active.id} tool="Site style">
+            <SiteStyleEditor target={browser.styleTarget} edit={browser.siteStyle}
+              loading={browser.loading} close={browser.closeStyle} />
+          </NoteSurface>
+        </Suspense>}
+        {browser.notesView && <Suspense fallback={null}><NoteSurface browser={browser} pageId={active.id}>
+          <Suspense fallback={null}>
             <NotesPage source={page ? { title: active.title, url: active.url } : null} close={browser.closeNotes}
               mode={browser.notesView} setMode={browser.setNoteMode} canDock={browser.canDock}
               requestNew={browser.newNote} consumed={() => browser.requestNote(false)}
               shortcut={settings.shortcuts.newNote} openLink={browser.openBookmark} />
           </Suspense>
-        </NoteSurface>}
-        {browser.searchOpen && (
+        </NoteSurface></Suspense>}
+        {!browser.closePrompt && browser.tabSearch && <TabJump browser={browser} />}
+        {browser.closePrompt && <CloseDialog prompt={browser.closePrompt}
+          canRemember={!active.private} cancel={() => browser.setClosePrompt(null)}
+          confirm={browser.confirmClosing} />}
+        {onPage && buddy}
+        {browser.companionSearch.view ? <Suspense fallback={null}>
+          <CompanionDialog settings={settings} search={browser.companionSearch} submit={browser.submitCompanion}/>
+        </Suspense> : browser.searchOpen && (
           <div className="search-shade"
             onMouseDown={(event) => { if (event.target === event.currentTarget) browser.dismissSearch(); }}
             onKeyDown={(event) => { if (!event.defaultPrevented && event.key === "Tab" && !event.ctrlKey) browser.dismissSearch(); }}>
@@ -363,6 +559,6 @@ export default function App({initialView}:{initialView?:import("../browser/profi
         )}
 
       </div>
-    </div></SiteIcons.Provider></IconRequests.Provider></Locale.Provider>
+    </div></SiteIcons.Provider></LetterIcons.Provider></IconRequests.Provider></Locale.Provider>
   );
 }

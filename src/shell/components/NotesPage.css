@@ -125,3 +125,40 @@
   .note-link input { flex-basis: 100%; }
   .note-title { font-size: 24px; }
 }
+
+.note-filters, .note-folder-form, .note-manage, .note-labels, .note-properties, .note-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.note-filters { margin: -4px 12px 8px; }
+.note-filters button { margin-left: auto; }
+.note-filters select, .note-properties select, .note-folder-form input, .note-properties input {
+  min-width: 0;
+  max-width: 100%;
+  background: var(--wash);
+  color: inherit;
+  border-radius: 7px;
+  padding: 5px 7px;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+.notes-page option { background: var(--paper); }
+.note-folder-form { padding: 4px; }
+.note-folder-form input { flex: 1; font-size: 14px; }
+.notes-page .note-folder { width: 100%; padding: 9px 10px; gap: 9px; }
+.note-folder span { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.note-folder svg:last-child { color: var(--muted); }
+.note-manage { justify-content: space-between; font-size: 12px; color: var(--muted); }
+.note-properties { flex-wrap: wrap; margin: 6px 0 16px; font-size: 12px; }
+.note-properties select { max-width: min(100%, 200px); }
+.note-properties input { width: 90px; background: transparent; }
+.note-properties input:focus { width: 150px; background: var(--wash); }
+.note-labels { font-size: 11px; margin-top: 3px; min-width: 0; }
+.note-state { flex: none; gap: 4px; }
+.note-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.note-state[data-status="Active"]::before { background: #578cec; }
+.note-state[data-status="On hold"]::before { background: #db962c; }
+.note-state[data-status="Completed"]::before { background: #36a580; }
+.note-state[data-status="Dropped"]::before { background: #d86161; }
+.notes-page .note-tag { border: 1px solid; background: var(--wash); padding: 1px 7px; border-radius: 20px; min-height: 20px; overflow-wrap: anywhere; }

@@ -1,4 +1,5 @@
-for (const type of ["click","contextmenu"]) {
+// WebView2 supplies the target element for Inspect and the link commands.
+for (const type of nativeLinkMenu ? ["click"] : ["click","contextmenu"]) {
   window.addEventListener(type,event=>{
     if(!event.isTrusted || event.altKey || event.metaKey || event.ctrlKey)return;
     if(type==="click" ? !event.shiftKey || event.button!==0 : event.shiftKey)return;

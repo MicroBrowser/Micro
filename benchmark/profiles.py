@@ -64,7 +64,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(stage.encode())
         if data in ['pass'] or data.startswith('fail'): results.put(data)
 
-def build(root):
+def build(root, *, release_probe=None, instrument=None):
     import shutil
     source=P(__file__).resolve().parents[1]
     native=root/'src-tauri'
@@ -86,11 +86,24 @@ def build(root):
         if code.count(old)!=1: raise RuntimeError('Check fixture isolation before running')
         code=code.replace(old,new)
     lib.write_text(code,encoding='utf-8')
+    if instrument is not None:
+        instrument(native)
     shutil.copy(native/'src/main.rs',native/'src/ui_check.rs')
     with (native/'Cargo.toml').open('a') as f:
         f.write('\n[[bin]]\nname="ui_check"\npath="src/ui_check.rs"\n')
     target=source/'src-tauri/target'
-    subprocess.run(['cargo','build','--locked','--bin','ui_check','--target-dir',target],cwd=native,check=True)
+    command=['cargo','build','--locked','--bin','ui_check','--target-dir',target]
+    if release_probe is not None:
+        index=root/'dist/index.html'
+        html=index.read_text(encoding='utf-8')
+        if html.count('<head>') != 1:
+            raise RuntimeError('Missing shell probe insertion point')
+        index.write_text(html.replace('<head>', '<head>'+release_probe),encoding='utf-8')
+        command.extend(['--release','--features','tauri/custom-protocol'])
+    subprocess.run(command,cwd=native,check=True)
+    if release_probe is not None:
+        shutil.copy(target/'release/ui_check.exe',root)
+        return
     shutil.copy(target/'debug/ui_check.exe',root)
     shutil.copy(P(__file__).with_suffix('.js'),root/'dist/test.js')
 

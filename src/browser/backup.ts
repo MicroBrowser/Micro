@@ -3,7 +3,7 @@ const header = "MICRO-2:";
 const limit = 64 * 1024 * 1024;
 const encoder = new TextEncoder();
 const aad = encoder.encode(header);
-export const backupSections = ["tabs","bookmarks","history","tasks","notes","settings","wallpaper"] as const;
+export const backupSections = ["tabs","bookmarks","history","tasks","notes","settings","wallpaper","customizations"] as const;
 export type BackupSection = typeof backupSections[number];
 
 export const minimumPassword = 12;

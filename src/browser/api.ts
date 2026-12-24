@@ -1,10 +1,24 @@
+import {getCurrentWindow} from "@tauri-apps/api/window";
 import { Menu } from "@tauri-apps/api/menu";
 import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Image as MenuImage } from "@tauri-apps/api/image";
 import { SEARCH_LABELS, type SearchEngine } from "./types";
 import type { Shortcuts } from "./shortcuts";
 import { invoke } from "@tauri-apps/api/core";
-import type { BrowserState } from "./types";
+import type { BrowserState, BrowserSettings } from "./types";
+
+// Serialize window creation and teardown across rapid toggles and profile remounts.
+let petWindow = Promise.resolve();
+export function setDesktopPet(enabled: boolean) {
+  petWindow = petWindow.catch(() => {}).then(() => invoke<void>("desktop_pet", {enabled}));
+  return petWindow;
+}
+
+export const desktopPetReady = () => invoke<void>("desktop_pet_ready");
+export const petMenu = () => invoke<void>("pet_menu");
+export const desktopPetSearch = () => invoke<void>("desktop_pet_search");
+export const petSpeech = (mode:"wake"|"dictate"|"stop", id:string) =>
+  invoke<string>("pet_speech",{mode,id});
 
 export function organizeTabs(action:import("./types").Organization) {
   return invoke<BrowserState>("organize_tabs",{action});
@@ -34,12 +48,25 @@ export async function splitTabs(firstId: number, secondId: number): Promise<Brow
   return invoke("split_tabs", { firstId, secondId });
 }
 
+export type SplitTarget = "webpage" | "notes" | "tasks" | { tab: number };
+export function addSplit(source: number, target: SplitTarget): Promise<BrowserState> {
+  return invoke("add_split", { source, target });
+}
+
+export function fillSplit(blankId: number, partnerId: number, id: number): Promise<BrowserState> {
+  return invoke("fill_split", { blankId, partnerId, id });
+}
+
 export async function unsplitTabs(): Promise<BrowserState> {
   return invoke("unsplit_tabs");
 }
 
 export async function reverseSplit(): Promise<BrowserState> {
   return invoke("reverse_split");
+}
+
+export function resizeSplit(target: NonNullable<BrowserState["split"]>, commit: boolean) {
+  return invoke<void>("resize_split", {target, commit});
 }
 
 export async function setSplitOrientation(
@@ -72,8 +99,8 @@ export async function setSearchOpen(open: boolean): Promise<void> {
   await invoke("set_search_open", { open });
 }
 
-export async function setInsets(left: number, top: number, overlay: number, controls: boolean, panel = 0): Promise<void> {
-  await invoke("set_insets", { left, top, overlay, controls, panel });
+export async function setInsets(left: number, top: number, overlay: number, controls: boolean, panel = 0, sidebarRight = false, panelRight = false): Promise<void> {
+  await invoke("set_insets", { left, top, overlay, controls, panel, sidebarRight, panelRight });
 }
 
 export async function reloadPage(id: number, hard = false): Promise<void> {
@@ -94,13 +121,35 @@ export async function webviewHistory(id: number, delta: -1 | 1): Promise<void> {
 
 export const setPageZoom=(id:number,zoom:number)=>invoke("set_page_zoom",{id,zoom});
 
-export function pageTool(id:number,action:"capture"|"inspect"){
+export const windowGlass = (enabled:boolean) => invoke<void>("window_glass",{enabled});
+
+export type StyleTarget = { id: number; site: string; private: boolean };
+export type StyleEdit = { action: "read" | "cancel" } | { action: "preview" | "save"; css: string };
+export type ElementChange = string | {selector:string; x:number; y:number; inline:boolean};
+export type SiteCounts = {hidden:number; moved:number; css:boolean};
+export type SiteDetail = {site:string; pages:Record<string,ElementChange[]>; css:string|null};
+export type SiteChanges = {sites:Record<string,SiteCounts>; detail:SiteDetail|null};
+export type CustomizationAction =
+  | {kind:"list"}
+  | {kind:"inspect"|"reset"; site:string}
+  | {kind:"restore"; site:string; path:string; rule:ElementChange}
+  | {kind:"saveCss"; site:string; css:string};
+
+export function siteCustomizations(owner:string, action:CustomizationAction) {
+  return invoke<SiteChanges>("site_customizations",{owner,action});
+}
+
+export function siteStyle(target: StyleTarget, edit: StyleEdit) {
+  return invoke<string>("site_style", { ...target, edit });
+}
+
+export function pageTool(id:number,action:"capture"|"inspect"|"hideElements"|"showHidden"|"pauseMedia"|"resumeMedia"){
   return invoke<string>("page_tool",{id,action});
 }
 
-export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean,strict:boolean,blockNotifications:boolean) {
+export function configurePages(shortcuts: Shortcuts, zoom: number,darken:boolean,strict:boolean,blockNotifications:boolean,siteDarkening: BrowserSettings["siteDarkening"],readingProgress=false,warmth=0,askMany=false,askLast=false,adjacentTabs=false,sharePlaying=false) {
   const bindings = Object.fromEntries(Object.entries(shortcuts).map(([id, key]) => [key, id]));
-  return invoke("configure_pages", { bindings, zoom, options:{darken,strict,blockNotifications} });
+  return invoke("configure_pages", { bindings, zoom, options:{darken,strict,blockNotifications,siteDarkening,readingProgress,warmth,askMany,askLast,adjacentTabs,sharePlaying} });
 }
 
 // Native menus stay above child webviews even when both split panes are visible.
@@ -138,12 +187,15 @@ export type DataChoice = { history: boolean; cache: boolean; cookies: boolean; s
 export const siteData = () => invoke<SiteData>("site_data");
 export const clearProfile = (options: DataChoice & {site?: string}) => invoke<void>("clear_profile", {options});
 
-export type Downloads = {separate: boolean; folder?:string|null; ask?:boolean; entries: {path: string;time:number;status:string}[]};
+export const applicationBytes=()=>invoke<number>("application_bytes");
+export type Downloads = {separate: boolean; folder?:string|null; ask?:boolean; entries: {path: string;time:number;status:string;link?:string}[]};
 export const downloads = (action: "list"|"choose"|"ask"|"automatic"|"folder"|"show"|"remove"|"clear"|"separate"|"default",index?:number,expected?:string) =>
   invoke<Downloads>("downloads",{action,index,expected});
 
-export const checkInactiveTabs = (policy: import("./types").BrowserSettings["sleep"]) =>
-  invoke<void>("check_inactive_tabs", {policy});
+export type SharedPlayback={id:number;title:string;paused:boolean};
+export const sharedPlayback=(stop?:number)=>invoke<SharedPlayback|null>("shared_playback",{stop});
+export const checkInactiveTabs = (policy: import("./types").BrowserSettings["sleep"],cleanup?:{hours:number;suggest:boolean;approved?:number[]}) =>
+  invoke<number[]>("check_inactive_tabs", {policy,cleanup});
 
 export function sitePermissions(origin:string,change?:{kind:string;value:string}){
   return invoke<Record<string,string>>("site_permissions",{origin,change:change??null});
@@ -170,10 +222,29 @@ export function splitGuide(id:number,edge:string|null){
   return invoke<void>("split_guide",{id,edge});
 }
 
+export type PetArt = [string, [string,string][], PetArt[]];
+export function placePagePet(id:number,config:{
+  art:PetArt; size:number; motion:boolean; follow:boolean; search:boolean; gait:[number,number][];
+}|null) {
+  return invoke<void>("page_pet",{id,config});
+}
+
 export const video=(action:"auto"|"toggle"|"return"|"back"|"pause"|"skip"|"mute"|"status",id=0)=>invoke<void>("video",{action,id});
 
 export const isDefaultBrowser=()=>invoke<boolean>("is_default_browser");
 export const defaultBrowser=()=>invoke<void>("default_browser");
+export interface UpdateStatus {
+  automatic: boolean;
+  checking: boolean;
+  checked: boolean;
+  version: string | null;
+  error: string | null;
+}
+
+export function browserUpdates(action: "status" | "enable" | "disable" | "check") {
+  return invoke<UpdateStatus | null>("browser_updates", { action });
+}
+
 export {getVersion as appVersion} from "@tauri-apps/api/app";
 export const seekVideo=(position:number)=>invoke<void>("video",{action:"seek:"+Math.round(position),id:0});
 
@@ -193,3 +264,11 @@ export const importProfile = (id:string,bookmarks:boolean,history:boolean) =>
 export const exportDataFile = (kind:"history"|"bookmarks"|"backup",content:string) => invoke<boolean>("export_data",{kind,content});
 
 export const loginStart = (enabled?:boolean) => invoke<boolean>("login_start",{enabled});
+
+export function acceptClose(wholeWindow: boolean, scope: number, ids: number[]) {
+  return invoke<void>("accept_close", { wholeWindow, scope, ids });
+}
+
+export async function quitMicro(){
+  await getCurrentWindow().close();
+}

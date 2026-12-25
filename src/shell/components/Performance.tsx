@@ -37,7 +37,7 @@ export default function PerformanceSettings({policy,onChange}:{policy:Policy;onC
     <div className="settings-card">
     <label className={row}>
       <span>{t("Put inactive tabs to sleep")}
-        <small className="mt-1 block opacity-70">{t("Idle tabs can pause after 5 minutes. To free memory, Micro may unload a page and reload it when you return. Large pages or low memory can trigger this sooner.")}</small>
+        <small className="mt-1 block opacity-70">{t("Idle tabs can pause after 1 to 5 minutes without reloading. Large pages or low memory can trigger an earlier unload. Unloaded pages reload when you return.")}</small>
       </span>
       <Toggle checked={policy.enabled} onChange={e=>update({enabled:e.target.checked})}/>
     </label>

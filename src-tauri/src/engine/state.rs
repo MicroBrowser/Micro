@@ -813,6 +813,22 @@ pub(super) fn page_layout(app: &AppHandle) -> Result<PageLayout, String> {
     })
 }
 
+// Visibility needs the tab list and split geometry, without the extra
+// navigation, failure and sleep lookups used for shell notifications.
+pub(super) fn visibility_snapshot(app: &AppHandle) -> Result<BrowserState, String> {
+    read_browser_store(app, BrowserInner::snapshot)
+}
+
+pub(super) fn tab_url(app: &AppHandle, id: u32) -> Result<Option<String>, String> {
+    read_browser_store(app, |store| {
+        store
+            .tabs
+            .iter()
+            .find(|tab| tab.id == id)
+            .map(|tab| tab.url.clone())
+    })
+}
+
 pub fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
     let scope = super::runtime_profile::scope(app);
     let mut snapshot = scope

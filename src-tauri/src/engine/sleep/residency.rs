@@ -10,7 +10,44 @@ use super::{Activity, excluded, memory::Pressure};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 pub const LIMIT: usize = 64;
-const SOFT: usize = 24;
+struct Limits {
+    live: usize,
+    warm: usize,
+    heavy_bytes: u64,
+    heavy_seconds: u64,
+}
+
+impl Limits {
+    fn new(mode: &str, pressure: Pressure) -> Self {
+        let (live, warm, mib, seconds) = match mode {
+            "memory" => (12, 2, 160, 60),
+            "speed" => (28, 10, 512, 600),
+            _ => (24, 2, 256, 180),
+        };
+        let (live, warm, heavy_seconds) = match pressure {
+            Pressure::Normal => (live, warm, seconds),
+            Pressure::Warning => (live.min(12), warm.min(2), seconds.min(120)),
+            Pressure::Critical => (4, 0, 0),
+        };
+        Self {
+            live,
+            warm,
+            heavy_bytes: mib << 20,
+            heavy_seconds,
+        }
+    }
+
+    fn due(&self, level: Pressure, rank: usize, seconds: u64, idle: u64, bytes: u64) -> bool {
+        let deadline = if level == Pressure::Warning {
+            seconds.min(120)
+        } else {
+            seconds
+        };
+        level == Pressure::Critical
+            || (rank >= self.warm && idle >= deadline)
+            || (rank > 0 && bytes >= self.heavy_bytes && idle >= self.heavy_seconds)
+    }
+}
 
 fn live(app: &AppHandle) -> usize {
     app.webviews()
@@ -103,15 +140,8 @@ pub fn track_frame(
     }
 }
 
-fn due(level: Pressure, rank: usize, keep: usize, seconds: u64, idle: u64, bytes: u64) -> bool {
-    match level {
-        Pressure::Critical => true,
-        Pressure::Warning => rank >= keep.min(1) && idle >= seconds.min(120),
-        Pressure::Normal => {
-            (rank >= keep && idle >= seconds)
-                || (rank > 0 && bytes >= 256 * 1024 * 1024 && idle >= 180)
-        }
-    }
+fn priority(urgent: bool, last: Instant, bytes: u64) -> (std::cmp::Reverse<u64>, Instant) {
+    (std::cmp::Reverse(if urgent { bytes } else { 0 }), last)
 }
 
 pub(crate) fn trim(app: &AppHandle, level: Pressure) -> Result<(), String> {
@@ -153,24 +183,20 @@ pub(crate) fn trim(app: &AppHandle, level: Pressure) -> Result<(), String> {
             {
                 return None;
             }
-            let bytes = tracker
-                .samples
-                .get(&id)
-                .filter(|(stamp, _)| stamp.elapsed().as_secs() < 65)
-                .map_or(0, |(_, size)| *size);
+            let bytes = tracker.renderer_bytes(id);
             Some((*tracker.last.get(&id)?, tab.clone(), bytes))
         })
         .collect();
     candidates.sort_by_key(|(last, t, _)| std::cmp::Reverse((*last, t.id)));
-    let overflow = count.saturating_sub(SOFT);
-    let keep = policy.keep();
+    let limits = Limits::new(&policy.preference, level);
+    let overflow = count.saturating_sub(limits.live);
     let seconds = policy.minutes.clamp(1, 1440) * 60;
     let mut candidates: Vec<_> = candidates
         .into_iter()
         .enumerate()
         .filter_map(|(rank, (last, tab, bytes))| {
-            if !due(level, rank, keep, seconds, last.elapsed().as_secs(), bytes)
-                && !(overflow > 0 && rank >= keep)
+            if !limits.due(level, rank, seconds, last.elapsed().as_secs(), bytes)
+                && !(overflow > 0 && rank >= limits.warm)
             {
                 return None;
             }
@@ -178,11 +204,13 @@ pub(crate) fn trim(app: &AppHandle, level: Pressure) -> Result<(), String> {
             Some((last, tab, bytes))
         })
         .collect();
-    candidates.sort_by_key(|(last, _, bytes)| (std::cmp::Reverse(*bytes), *last));
-    let budget: usize = if critical {
-        4
-    } else if overflow > 0 {
+    // Prefer the oldest page unless pressure or a full working set calls for bytes now.
+    let urgent = level != Pressure::Normal || overflow > 0;
+    candidates.sort_by_key(|(last, _, bytes)| priority(urgent, *last, *bytes));
+    let budget: usize = if overflow > 0 {
         overflow.min(4)
+    } else if critical {
+        4
     } else {
         3
     };
@@ -233,6 +261,7 @@ fn probe(app: &AppHandle, tab: TabState, when: Instant, critical: bool) -> Resul
             }
             if let Ok(mut t) = app.state::<Activity>().0.lock() {
                 t.asleep.remove(&id);
+                t.samples.remove(&id);
             }
             state::emit_snapshot(&app);
         }
@@ -313,8 +342,18 @@ fn probe(app: &AppHandle, tab: TabState, when: Instant, critical: bool) -> Resul
 }
 
 pub fn trim_overflow(app: &AppHandle) -> Result<(), String> {
-    if live(app) > SOFT {
-        trim(app, Pressure::Normal)?;
+    let count = live(app);
+    if count <= 4 {
+        return Ok(());
+    }
+    let (level, limit) = {
+        let activity = app.state::<Activity>();
+        let t = activity.0.lock().map_err(|e| e.to_string())?;
+        let Some(p) = &t.policy else { return Ok(()) };
+        (t.pressure, Limits::new(&p.preference, t.pressure).live)
+    };
+    if count > limit {
+        trim(app, level)?;
     }
     Ok(())
 }
@@ -323,25 +362,40 @@ pub fn trim_overflow(app: &AppHandle) -> Result<(), String> {
 mod tests {
     use super::*;
     #[test]
-    fn idle_discard_keeps_recent_and_respects_timeout() {
-        assert!(!due(Pressure::Normal, 1, 2, 1800, 3600, 0));
-        assert!(!due(Pressure::Normal, 2, 2, 1800, 1799, 0));
-        assert!(due(Pressure::Normal, 2, 2, 1800, 1800, 0));
-        assert!(due(Pressure::Normal, 0, 0, 60, 60, 0));
-    }
-    #[test]
-    fn large_renderer_may_release_early_but_preserves_instant_switch() {
-        let heavy = 256 * 1024 * 1024;
-        assert!(!due(Pressure::Normal, 0, 2, 1800, 200, heavy));
-        assert!(!due(Pressure::Normal, 1, 2, 1800, 179, heavy));
-        assert!(!due(Pressure::Normal, 1, 2, 1800, 180, heavy - 1));
-        assert!(due(Pressure::Normal, 1, 2, 1800, 180, heavy));
+    fn memory_modes_bound_live_views_and_protect_recent_tabs() {
+        for (mode, live, warm, mib, seconds) in [
+            ("memory", 12, 2, 160, 60),
+            ("balanced", 24, 2, 256, 180),
+            ("speed", 28, 10, 512, 600),
+        ] {
+            let limits = Limits::new(mode, Pressure::Normal);
+            assert_eq!((limits.live, limits.warm), (live, warm));
+            let heavy = mib << 20;
+            assert!(!limits.due(Pressure::Normal, 0, 1800, seconds, heavy));
+            assert!(!limits.due(Pressure::Normal, 1, 1800, seconds - 1, heavy));
+            assert!(!limits.due(Pressure::Normal, 1, 1800, seconds, heavy - 1));
+            assert!(limits.due(Pressure::Normal, 1, 1800, seconds, heavy));
+            assert!(!limits.due(Pressure::Normal, warm, 1800, 1799, 0));
+            assert!(limits.due(Pressure::Normal, warm, 1800, 1800, 0));
+        }
     }
     #[test]
     fn pressure_escalates_in_stages() {
-        assert!(!due(Pressure::Warning, 1, 2, 1800, 119, 0));
-        assert!(due(Pressure::Warning, 1, 2, 1800, 120, 0));
-        assert!(!due(Pressure::Warning, 0, 2, 1800, 120, 0));
-        assert!(due(Pressure::Critical, 0, 2, 1800, 0, 0));
+        let warning = Limits::new("speed", Pressure::Warning);
+        assert_eq!((warning.live, warning.warm), (12, 2));
+        assert!(!warning.due(Pressure::Warning, 2, 1800, 119, 0));
+        assert!(warning.due(Pressure::Warning, 2, 1800, 120, 0));
+        assert!(!warning.due(Pressure::Warning, 0, 1800, 120, 0));
+        let critical = Limits::new("speed", Pressure::Critical);
+        assert_eq!((critical.live, critical.warm), (4, 0));
+        assert!(critical.due(Pressure::Critical, 0, 1800, 0, 0));
+    }
+    #[test]
+    fn normal_cleanup_prefers_age_and_urgent_cleanup_prefers_size() {
+        let recent = Instant::now();
+        let old = recent - Duration::from_secs(1);
+        assert!(priority(false, old, 1) < priority(false, recent, 2));
+        assert!(priority(true, recent, 2) < priority(true, old, 1));
+        assert!(priority(true, old, 2) < priority(true, recent, 2));
     }
 }

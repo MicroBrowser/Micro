@@ -863,6 +863,8 @@ pub fn run() {
                     .map_err(io_error)?;
                 main.hide().map_err(io_error)?;
             }
+            #[cfg(windows)]
+            engine::sleep::memory::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -902,7 +904,10 @@ pub fn run() {
             }
             if matches!(event, WindowEvent::Destroyed) {
                 #[cfg(windows)]
-                engine::profiles::release_environment();
+                {
+                    engine::sleep::memory::stop(window.app_handle());
+                    engine::profiles::release_environment();
+                }
                 if let Some(pet) = window.get_window(engine::desktop_pet::LABEL) {
                     let _ = pet.destroy();
                 }

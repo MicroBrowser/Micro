@@ -221,7 +221,14 @@ pub fn confirm_close(app: &AppHandle, window: bool) -> bool {
     false
 }
 
-fn apply_preferences(page: &tauri::Webview, turn_off_reading: bool) -> Result<(), String> {
+#[derive(PartialEq)]
+enum PreferenceTarget {
+    Controller,
+    Document,
+    ResetDocument,
+}
+
+fn apply_preferences(page: &tauri::Webview, target: PreferenceTarget) -> Result<(), String> {
     let (bindings, zoom, options, progress, warmth) = {
         let state = page.state::<PagePreferences>();
         let config = state.0.lock().map_err(|e| e.to_string())?;
@@ -238,14 +245,19 @@ fn apply_preferences(page: &tauri::Webview, turn_off_reading: bool) -> Result<()
         )
     };
     super::tools::apply(page, options);
-    if warmth > 0 || turn_off_reading {
-        let _ = page.eval(include_str!("night.js").replace("WARMTH", &warmth.to_string()));
-    }
-    if progress || turn_off_reading {
-        page.eval(format!(
-            "window.dispatchEvent(new CustomEvent('micro-reading',{{detail:{progress}}}))"
-        ))
-        .map_err(|e| e.to_string())?;
+    // Apply protection and zoom before navigation. Document scripts only
+    // affect the page that receives them, so skip the temporary about:blank.
+    if target != PreferenceTarget::Controller {
+        let clear_disabled = target == PreferenceTarget::ResetDocument;
+        if warmth > 0 || clear_disabled {
+            let _ = page.eval(include_str!("night.js").replace("WARMTH", &warmth.to_string()));
+        }
+        if progress || clear_disabled {
+            page.eval(format!(
+                "window.dispatchEvent(new CustomEvent('micro-reading',{{detail:{progress}}}))"
+            ))
+            .map_err(|e| e.to_string())?;
+        }
     }
     if bindings {
         #[cfg(not(windows))]
@@ -287,7 +299,14 @@ pub fn configure_pages(
             if let Ok(url) = page.url() {
                 apply_theme(&page, &url, true);
             }
-            apply_preferences(&page, turn_off_reading)?;
+            apply_preferences(
+                &page,
+                if turn_off_reading {
+                    PreferenceTarget::ResetDocument
+                } else {
+                    PreferenceTarget::Document
+                },
+            )?;
         }
     }
     Ok(())
@@ -383,6 +402,20 @@ pub fn load_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<()
 }
 
 fn restore_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        // The shell's WebView2 environment belongs to the UI thread. Dispatch
+        // before looking it up so async tab switches can reuse it too. Wait
+        // for creation before sync_visible sizes and reveals the selected panes.
+        let owner = app.clone();
+        let (send, receive) = std::sync::mpsc::channel();
+        app.run_on_main_thread(move || {
+            let _ = send.send(load_page_with_activation(&owner, id, url, dark, false));
+        })
+        .map_err(|e| e.to_string())?;
+        receive.recv().map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
     load_page_with_activation(app, id, url, dark, false)
 }
 
@@ -433,8 +466,14 @@ fn load_page_with_activation(
     let scroll_defaults = include_str!("page_scroll.js");
     let playback = include_str!("playback.js");
     let indicators = include_str!("indicators.js");
+    // WebView2 waits for each document script registration. Install the
+    // frame guard and the top-level bridge in one round trip on Windows.
+    #[cfg(windows)]
+    let input = super::sleep::TRACK_INPUT;
+    #[cfg(not(windows))]
+    let input = "";
     let script = format!(
-        r#"
+        r#"{input}
       (() => {{
         if (window !== window.top) return;
         const token = "{token}";
@@ -483,7 +522,6 @@ fn load_page_with_activation(
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(initial))
         .data_directory(storage.directory)
         .incognito(private)
-        .initialization_script_for_all_frames(super::sleep::TRACK_INPUT)
         .background_color(background)
         .on_navigation(move |url| {
             if super::media::retained(&focus_owner, id) {
@@ -554,7 +592,7 @@ fn load_page_with_activation(
                         .blocker
                         .clone()
                         .hide_banners(&webview, payload.url());
-                    let _ = apply_preferences(&webview, false);
+                    let _ = apply_preferences(&webview, PreferenceTarget::Document);
                     let _ = app_nav.emit_shell("tab-load-state", (id, false));
                 }
             }
@@ -594,10 +632,18 @@ fn load_page_with_activation(
     let builder = match storage.identifier {
         Some(id) => builder.profile_identifier(id),
         None => builder,
-    }
-    .initialization_script(&script);
-    #[cfg(windows)]
+    };
+    #[cfg(not(windows))]
     let builder = builder
+        .initialization_script_for_all_frames(super::sleep::TRACK_INPUT)
+        .initialization_script(&script);
+    #[cfg(windows)]
+    let builder = builder.initialization_script_for_all_frames(&script);
+    #[cfg(windows)]
+    // The selection path focuses the active pane after layout. Moving focus
+    // to a blank controller here can also steal it from the other split pane.
+    let builder = builder
+        .focused(activate)
         .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
         .additional_browser_args(super::WEBVIEW_ARGS);
     // The profile identifier and incognito policy are controller settings.
@@ -770,7 +816,10 @@ fn load_page_with_activation(
         }
         #[cfg(windows)]
         apply_theme(&webview, &parsed, false);
-        apply_preferences(&webview, false)?;
+        #[cfg(windows)]
+        apply_preferences(&webview, PreferenceTarget::Controller)?;
+        #[cfg(not(windows))]
+        apply_preferences(&webview, PreferenceTarget::Document)?;
         #[cfg(windows)]
         webview.navigate(parsed).map_err(|e| e.to_string())?;
         // Restores run inside sync_visible. Let that pass finish both panes
@@ -799,10 +848,9 @@ pub(super) fn focus_active(app: &AppHandle, id: u32) -> Result<(), String> {
     if state::active_id(app) != Some(id) {
         return Ok(());
     }
-    let blocked = state::tabs(app)?.iter().any(|tab| {
-        tab.id == id
-            && tauri::Url::parse(&tab.url).is_ok_and(|url| super::focus::blocked(app, &url))
-    });
+    let blocked = state::tab_url(app, id)?
+        .and_then(|url| tauri::Url::parse(&url).ok())
+        .is_some_and(|url| super::focus::blocked(app, &url));
     if let Some(webview) = app.get_webview(&tab_label(id)).filter(|_| !blocked) {
         webview.set_focus().map_err(|e| e.to_string())?;
     } else if let Some(main) = app.get_webview("main") {
@@ -836,7 +884,7 @@ fn set_page_visible(view: &tauri::Webview, visible: bool) -> Result<(), String> 
 }
 
 pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
-    let state = state::snapshot(app)?;
+    let state = state::visibility_snapshot(app)?;
     let mut visible: Vec<u32> = state.split.as_ref().map_or_else(
         || vec![state.active_id],
         |split| vec![split.first_id, split.second_id],
@@ -880,18 +928,24 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
     }
     let failed = failed_pages(app)?;
     let preview = super::search::open(app) || app.get_webview("peek").is_some();
-    for (label, view) in app.webviews() {
+    let mut views = app.webviews();
+    // Queue the selected pane first. A warm switch should not wait for
+    // visibility checks on every background controller in hash-map order.
+    for id in visible {
+        if player != Some(id) {
+            if let Some(view) = views.remove(&tab_label(id)) {
+                set_page_visible(&view, !preview && !failed.contains(&id))?;
+            }
+        }
+    }
+    for (label, view) in views {
         if let Some(id) = label
             .strip_prefix("tab-")
             .and_then(|value| value.parse::<u32>().ok())
         {
-            if player == Some(id) {
-                continue;
+            if player != Some(id) {
+                set_page_visible(&view, false)?;
             }
-            set_page_visible(
-                &view,
-                visible.contains(&id) && !failed.contains(&id) && !preview,
-            )?;
         }
     }
     Ok(())

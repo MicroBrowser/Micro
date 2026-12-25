@@ -153,11 +153,7 @@ pub(crate) fn trim(app: &AppHandle, level: Pressure) -> Result<(), String> {
             {
                 return None;
             }
-            let bytes = tracker
-                .samples
-                .get(&id)
-                .filter(|(stamp, _)| stamp.elapsed().as_secs() < 65)
-                .map_or(0, |(_, size)| *size);
+            let bytes = tracker.renderer_bytes(id);
             Some((*tracker.last.get(&id)?, tab.clone(), bytes))
         })
         .collect();

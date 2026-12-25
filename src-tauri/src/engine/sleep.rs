@@ -126,6 +126,21 @@ struct Tracker {
     asleep: HashSet<u32>,
     pause_only: HashSet<u32>,
 }
+impl Tracker {
+    #[cfg(windows)]
+    fn renderer_bytes(&self, id: u32) -> u64 {
+        self.samples
+            .get(&id)
+            .filter(|(stamp, _)| stamp.elapsed().as_secs() < 65)
+            .map_or(0, |(_, size)| *size)
+    }
+
+    #[cfg(not(windows))]
+    fn renderer_bytes(&self, _id: u32) -> u64 {
+        0
+    }
+}
+
 #[derive(Default)]
 pub struct Activity(Mutex<Tracker>);
 
@@ -455,10 +470,19 @@ fn eligible(
     } else {
         (policy.minutes.clamp(1, 1440) * 60).min(300)
     };
+    // Pause in place before the unload deadline. Keep the recent set hot,
+    // even when an individual renderer is large.
+    let busy = candidates.len() >= 12;
     let mut ready = Vec::new();
     for (when, tab) in candidates.into_iter().skip(keep).rev() {
         let elapsed = when.elapsed().as_secs();
-        if elapsed >= timeout {
+        let early = elapsed >= 60
+            && match policy.preference.as_str() {
+                "memory" => true,
+                "balanced" => busy || tracker.renderer_bytes(tab.id) >= 128 * 1024 * 1024,
+                _ => false,
+            };
+        if elapsed >= timeout || early {
             ready.push((when, tab));
         }
     }
@@ -692,6 +716,77 @@ mod tests {
         tracker
             .last
             .insert(3, now - std::time::Duration::from_secs(290));
+        let ready = eligible(&tracker, state.tabs, &policy, false);
+        assert_eq!(ready.len(), 1);
+        assert_eq!(ready[0].1.id, 2);
+    }
+
+    #[test]
+    fn early_pause_preserves_recent_tabs_and_respects_the_mode() {
+        let mut state = sample();
+        for id in 6..=14 {
+            state.tabs.push(TabState {
+                id,
+                ..state.tabs[1].clone()
+            });
+        }
+        let mut tracker = Tracker::default();
+        let now = Instant::now();
+        update_activity(&mut tracker, &state, &[1], now);
+        for id in 2..=14 {
+            tracker
+                .last
+                .insert(id, now - std::time::Duration::from_secs(80 - id as u64));
+        }
+        tracker
+            .last
+            .insert(2, now - std::time::Duration::from_secs(45));
+        let ready = |mode: &str, enabled| {
+            let policy = Policy {
+                enabled,
+                minutes: 30,
+                preference: mode.into(),
+                exceptions: vec![],
+            };
+            eligible(&tracker, state.tabs.clone(), &policy, false)
+                .into_iter()
+                .map(|(_, t)| t.id)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ready("balanced", true), (3..=13).collect::<Vec<_>>());
+        assert_eq!(ready("memory", true), (3..=14).collect::<Vec<_>>());
+        assert!(ready("speed", true).is_empty());
+        assert!(ready("balanced", false).is_empty());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn small_sessions_only_pause_heavy_pages_early_with_fresh_samples() {
+        let mut tracker = Tracker::default();
+        let mut state = sample();
+        for id in 6..=8 {
+            state.tabs.push(TabState {
+                id,
+                ..state.tabs[1].clone()
+            });
+        }
+        let now = Instant::now();
+        update_activity(&mut tracker, &state, &[1], now);
+        let old = now - std::time::Duration::from_secs(90);
+        tracker.last.insert(2, old);
+        tracker.last.insert(3, old);
+        tracker.last.insert(5, old);
+        for id in [2, 3, 4] {
+            tracker
+                .samples
+                .insert(id, (if id == 3 { old } else { now }, 128 * 1024 * 1024));
+        }
+        let policy = Policy {
+            enabled: true,
+            minutes: 30,
+            preference: "balanced".into(),
+            exceptions: vec![],
+        };
         let ready = eligible(&tracker, state.tabs, &policy, false);
         assert_eq!(ready.len(), 1);
         assert_eq!(ready[0].1.id, 2);

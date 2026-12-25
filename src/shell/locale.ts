@@ -248,7 +248,7 @@ const spanish: Record<string,string> = {
   "Put memory-intensive tabs to sleep sooner.": "Suspende antes las pestañas que consumen más memoria.",
   "Keep more recent tabs ready for faster switching.": "Mantén listas más pestañas recientes para cambiar rápidamente.",
   "Both split panes, media playback and edited forms stay awake.": "Las vistas divididas, los sitios que reproducen contenido y los formularios editados se mantienen activos.",
-  "Idle tabs can pause after 5 minutes. To free memory, Micro may unload a page and reload it when you return. Large pages or low memory can trigger this sooner.": "Las pestañas inactivas pueden pausarse tras 5 minutos. Micro puede liberar memoria y volver a cargar la página cuando regreses. Esto puede ocurrir antes con páginas pesadas o si queda poca memoria.",
+  "Idle tabs can pause after 1 to 5 minutes without reloading. Large pages or low memory can trigger an earlier unload. Unloaded pages reload when you return.": "Las pestañas inactivas pueden pausarse al cabo de 1 a 5 minutos y reanudarse sin recargar. Si una página es grande o queda poca memoria, Micro puede descargarla antes del plazo y volver a cargarla cuando regreses.",
   "Focus": "Concentración",
   "Focus length": "Duración de la sesión",
   "Repeat with breaks": "Repetir con descansos",

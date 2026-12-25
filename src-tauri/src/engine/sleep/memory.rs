@@ -98,13 +98,23 @@ pub(super) fn sample(app: &AppHandle) {
     if t.sampled.is_some_and(|at| at.elapsed().as_secs() < 29) {
         return;
     }
+    // Sample one maintenance tick before the first size-based pause decision.
+    let min_idle = if t
+        .policy
+        .as_ref()
+        .is_some_and(|p| p.preference == "balanced")
+    {
+        30
+    } else {
+        90
+    };
     let mut groups = HashMap::new();
     for (&id, &(pid, _)) in &t.frames {
         if !t.visible.contains(&id)
             && !t.deferred.contains(&id)
             && t.last
                 .get(&id)
-                .is_some_and(|at| at.elapsed().as_secs() >= 90)
+                .is_some_and(|at| at.elapsed().as_secs() >= min_idle)
         {
             groups.entry(pid).or_insert(id);
         }

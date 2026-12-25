@@ -2,6 +2,7 @@
   <img src="public/micro-logo.png" alt="" width="112" />
   <h1>Micro</h1>
   <p>
+    <a href="https://github.com/MicroBrowser/Micro/releases">Windows releases</a> ·
     <a href="https://microbrowser.app">Website</a> ·
     <a href="https://microbrowser.app/docs">Docs</a> ·
     <a href="CONTRIBUTING.md">Contributing</a> ·

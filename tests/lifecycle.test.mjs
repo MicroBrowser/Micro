@@ -16,8 +16,10 @@ function fixture(){
     listeners,
   };
   context.window=context;
+  context.top=context;
+  context.scrollX=context.scrollY=0;
   runInNewContext(guard,context);
-  assert.equal(context.__microCanSleep(),true);
+  assert.equal(context.__microSleepState(),2);
   return context;
 }
 
@@ -30,7 +32,7 @@ test("trusted edits, media, embedded frames and picture-in-picture veto disposal
   ]){
     const page=fixture();
     change(page);
-    assert.equal(page.__microCanSleep(),false);
+    assert.equal(page.__microSleepState(),0);
   }
 });
 
@@ -42,6 +44,68 @@ test("capture or starting a call protects even a page without a video element",(
   ]){
     const page=fixture();
     start(page);
-    assert.equal(page.__microCanSleep(),false);
+    assert.equal(page.__microSleepState(),0);
   }
+});
+
+function fields(page,controls){
+  page.document.querySelectorAll=selector=>selector.startsWith("input")?controls:[];
+}
+
+test("reverted form edits may pause but cannot be reloaded or cleaned up",()=>{
+  const page=fixture();
+  const field={tagName:"TEXTAREA",value:"draft",defaultValue:""};
+  fields(page,[field]);
+  page.listeners.input({isTrusted:true,target:field});
+  assert.equal(page.__microSleepState(),0);
+  field.value="";
+  assert.equal(page.__microSleepState(),1);
+});
+
+test("untouched checkboxes and selects are safe, changed fields and uploads stay live",()=>{
+  const page=fixture();
+  const box={type:"checkbox",checked:false,defaultChecked:false,value:"on",defaultValue:""};
+  const select={tagName:"SELECT",options:[{index:0,selected:true},{index:1,selected:false}]};
+  fields(page,[box,select]);
+  assert.equal(page.__microSleepState(),2);
+  box.checked=true;
+  assert.equal(page.__microSleepState(),0);
+  box.checked=false;
+  select.options[1].selected=true;
+  assert.equal(page.__microSleepState(),0);
+  fields(page,[{type:"file",files:[{}]}]);
+  assert.equal(page.__microSleepState(),0);
+});
+
+test("empty editors and reading positions allow only in-place suspension",()=>{
+  const page=fixture();
+  page.scrollY=100;
+  assert.equal(page.__microSleepState(),1);
+  page.scrollY=0;
+  const editor={isContentEditable:true,hasChildNodes:()=>false};
+  fields(page,[editor]);
+  assert.equal(page.__microSleepState(),1);
+  page.document.activeElement=editor;
+  assert.equal(page.__microSleepState(),0);
+  page.document.activeElement=null;
+  editor.hasChildNodes=()=>true;
+  assert.equal(page.__microSleepState(),0);
+});
+
+test("nested frames require readable guards and no activity",()=>{
+  const page=fixture(),child=fixture(),nested=fixture();
+  function embed(parent,frame){
+    parent.document.querySelectorAll=selector=>selector==="iframe,frame"?[frame]:[];
+  }
+  embed(page,{contentDocument:child.document,contentWindow:child});
+  embed(child,{contentDocument:nested.document,contentWindow:nested});
+  assert.equal(page.__microSleepState(),1);
+  nested.document.pictureInPictureElement={};
+  assert.equal(page.__microSleepState(),0);
+  embed(child,{contentDocument:null});
+  assert.equal(page.__microSleepState(),0);
+  embed(child,{contentDocument:{},contentWindow:{}});
+  assert.equal(page.__microSleepState(),0);
+  embed(child,{get contentDocument(){throw Error("Blocked")}});
+  assert.equal(page.__microSleepState(),0);
 });

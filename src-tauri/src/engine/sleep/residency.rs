@@ -140,6 +140,7 @@ pub(crate) fn trim(app: &AppHandle, level: Pressure) -> Result<(), String> {
                 || id == state.active_id
                 || tracker.visible.contains(&id)
                 || tracker.deferred.contains(&id)
+                || tracker.pause_only.contains(&id)
                 || state.failed.contains(&id)
                 || state
                     .navigation
@@ -236,16 +237,16 @@ fn probe(app: &AppHandle, tab: TabState, when: Instant, critical: bool) -> Resul
             state::emit_snapshot(&app);
         }
         let _ = core.ExecuteScript(
-            w!("window.__microCanSleep?.() === true ? (scrollY === 0 && scrollX === 0) : null"),
+            w!("window.__microSleepState?.()"),
             &ExecuteScriptCompletedHandler::create(Box::new(move |status, value| {
-                if status.is_ok() && value == "false" && !downloads::busy(&app) {
-                    // A reload would lose the reading position. Pause in place instead.
+                if status.is_ok() && value == "1" && !downloads::busy(&app) {
+                    // Recheck before pausing without unloading the document.
                     if super::still_idle(&app, id, when) {
                         let _ = super::inspect(&app, tab, when, false);
                     }
                     return Ok(());
                 }
-                if status.is_err() || value != "true" || downloads::busy(&app) {
+                if status.is_err() || value != "2" || downloads::busy(&app) {
                     return Ok(());
                 }
                 let mut flag = BOOL::default();

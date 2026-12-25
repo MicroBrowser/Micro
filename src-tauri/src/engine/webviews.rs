@@ -483,7 +483,7 @@ fn load_page_with_activation(
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(initial))
         .data_directory(storage.directory)
         .incognito(private)
-        .initialization_script(super::sleep::TRACK_INPUT)
+        .initialization_script_for_all_frames(super::sleep::TRACK_INPUT)
         .background_color(background)
         .on_navigation(move |url| {
             if super::media::retained(&focus_owner, id) {

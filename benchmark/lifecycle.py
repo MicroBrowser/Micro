@@ -50,6 +50,11 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         self.wfile.write(b"""<!doctype html><title>Lifecycle</title>
         <a style="position:fixed;inset:0 auto auto 0;width:40px;height:40px" href="/test-peek">Peek</a>
         <script>
+        if(location.pathname==='/second'){
+          const frame=document.createElement('iframe');
+          frame.srcdoc='<p>Static preview</p>';
+          document.body.append(frame);
+        }
         window.commandErrors=0;
         const originalError=console.error;
         console.error=(...args)=>{

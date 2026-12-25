@@ -10,12 +10,22 @@ use tauri::{AppHandle, Manager};
 pub(crate) mod memory;
 #[cfg(windows)]
 pub(crate) mod residency;
-// Keep the guard in the document so checking an idle page never reads form values.
+// Keep all page inspection inside the document.
 pub const TRACK_INPUT: &str = r#"
 (() => {
+  // An opaque frame already protects the entire page. Leave its APIs untouched.
+  if (window !== window.top) {
+    try { if (!window.top.document) return; } catch { return; }
+  }
   let edited = false;
+  let editorDraft = false;
   for (const type of ["input","change","compositionstart"]) {
-    addEventListener(type, e => { if(e.isTrusted) edited = true; }, true);
+    addEventListener(type, e => {
+      if (!e.isTrusted) return;
+      edited = true;
+      // Editors, custom controls and composition may keep drafts outside form fields.
+      if (type === "compositionstart" || !["INPUT","TEXTAREA","SELECT"].includes(e.target?.tagName)) editorDraft = true;
+    }, true);
   }
   // A page which started capture or WebRTC stays protected until navigation.
   let capture = false;
@@ -34,13 +44,46 @@ pub const TRACK_INPUT: &str = r#"
       return Reflect.construct(target, args, type);
     }
   });
-  Object.defineProperty(window, "__microCanSleep", {value: () =>
-    !capture && !document.pictureInPictureElement && !edited && document.readyState === "complete" &&
-    !document.querySelector("iframe,frame,object,embed,[contenteditable=true]") &&
-    !Array.from(document.querySelectorAll("audio,video")).some(el => !el.paused && !el.ended) &&
-    !Array.from(document.querySelectorAll("textarea,input")).some(el =>
-      el.value !== el.defaultValue || el.checked !== el.defaultChecked)
-  });
+  // Return only an eligibility level. Form contents never leave the document.
+  // 0 keeps running, 1 can pause in place, 2 can also reload or close.
+  Object.defineProperty(window, "__microSleepState", {value: (depth = 0) => {
+    if (capture || editorDraft || depth > 8 || document.pictureInPictureElement ||
+        document.readyState !== "complete" || document.designMode === "on" ||
+        document.querySelector("object,embed")) return 0;
+    let pauseOnly = edited || window.scrollY !== 0 || window.scrollX !== 0;
+    for (const media of document.querySelectorAll("audio,video")) {
+      if (!media.paused && !media.ended) return 0;
+    }
+    for (const el of document.querySelectorAll("input,textarea,select,[contenteditable]")) {
+      if (el.isContentEditable) {
+        if (document.activeElement === el || el.hasChildNodes()) return 0;
+        pauseOnly = true;
+      } else if (el.tagName === "SELECT") {
+        // Single selects without a default attribute implicitly select the first option.
+        let explicit = false;
+        for (const option of el.options) {
+          if (option.defaultSelected) explicit = true;
+          if (option.defaultSelected && !option.selected) return 0;
+          if (option.selected && !option.defaultSelected && (el.multiple || option.index !== 0)) return 0;
+        }
+        if (!explicit && el.selectedIndex < 0 && el.options.length && !el.multiple) return 0;
+      } else if (el.type === "checkbox" || el.type === "radio") {
+        if (el.checked !== el.defaultChecked || el.indeterminate) return 0;
+      } else if (el.type === "file") {
+        if (el.files?.length) return 0;
+      } else if (el.type !== "hidden" && el.value !== el.defaultValue) {
+        return 0;
+      }
+    }
+    for (const frame of document.querySelectorAll("iframe,frame")) {
+      // Only a readable child with its own guard can vouch for a pause.
+      try {
+        if (!frame.contentDocument || !(frame.contentWindow.__microSleepState?.(depth + 1) >= 1)) return 0;
+      } catch { return 0; }
+      pauseOnly = true;
+    }
+    return pauseOnly ? 1 : 2;
+  }});
 })();
 "#;
 
@@ -81,6 +124,7 @@ struct Tracker {
     // keep their native session history and are resumed by WebView2 on show.
     deferred: HashSet<u32>,
     asleep: HashSet<u32>,
+    pause_only: HashSet<u32>,
 }
 #[derive(Default)]
 pub struct Activity(Mutex<Tracker>);
@@ -155,6 +199,9 @@ fn update_activity(
     tracker.last.retain(|id, _| open.contains(id));
     tracker.deferred.retain(|id| open.contains(id));
     tracker.asleep.retain(|id| open.contains(id));
+    tracker
+        .pause_only
+        .retain(|id| open.contains(id) && !visible.contains(id));
     let mut wake = Vec::new();
     for tab in &state.tabs {
         let id = tab.id;
@@ -224,6 +271,7 @@ fn idle_candidates(
             || tab.pinned
             || tab.private
             || tab.group.is_some()
+            || tracker.pause_only.contains(&tab.id)
             || tab.audible
             || tracker.visible.contains(&tab.id)
             || state
@@ -301,7 +349,7 @@ pub fn cleanup(app: &AppHandle, policy: &Policy, options: Cleanup) -> Result<Vec
     }
     drop(tracker);
     for (when, sleeping, tab) in close {
-        // Suspended pages already passed the input and media guards.
+        // Pause-only pages were excluded before selecting cleanup candidates.
         if sleeping {
             close_idle(app, &tab, when)?
         } else {
@@ -432,11 +480,12 @@ fn inspect(app: &AppHandle, tab: TabState, when: Instant, cleanup: bool) -> Resu
         let Ok(audio) = core.cast::<ICoreWebView2_8>() else {
             return;
         };
-        let script = w!("window.__microCanSleep?.() === true");
+        let script = w!("window.__microSleepState?.()");
         let _ = core.ExecuteScript(
             script,
             &ExecuteScriptCompletedHandler::create(Box::new(move |result, value| {
-                if value != "true" {
+                let pause_only = value == "1";
+                if value != "2" && (!pause_only || cleanup) {
                     return Ok(());
                 };
                 let mut playing = BOOL::default();
@@ -480,6 +529,9 @@ fn inspect(app: &AppHandle, tab: TabState, when: Instant, cleanup: bool) -> Resu
                             if tracker.visible.contains(&id) || tracker.last.get(&id) != Some(&when)
                             {
                                 return false;
+                            }
+                            if pause_only {
+                                tracker.pause_only.insert(id);
                             }
                             tracker.asleep.insert(id)
                         });
@@ -554,6 +606,15 @@ mod tests {
         };
         assert!(idle_candidates(&tracker, &state, &policy, 12).is_empty());
         assert_eq!(idle_candidates(&tracker, &state, &policy, 0).len(), 3);
+        tracker.pause_only.insert(2);
+        assert!(
+            !idle_candidates(&tracker, &state, &policy, 0)
+                .iter()
+                .any(|(_, tab)| tab.id == 2)
+        );
+        update_activity(&mut tracker, &state, &[2], Instant::now());
+        assert!(!tracker.pause_only.contains(&2));
+        update_activity(&mut tracker, &state, &[1], Instant::now());
         state.tabs[1].pinned = true;
         state.tabs[2].group = Some(1);
         state.tabs[3].audible = true;

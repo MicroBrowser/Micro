@@ -792,14 +792,19 @@ pub fn activate(app: &AppHandle, id: u32) -> Result<(), String> {
     super::video::restore(app, id)?;
     state::activate_tab(app, id)?;
     sync_visible(app)?;
+    focus_active(app, id)
+}
+
+pub(super) fn focus_active(app: &AppHandle, id: u32) -> Result<(), String> {
+    if state::active_id(app) != Some(id) {
+        return Ok(());
+    }
     let blocked = state::tabs(app)?.iter().any(|tab| {
         tab.id == id
             && tauri::Url::parse(&tab.url).is_ok_and(|url| super::focus::blocked(app, &url))
     });
-    if !blocked && app.get_webview(&tab_label(id)).is_some() {
-        if let Some(webview) = app.get_webview(&tab_label(id)) {
-            webview.set_focus().map_err(|e| e.to_string())?;
-        }
+    if let Some(webview) = app.get_webview(&tab_label(id)).filter(|_| !blocked) {
+        webview.set_focus().map_err(|e| e.to_string())?;
     } else if let Some(main) = app.get_webview("main") {
         main.set_focus().map_err(|e| e.to_string())?;
     }

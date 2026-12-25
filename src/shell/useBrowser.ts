@@ -768,12 +768,16 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const zooms=useRef(new Map<number,number>());
   const [,refreshZoom]=useState(0);
   useLayoutEffect(()=>{zooms.current.clear();refreshZoom(n=>n+1);},[settings.zoom]);
+  const pageZoom=zooms.current.get(activeId)??settings.zoom;
+  useLayoutEffect(()=>{
+    if(panel?.kind==="zoom" && pageZoom===settings.zoom)setPanel(null);
+  },[panel,pageZoom,settings.zoom]);
   function showZoom(id:number,percent:number){
     if(percent===settings.zoom)zooms.current.delete(id);
     else zooms.current.set(id,percent);
     if(id!==latest.current.activeId)return;
     refreshZoom(n=>n+1);
-    if(!settingsOpen&&!findOpen)setPanel(old=>old?.kind==="zoom"?old:old??{kind:"zoom",ids:[],id});
+    if(percent!==settings.zoom&&!settingsOpen&&!findOpen)setPanel(old=>old?.kind==="zoom"?old:old??{kind:"zoom",ids:[],id});
   }
   function changeZoom(direction:number){
     if(settingsOpen||!/^https?:/.test(active.url))return;
@@ -1143,7 +1147,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
     blockerSettings,sitePermissions, siteData, clearProfile,
     vertical,
-    pageZoom:zooms.current.get(activeId)??settings.zoom,changeZoom,
+    pageZoom,changeZoom,
     closePrompt, setClosePrompt,
     confirmClosing: async (prompt: ClosePrompt, remember: boolean) => {
       if (prompt.key !== "askGroup") await flushNotes();

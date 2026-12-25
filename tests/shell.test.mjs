@@ -1170,6 +1170,13 @@ test("page zoom shows the current percentage and reset in either layout",async()
     const browser={vertical,active:{url:"https://example.org"},pageZoom:75,panel:{kind:"zoom"},settings:DEFAULT_SETTINGS,suggestions:{}};
     const render=()=>renderToStaticMarkup(createElement(PageZoom,{browser}));
     assert.match(render(),/Page zoom, 75%.*<output.*75%.*Zoom out.*Zoom in.*Reset/s);
+    browser.pageZoom=DEFAULT_SETTINGS.zoom;
+    assert.equal(render(),"");
+    browser.settings={...DEFAULT_SETTINGS,zoom:125};
+    browser.pageZoom=125;
+    assert.equal(render(),"");
+    browser.pageZoom=100;
+    assert.match(render(),/Page zoom, 100%/);
     browser.pageZoom=200;
     assert.match(render(),/aria-label="Zoom in"[^>]*disabled/);
     browser.active.url="";

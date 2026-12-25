@@ -234,6 +234,7 @@ pub fn window_glass(shell: tauri::Webview, enabled: bool) -> Result<(), String> 
     #[cfg(windows)]
     {
         let window = shell.window();
+        super::webviews::set_glass(shell.app_handle(), false);
         if !enabled {
             let reset = shell.set_background_color(None).map_err(|e| e.to_string());
             return frame_backdrop(&window, false).and(reset);
@@ -249,6 +250,7 @@ pub fn window_glass(shell: tauri::Webview, enabled: bool) -> Result<(), String> 
             let _ = frame_backdrop(&window, false);
             return Err(error.to_string());
         }
+        super::webviews::set_glass(shell.app_handle(), true);
         Ok(())
     }
     #[cfg(not(windows))]

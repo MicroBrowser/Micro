@@ -477,6 +477,23 @@ mod suite {
         if !visible(app, 1)? || !visible(app, 2)? {
             return Err("Missing split pane after search".into());
         }
+        if env::var_os("MICRO_SCALE").is_none() {
+            let before = engine::snapshot(app)?;
+            if !before.sleeping.contains(&50) {
+                return Err("Expected a deferred background tab".into());
+            }
+            let after = engine::close(app, 50)?;
+            if after.sleeping.contains(&50)
+                || after.active_id != before.active_id
+                || after.split.is_none()
+                || !visible(app, 1)?
+                || !visible(app, 2)?
+            {
+                return Err(
+                    "Closing a deferred tab disturbed the split or kept sleep state".into(),
+                );
+            }
+        }
         engine::unsplit(app)?;
         if env::var_os("MICRO_SCALE").is_some() {
             for id in 3..=100 {

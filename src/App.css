@@ -42,7 +42,6 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 .caption-add { display:flex; align-items:center; padding-inline:4px 10px; }
 .caption-add::after { content:""; height:16px; margin-inline-start:12px; border-inline-end:1px solid #8885; }
 .zoom-trigger svg { width:17px; height:17px }
-.address-field:not(:hover,:focus-within) .zoom-trigger[data-default][aria-expanded=false] { opacity:0 }
 .zoom-actions button { min-width:28px; height:30px; border-radius:8px; font-size:20px; line-height:1 }
 .zoom-actions button:last-child { font-size:13px; padding-inline:10px; border-radius:18px; border:1px solid #8885 }
 .zoom-actions button:disabled { opacity:.45 }
@@ -181,7 +180,7 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 [data-icon-rail] .tab-hint { inset-inline-start:50%; transform:translate(-50%,-50%); }
 .window-actions { transition:opacity 140ms ease, transform 180ms ease-out; }
 .window-actions:has(.zoom-actions) { overflow:visible; transform:none; transition:none }
-.window-actions .zoom-trigger { margin-inline:6px }
+.window-actions .zoom-trigger { align-self:center; margin-inline:6px }
 .window-actions.concealed { opacity:0; transform:translateY(-100%); pointer-events:none; }
 @media (prefers-reduced-motion:reduce) {
   .window-actions, header, main { transition:none !important; }

@@ -20,6 +20,10 @@ pub(super) fn reset_for_profile_switch(app: &AppHandle) {
 #[derive(Default)]
 struct PageConfig {
     #[cfg(windows)]
+    glass: bool,
+    #[cfg(windows)]
+    dark: Option<bool>,
+    #[cfg(windows)]
     themes: std::collections::HashMap<String, PageTheme>,
     options: super::tools::Options,
     bindings: std::collections::HashMap<String, String>,
@@ -519,6 +523,22 @@ fn load_page_with_activation(
     let hidden = scope.hidden.clone();
     let styles = scope.styles.clone();
     let channel = token.clone();
+    // Only the empty controller should show the window backdrop. Restore a
+    // solid canvas at WebView2 ContentLoading, before the site starts drawing.
+    #[cfg(windows)]
+    let clear = app
+        .state::<PagePreferences>()
+        .0
+        .lock()
+        .is_ok_and(|config| config.glass);
+    #[cfg(windows)]
+    let blank = std::sync::atomic::AtomicBool::new(clear);
+    #[cfg(windows)]
+    let background = if clear {
+        tauri::window::Color(0, 0, 0, 0)
+    } else {
+        background
+    };
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(initial))
         .data_directory(storage.directory)
         .incognito(private)
@@ -557,6 +577,17 @@ fn load_page_with_activation(
             }
             match payload.event() {
                 PageLoadEvent::Started => {
+                    #[cfg(windows)]
+                    if blank.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                        let current = webview
+                            .state::<PagePreferences>()
+                            .0
+                            .lock()
+                            .ok()
+                            .and_then(|config| config.dark)
+                            .unwrap_or(dark);
+                        let _ = webview.set_background_color(Some(webview_background(current)));
+                    }
                     hidden.navigating(id);
                     #[cfg(windows)]
                     apply_theme(&webview, payload.url(), false);
@@ -969,7 +1000,18 @@ pub fn close_webview(app: &AppHandle, id: u32) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(windows)]
+pub(super) fn set_glass(app: &AppHandle, enabled: bool) {
+    if let Ok(mut config) = app.state::<PagePreferences>().0.lock() {
+        config.glass = enabled;
+    }
+}
+
 pub fn set_background(app: &AppHandle, dark: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    if let Ok(mut config) = app.state::<PagePreferences>().0.lock() {
+        config.dark = Some(dark);
+    }
     let color = webview_background(dark);
     for (webview_label, webview) in app.webviews() {
         if webview_label.starts_with("tab-") {

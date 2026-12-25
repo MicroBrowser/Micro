@@ -192,20 +192,26 @@ fn close_selected(app: &AppHandle, id: u32, current: BrowserState) -> Result<Bro
     if current.can_return && current.tabs.len() == 1 && current.active_id == id {
         return switch_session(app, true);
     }
+    let in_split = current
+        .split
+        .as_ref()
+        .is_some_and(|split| split.first_id == id || split.second_id == id);
+    let floating = super::video::current(app) == Some(id);
     state::close_tab(app, id)?;
     webviews::close_webview(app, id)?;
+    super::sleep::forget_closed(app, id)?;
 
-    let state = state::snapshot(app)?;
-    webviews::sync_visible(app)?;
-    if app
-        .get_webview(&super::layout::tab_label(state.active_id))
-        .is_some()
-    {
-        webviews::activate(app, state.active_id)?;
+    // Closing a background page leaves the visible surfaces and keyboard focus alone.
+    let active = state::active_id(app).ok_or("Missing session")?;
+    if active != current.active_id {
+        // close_tab already selected the replacement. Lay it out once, waking it if needed.
+        super::video::restore(app, active)?;
+        webviews::sync_visible(app)?;
+        webviews::focus_active(app, active)?;
+    } else if in_split || floating {
+        webviews::sync_visible(app)?;
     }
-
-    state::emit(app, &state);
-    Ok(state)
+    finish(app)
 }
 
 pub fn split(app: &AppHandle, first_id: u32, second_id: u32) -> Result<BrowserState, String> {

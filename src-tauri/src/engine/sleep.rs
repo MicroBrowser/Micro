@@ -129,6 +129,24 @@ struct Tracker {
 #[derive(Default)]
 pub struct Activity(Mutex<Tracker>);
 
+// Only for closed tabs. Discarded pages still need their wake records.
+pub(super) fn forget_closed(app: &AppHandle, id: u32) -> Result<(), String> {
+    let activity = app.state::<Activity>();
+    let mut tracker = activity.0.lock().map_err(|e| e.to_string())?;
+    tracker.visible.retain(|&tab| tab != id);
+    tracker.last.remove(&id);
+    tracker.asleep.remove(&id);
+    tracker.deferred.remove(&id);
+    tracker.pause_only.remove(&id);
+    #[cfg(windows)]
+    {
+        tracker.probes.remove(&id);
+        tracker.frames.remove(&id);
+        tracker.samples.remove(&id);
+    }
+    Ok(())
+}
+
 pub(super) fn reset_for_profile_switch(app: &AppHandle) {
     if let Ok(mut tracker) = app.state::<Activity>().0.lock() {
         *tracker = Tracker::default();
@@ -311,6 +329,7 @@ fn close_idle(app: &AppHandle, tab: &TabState, when: Instant) -> Result<(), Stri
         .is_ok_and(|t| t.last.get(&tab.id) == Some(&when) && !t.visible.contains(&tab.id));
     if stale && super::state::close_idle(app, tab)? {
         super::webviews::close_webview(app, tab.id)?;
+        forget_closed(app, tab.id)?;
         super::state::emit_snapshot(app);
     }
     Ok(())

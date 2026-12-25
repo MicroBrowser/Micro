@@ -58,7 +58,7 @@ fn committed(pid: u32) -> Option<u64> {
     Some(info.PrivateUsage as u64)
 }
 
-fn renderer(item: ICoreWebView2ProcessExtendedInfo) -> Option<(u32, u64)> {
+fn renderer(item: ICoreWebView2ProcessExtendedInfo) -> Option<(u32, u32)> {
     // Only attribute a process with a single main frame. Never charge a shared
     // renderer's entire memory to each tab. Keep the collection alive during iteration.
     unsafe {
@@ -88,8 +88,17 @@ fn renderer(item: ICoreWebView2ProcessExtendedInfo) -> Option<(u32, u64)> {
         }
         let mut id = 0;
         frame.FrameId(&mut id).ok()?;
-        Some((id, committed(pid.try_into().ok()?)?))
+        Some((id, pid.try_into().ok()?))
     }
+}
+
+fn needs_sample(t: &super::Tracker, id: u32, min_idle: u64) -> bool {
+    !t.visible.contains(&id)
+        && !t.deferred.contains(&id)
+        && !(t.asleep.contains(&id) && t.samples.contains_key(&id))
+        && t.last
+            .get(&id)
+            .is_some_and(|at| at.elapsed().as_secs() >= min_idle)
 }
 
 pub(super) fn sample(app: &AppHandle) {
@@ -108,15 +117,12 @@ pub(super) fn sample(app: &AppHandle) {
     } else {
         90
     };
-    let mut groups = HashMap::new();
-    for (&id, &(pid, _)) in &t.frames {
-        if !t.visible.contains(&id)
-            && !t.deferred.contains(&id)
-            && t.last
-                .get(&id)
-                .is_some_and(|at| at.elapsed().as_secs() >= min_idle)
-        {
-            groups.entry(pid).or_insert(id);
+    // Restrict process queries to the requested frames, even when an environment
+    // also contains visible pages or suspended pages with a cached measurement.
+    let mut groups: HashMap<u32, HashMap<u32, u32>> = HashMap::new();
+    for (&id, &(pid, frame)) in &t.frames {
+        if needs_sample(&t, id, min_idle) {
+            groups.entry(pid).or_default().insert(frame, id);
         }
     }
     if groups.is_empty() {
@@ -125,7 +131,10 @@ pub(super) fn sample(app: &AppHandle) {
     let now = Instant::now();
     t.sampled = Some(now);
     drop(t);
-    for (pid, id) in groups {
+    for (pid, requested) in groups {
+        let Some(&id) = requested.values().next() else {
+            continue;
+        };
         let Some(page) = app.get_webview(&super::tab_label(id)) else {
             continue;
         };
@@ -147,19 +156,25 @@ pub(super) fn sample(app: &AppHandle) {
                     }
                     let bytes: HashMap<_, _> = (0..count)
                         .filter_map(|i| renderer(unsafe { list.GetValueAtIndex(i) }.ok()?))
+                        .filter_map(|(frame, renderer_pid)| {
+                            let &id = requested.get(&frame)?;
+                            Some((id, committed(renderer_pid)?))
+                        })
                         .collect();
                     let state = owner.state::<Activity>();
                     if let Ok(mut tracker) = state.0.lock() {
                         if tracker.sampled != Some(now) {
                             return Ok(());
                         }
-                        let t = &mut *tracker;
-                        for (&id, &(browser, frame)) in &t.frames {
-                            if pid == browser {
-                                t.samples.remove(&id);
-                                if let Some(&size) = bytes.get(&frame) {
-                                    t.samples.insert(id, (now, size));
-                                }
+                        for (&frame, &id) in &requested {
+                            if tracker.frames.get(&id) != Some(&(pid, frame))
+                                || !needs_sample(&tracker, id, min_idle)
+                            {
+                                continue;
+                            }
+                            tracker.samples.remove(&id);
+                            if let Some(&size) = bytes.get(&id) {
+                                tracker.samples.insert(id, (now, size));
                             }
                         }
                     }
@@ -169,5 +184,26 @@ pub(super) fn sample(app: &AppHandle) {
                 let _ = env.GetProcessExtendedInfos(&done);
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn suspended_samples_are_reused_only_until_wake() {
+        let mut t = super::super::Tracker::default();
+        let old = Instant::now() - std::time::Duration::from_secs(100);
+        t.last.insert(1, old);
+        t.asleep.insert(1);
+        assert!(needs_sample(&t, 1, 30));
+        t.samples.insert(1, (old, 42));
+        assert!(!needs_sample(&t, 1, 30));
+        assert_eq!(t.renderer_bytes(1), 42);
+        t.asleep.remove(&1);
+        assert_eq!(t.renderer_bytes(1), 0);
+        assert!(needs_sample(&t, 1, 30));
+        t.visible.push(1);
+        assert!(!needs_sample(&t, 1, 30));
     }
 }

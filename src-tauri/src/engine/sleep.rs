@@ -109,6 +109,8 @@ struct Tracker {
     #[cfg(windows)]
     policy: Option<Policy>,
     #[cfg(windows)]
+    pressure: memory::Pressure,
+    #[cfg(windows)]
     probes: HashMap<u32, Instant>,
     #[cfg(windows)]
     creating: usize,
@@ -131,7 +133,7 @@ impl Tracker {
     fn renderer_bytes(&self, id: u32) -> u64 {
         self.samples
             .get(&id)
-            .filter(|(stamp, _)| stamp.elapsed().as_secs() < 65)
+            .filter(|(stamp, _)| self.asleep.contains(&id) || stamp.elapsed().as_secs() < 65)
             .map_or(0, |(_, size)| *size)
     }
 
@@ -227,7 +229,9 @@ fn update_activity(
     #[cfg(windows)]
     {
         tracker.frames.retain(|id, _| open.contains(id));
-        tracker.samples.retain(|id, _| open.contains(id));
+        tracker
+            .samples
+            .retain(|id, _| open.contains(id) && !visible.contains(id));
     }
     tracker.last.retain(|id, _| open.contains(id));
     tracker.deferred.retain(|id| open.contains(id));
@@ -402,11 +406,12 @@ pub fn check(app: &AppHandle, policy: Policy) -> Result<(), String> {
     let pressure = critical();
     #[cfg(windows)]
     {
-        app.state::<Activity>()
-            .0
-            .lock()
-            .map_err(|e| e.to_string())?
-            .policy = Some(policy.clone());
+        {
+            let activity = app.state::<Activity>();
+            let mut tracker = activity.0.lock().map_err(|e| e.to_string())?;
+            tracker.policy = Some(policy.clone());
+            tracker.pressure = level;
+        }
         if policy.enabled && !super::downloads::busy(app) {
             memory::sample(app);
         }

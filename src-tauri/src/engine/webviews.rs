@@ -383,6 +383,20 @@ pub fn load_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<()
 }
 
 fn restore_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        // The shell's WebView2 environment belongs to the UI thread. Dispatch
+        // before looking it up so async tab switches can reuse it too. Wait
+        // for creation before sync_visible sizes and reveals the selected panes.
+        let owner = app.clone();
+        let (send, receive) = std::sync::mpsc::channel();
+        app.run_on_main_thread(move || {
+            let _ = send.send(load_page_with_activation(&owner, id, url, dark, false));
+        })
+        .map_err(|e| e.to_string())?;
+        receive.recv().map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
     load_page_with_activation(app, id, url, dark, false)
 }
 
@@ -433,8 +447,14 @@ fn load_page_with_activation(
     let scroll_defaults = include_str!("page_scroll.js");
     let playback = include_str!("playback.js");
     let indicators = include_str!("indicators.js");
+    // WebView2 waits for each document script registration. Install the
+    // frame guard and the top-level bridge in one round trip on Windows.
+    #[cfg(windows)]
+    let input = super::sleep::TRACK_INPUT;
+    #[cfg(not(windows))]
+    let input = "";
     let script = format!(
-        r#"
+        r#"{input}
       (() => {{
         if (window !== window.top) return;
         const token = "{token}";
@@ -483,7 +503,6 @@ fn load_page_with_activation(
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(initial))
         .data_directory(storage.directory)
         .incognito(private)
-        .initialization_script_for_all_frames(super::sleep::TRACK_INPUT)
         .background_color(background)
         .on_navigation(move |url| {
             if super::media::retained(&focus_owner, id) {
@@ -594,8 +613,13 @@ fn load_page_with_activation(
     let builder = match storage.identifier {
         Some(id) => builder.profile_identifier(id),
         None => builder,
-    }
-    .initialization_script(&script);
+    };
+    #[cfg(not(windows))]
+    let builder = builder
+        .initialization_script_for_all_frames(super::sleep::TRACK_INPUT)
+        .initialization_script(&script);
+    #[cfg(windows)]
+    let builder = builder.initialization_script_for_all_frames(&script);
     #[cfg(windows)]
     let builder = builder
         .scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)

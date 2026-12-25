@@ -59,7 +59,7 @@ function prepareSettings() {
 
 function SettingsSurface() {
   return (
-    <div aria-busy="true" className="flex h-full rounded-xl bg-[var(--browser-chrome)]">
+    <div aria-busy="true" className="settings-loading flex h-full rounded-xl bg-[var(--browser-chrome)]">
       <div aria-hidden="true" className="hidden w-60 shrink-0 px-4 pt-2 md:block">
         <img src="/micro-icon.png" alt="" className="m-1.5 size-5" />
         <div className="mt-5 h-7 rounded-lg bg-white/65 dark:bg-white/10" />
@@ -429,7 +429,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           </div>
           {!active.private && settings.bookmarkBar && <Suspense fallback={<div className="h-7 shrink-0"/>}><BookmarkShelf browser={browser} onContextMenu={contextMenu}/></Suspense>}
         </>}
-        <main className={`relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg ${(onPage && !browser.split) || (settingsOpen && glass) ? "" : "bg-white dark:bg-[#151517]"}`}
+        <main className={`relative grid min-h-0 flex-1 gap-[6px] overflow-hidden rounded-lg ${(onPage && !browser.split) || (glass && (settingsOpen || browser.loading)) ? "" : "bg-white dark:bg-[#151517]"}`}
           style={{
             marginLeft: (browser.dockRight ? 0 : browser.dockWidth) + (!vertical && !settingsOpen ? 8 : 0),
             marginRight: (browser.dockRight ? browser.dockWidth : 0) + (!vertical && !settingsOpen ? 8 : 0),
@@ -441,7 +441,8 @@ export default function App({initialView}:{initialView?:import("../browser/profi
                 "calc((100% - 6px) * var(--preview, var(--ratio))) minmax(0,1fr)",
             }),
           }}>
-          {vertical && !active.url && add && <div className="absolute right-3 top-3 z-20">{add}</div>}
+          {vertical && !active.url && add && <div className={"absolute right-3 z-20 motion-safe:transition-[top] motion-safe:duration-[180ms] motion-safe:ease-out " +
+            (showCaption && browser.headerHeight < 40 ? "top-11" : "top-3")}>{add}</div>}
           {settingsOpen && <Suspense fallback={<SettingsSurface />}><Settings focus={browser.focus} openTasks={() => browser.openTasks()} onClose={()=>browser.closeTab(active.id)} request={browser.settingsRequest} profile={browser} settings={settings} onChange={browser.setSettings} onNavigate={browser.openBookmark} /></Suspense>}
           {!settingsOpen && (browser.split ? [browser.split.firstId, browser.split.secondId] : [active.id]).map(id => {
             const tab = browser.tabs.find(item => item.id === id);

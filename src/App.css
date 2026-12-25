@@ -313,7 +313,7 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 }
 [data-palette] :is(.settings-body,.horizontal-toolbar) { background-color:var(--home-paper); }
 [data-palette] :is(.settings-card,.general-card,.chrome-panel,.address-field) { background-color:var(--surface); }
-[data-current-space] { background:color-mix(in srgb,var(--space-tone,#888) 15%,transparent); }
+
 @media (prefers-reduced-motion:no-preference) {
   .browser-chrome,.settings-body,.micro-home { transition-property:background-color; transition-duration:160ms; }
   .sidebar-glass { transition-property:transform,background-color; }
@@ -390,6 +390,21 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   box-shadow:none;
 }
 .sidebar-glass[data-expanded] > .address-field:hover { background:var(--rail-selected); }
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+  .sidebar-glass:has(> .space-switcher > .chrome-panel) [role=tablist][aria-orientation=vertical] {
+    filter:blur(2px);
+  }
+  @supports (backdrop-filter: blur(1px)) {
+    .sidebar-glass .space-switcher > .chrome-panel {
+      background-color:color-mix(in srgb,var(--surface,white) 78%,transparent);
+      backdrop-filter:blur(20px) saturate(125%);
+      box-shadow:inset 0 1px var(--glass-edge), 0 8px 24px #0002;
+    }
+    .dark .sidebar-glass .space-switcher > .chrome-panel {
+      background-color:color-mix(in srgb,var(--surface,#29292d) 80%,transparent);
+    }
+  }
+}
 .sidebar-glass[data-expanded] .scrolling-rail > [role=tab]:not([data-multi=true]) {
   border-radius:12px;
   font-weight:500;
@@ -598,7 +613,7 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   --glass-tint: 56%;
   background-color: color-mix(in srgb, var(--browser-chrome) var(--glass-tint), transparent);
 }
-[data-glass] :is(.horizontal-toolbar, .settings-root) {
+[data-glass] :is(.horizontal-toolbar, .settings-root, .settings-loading, .settings-loading > div) {
   background-color: transparent;
 }
 [data-glass] .sidebar-glass[data-expanded] [role=tab][data-active=true]:not([data-multi=true]),
@@ -656,12 +671,12 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 .bookmark-shelf[data-vertical] .bookmark-links { flex:auto; min-height:0; overflow:hidden auto; scrollbar-width:auto }
 .bookmark-shelf[data-vertical] button { max-width:100%; }
 
-.loose-tabs{position:relative;border-top:1px solid color-mix(in srgb,currentColor 15%,transparent);margin:12px 6px 0;padding:10px 0 2px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:color-mix(in srgb,currentColor 75%,transparent)}
+.loose-tabs{position:relative;margin:12px 6px 0;padding:10px 0 2px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:color-mix(in srgb,currentColor 75%,transparent)}
 .loose-tabs button{display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:8px}
 .loose-tabs button:first-child:not(.clear-loose){flex:1}
 .loose-tabs button:hover,.copy-destination:hover{background:#8882}
-.loose-tabs .clear-loose{position:absolute;inset-inline-end:0;top:0;transform:translateY(-50%);padding:2px 6px;font-size:11px;background:var(--browser-chrome)}
-.loose-tabs .clear-loose:hover{color:CanvasText;background:var(--browser-chrome)}
+.loose-tabs .clear-loose{position:absolute;inset-inline-end:0;top:0;transform:translateY(-50%);padding:2px 6px;font-size:11px}
+.loose-tabs .clear-loose:hover{color:CanvasText}
 .bookmark-shelf .bookmark-hint{opacity:.58;font-size:11px;padding-block:4px}
 .copy-destination{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:7px}
 @media(hover:hover){

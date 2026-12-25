@@ -490,7 +490,7 @@ mod suite {
                 loaded(app, id, &path)?;
                 if id == 4 {
                     // Exercise the real pressure path without exhausting the host.
-                    engine::sleep::residency::trim(app, true)?;
+                    engine::sleep::residency::trim(app, engine::sleep::memory::Pressure::Critical)?;
                     wait("pressure discard", || page(app, 2).is_err())?;
                     if page(app, 1).is_err() || page(app, 3).is_err() {
                         return Err("Lost history or unsaved form".into());

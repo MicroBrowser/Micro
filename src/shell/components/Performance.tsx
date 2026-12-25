@@ -37,12 +37,12 @@ export default function PerformanceSettings({policy,onChange}:{policy:Policy;onC
     <div className="settings-card">
     <label className={row}>
       <span>{t("Put inactive tabs to sleep")}
-        <small className="mt-1 block opacity-70">{t("Sleeping tabs pause in place and keep their Back and Forward history. Pinned tabs stay awake unless memory runs critically low. Turning this off limits sleep to critical memory pressure.")}</small>
+        <small className="mt-1 block opacity-70">{t("Idle tabs can pause after 5 minutes. To free memory, Micro may unload a page and reload it when you return. Large pages or low memory can trigger this sooner.")}</small>
       </span>
       <Toggle checked={policy.enabled} onChange={e=>update({enabled:e.target.checked})}/>
     </label>
     <label className={row}>
-      <span>{t("Sleep inactive tabs after")}
+      <span>{t("Free memory from idle tabs after")}
         <small className="mt-1 block opacity-70">{t("Both split panes, media playback and edited forms stay awake.")}</small>
       </span>
       <select className={control} disabled={!policy.enabled} value={policy.minutes} onChange={e=>update({minutes:Number(e.target.value)})}>

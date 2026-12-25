@@ -694,6 +694,7 @@ fn load_page_with_activation(
                             args.WebErrorStatus(&mut status)?;
                             if success.as_bool() {
                                 if let Some(sender) = sender {
+                                    super::sleep::residency::track_frame(&reporter, id, &sender);
                                     let mut source = windows::core::PWSTR::null();
                                     sender.Source(&mut source)?;
                                     if let Ok(url) =
@@ -778,7 +779,7 @@ fn load_page_with_activation(
             sync_visible(app)?;
         }
         #[cfg(windows)]
-        super::sleep::residency::trim(app, false)?;
+        super::sleep::residency::trim_overflow(app)?;
         if activate {
             webview.set_focus().map_err(|e| e.to_string())?;
         }

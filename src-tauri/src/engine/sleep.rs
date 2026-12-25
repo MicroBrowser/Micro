@@ -7,6 +7,8 @@ use std::{
 use tauri::{AppHandle, Manager};
 
 #[cfg(windows)]
+pub(crate) mod memory;
+#[cfg(windows)]
 pub(crate) mod residency;
 // Keep the guard in the document so checking an idle page never reads form values.
 pub const TRACK_INPUT: &str = r#"
@@ -67,6 +69,12 @@ struct Tracker {
     probes: HashMap<u32, Instant>,
     #[cfg(windows)]
     creating: usize,
+    #[cfg(windows)]
+    frames: HashMap<u32, (u32, u32)>,
+    #[cfg(windows)]
+    samples: HashMap<u32, (Instant, u64)>,
+    #[cfg(windows)]
+    sampled: Option<Instant>,
     last: HashMap<u32, Instant>,
     visible: Vec<u32>,
     // Discarded and restored tabs need a fresh navigation. Suspended tabs
@@ -139,6 +147,11 @@ fn update_activity(
     tracker
         .probes
         .retain(|id, _| open.contains(id) && !visible.contains(id));
+    #[cfg(windows)]
+    {
+        tracker.frames.retain(|id, _| open.contains(id));
+        tracker.samples.retain(|id, _| open.contains(id));
+    }
     tracker.last.retain(|id, _| open.contains(id));
     tracker.deferred.retain(|id| open.contains(id));
     tracker.asleep.retain(|id| open.contains(id));
@@ -292,13 +305,18 @@ pub fn cleanup(app: &AppHandle, policy: &Policy, options: Cleanup) -> Result<Vec
         if sleeping {
             close_idle(app, &tab, when)?
         } else {
-            inspect(app, tab, when, false, true)?
+            inspect(app, tab, when, true)?
         }
     }
     Ok(suggestions)
 }
 
 pub fn check(app: &AppHandle, policy: Policy) -> Result<(), String> {
+    #[cfg(windows)]
+    let level = memory::pressure();
+    #[cfg(windows)]
+    let pressure = level == memory::Pressure::Critical;
+    #[cfg(not(windows))]
     let pressure = critical();
     #[cfg(windows)]
     {
@@ -307,7 +325,10 @@ pub fn check(app: &AppHandle, policy: Policy) -> Result<(), String> {
             .lock()
             .map_err(|e| e.to_string())?
             .policy = Some(policy.clone());
-        residency::trim(app, pressure)?;
+        if policy.enabled && !super::downloads::busy(app) {
+            memory::sample(app);
+        }
+        residency::trim(app, level)?;
     }
     if (!policy.enabled && !pressure) || super::downloads::busy(app) {
         return Ok(());
@@ -317,8 +338,8 @@ pub fn check(app: &AppHandle, policy: Policy) -> Result<(), String> {
     let tracker = activity.0.lock().map_err(|e| e.to_string())?;
     let candidates = eligible(&tracker, state.tabs, &policy, pressure);
     drop(tracker);
-    for (when, tab, heavy_only) in candidates {
-        inspect(app, tab, when, heavy_only, false)?;
+    for (when, tab) in candidates {
+        inspect(app, tab, when, false)?;
     }
     Ok(())
 }
@@ -328,7 +349,7 @@ fn eligible(
     tabs: Vec<TabState>,
     policy: &Policy,
     pressure: bool,
-) -> Vec<(Instant, TabState, bool)> {
+) -> Vec<(Instant, TabState)> {
     let mut candidates = Vec::new();
     if !pressure && !policy.enabled {
         return Vec::new();
@@ -365,20 +386,20 @@ fn eligible(
     let timeout = if pressure {
         30
     } else {
-        policy.minutes.clamp(1, 1440) * 60
+        (policy.minutes.clamp(1, 1440) * 60).min(300)
     };
     let mut ready = Vec::new();
     for (when, tab) in candidates.into_iter().skip(keep).rev() {
         let elapsed = when.elapsed().as_secs();
-        if elapsed >= timeout || (policy.preference == "memory" && elapsed >= timeout / 2) {
-            ready.push((when, tab, elapsed < timeout));
+        if elapsed >= timeout {
+            ready.push((when, tab));
         }
     }
     ready
 }
 
 #[cfg(not(windows))]
-fn inspect(_: &AppHandle, _: TabState, _: Instant, _: bool, _: bool) -> Result<(), String> {
+fn inspect(_: &AppHandle, _: TabState, _: Instant, _: bool) -> Result<(), String> {
     Ok(())
 }
 
@@ -392,13 +413,7 @@ fn still_idle(app: &AppHandle, id: u32, when: Instant) -> bool {
 }
 
 #[cfg(windows)]
-fn inspect(
-    app: &AppHandle,
-    tab: TabState,
-    when: Instant,
-    heavy_only: bool,
-    cleanup: bool,
-) -> Result<(), String> {
+fn inspect(app: &AppHandle, tab: TabState, when: Instant, cleanup: bool) -> Result<(), String> {
     use webview2_com::{
         ExecuteScriptCompletedHandler,
         Microsoft::Web::WebView2::Win32::{ICoreWebView2_3, ICoreWebView2_8},
@@ -417,17 +432,15 @@ fn inspect(
         let Ok(audio) = core.cast::<ICoreWebView2_8>() else {
             return;
         };
-        let script =
-            w!("window.__microCanSleep?.() ? (performance.memory?.usedJSHeapSize || 0) : null");
+        let script = w!("window.__microCanSleep?.() === true");
         let _ = core.ExecuteScript(
             script,
             &ExecuteScriptCompletedHandler::create(Box::new(move |result, value| {
-                let Ok(bytes) = value.parse::<u64>() else {
+                if value != "true" {
                     return Ok(());
                 };
                 let mut playing = BOOL::default();
                 if result.is_err()
-                    || (heavy_only && bytes < 128 * 1024 * 1024)
                     || audio.IsDocumentPlayingAudio(&mut playing).is_err()
                     || playing.as_bool()
                     || super::downloads::busy(&app)
@@ -575,12 +588,35 @@ mod tests {
             assert_eq!(
                 eligible(&tracker, state.tabs.clone(), &policy, false)
                     .into_iter()
-                    .map(|(_, tab, _)| tab.id)
+                    .map(|(_, tab)| tab.id)
                     .collect::<Vec<_>>(),
                 expected
             );
         }
     }
+    #[test]
+    fn default_pause_precedes_the_release_threshold() {
+        let mut tracker = Tracker::default();
+        let state = sample();
+        let policy = Policy {
+            enabled: true,
+            minutes: 30,
+            preference: "balanced".into(),
+            exceptions: vec![],
+        };
+        let now = Instant::now();
+        update_activity(&mut tracker, &state, &[1], now);
+        tracker
+            .last
+            .insert(2, now - std::time::Duration::from_secs(301));
+        tracker
+            .last
+            .insert(3, now - std::time::Duration::from_secs(290));
+        let ready = eligible(&tracker, state.tabs, &policy, false);
+        assert_eq!(ready.len(), 1);
+        assert_eq!(ready[0].1.id, 2);
+    }
+
     #[test]
     fn visible_and_exempt_pages_survive_critical_pressure() {
         let mut tracker = Tracker::default();
@@ -596,7 +632,7 @@ mod tests {
         assert!(eligible(&tracker, state.tabs.clone(), &policy, false).is_empty());
         let ids: HashSet<_> = eligible(&tracker, state.tabs, &policy, true)
             .into_iter()
-            .map(|(_, t, _)| t.id)
+            .map(|(_, t)| t.id)
             .collect();
         assert_eq!(ids, HashSet::from([4, 5]));
     }

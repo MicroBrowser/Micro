@@ -1,0 +1,93 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Prepare a draft or publish a verified draft
+        type: choice
+        options: [draft, publish]
+        required: true
+      tag:
+        description: Version tag matching the app version (v0.1.0)
+        type: string
+        required: true
+
+permissions:
+  contents: write
+concurrency: windows-release
+
+jobs:
+  release:
+    if: github.repository == 'MicroBrowser/Micro' && (github.event_name == 'push' || github.ref == 'refs/heads/main')
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      ASSETS: src-tauri/target/windows-release
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check version and source
+        run: |
+          if ($env:RELEASE_TAG -cne "v$((Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version)") { throw 'Version mismatch' }
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE) { throw 'Release must come from main' }
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - if: inputs.operation != 'publish'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 12.29.0
+      - name: Test locked dependencies
+        if: inputs.operation != 'publish'
+        run: |
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE) { exit 1 }
+          pnpm test
+          if ($LASTEXITCODE) { exit 1 }
+          cargo test --manifest-path src-tauri/Cargo.toml --locked --lib
+      - name: Package Windows x64 and sign updates
+        if: inputs.operation != 'publish'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          pnpm tauri build --ci --features signed-updates --bundles nsis --config src-tauri/windows/release.json -- --locked
+          if ($LASTEXITCODE) { exit 1 }
+          node src-tauri/windows/assets.mjs prepare
+      - name: Fetch existing draft
+        if: inputs.operation == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $release = gh release view $env:RELEASE_TAG --json isDraft,targetCommitish | ConvertFrom-Json
+          if (!$release.isDraft) { throw 'Expected a draft' }
+          $target = git rev-parse --verify --end-of-options "refs/tags/$env:RELEASE_TAG^{commit}" 2>$null
+          if (!$target) { $target = $release.targetCommitish }
+          if ($target -ne $env:GITHUB_SHA) { throw 'Draft must match main' }
+          gh release download $env:RELEASE_TAG --dir $env:ASSETS
+      - run: node src-tauri/windows/assets.mjs verify
+      - name: Test installation and removal on the hosted runner
+        run: |
+          $dir = "$env:RUNNER_TEMP\MicroSmoke"
+          $install = Start-Process "$env:ASSETS/Micro-Windows-x64-setup.exe" -ArgumentList "/S /D=$dir" -Wait -PassThru -WindowStyle Hidden
+          if ($install.ExitCode -or !(Test-Path "$dir/micro.exe")) { throw 'Installation failed' }
+          $remove = Start-Process "$dir/uninstall.exe" -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+          if ($remove.ExitCode -or (Test-Path "$dir/micro.exe")) { throw 'Removal failed' }
+      - name: Create draft
+        if: inputs.operation != 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = (Get-ChildItem $env:ASSETS -File).FullName
+          gh release create $env:RELEASE_TAG @files --draft --target $env:GITHUB_SHA --title "Micro $env:RELEASE_TAG" --generate-notes --notes "Windows x64. Run Micro-Windows-x64-setup.exe. Updates use Tauri signatures. The installer has no Windows publisher signature and SmartScreen may display a warning."
+      - name: Publish checked draft
+        if: inputs.operation == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit $env:RELEASE_TAG --draft=false --prerelease=false --latest

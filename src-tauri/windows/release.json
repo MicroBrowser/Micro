@@ -1,0 +1,28 @@
+{
+  "bundle": {
+    "publisher": "MicroBrowser",
+    "targets": [
+      "nsis"
+    ],
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "windows/hooks.nsh",
+        "headerImage": "windows/header.bmp",
+        "sidebarImage": "windows/sidebar.bmp"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDMyN0Q5OTJGNkE0MURBM0MKUldRODJrRnFMNWw5TWhRaXhPQ3V6cDB5a25kN2dERkNnMDRCNXd0bG9YZTZCcDhIaHhtL0pKRHIK",
+      "endpoints": [
+        "https://github.com/MicroBrowser/Micro/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

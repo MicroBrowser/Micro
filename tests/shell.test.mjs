@@ -266,6 +266,8 @@ test("vertical space header includes a New tab action beside the switcher",()=>{
     suggestions:{},panel:{kind:"spaces"}};
   const html=renderToStaticMarkup(createElement(SpaceBar,{browser}));
   assert.match(html,/Switch spaces.*aria-label="New tab"/s);
+  assert.match(html,/data-tour="spaces"[^>]*hover:bg-/);
+  assert.doesNotMatch(html,/aria-expanded:bg-|data-current-space|border-t /);
   assert.match(html,/aria-checked="true" aria-label="Research, 0 tabs"/);
   assert.match(html,/New space/);
   assert.match(html,/Edit Research/);

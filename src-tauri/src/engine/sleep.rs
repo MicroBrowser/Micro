@@ -111,6 +111,8 @@ struct Tracker {
     #[cfg(windows)]
     pressure: memory::Pressure,
     #[cfg(windows)]
+    signal_trim: Option<Instant>,
+    #[cfg(windows)]
     probes: HashMap<u32, Instant>,
     #[cfg(windows)]
     creating: usize,
@@ -399,23 +401,26 @@ pub fn cleanup(app: &AppHandle, policy: &Policy, options: Cleanup) -> Result<Vec
 
 pub fn check(app: &AppHandle, policy: Policy) -> Result<(), String> {
     #[cfg(windows)]
-    let level = memory::pressure();
+    let level = memory::pressure(app);
     #[cfg(windows)]
     let pressure = level == memory::Pressure::Critical;
     #[cfg(not(windows))]
     let pressure = critical();
     #[cfg(windows)]
     {
-        {
+        let already_trimmed = {
             let activity = app.state::<Activity>();
             let mut tracker = activity.0.lock().map_err(|e| e.to_string())?;
             tracker.policy = Some(policy.clone());
-            tracker.pressure = level;
-        }
+            tracker.trimmed_since_tick(level)
+        };
         if policy.enabled && !super::downloads::busy(app) {
             memory::sample(app);
         }
-        residency::trim(app, level)?;
+        // Let the event replace one scheduled batch instead of evicting twice.
+        if !already_trimmed {
+            residency::trim(app, level)?;
+        }
     }
     if (!policy.enabled && !pressure) || super::downloads::busy(app) {
         return Ok(());

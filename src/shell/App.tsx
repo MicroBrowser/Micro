@@ -168,7 +168,8 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   const tabList = (
     <><Tabs
           bookmarks={browser.vertical&&!browser.iconRail&&!active.private&&settings.sidebarBookmarks&&<Suspense fallback={null}><BookmarkShelf browser={browser}/></Suspense>}
-          clearLoose={ids=>{if(window.confirm("Close "+ids.length+" ungrouped tab"+(ids.length===1?"":"s")+" in this space?"))void browser.organize({kind:"closeTabs",ids}).catch(e=>browser.notify(String(e)))}}
+          onPinTabs={ids=>void browser.organize({kind:"pin",ids,pinned:true}).catch(e=>browser.notify(String(e)))}
+          clearLoose={ids=>browser.organize({kind:"closeTabs",ids}).catch(e=>browser.notify(String(e)))}
           iconRail={browser.iconRail} readingProgress={settings.readingProgress}
           numbered={browser.orderedTabs}
           numberBindings={settings.tabNumbers && browser.ctrlHeld ? settings.shortcuts : undefined}

@@ -423,6 +423,12 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   .rail-reflection { display:none; }
 }
+.pin-target { display:none }
+[role=tablist]:has([data-dragging]) > .pin-target {
+  display:grid; place-items:center; min-height:36px; flex:none;
+  border:1px dashed #8887; border-radius:9px; font-size:12px;
+}
+.pin-target[data-drop] { background:#6366f124; border-color:#818cf8 }
 .pin-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px;padding-bottom:7px;border-bottom:1px solid #8883 }
 [role=tab][data-pin] {width:44px;min-width:0;padding:0;justify-content:center}
 [role=tab][data-pin][data-active=false] {background-color:#8882}

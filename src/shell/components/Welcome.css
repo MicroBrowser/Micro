@@ -34,7 +34,11 @@
 .welcome-nav,.welcome footer { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap }
 .welcome-nav { margin-bottom:auto; font-variant-numeric:tabular-nums }
 .welcome .welcome-nav button { padding-inline:0; gap:4px }
-.welcome footer { margin-top:auto; padding-top:20px }
+.welcome footer { margin-top:auto; padding-top:20px; flex-wrap:nowrap }
+.welcome footer button { min-width:0; padding-inline:clamp(6px,1vw,14px) }
+.welcome .import-result { padding:22px; border-radius:16px; background:color-mix(in srgb,var(--accent) 10%,transparent) }
+.welcome .import-result h3 { font-size:1.15rem; font-weight:600; margin-bottom:10px }
+.welcome .import-result p { margin-bottom:12px }
 .welcome [data-intro] footer { margin-top:0; gap:16px }
 .welcome footer button,.welcome-nav button { display:inline-flex; justify-content:center; align-items:center; gap:8px }
 .welcome button { padding:10px 14px; border-radius:8px; font-size:14px; font-weight:500 }

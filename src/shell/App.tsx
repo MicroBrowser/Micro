@@ -1,4 +1,5 @@
 import {Locale,resolveLocale,translator} from "./locale";
+import DefaultPrompt from "./components/DefaultPrompt";
 import AddMenu from "./components/AddMenu";
 import ToolMenu from "./components/ToolMenu";
 import ChromeMenu from "./components/ChromeMenu";
@@ -294,6 +295,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
       if (!(event.target as HTMLElement).closest("input,textarea,[contenteditable]")) event.preventDefault();
     }} onPointerOver={showDestination} onPointerOut={clearDestination} onFocus={showDestination} onBlur={clearDestination} className="flex h-screen overflow-hidden browser-chrome text-zinc-900 dark:text-zinc-100">
       <output key={active.id} className="link-destination" aria-hidden/>
+      {!browser.setup&&!active.private&&!active.url&&!browser.split&&!settingsOpen&&<DefaultPrompt browser={browser}/>}
       {browser.setup==="tour"&&<Suspense fallback={null}><BrowserTour browser={browser}/></Suspense>}
       {browser.setup===true&&!active.private&&(!active.url||settingsOpen)&&!browser.split&&<Suspense fallback={null}><Welcome browser={browser}/></Suspense>}
       {browser.tone>0&&<div aria-hidden className="pointer-events-none fixed inset-0 z-[9999] mix-blend-multiply" style={{backgroundColor:"rgb(255 157 54 / "+browser.tone+"%)"}}/>}
@@ -384,7 +386,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           }}
           onPointerDown={caption.onPointerDown} onFocus={caption.onPointerEnter}
           onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(":hover")) caption.onPointerLeave(); }}
-          style={{ height: settingsOpen ? 6 : vertical ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen && !right ? -8 : 0, transition: browser.slidePage ? "height 180ms ease-out" : undefined }}
+          style={{ height: settingsOpen ? 6 : vertical ? browser.headerHeight : 40, marginRight: vertical && !settingsOpen && !right ? -8 : 0, transition: browser.animateCaption ? "height 180ms ease-out" : undefined }}
           className={"group flex shrink-0 items-center bg-transparent pl-2 "+(settingsOpen?"absolute inset-x-0 top-0 ":"relative ")+(browser.panel&&!vertical?"z-50":"z-20")}>
           {settingsOpen ? null : !vertical ? <>{sessionBar}{spaces}{tabList}</> : browser.findOpen ? findBar : null}
           <div className={"h-full min-w-8 " + (vertical || settingsOpen ? "flex-1" : "w-8 shrink-0")} data-tauri-drag-region />
@@ -434,7 +436,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
             marginLeft: (browser.dockRight ? 0 : browser.dockWidth) + (!vertical && !settingsOpen ? 8 : 0),
             marginRight: (browser.dockRight ? browser.dockWidth : 0) + (!vertical && !settingsOpen ? 8 : 0),
             outline: !settingsOpen ? "1px solid color-mix(in srgb,var(--frame) 70%,transparent)" : undefined,
-            marginBottom: browser.slidePage ? 8 - browser.headerHeight : !vertical && !settingsOpen ? 8 : 0, transition: browser.slidePage ? "margin-bottom 180ms ease-out" : undefined,
+            marginBottom: browser.slidePage ? 8 - browser.headerHeight : !vertical && !settingsOpen ? 8 : 0, transition: browser.animateCaption ? "margin-bottom 180ms ease-out" : undefined,
             ...(browser.split && {
               "--ratio": browser.split.ratio,
               [browser.split.orientation === "stacked" ? "gridTemplateRows" : "gridTemplateColumns"]:

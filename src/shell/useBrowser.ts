@@ -377,7 +377,10 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   }, [appearance]);
 
   const headerRef=useRef<HTMLElement>(null);
-  const slidePage = vertical && !findOpen && hasPage;
+  const slidePage = vertical && !settingsOpen && !findOpen && hasPage;
+  const previousLayout=useRef(settings.tabLayout);
+  const animateCaption=slidePage && previousLayout.current===settings.tabLayout;
+  useLayoutEffect(()=>{previousLayout.current=settings.tabLayout},[settings.tabLayout]);
   const headerHeight = !vertical ? (!isPrivate && settings.bookmarkBar ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && (caption.shown || panel?.kind==="zoom")) ? 40 : 8;
   useLayoutEffect(() => {
     let frame = 0;
@@ -596,8 +599,12 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     const content=kind==="bookmarks" ? bookmarkHTML(settings.bookmarks) : historyCSV(await recentVisits());
     return await exportDataFile(kind,content) ? "Export saved." : "";
   }
-  const progress=useRef<((data:[string,number,number,number])=>void)|null>(null);
+  const [samples,setSamples]=useState<Record<string,[number,number]>>({});
   const [downloadList, setDownloadList] = useState<Downloads>({separate:false,entries:[]});
+  useEffect(()=>{
+    const active=new Set(downloadList.entries.filter(e=>e.status==="Downloading").map(e=>e.time+":"+e.path));
+    setSamples(old=>Object.fromEntries(Object.entries(old).filter(([key])=>active.has(key))));
+  },[downloadList]);
   type Destination="General"|"Pets"|"Privacy"|"Time"|"Profiles"|"Shortcuts"|"Backup & transfer"|"Help"|"About"|"Appearance";
   const [settingsRequest, setSettingsRequest] = useState<{page:Destination;checkUpdates?:boolean}>({page:"General"});
   const openSettings = useCallback(() => {
@@ -1080,7 +1087,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         if(preferences.current.downloadAlerts)notify((success?"Downloaded ":"Download failed · ")+name,
           {label:"Downloads",run:openDownloads},"download:"+name);
       },
-      onProgress:data=>progress.current?.(data),
+      onProgress:([path,time,received,total])=>setSamples(old=>({...old,[time+":"+path]:[received,total]})),
       onDownloads: setDownloadList,
       onOrganizer: ([kind,ids])=>setPanel({kind,ids}),
       onBookmarkSelection:savePages,
@@ -1195,7 +1202,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     caption,
     sidebarHidden,
     headerRef,headerHeight,
-    slidePage,
+    slidePage,animateCaption,
     searchOpen,backdrop,companionSearch,showPetMenu:()=>void petMenu().catch(error=>notify(String(error))),
     submitCompanion:()=>companionSearch.submit(async url=>applyState(await openUrl(url,dark,true))),
     dismissSearch,
@@ -1249,7 +1256,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         applyState(await organizeTabs({kind:"pin",ids:[id],pinned:true}));
       }
     },
-    chromeMenuItems, microCommands, goSettings, progress, tone, clearSite, setClearSite,
+    chromeMenuItems, microCommands, goSettings, samples, tone, clearSite, setClearSite,
     navigate,
     navigation:browserState.navigation[activeId]??[!nativeNavigation,!nativeNavigation],goHistory,
     reload,

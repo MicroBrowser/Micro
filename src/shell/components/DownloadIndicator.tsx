@@ -1,4 +1,3 @@
-import {useLayoutEffect,useState} from "react";
 import type {Browser} from "./ChromePanel";
 import {ToolIcon} from "./ToolIcon";
 
@@ -8,17 +7,7 @@ function size(n:number){
 }
 
 export default function DownloadIndicator({browser}:{browser:Browser}){
-  const {progress,downloadList}=browser;
-  const [samples,setSamples]=useState<Record<string,[number,number]>>({});
-  useLayoutEffect(()=>{
-    const keys=new Set(downloadList.entries.filter(e=>e.status==="Downloading").map(e=>e.time+":"+e.path));
-    setSamples(old=>Object.fromEntries(Object.entries(old).filter(([key])=>keys.has(key))));
-    progress.current=([path,time,received,total])=>{
-      const key=time+":"+path;
-      if(keys.has(key))setSamples(old=>({...old,[key]:[received,total]}));
-    };
-    return ()=>{progress.current=null};
-  },[progress,downloadList]);
+  const {samples,downloadList}=browser;
   const files=downloadList.entries.filter(entry=>entry.status==="Downloading");
   let done=0,total=0,known=true;
   const details=files.map(({path,time})=>{
@@ -37,6 +26,7 @@ export default function DownloadIndicator({browser}:{browser:Browser}){
       <circle className={fraction===null?"origin-center motion-safe:animate-spin":""} cx="16" cy="16" r="13" strokeLinecap="round"
         pathLength="1" strokeDasharray={(fraction??.22)+" 1"}/>
     </svg>
+    <progress className="absolute inset-x-0 bottom-0 h-1 w-full accent-indigo-500" aria-hidden="true" max={1} value={fraction??undefined}/>
     <span className="[&_svg]:size-4"><ToolIcon name="downloads"/></span>
   </button>;
 }

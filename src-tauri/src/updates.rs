@@ -20,11 +20,15 @@ struct Inner {
     checking: bool,
     checked: bool,
     error: Option<&'static str>,
+    received: u64,
+    total: Option<u64>,
     pending: Option<(Update, std::fs::File)>,
 }
 
 #[derive(Serialize)]
 pub struct Status {
+    received: u64,
+    total: Option<u64>,
     automatic: bool,
     checking: bool,
     checked: bool,
@@ -35,6 +39,8 @@ pub struct Status {
 impl Inner {
     fn status(&self) -> Status {
         Status {
+            received: self.received,
+            total: self.total,
             automatic: self.automatic,
             checking: self.checking,
             checked: self.checked,
@@ -61,10 +67,14 @@ pub fn init(app: &AppHandle, root: &std::path::Path) -> tauri::Result<()> {
             ..Default::default()
         }),
     });
-    if automatic {
+    {
         let handle = app.clone();
         tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(Duration::from_secs(45)).await;
+            if automatic {
+                tokio::time::sleep(Duration::from_secs(45)).await;
+            } else {
+                tokio::time::sleep(Duration::from_secs(86400)).await;
+            }
             loop {
                 let _ = run(&handle, "background").await;
                 tokio::time::sleep(Duration::from_secs(86400)).await;
@@ -94,7 +104,15 @@ async fn prepare(app: &AppHandle) -> Result<Option<Package>, &'static str> {
         return Err("The update did not provide a secure download.");
     }
     let bytes = update
-        .download(|_, _| {}, || {})
+        .download(
+            |count, total| {
+                if let Ok(mut state) = app.state::<Service>().inner.lock() {
+                    state.received += count as u64;
+                    state.total = total;
+                }
+            },
+            || {},
+        )
         .await
         .map_err(|_| "Micro could not download or verify the update. Nothing was installed.")?;
     // Keep verified bytes out of memory while browsing. The plugin verifies
@@ -140,6 +158,8 @@ async fn run(app: &AppHandle, action: &str) -> Result<Option<Status>, String> {
         if state.checking || state.pending.is_some() {
             return Ok(Some(state.status()));
         }
+        state.received = 0;
+        state.total = None;
         state.checking = true;
         state.error = None;
     }
@@ -164,7 +184,11 @@ pub async fn browser_updates(
     if webview.label() != "main" || action == "background" {
         return Err("Only the browser can manage updates.".into());
     }
-    run(webview.app_handle(), &action).await
+    let status = run(webview.app_handle(), &action).await?;
+    if action == "enable" {
+        return run(webview.app_handle(), "background").await;
+    }
+    Ok(status)
 }
 
 pub fn install_on_exit(app: &AppHandle) {

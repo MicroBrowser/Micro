@@ -2,6 +2,7 @@
   <img src="../../public/micro-logo.png" alt="" width="112" />
   <h1>Micro</h1>
   <p>
+    <a href="https://github.com/MicroBrowser/Micro/releases/latest/download/Micro-Windows-x64-setup.exe">Windows x64 (.exe)</a> ·
     <a href="https://microbrowser.app">웹사이트</a> ·
     <a href="https://microbrowser.app/docs">문서</a> ·
     <a href="../../CONTRIBUTING.md">기여하기</a> ·
@@ -65,7 +66,7 @@ Micro는 Rust, Tauri, React로 만든 Windows용 오픈 소스 브라우저입�
 
 ## 브라우저 전환
 
-Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+<img src="../../public/browsers/brave.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Brave · <img src="../../public/browsers/chrome.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chrome · <img src="../../public/browsers/chromium.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chromium · <img src="../../public/browsers/edge.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Edge · <img src="../../public/browsers/firefox.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Firefox · <img src="../../public/browsers/librewolf.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;LibreWolf · <img src="../../public/browsers/opera.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera · <img src="../../public/browsers/opera-gx.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera&nbsp;GX · <img src="../../public/browsers/vivaldi.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Vivaldi · <img src="../../public/browsers/zen.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Zen
 
 처음 설정할 때 검색된 프로필을 선택해 북마크와 사용 가능한 최근 방문 기록을 가져오세요. 나중에 백업 및 전송 설정에서도 가져올 수 있습니다. 비밀번호와 로그인 세션은 기존 브라우저에 남습니다.
 

@@ -2,6 +2,7 @@
   <img src="../../public/micro-logo.png" alt="" width="112" />
   <h1>Micro</h1>
   <p>
+    <a href="https://github.com/MicroBrowser/Micro/releases/latest/download/Micro-Windows-x64-setup.exe">Windows x64 (.exe)</a> ·
     <a href="https://microbrowser.app">官网</a> ·
     <a href="https://microbrowser.app/docs">文档</a> ·
     <a href="../../CONTRIBUTING.md">参与贡献</a> ·
@@ -65,7 +66,7 @@ Micro 是一款使用 Rust、Tauri 和 React 开发的 Windows 开源浏览器�
 
 ## 从其他浏览器迁移
 
-Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+<img src="../../public/browsers/brave.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Brave · <img src="../../public/browsers/chrome.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chrome · <img src="../../public/browsers/chromium.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chromium · <img src="../../public/browsers/edge.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Edge · <img src="../../public/browsers/firefox.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Firefox · <img src="../../public/browsers/librewolf.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;LibreWolf · <img src="../../public/browsers/opera.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera · <img src="../../public/browsers/opera-gx.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera&nbsp;GX · <img src="../../public/browsers/vivaldi.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Vivaldi · <img src="../../public/browsers/zen.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Zen
 
 首次设置时，选择检测到的个人资料即可导入书签和可用的近期历史记录。也可以稍后在设置的备份与传输中导入。密码和登录状态保留在原浏览器中。
 

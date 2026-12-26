@@ -2,6 +2,7 @@
   <img src="../../public/micro-logo.png" alt="" width="112" />
   <h1>Micro</h1>
   <p>
+    <a href="https://github.com/MicroBrowser/Micro/releases/latest/download/Micro-Windows-x64-setup.exe">Windows x64 (.exe)</a> ·
     <a href="https://microbrowser.app">Сайт</a> ·
     <a href="https://microbrowser.app/docs">Документация</a> ·
     <a href="../../CONTRIBUTING.md">Участие в проекте</a> ·
@@ -65,7 +66,7 @@ Micro представляет собой браузер с открытым и�
 
 ## Переход из другого браузера
 
-Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+<img src="../../public/browsers/brave.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Brave · <img src="../../public/browsers/chrome.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chrome · <img src="../../public/browsers/chromium.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chromium · <img src="../../public/browsers/edge.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Edge · <img src="../../public/browsers/firefox.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Firefox · <img src="../../public/browsers/librewolf.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;LibreWolf · <img src="../../public/browsers/opera.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera · <img src="../../public/browsers/opera-gx.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera&nbsp;GX · <img src="../../public/browsers/vivaldi.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Vivaldi · <img src="../../public/browsers/zen.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Zen
 
 При настройке выберите найденный профиль для импорта закладок и доступной недавней истории. Позже это можно сделать в настройках резервного копирования и переноса. Пароли и сеансы останутся в прежнем браузере.
 

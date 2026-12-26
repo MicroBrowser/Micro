@@ -285,7 +285,11 @@ async fn default_browser(webview: tauri::Webview) -> Result<(), String> {
             .app_handle()
             .opener()
             .open_url(
-                "ms-settings:defaultapps?registeredAppUser=Micro",
+                if cfg!(feature = "dev-channel") {
+                    "ms-settings:defaultapps?registeredAppUser=Micro%20Dev"
+                } else {
+                    "ms-settings:defaultapps?registeredAppUser=Micro"
+                },
                 None::<&str>,
             )
             .map_err(|e| e.to_string())

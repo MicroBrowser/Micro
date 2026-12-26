@@ -7,6 +7,12 @@ import {Filters,accepts,type DownloadFilter} from "./DownloadFilters";
 import {Favicon} from "./Tabs";
 import "./Library.css";
 
+function DownloadBar({browser,path,time}:{browser:Browser;path:string;time?:number}){
+  const [received,total]=browser.samples?.[time+":"+path]??[0,0];
+  return <progress className="block mt-1 h-1.5 w-full accent-indigo-500" aria-label="Download progress"
+    value={total>0?received:undefined} max={total>0?total:1}/>;
+}
+
 function useHistory(browser:Browser,enabled:boolean){
   const [items,set]=useState<Visit[]>([]);
   const [error,fail]=useState("");
@@ -58,7 +64,9 @@ export function RecentItems({browser,kind,anchor}:{browser:Browser;kind:"history
           {browser.settings.siteIcons&&URL.canParse(i.url)&&<Favicon url={i.url}/>}
           <span className="truncate">{i.title||i.url}</span></button>)}
         {!items.length&&<p className="p-2 opacity-70">{error||"No recent pages"}</p>}</>:<>
-        {browser.downloadList.entries.slice(0,6).map(({path,status},i)=><button key={i} title={"Show in folder · "+path} onClick={()=>manage("show",i,path).catch(e=>setFailure(String(e)))}><span className="truncate">{path.split(/[\\/]/).pop()}</span><small className="opacity-70">{status}</small></button>)}
+        {browser.downloadList.entries.slice(0,6).map(({path,status,time,link},i)=><button key={i} title={"Show in folder · "+path} onClick={()=>manage("show",i,path).catch(e=>setFailure(String(e)))}>
+          {link&&browser.settings.siteIcons&&<Favicon url={link}/>}
+          <span className="min-w-0 flex-1 truncate">{path.split(/[\\/]/).pop()}{status==="Downloading"&&<DownloadBar browser={browser} path={path} time={time}/>}</span><small className="opacity-70">{status}</small></button>)}
         {(failure||!browser.downloadList.entries.length)&&<p className="p-2 opacity-70">{failure||"No downloads yet"}</p>}</>}
       </div>
   );
@@ -127,9 +135,10 @@ export default function Library({browser:b, tab=b.active}:{browser:Browser; tab?
             <input type="checkbox" aria-label={"Select "+row.title} checked={selected.includes(row.url)} onChange={e=>select(e.target.checked?[...selected,row.url]:selected.filter(u=>u!==row.url))}/>
             <time>{row.time?new Date(row.time).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}):""}</time>
           </>}
-          {downloads?<span className="file-mark">↓</span>:b.settings.siteIcons&&URL.canParse(row.url)&&<Favicon url={row.url}/>}
+          {downloads?(row.link&&b.settings.siteIcons?<Favicon url={row.link}/>:<span className="file-mark">↓</span>):b.settings.siteIcons&&URL.canParse(row.url)&&<Favicon url={row.url}/>}
           <button className="library-title" data-href={downloads?undefined:row.url} title={row.url} onClick={()=>downloads?handle(manage("show",row.index,row.url)):b.openBookmark(row.url)}>
             <span>{row.title||row.url}</span><small>{row.status||(URL.canParse(row.url)?new URL(row.url).host:row.url)}</small>
+            {downloads&&row.status==="Downloading"&&<DownloadBar browser={b} path={row.url} time={row.time}/>}
           </button>
           <CopyLink url={downloads?row.link||"":row.url}/>
           {downloads&&<button onClick={()=>handle(manage("show",row.index,row.url))} title="Show in folder" aria-label="Show in folder">

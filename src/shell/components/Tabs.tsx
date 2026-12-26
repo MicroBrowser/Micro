@@ -34,7 +34,8 @@ type SplitView = {
 
 type Props = {
   bookmarks?:React.ReactNode;
-  clearLoose?:(ids:number[])=>void;
+  onPinTabs?:(ids:number[])=>void;
+  clearLoose?:(ids:number[])=>void|Promise<void>;
   iconRail?: boolean;
   readingProgress?: boolean;
   numbered?: Tab[];
@@ -137,7 +138,7 @@ function TabContents({id, initial, active, watch, elements, children}: {
 
 function Tabs({
   companion,
-  bookmarks,clearLoose,iconRail,numberBindings,readingProgress,smartTabs=false,pinBadges=true,onMute,failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
+  bookmarks,clearLoose,onPinTabs,iconRail,numberBindings,readingProgress,smartTabs=false,pinBadges=true,onMute,failed=[],splitDrag,groups,onGroup,onAssign,onNewInGroup,vertical, hidden, sleeping, siteIcons, newTabKey,
   tabs, numbered=tabs,
   activeId,
   onSelect,
@@ -150,7 +151,7 @@ function Tabs({
   const t = useTranslate();
   const [selectedIds, setSelectedIds] = useState<number[]>([activeId]);
   const anchorId = useRef(activeId);
-  const drag=useTabDrag(vertical,selectedIds,onReorder,onAssign,splitDrag);
+  const drag=useTabDrag(vertical,selectedIds,onReorder,onAssign,splitDrag,onPinTabs);
 
   const scrolling = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
@@ -443,6 +444,7 @@ function Tabs({
         className={vertical
           ? "flex min-h-0 flex-1 flex-col gap-0.5 px-0.5 pt-1 pb-2"
           : "flex min-w-0 items-center gap-0.5 p-1 [scrollbar-width:none]"}>
+        {vertical&&!pins.length&&onPinTabs&&<div className="pin-target" aria-hidden="true">{t("Pin tab")}</div>}
         {pins.length > 0 && <div className={vertical ? "pin-grid" : "pin-strip"}
           data-mixed={pins.length < tabs.length || undefined} role="group" aria-label="Pinned tabs">
           {pins}
@@ -456,7 +458,26 @@ function Tabs({
             <div className="loose-tabs">
               {tabs[0]?.private&&<button type="button" aria-label={t("New tab")} onClick={onAdd} title={"New tab ("+newTabKey+")"}><PlusIcon className="size-4"/>{t("New tab")}</button>}
               {!!loose.length&&clearLoose&&<button type="button" className="clear-loose" title="Close ungrouped tabs, keeping pins and split views"
-                onClick={()=>clearLoose(loose.map(tab=>tab.id))}>{t("Clear")}</button>}
+                onClick={async event=>{
+                  const button=event.currentTarget;
+                  const ids=loose.map(tab=>tab.id);
+                  const animations:Animation[]=[];
+                  button.disabled=true;
+                  try{
+                    if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
+                      for(const id of ids){
+                        const node=tabElements.current.get(id);
+                        if(node)animations.push(node.animate([{opacity:1,transform:"translateX(0)"},{opacity:0,transform:"translateX(24px)"}],
+                          {duration:160,easing:"ease-in",fill:"forwards"}));
+                      }
+                      await Promise.allSettled(animations.map(animation=>animation.finished));
+                    }
+                    if(button.isConnected)await clearLoose(ids);
+                  }finally{
+                    animations.forEach(animation=>animation.cancel());
+                    button.disabled=false;
+                  }
+                }}>{t("Clear")}</button>}
             </div>
           </>}
           {regular}

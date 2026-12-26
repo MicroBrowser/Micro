@@ -20,6 +20,8 @@
 .library button,.library-actions button{padding:8px;border-radius:8px}
 .library-title{flex:1;min-width:0;text-align:left}
 .library-title>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.library-title:has(progress){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}
+.library-title progress{grid-column:1 / -1}
 .library-title span{font-weight:500}
 .library button:disabled,.library-actions button:disabled{opacity:.45}
 .library-actions button{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;gap:6px}

@@ -9,7 +9,7 @@ import { formatTime, useTimeOverview } from "../useTimeOverview";
 import { TasksIcon } from "./Icons";
 import type { Bookmark, WallpaperMode, BrowserSettings, Tab } from "../../browser/types";
 
-const Clock = memo(function Clock({ language, wordmark,greeting,greetingName,showTime,clock, clockStyle, showDate }: BrowserSettings) {
+const Clock = memo(function Clock({ language, greeting,greetingName,showTime,clock, clockStyle, showDate }: BrowserSettings) {
   const t=useTranslate();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -22,7 +22,6 @@ const Clock = memo(function Clock({ language, wordmark,greeting,greetingName,sho
     return () => clearTimeout(timer);
   }, []);
   return <div className="home-intro wallpaper-ink">
-    {wordmark && <h1 className="mb-2 text-[clamp(3rem,8cqw,6rem)] font-semibold leading-none tracking-[-0.065em]">Micro</h1>}
     {greeting && <p className="mb-2 break-words text-sm font-medium opacity-85">
       {t(now.getHours()<12?"Good morning":now.getHours()<18?"Good afternoon":"Good evening")}{greetingName?.trim() && <>, <bdi>{greetingName.trim()}</bdi></>}
     </p>}

@@ -44,12 +44,6 @@ export type BrowserState = {
 
 export type SearchEngine = "duckduckgo" | "google" | "bing" | "brave" | "startpage";
 export type Theme = "light" | "dark" | "system";
-export const WALLPAPERS = {
-  fjord: "Blue Hour",
-  dunes: "Ember Dunes",
-  cedars: "Cedar Mist",
-  prism: "Prism",
-} as const;
 export type WallpaperMode = "theme" | "color" | "image" | "gallery";
 
 export const browserFonts = ["system-ui","Segoe UI","Arial","Calibri","Georgia","Verdana","Tahoma","Consolas"] as const;
@@ -82,7 +76,6 @@ export type BrowserSettings = {
   fontSize:number;
   edgeTexture:"off"|"fine"|"bold";
   edgeStrength:number;
-  wordmark:boolean;
   greeting:boolean;
   greetingName:string;
   showTime:boolean;
@@ -135,7 +128,7 @@ export type BrowserSettings = {
   focusAddressOnNewTab: boolean;
   openLinksInNewTab: boolean;
   wallpaperMode: WallpaperMode;
-  wallpaperPreset: keyof typeof WALLPAPERS;
+  wallpaperPreset: "clouds";
   wallpaperColor: string;
   wallpaperImage: string;
   bookmarks: Bookmark[];
@@ -165,7 +158,7 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   font: "system-ui",
   fontSize:14,
   edgeTexture:"fine", edgeStrength:20,
-  wordmark:false,greeting:true,greetingName:"",showTime:true,
+  greeting:true,greetingName:"",showTime:true,
   clock: "system",
   clockStyle: "modern",
   showDate: true,
@@ -194,8 +187,8 @@ export const DEFAULT_SETTINGS: BrowserSettings = {
   theme: "system",
   focusAddressOnNewTab: true,
   openLinksInNewTab: true,
-  wallpaperMode: "theme",
-  wallpaperPreset: "fjord",
+  wallpaperMode: "gallery",
+  wallpaperPreset: "clouds",
   wallpaperColor: "#111113",
   wallpaperImage: "",
   bookmarks: [],

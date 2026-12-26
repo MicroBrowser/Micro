@@ -161,9 +161,9 @@ test("split picker shows compatible pages below search and keeps favorites elsew
   }
 });
 
-test("wordmark, greeting and clock render together",()=>{
+test("greeting and clock render without the retired wordmark",()=>{
   const html=home({wordmark:true,greeting:true,showTime:true});
-  assert.match(html,/>Micro<\/h1>/);
+  assert.doesNotMatch(html,/>Micro<\/h1>/);
   assert.doesNotMatch(html,/micro-icon\.png/);
   assert.match(html,/Good (morning|afternoon|evening)<\/p>/);
   assert.match(home({greetingName:"Sam"}),/Good (morning|afternoon|evening), <bdi>Sam<\/bdi>/);
@@ -289,9 +289,9 @@ test("bookmark menu shows commands instead of listing saved pages",()=>{
   assert.doesNotMatch(html,/Example/);
 });
 
-test("new tab shows the measured daily total and text-only wordmark",()=>{
+test("new tab shows the measured daily total without the retired wordmark",()=>{
   const html=home({wordmark:true});
-  assert.match(html,/>Micro<\/h1>/);
+  assert.doesNotMatch(html,/>Micro<\/h1>/);
   assert.match(html,/Ads &amp; trackers blocked.*>42<.*Focused.*role="meter"/);
 });
 
@@ -360,11 +360,11 @@ test("bookmark toggle stays separate from the saved list in both layouts",()=>{
   }
 });
 
-test("default wallpaper is flat and preserves custom backgrounds",async()=>{
+test("default wallpaper uses clouds and preserves custom backgrounds",async()=>{
  const {wallpaperStyle}=await vite.ssrLoadModule("/src/shell/components/Wallpaper.tsx");
- const screen=home({});
- assert.equal(DEFAULT_SETTINGS.wallpaperMode, "theme");
- assert.match(screen,/var\(--home-paper\)/);
+ const screen=home({wallpaperMode:DEFAULT_SETTINGS.wallpaperMode});
+ assert.equal(DEFAULT_SETTINGS.wallpaperMode, "gallery");
+ assert.match(screen,/wallpapers\/clouds\.png/);
  assert.doesNotMatch(screen,/horizon.svg|focus-within:ring|shadow-2xl/);
  assert.equal(wallpaperStyle({wallpaperMode:"image"}).backgroundColor,"var(--home-paper)");
  assert.doesNotMatch(screen,/backdrop-blur/);
@@ -631,9 +631,9 @@ test("legacy branding defaults change once and later opt-ins are remembered",t=>
   const previous=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
   Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{getItem:()=>JSON.stringify(stored)}});
   t.after(()=>{if(previous)Object.defineProperty(globalThis,"localStorage",previous);else delete globalThis.localStorage;});
-  assert.equal(loadSettings().wordmark,false);
+  assert.equal("wordmark" in loadSettings(),false);
   stored={...loadSettings(),wordmark:true,greeting:true,edgeTexture:"fine",edgeStrength:45};
-  assert.equal(loadSettings().wordmark,true);
+  assert.equal("wordmark" in loadSettings(),false);
   assert.equal(loadSettings().greeting,true);
   assert.equal(loadSettings().edgeStrength,45);
   assert.equal(loadSettings().edgeTexture,"fine");
@@ -641,10 +641,10 @@ test("legacy branding defaults change once and later opt-ins are remembered",t=>
   assert.equal(loadSettings().greeting,true);
   stored={wallpaperMode:"gallery",wallpaperPreset:"cedars",wallpaperImage:"data:image/png;base64,AA=="};
   assert.equal(loadSettings().wallpaperMode,"gallery");
-  assert.equal(loadSettings().wallpaperPreset,"cedars");
+  assert.equal(loadSettings().wallpaperPreset,"clouds");
   assert.equal(loadSettings().wallpaperImage,stored.wallpaperImage);
   stored.wallpaperPreset="../unknown";
-  assert.equal(loadSettings().wallpaperPreset,"fjord");
+  assert.equal(loadSettings().wallpaperPreset,"clouds");
   stored={greeting:false};
   assert.equal(loadSettings().greeting,false);
   stored={edgeTexture:"bold",edgeStrength:65};
@@ -1141,6 +1141,8 @@ test("Help, toolbar recovery and focus duration controls",()=>{
   })).split("</nav>").pop();
   assert.match(render("Help"),/Take the Micro tour/);
   assert.doesNotMatch(render("Help"),/Import from another browser/);
+  assert.match(render("Appearance"),/<strong class="toolbar-hint">Click to show or hide\.<\/strong>/);
+  assert.doesNotMatch(render("New tab"),/Show wordmark|Micro wallpapers|preview\.jpg/);
   assert.match(render("Appearance"),/Toolbar buttons.*Restore defaults.*Show Settings/s);
   assert.match(render("Time"),/role="slider" aria-label="Focus length" aria-valuemin="5" aria-valuemax="90"/);
 });

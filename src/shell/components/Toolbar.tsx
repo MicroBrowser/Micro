@@ -128,7 +128,7 @@ export function ToolbarSettings({order,save,layout}:{
       <button className="text-xs font-normal hover:underline" onClick={()=>save([...toolbarActions])}>Restore defaults</button>
     </h3>
     <div className="settings-card">
-      <p className="py-3 text-sm">{location} Drag visible buttons left or right to reorder them. Click to show or hide.</p>
+      <p className="py-3 text-sm">{location} Drag visible buttons left or right to reorder them. <strong className="toolbar-hint">Click to show or hide.</strong></p>
       <div className="toolbar-map" data-side={layout} aria-hidden>
         <div className="toolbar-map-rail"/>
         <div className="toolbar-map-buttons">{order.map(id=><ToolSymbol key={id} id={id}/>)}</div>

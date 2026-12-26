@@ -2,6 +2,8 @@
 
 ## 0.1.3
 
+- New tabs use a cloud wallpaper in place of the four previous backgrounds. Custom images, solid colors and saved theme choices stay in place. The wordmark above search and its setting have been removed.
+- In Settings → Appearance, a highlighted tip shows how to make toolbar buttons visible or hide them.
 - Choose bookmarks and recent history separately during setup. History is optional even when a browser profile has no bookmarks.
 - Choose Micro to unlock an encrypted `.micro` backup and restore one or all profiles as new profiles. Review site changes before including them.
 - Add bookmarks (HTML) and history (CSV) to the current profile, separately or together during setup. You can also import either file later in Settings → Backup & transfer.

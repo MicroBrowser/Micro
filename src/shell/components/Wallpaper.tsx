@@ -17,10 +17,10 @@ export function solidInk(hex: string) {
   return .2126*r + .7152*g + .0722*b > .179 ? "dark" : "light";
 }
 
-export function wallpaperStyle({wallpaperMode, wallpaperPreset, wallpaperImage, wallpaperColor}: Background) {
+export function wallpaperStyle({wallpaperMode, wallpaperImage, wallpaperColor}: Background) {
   if (!wallpaperMode || wallpaperMode === "theme") return { backgroundColor: "var(--home-paper)" };
   if (wallpaperMode === "color") return {backgroundColor:wallpaperColor};
-  if (wallpaperMode === "gallery") return {backgroundImage:`url("/wallpapers/${wallpaperPreset}.jpg")`};
+  if (wallpaperMode === "gallery") return {backgroundImage:'url("/wallpapers/clouds.png")'};
   return wallpaperImage ? {backgroundImage:"url("+JSON.stringify(wallpaperImage)+")"}
     : {backgroundColor:"var(--home-paper)"};
 }

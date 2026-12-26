@@ -271,6 +271,7 @@
   .language-select option::checkmark { order:1; margin-inline-start:auto }
 }
 
+.toolbar-hint { display:inline-block; padding:2px 7px; border-radius:6px; background:color-mix(in srgb,var(--accent,#6382bc) 20%,transparent); font-weight:700 }
 .toolbar-map { position:relative; height:104px; border:1px solid #8884; border-radius:10px; background:#8881; overflow:hidden }
 .toolbar-map-rail { position:absolute; inset:0 auto 0 0; width:min(200px,80%); background:#8882 }
 .toolbar-map-rail::before,.toolbar-map-rail::after { content:""; display:block; margin:12px; height:9px; border-radius:8px; background:#8883 }

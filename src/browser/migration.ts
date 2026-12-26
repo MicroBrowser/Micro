@@ -123,3 +123,13 @@ export async function readArchive(file:File,password:string){
     throw Error("Unsupported Micro backup.");
   return {text,names:data.profiles.map((p:{name:string})=>p.name) as string[]};
 }
+
+export function microFiles(files:File[]) {
+  const backup=files.find(file=>/\.micro$/i.test(file.name));
+  const bookmarks=files.find(file=>/\.html?$/i.test(file.name));
+  const history=files.find(file=>/\.csv$/i.test(file.name));
+  const plain=[bookmarks,history].filter((file):file is File=>!!file);
+  if (backup ? files.length!==1 : plain.length!==files.length)
+    throw Error("Choose one .micro backup, or one bookmarks HTML file and one history CSV file, together or separately.");
+  return {backup,plain};
+}

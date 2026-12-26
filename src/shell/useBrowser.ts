@@ -1,3 +1,4 @@
+import {withSetupDeadline} from "../browser/importDeadline";
 import { numberedTabs, tabIndex } from "../browser/tabNumbers";
 import {afterPaint} from "./afterPaint";
 import {useSiteIcons} from "./useSiteIcons";
@@ -567,7 +568,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       const added=await transfer(storage.id,{kind:"history",rows});
       return "History addresses added: "+added+". Rows skipped or combined: "+(total-added)+".";
     }
-    const data = source ? await importProfile(source.id, bookmarks && source.bookmarks, history && source.history)
+    const data = source ? await withSetupDeadline(importProfile(source.id, bookmarks && source.bookmarks, history && source.history))
       : {bookmarks: file ? await readBookmarks(file) : [], history:0, skipped:0};
     const current = preferences.current;
     const merged = mergeBookmarks(current.bookmarks,data.bookmarks);

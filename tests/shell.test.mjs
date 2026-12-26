@@ -1216,3 +1216,15 @@ test("download progress handles known and unknown lengths", async()=>{
   assert.match(progress,/<progress[^>]*value="0.25"/);
   assert.doesNotMatch(render({"1:one.zip":[25,-1]}),/<progress[^>]*value=/);
 });
+
+test("profile import releases the setup screen on timeout and allows a retry", async () => {
+  const {withSetupDeadline}=await vite.ssrLoadModule("/src/browser/importDeadline.ts");
+  let finish;
+  const stalled=new Promise(resolve=>{finish=resolve});
+  const applied=[];
+  await assert.rejects(withSetupDeadline(stalled,5).then(value=>applied.push(value)),/Import took too long/);
+  finish("late bookmarks");
+  await assert.rejects(withSetupDeadline(Promise.reject(Error("Close browser"))),/Close browser/);
+  applied.push(await withSetupDeadline(Promise.resolve("retry")));
+  assert.deepEqual(applied,["retry"]);
+});

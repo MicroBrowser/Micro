@@ -81,7 +81,8 @@ export default function Migration({profile,settings}: Omit<Props,"setLanguage">)
   },[migrationProfiles]);
   const source=sources.find(s=>s.id===selected);
   const browserProfiles=sources.filter(s=>s.browser===source?.browser);
-  const backup=selected==="micro";
+  const micro=selected==="micro";
+  const backup=micro&&(!file||/\.micro$/i.test(file.name));
   const canImport=backup ? !!archive : source ? (source.history && history) || (source.bookmarks && bookmarks) : !!file;
   const [operation,setOperation]=useState<"import"|"backup"|"export">("import");
   const result=(busy||message) && <p role="status">{busy?t("Working…"):message}</p>;
@@ -116,26 +117,26 @@ export default function Migration({profile,settings}: Omit<Props,"setLanguage">)
           <div className="browser-choices">
             {[...new Set(sources.map(item=>item.browser))].map(name=>
               <button key={name} disabled={busy} aria-pressed={source?.browser===name} onClick={()=>choose(sources.find(s=>s.browser===name)!.id)}><img src={"/browsers/"+name.toLowerCase().replace(" ","-")+".png"} alt="" />{name}</button>)}
-            <button disabled={busy} aria-pressed={backup} onClick={()=>choose("micro")}><img src="/micro-icon.png" alt=""/>Micro</button>
+            <button disabled={busy} aria-pressed={micro} onClick={()=>choose("micro")}><img src="/micro-icon.png" alt=""/>Micro</button>
             <button disabled={busy} aria-pressed={!selected} onClick={()=>choose("")}>{t("HTML or CSV")}</button>
           </div>
           {source ? browserProfiles.length>1 && <label>{t("Profile")}
             <select disabled={busy} value={selected} onChange={e=>choose(e.target.value)}>
               {browserProfiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
             </select></label> :
-            <input key={fileKey} type="file" aria-label={backup?"Micro backup":"Bookmarks HTML or history CSV"} disabled={busy}
-              accept={backup?".micro":".html,.htm,.csv"} onChange={e=>{
+            <input key={fileKey} type="file" aria-label={micro?"Micro backup, bookmarks or history":"Bookmarks HTML or history CSV"} disabled={busy}
+              accept={micro?".micro,.html,.htm,.csv":".html,.htm,.csv"} onChange={e=>{
                 const f=e.target.files?.[0];
                 setFile(undefined);setArchive(undefined);setSelection("");setUnlock("");status("");
                 if(!f)return;
-                if (!(backup ? /\.micro$/i : /\.(html?|csv)$/i).test(f.name)) {
+                if (!(micro ? /\.(micro|html?|csv)$/i : /\.(html?|csv)$/i).test(f.name)) {
                   setOperation("import");
-                  status(t(backup?"Choose a .micro backup.":"Choose an HTML bookmarks or CSV history file."));
+                  status(t(micro?"Choose a .micro backup, HTML bookmarks or CSV history.":"Choose an HTML bookmarks or CSV history file."));
                   return;
                 }
                 setFile(f);
               }}/>}
-          {backup && <small>Choose a trusted .micro file. Restoring creates new profiles and keeps existing profiles unchanged.</small>}
+          {backup && <small>Choose a .micro backup to restore new profiles, or HTML bookmarks or CSV history to add to this profile.</small>}
           {backup && file && !archive && <form className="backup-fields" onSubmit={event=>{
             event.preventDefault();
             if(!busy && unlock) void run(async()=>{

@@ -1,6 +1,10 @@
 <div align="center">
   <img src="public/micro-logo.png" alt="" width="112" />
   <h1>Micro</h1>
+  <p><strong>A Windows browser in one 10.70 MB download.</strong></p>
+  <a href="https://github.com/MicroBrowser/Micro/releases">
+    <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fmicrobrowser.app%2Fapi%2Fdownloads" alt="Windows installer downloads across stable releases, including updates" />
+  </a>
   <p>
     <a href="#download">Download</a> ·
     <a href="#benchmarks">Benchmarks</a> ·

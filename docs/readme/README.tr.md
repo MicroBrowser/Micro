@@ -35,7 +35,7 @@
   </sub>
 </details>
 
-Micro, Rust, Tauri ve React ile geliştirilen açık kaynaklı bir Windows tarayıcısıdır. Sayfaları [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) ile gösterir. Rust ile yazılan yerleşik filtre bilinen reklam ve izleme alanlarına yapılan istekleri varsayılan olarak engeller.
+Micro, Rust, Tauri ve React ile geliştirilen açık kaynaklı bir Windows tarayıcısıdır. Chromium veya Firefox çatallaması değildir. Sayfaları [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) ile gösterir. Rust ile yazılan yerleşik filtre bilinen reklam ve izleme alanlarına yapılan istekleri varsayılan olarak engeller.
 
 [![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 

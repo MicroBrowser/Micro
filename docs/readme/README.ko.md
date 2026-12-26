@@ -35,7 +35,7 @@
   </sub>
 </details>
 
-Micro는 Rust, Tauri, React로 만든 Windows용 오픈 소스 브라우저입니다. 웹 페이지는 [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/)로 표시합니다. Rust로 작성한 내장 필터가 알려진 광고 및 추적 도메인으로 보내는 요청을 기본적으로 차단합니다.
+Micro는 Rust, Tauri, React로 만든 Windows용 오픈 소스 브라우저입니다. Chromium이나 Firefox를 포크하지 않고 독립적으로 개발했습니다. 웹 페이지는 [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/)로 표시합니다. Rust로 작성한 내장 필터가 알려진 광고 및 추적 도메인으로 보내는 요청을 기본적으로 차단합니다.
 
 [![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 

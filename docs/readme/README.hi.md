@@ -35,7 +35,7 @@
   </sub>
 </details>
 
-Micro Windows के लिए एक ओपन सोर्स ब्राउज़र है, जिसे Rust, Tauri और React से बनाया गया है। यह पेज दिखाने के लिए [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) का इस्तेमाल करता है। Rust में लिखा इसका फ़िल्टर डिफ़ॉल्ट रूप से विज्ञापन और ट्रैकिंग के ज्ञात डोमेन के अनुरोध रोकता है।
+Micro Windows के लिए एक ओपन सोर्स ब्राउज़र है, जिसे Rust, Tauri और React से बनाया गया है। यह Chromium या Firefox का फ़ोर्क नहीं है। यह पेज दिखाने के लिए [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) का इस्तेमाल करता है। Rust में लिखा इसका फ़िल्टर डिफ़ॉल्ट रूप से विज्ञापन और ट्रैकिंग के ज्ञात डोमेन के अनुरोध रोकता है।
 
 [![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 

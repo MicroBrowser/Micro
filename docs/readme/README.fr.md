@@ -35,7 +35,7 @@
   </sub>
 </details>
 
-Micro est un navigateur open source pour Windows développé avec Rust, Tauri et React. Micro utilise [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) pour afficher les pages. Le filtre natif en Rust bloque par défaut les requêtes vers les domaines publicitaires et de suivi connus.
+Micro est un navigateur open source pour Windows développé avec Rust, Tauri et React. Ce n’est pas un fork de Chromium ou de Firefox. Micro utilise [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) pour afficher les pages. Le filtre natif en Rust bloque par défaut les requêtes vers les domaines publicitaires et de suivi connus.
 
 [![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 

@@ -35,7 +35,7 @@
   </sub>
 </details>
 
-Micro to otwarta przeglądarka dla Windows zbudowana przy użyciu Rust, Tauri i React. Do wyświetlania stron używa [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/). Wbudowany filtr napisany w Rust domyślnie blokuje żądania do znanych domen reklamowych i śledzących.
+Micro to otwarta przeglądarka dla Windows zbudowana przy użyciu Rust, Tauri i React. Nie jest forkiem Chromium ani Firefoksa. Do wyświetlania stron używa [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/). Wbudowany filtr napisany w Rust domyślnie blokuje żądania do znanych domen reklamowych i śledzących.
 
 [![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 

@@ -2,6 +2,7 @@
   <img src="public/micro-logo.png" alt="" width="112" />
   <h1>Micro</h1>
   <p>
+    <a href="#download">Download</a> ·
     <a href="https://github.com/MicroBrowser/Micro/releases">Release notes</a> ·
     <a href="https://microbrowser.app">Website</a> ·
     <a href="https://microbrowser.app/docs">Docs</a> ·
@@ -35,21 +36,9 @@
   </sub>
 </details>
 
-Micro is an open-source browser for Windows built with Rust, Tauri and React. It renders pages with [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/). Micro's Rust code blocks requests to known ad and tracker domains by default.
+Micro is an open-source browser for Windows built with Rust, Tauri and React. It is not a fork of Chromium or Firefox. It displays pages through [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/). Micro's Rust code blocks requests to known ad and tracker domains by default.
 
 [![MicroBrowser demo with a floating note and focus timer over a customized trail guide](.github/readme/focus-story.webp)](.github/readme/focus-story.webp)
-
-## Get Micro for Windows
-
-[**Download Micro for Windows x64**](https://github.com/MicroBrowser/Micro/releases/latest/download/Micro-Windows-x64-setup.exe) · [v0.1.0 preview](https://github.com/MicroBrowser/Micro/releases/tag/v0.1.0) · 10.69 MB download · 17.11 MB installed
-
-Run `Micro-Windows-x64-setup.exe` and open Micro from the Start menu. The installer may need an internet connection to install WebView2. The app size excludes this shared runtime and your profile.
-
-The installer has no Windows publisher signature, so SmartScreen may show an unknown publisher warning. You can compare the SHA-256 hash of the installer with `SHA256SUMS` on the release page.
-
-For signed app updates, open **Settings > About** and select **Upgrade**. Turn on **Update automatically** for daily checks starting next launch. Verified updates install when you close Micro.
-
-[Changelog](https://microbrowser.app/release-notes) · [Windows benchmarks](https://microbrowser.app/#benchmarks) · [Roadmap](ROADMAP.md)
 
 ## Inside Micro
 
@@ -90,6 +79,20 @@ During setup, select a detected profile to import bookmarks and, if available, r
 - **Diagnostics.** Micro has no first-party browsing analytics. WebView2 sends [required diagnostics](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) to Microsoft. Windows settings control optional diagnostics.
 - **Reputation checks.** WebView2 enables [Microsoft Defender SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy#smartscreen) by default. It can send URLs and download information to Microsoft to check for threats.
 - **Private windows.** Private tabs stay out of your regular history and restored sessions. Files you download stay on disk.
+
+## Download
+
+| Platform | Architecture | Installer | Requires |
+| --- | --- | --- | --- |
+| Windows | x64 | [`Micro-Windows-x64-setup.exe`](https://github.com/MicroBrowser/Micro/releases/latest/download/Micro-Windows-x64-setup.exe) | Windows 10 or 11 with WebView2 |
+
+The [v0.1.0 preview](https://github.com/MicroBrowser/Micro/releases/tag/v0.1.0) is 10.69 MB to download and 17.11 MB installed, excluding WebView2 and your profile. Setup may need internet access to install WebView2.
+
+The preview installer has no Windows publisher signature. If SmartScreen shows **Windows protected your PC**, verify the download against `SHA256SUMS` on the [official release page](https://github.com/MicroBrowser/Micro/releases/latest). Only if the hash matches and you trust the source, choose **More info**, then **Run anyway**. Follow the setup prompts and open Micro from the Start menu.
+
+To check for signed updates, open **Settings > About** and select **Upgrade**. Enable **Update automatically** for daily checks starting at the next launch. Verified updates install when you close Micro.
+
+[All releases](https://github.com/MicroBrowser/Micro/releases) · [Changelog](https://microbrowser.app/release-notes) · [Windows benchmarks](https://microbrowser.app/#benchmarks) · [Roadmap](ROADMAP.md)
 
 ## Run from source
 

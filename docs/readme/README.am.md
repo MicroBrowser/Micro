@@ -35,7 +35,7 @@
   </sub>
 </details>
 
-ማይክሮ በRust፣ Tauri እና React የተሠራ ለWindows የሚሆን ክፍት ምንጭ ያለው አሳሽ ነው። ገጾችን ለማሳየት [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) ይጠቀማል። በRust የተጻፈው አብሮ የተሠራ ማጣሪያ ወደ የታወቁ የማስታወቂያና የክትትል ጎራዎች የሚላኩ ጥያቄዎችን በነባሪ ያግዳል።
+ማይክሮ በRust፣ Tauri እና React የተሠራ ለWindows የሚሆን ክፍት ምንጭ ያለው አሳሽ ነው። ከChromium ወይም ከFirefox የተቀዳ ፕሮጀክት አይደለም። ገጾችን ለማሳየት [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) ይጠቀማል። በRust የተጻፈው አብሮ የተሠራ ማጣሪያ ወደ የታወቁ የማስታወቂያና የክትትል ጎራዎች የሚላኩ ጥያቄዎችን በነባሪ ያግዳል።
 
 [![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 

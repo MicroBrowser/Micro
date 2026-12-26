@@ -35,7 +35,7 @@
   </sub>
 </details>
 
-Micro 是一款使用 Rust、Tauri 和 React 开发的 Windows 开源浏览器。它使用 [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) 显示网页。内置的 Rust 过滤器默认拦截发往已知广告和跟踪域名的请求。
+Micro 是一款使用 Rust、Tauri 和 React 开发的 Windows 开源浏览器。它不是 Chromium 或 Firefox 的分支。它使用 [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) 显示网页。内置的 Rust 过滤器默认拦截发往已知广告和跟踪域名的请求。
 
 [![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 

@@ -236,6 +236,8 @@ export const isDefaultBrowser=()=>invoke<boolean>("is_default_browser");
 export const defaultBrowser=()=>invoke<void>("default_browser");
 export interface UpdateStatus {
   automatic: boolean;
+  received: number;
+  total: number | null;
   checking: boolean;
   checked: boolean;
   version: string | null;
@@ -246,7 +248,7 @@ export function browserUpdates(action: "status" | "enable" | "disable" | "check"
   return invoke<UpdateStatus | null>("browser_updates", { action });
 }
 
-export {getVersion as appVersion} from "@tauri-apps/api/app";
+export {getName as appName,getVersion as appVersion} from "@tauri-apps/api/app";
 export const seekVideo=(position:number)=>invoke<void>("video",{action:"seek:"+Math.round(position),id:0});
 
 export const pageIcons = (request:{

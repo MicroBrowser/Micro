@@ -1206,3 +1206,13 @@ test("space symbols have names and fit the native icon field",()=>{
   const header=renderToStaticMarkup(createElement(SpaceBar,{browser:{vertical:true,space:{name:"Travel",id:1,icon:":compass"}}}));
   assert.doesNotMatch(header,/:compass|Collapse space|Expand space/);
 });
+
+test("download progress handles known and unknown lengths", async()=>{
+  const {default:Indicator}=await vite.ssrLoadModule("/src/shell/components/DownloadIndicator.tsx");
+  const entries=[{path:"one.zip",time:1,status:"Downloading"},{path:"old.zip",time:2,status:"Complete"}];
+  const render=samples=>renderToStaticMarkup(createElement(Indicator,{browser:{samples,downloadList:{entries}}}));
+  const progress=render({"1:one.zip":[25,100]});
+  assert.match(progress,/1 active download.*25%/);
+  assert.match(progress,/<progress[^>]*value="0.25"/);
+  assert.doesNotMatch(render({"1:one.zip":[25,-1]}),/<progress[^>]*value=/);
+});

@@ -1,18 +1,20 @@
 import {Glyph as UiMark} from "./Glyph";
 import { useEffect, useRef, useState } from "react";
 import type { browserUpdates, UpdateStatus } from "../../browser/api";
+import {appName} from "../../browser/api";
 import {useTranslate} from "../locale";
 import Toggle from "./Toggle";
 
 type Props = {
   updates: typeof browserUpdates;
-  releases: () => void;
+  releases: (dev?:boolean) => void;
   checkOnOpen?:boolean;
   consumed?:()=>void;
 };
 
 export default function UpdateSettings({updates, releases,checkOnOpen,consumed}: Props) {
   const requested=useRef(false);
+  const [dev,setDev]=useState(false);
   const t = useTranslate();
   const [status, setStatus] = useState<UpdateStatus | null>();
   const [working, setWorking] = useState(false);
@@ -25,13 +27,18 @@ export default function UpdateSettings({updates, releases,checkOnOpen,consumed}:
       try {
         const next = await updates("status");
         if (!active) return;
+        if(next===null){
+          const name=await appName();
+          if(!active)return;
+          setDev(name==="Micro Dev");
+        }
         setStatus(next);
-        if (next?.checking) timer = window.setTimeout(refresh, 1500);
+        if (next) timer = window.setTimeout(refresh, working||next.checking ? 500 : 30000);
       } catch {
         if (active) setError(t("Could not read update settings."));
       }
     }
-    if (!working) void refresh();
+    void refresh();
     return () => { active = false; window.clearTimeout(timer); };
   }, [updates, working]);
 
@@ -50,12 +57,15 @@ export default function UpdateSettings({updates, releases,checkOnOpen,consumed}:
   useEffect(()=>{
     if(!checkOnOpen||requested.current||status===undefined)return;
     requested.current=true;consumed?.();
-    if(!status)releases();
+    if(!status)releases(dev);
     else if(!status.checking&&!status.version)void run("check");
   },[checkOnOpen,status,releases,consumed]);
   const busy = working || status?.checking;
-  const message = status === null ? t("This build has no signed update channel. Check GitHub for releases.")
+  const downloading=busy && !!status?.received;
+  const percent=downloading && status?.total ? Math.min(100,Math.floor(status.received/status.total*100)) : null;
+  const message = dev ? "Download the latest Micro Dev installer from Browser checks. Stable updates are separate." : status === null ? t("This build has no signed update channel. Check GitHub for releases.")
     : status?.version ? t("Ready to install when you close Micro.") + " " + status.version
+    : downloading ? (percent===100?"Verifying update…":"Downloading update…"+(percent===null?"":" "+percent+"%"))
     : busy ? t("Checking for updates…")
     : status?.checked && !status.error ? t("Micro is up to date.")
     : t("Upgrade downloads a signed update and installs it when you close Micro.");
@@ -63,20 +73,21 @@ export default function UpdateSettings({updates, releases,checkOnOpen,consumed}:
     <div className="update-row">
       <div className="flex-1">
         <h3 className="font-medium">{t("Browser updates")}</h3>
-        <small role="status">{error || status?.error || message}</small>
+        <small role="status" aria-live="polite">{error || (!busy && status?.error) || message}</small>
+        {busy&&<progress aria-label="Browser update progress" className="mt-2 block h-1.5 w-full accent-indigo-500" value={percent??undefined} max={100}/>}
       </div>
       <button type="button" className="upgrade-button" disabled={status === undefined || busy || !!status?.version}
-        onClick={() => status ? void run("check") : releases()}>
-        {t(status?.version ? "Ready" : "Upgrade")}
+        onClick={() => status ? void run("check") : releases(dev)}>
+        {t(dev?"Dev builds":status?.version ? "Ready" : busy ? downloading?"Updating…":"Checking…" : error||status?.error?"Try again":"Upgrade")}
         {status === null && <UiMark name="external" className="inline-block"/>}
       </button>
     </div>
-    <label className="update-row">
+    {!dev&&<label className="update-row">
       <span className="flex-1">{t("Update automatically")}
-        <small>{t(status ? "Check daily starting next launch. Updates install on exit without reopening Micro." : "Available in builds configured for signed updates.")}</small>
+        <small>{t(status ? "Check now and daily. Signed updates download automatically and install when you close Micro." : "Available in builds configured for signed updates.")}</small>
       </span>
       <Toggle checked={!!status?.automatic} disabled={!status || busy}
         onChange={event=>void run(event.target.checked ? "enable" : "disable")}/>
-    </label>
+    </label>}
   </section>;
 }

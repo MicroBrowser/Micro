@@ -323,7 +323,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <div className="flex items-center gap-4"><img src="/micro-icon.png" alt="" className="size-12 rounded-xl"/>
                   <div><h3 className="text-xl font-semibold">Micro</h3><p className="text-sm opacity-70">{t("Version")} {version||"…"}</p></div>
                 </div>
-                <UpdateSettings checkOnOpen={request.checkUpdates&&checkedRequest.current!==request} consumed={()=>{checkedRequest.current=request}} updates={profile.browserUpdates} releases={()=>onNavigate("https://github.com/MicroBrowser/Micro/releases")}/>
+                <UpdateSettings checkOnOpen={request.checkUpdates&&checkedRequest.current!==request} consumed={()=>{checkedRequest.current=request}} updates={profile.browserUpdates} releases={dev=>onNavigate(dev?"https://github.com/MicroBrowser/Micro/actions/workflows/ci.yml?query=branch%3Adev":"https://github.com/MicroBrowser/Micro/releases")}/>
                 <dl className="mt-6 divide-y divide-zinc-500/15 text-sm">
                   <div className={row}><dt>{t("Browser engine")}</dt><dd>Microsoft Edge WebView2</dd></div>
                   <div className={row}><dt>{t("License")}</dt><dd>MPL-2.0</dd></div>

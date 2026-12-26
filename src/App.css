@@ -263,8 +263,10 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
   border-radius: 6px;
 }
 .collection-action:hover, .collection-action:focus-visible { background: var(--tint); }
-.rail .collection-heading { height: 32px; gap: 1px; }
-.rail .collection-label { flex: 1; height: 100%; }
+.pin-grid ~ .scrolling-rail:has(> [data-collection]:first-child) { padding-top: 7px; }
+.rail .collection-label svg[data-folder] { width:18px; height:18px; }
+.rail .collection-heading { height: 34px; gap: 1px; }
+.rail .collection-label { flex: 1; height: 100%; gap:8px; }
 .rail .collection-tabs {
   flex-direction: column;
   align-items: stretch;

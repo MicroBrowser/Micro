@@ -242,7 +242,9 @@
 .update-row small { display:block; opacity:.72; margin-top:4px; }
 .upgrade-button { background:light-dark(#1a1a1a,#eee); color:light-dark(white,black); padding:7px 15px; font-weight:550; border-radius:8px; }
 .upgrade-button:enabled:hover { opacity:.88; }
-.upgrade-button:disabled { opacity:.6; }
+.upgrade-button:disabled { opacity:.7; }
+.update-row .upgrade-button { min-width:7.5rem; flex-shrink:0 }
+.update-row:has(progress) .upgrade-button { cursor:progress }
 
 .transfer-switch { display:flex; padding:3px; border-radius:10px; background:#8882; max-width:360px; }
 .transfer-switch button { flex:1; padding:7px; font-size:13px; font-weight:500; border-radius:8px; }

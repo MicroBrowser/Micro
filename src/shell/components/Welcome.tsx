@@ -25,7 +25,7 @@ const sites=[
 
 const pages=[
   ["Micro",""],
-  ["Bring your bookmarks","Choose a local browser profile or start fresh. You can import later in Backup & transfer."],
+  ["Bring your bookmarks","Choose a profile, then select Import now. Or start fresh and import later in Backup & transfer."],
   ["Where do you want your tabs?","Choose a sidebar or a top bar. You can change this anytime in Appearance."],
   ["Choose your search engine","This is where searches from the address bar and new tabs go."],
   ["Choose what loads","Micro can block requests to known ad networks and trackers. Some sites may work differently."],
@@ -98,6 +98,19 @@ export default function Welcome({browser:b}:{browser:Browser}){
     finally{setBusy(false)}
   }
   const last=step===7;
+  const importing=step===1&&selected&&!imported;
+  async function advance(){
+    if(last)return finish();
+    if(step===1&&selected&&!imported){
+      await run(async()=>{
+        const result=await b.bringData(selected,selected.bookmarks,selected.history&&(!selected.bookmarks||history));
+        setImported(result);
+        return "";
+      });
+      return;
+    }
+    await move(step+1);
+  }
   return <dialog ref={dialog} aria-labelledby="welcome-title" className="welcome"
     style={{"--accent":s.palette||"#5575ce"} as React.CSSProperties}
     onCancel={e=>{e.preventDefault();dismiss()}} onKeyDown={e=>e.stopPropagation()}>
@@ -119,10 +132,10 @@ export default function Welcome({browser:b}:{browser:Browser}){
           <small>{size?(size/1e6).toFixed(1)+" MB app · ":""}Uses the shared WebView2 runtime.</small></>:<p>{pages[step][1]}</p>}
         {message&&<p role="status">{message}</p>}
         <footer>
-          {!last&&<button className="welcome-skip" disabled={busy} onClick={dismiss}>{step?"Discard changes":"Skip setup"}</button>}
+          {!last&&<button className="welcome-skip" disabled={busy} onClick={dismiss}>{step===1?"Exit setup":step?"Discard changes":"Skip setup"}</button>}
           {step===7&&<button disabled={busy} onClick={()=>void finish(true)}>Take a tour</button>}
-          <button className="welcome-next" disabled={busy} onClick={()=>last?void finish():move(step+1)}>
-            {last?"Start browsing":step===0?"Continue":step===1&&source&&!imported?"Continue without import":"Next"} <Glyph name="arrow"/></button>
+          <button className="welcome-next" disabled={busy} onClick={()=>void advance()}>
+            {last?"Start browsing":step===0?"Continue":importing?(busy?"Importing…":"Import now"):"Next"} <Glyph name="arrow"/></button>
         </footer>
       </section>
       <div key="divider" className="welcome-progress" role="progressbar" aria-label="Setup"
@@ -131,7 +144,7 @@ export default function Welcome({browser:b}:{browser:Browser}){
         <span/>
       </div>
       {step>0&&<fieldset key={"choices-"+step} disabled={busy} className="welcome-choices" data-step={step} data-pins={step===5||undefined}>
-        {step===1&&(imported?<p role="status">{imported}</p>:<>
+        {step===1&&(imported?<div className="import-result" role="status"><h3>Import complete</h3><p>{imported}</p><small>Select Next to continue setup.</small></div>:<>
           <label><input type="radio" name="browser" checked={!source} onChange={()=>choose("")}/>Start fresh</label>
           {sources.map(item=><label key={item.id}><input type="radio" name="browser" checked={source===item.id}
             onChange={()=>{choose(item.id);setHistory(!item.bookmarks)}}/>
@@ -140,11 +153,7 @@ export default function Welcome({browser:b}:{browser:Browser}){
           </label>)}
           {selected&&<>
             {selected.history&&<label><input type="checkbox" checked={history} disabled={!selected.bookmarks} onChange={e=>setHistory(e.target.checked)}/>Include recent history</label>}
-            <button className="welcome-next" onClick={()=>run(async()=>{
-              const result=await b.bringData(selected,selected.bookmarks,history);
-              setImported(result);return "";
-            })}>Import now</button>
-            <small>Import takes effect immediately, even if you skip the rest.</small>
+            <small>Your original browser keeps its data. Imported items stay in Micro if you exit setup.</small>
           </>}
         </>)}
         {step===2&&<>

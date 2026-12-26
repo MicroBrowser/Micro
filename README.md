@@ -1,10 +1,12 @@
 <div align="center">
   <img src="public/micro-logo.png" alt="" width="112" />
   <h1>Micro</h1>
-  <p><strong>A Windows browser in one 10.70 MB download.</strong></p>
-  <a href="https://github.com/MicroBrowser/Micro/releases">
-    <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fmicrobrowser.app%2Fapi%2Fdownloads" alt="Windows installer downloads across stable releases, including updates" />
-  </a>
+  <p>
+    <a href="https://github.com/MicroBrowser/Micro/releases"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fmicrobrowser.app%2Fapi%2Fdownloads&amp;query=%24.message&amp;label=downloads&amp;labelColor=0b1f36&amp;color=2878be" alt="Windows installer downloads" /></a>
+    <a href="https://github.com/MicroBrowser/Micro/releases/latest"><img src="https://img.shields.io/github/v/release/MicroBrowser/Micro?label=release&amp;labelColor=0b1f36&amp;color=2878be" alt="Latest release" /></a>
+    <a href="#download"><img src="https://img.shields.io/badge/platform-Windows%20x64-blue?style=flat&amp;labelColor=0b1f36&amp;color=2878be" alt="Windows x64" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL%202.0-blue?style=flat&amp;labelColor=0b1f36&amp;color=2878be" alt="MPL 2.0" /></a>
+  </p>
   <p>
     <a href="#download">Download</a> ·
     <a href="#benchmarks">Benchmarks</a> ·
@@ -40,6 +42,8 @@
     <a href="docs/readme/README.ja.md">日本語</a>
   </sub>
 </details>
+
+**A whole Windows browser in one 10.70 MB file.**
 
 Micro is an open-source browser for Windows built with Rust, Tauri and React. It is not a fork of Chromium or Firefox. It displays pages through [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/). Micro's Rust code blocks requests to known ad and tracker domains by default.
 

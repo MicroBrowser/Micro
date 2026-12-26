@@ -19,7 +19,7 @@ export default function SidebarGrip({ right, width, onResize }: Props) {
       aria-valuenow={width}
       tabIndex={0}
       style={right ? {left:-4} : {right:-4}}
-      className="absolute inset-y-0 z-20 w-2 touch-none cursor-col-resize data-[width]:bg-indigo-500 data-[width]:after:absolute data-[width]:after:top-2 data-[width]:after:right-3 data-[width]:after:rounded data-[width]:after:bg-indigo-600 data-[width]:after:px-2 data-[width]:after:text-xs data-[width]:after:text-white data-[width]:after:content-[attr(data-width)] hover:bg-indigo-500/40 focus-visible:bg-indigo-500/40"
+      className="absolute inset-y-0 z-20 w-2 touch-none cursor-col-resize data-[width]:bg-indigo-500 data-[width]:after:absolute data-[width]:after:top-2 data-[width]:after:right-3 data-[width]:after:rounded data-[width]:after:bg-indigo-600 data-[width]:after:px-2 data-[width]:after:text-xs data-[width]:after:text-white data-[width]:after:content-[attr(data-width)] focus-visible:bg-indigo-500/40"
       onKeyDown={(event) => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         event.preventDefault();

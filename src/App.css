@@ -670,25 +670,36 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 .bookmark-shelf[data-vertical] .bookmark-links { flex:auto; min-height:0; overflow:hidden auto; scrollbar-width:auto }
 .bookmark-shelf[data-vertical] button { max-width:100%; }
 
-.loose-tabs{position:relative;margin:12px 6px 0;padding:10px 0 2px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:color-mix(in srgb,currentColor 75%,transparent)}
-.loose-tabs::before{content:"";position:absolute;inset-inline:0;top:0;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent)}
-.loose-tabs:has(.clear-loose):is(:hover,:focus-within)::before{inset-inline-end:3.5rem}
-@media (hover:none){.loose-tabs:has(.clear-loose)::before{inset-inline-end:3.5rem}}
+.loose-tabs {
+  margin: 2px 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  color: color-mix(in srgb, currentColor 75%, transparent);
+}
+.loose-tabs::before {
+  content: "";
+  grid-area: 1 / 1;
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
 .loose-tabs button{display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:8px}
-.loose-tabs button:first-child:not(.clear-loose){flex:1}
+.loose-tabs button:first-child:not(.clear-loose){grid-area:2 / 1 / auto / -1}
 .loose-tabs button:hover,.copy-destination:hover{background:#8882}
-.loose-tabs .clear-loose{position:absolute;inset-inline-end:0;top:0;transform:translateY(-50%);padding:2px 6px;font-size:11px}
+.loose-tabs .clear-loose{grid-area:1 / 2;padding:2px 6px;font-size:11px}
 .loose-tabs .clear-loose:hover{color:CanvasText}
 .bookmark-shelf .bookmark-hint{opacity:.58;font-size:11px;padding-block:4px}
 .copy-destination{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:7px}
 @media(hover:hover){
+  .loose-tabs:not(:hover,:focus-within)::before,
   .loose-tabs:not(:hover,:focus-within) .clear-loose,
   :is(.address-field,.library-row):not(:hover,:focus-within) .copy-destination{opacity:0;pointer-events:none}
 }
 .link-destination:not(:empty){position:fixed;left:0;bottom:0;z-index:500;pointer-events:none;max-width:min(74vw,740px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;unicode-bidi:isolate;background:#eee;color:#181818;border:1px solid #8884;border-radius:0 6px 0 0;padding:3px 7px;font:12px system-ui}
 .dark .link-destination:not(:empty){background:#222;color:white}
 @media(prefers-reduced-motion:no-preference){
-  .copy-destination,.clear-loose{transition:opacity .13s}
+  .copy-destination,.loose-tabs::before,.clear-loose{transition:opacity .13s}
   .session-curtain{position:fixed;inset:0;z-index:400;pointer-events:none;background:var(--home-paper,#888);animation:session-enter .2s ease-out both}
   @keyframes session-enter{from{opacity:.55}to{opacity:0;visibility:hidden}}
 }

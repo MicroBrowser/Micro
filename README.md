@@ -43,7 +43,7 @@
   </sub>
 </details>
 
-<p align="center"><strong>A whole Windows browser in one 10.70 MB file.</strong></p>
+<p align="center"><strong>A whole Windows browser in one 11.33 MB file.</strong></p>
 
 Micro is an open-source browser for Windows built with Rust, Tauri and React. It is not a fork of Chromium or Firefox. It displays pages through [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/). Micro's Rust code blocks requests to known ad and tracker domains by default.
 

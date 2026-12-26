@@ -49,6 +49,13 @@ pub fn run(mut context: tauri::Context<tauri::Wry>, raw: &str) {
 }
 
 // Register an available handler only. Windows owns the user's HTTP(S) choices.
+const WEB_CLASS: &str = if cfg!(feature = "dev-channel") {
+    "MicroBrowserDev.Web"
+} else {
+    "MicroBrowser.Web"
+};
+
+#[cfg(windows)]
 pub fn register() -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -68,9 +75,17 @@ pub fn register() -> Result<(), String> {
         }
     };
     let apps = r"HKCU\Software\RegisteredApplications";
-    let name = "Micro";
-    let class = r"HKCU\Software\Classes\MicroBrowser.Web";
-    let caps = r"Software\MicroBrowser\Browser\Capabilities";
+    let name = if cfg!(feature = "dev-channel") {
+        "Micro Dev"
+    } else {
+        "Micro"
+    };
+    let class = format!(r"HKCU\Software\Classes\{WEB_CLASS}");
+    let caps = if cfg!(feature = "dev-channel") {
+        r"Software\MicroBrowserDev\Browser\Capabilities"
+    } else {
+        r"Software\MicroBrowser\Browser\Capabilities"
+    };
     let key = format!(r"HKCU\{caps}");
     let put = |key: &str, name: &str, value: &str| {
         reg(&["add", key, "/v", name, "/t", "REG_SZ", "/d", value, "/f"])
@@ -92,17 +107,13 @@ pub fn register() -> Result<(), String> {
         &format!("{path},0"),
         "/f",
     ])?;
-    put(class, "URL Protocol", "")?;
-    put(class, "FriendlyTypeName", "Micro web link")?;
+    put(&class, "URL Protocol", "")?;
+    put(&class, "FriendlyTypeName", "Micro web link")?;
     put(&key, "ApplicationIcon", &format!("{path},0"))?;
     put(&key, "ApplicationName", name)?;
     put(&key, "ApplicationDescription", "Browse the web with Micro")?;
     for scheme in ["http", "https"] {
-        put(
-            &format!(r"{key}\URLAssociations"),
-            scheme,
-            "MicroBrowser.Web",
-        )?;
+        put(&format!(r"{key}\URLAssociations"), scheme, WEB_CLASS)?;
     }
     put(apps, name, caps)
 }
@@ -130,7 +141,7 @@ pub fn is_default() -> bool {
             && buffer
                 .get(..(len as usize).saturating_sub(1))
                 .is_some_and(|value| {
-                    String::from_utf16_lossy(value).eq_ignore_ascii_case("MicroBrowser.Web")
+                    String::from_utf16_lossy(value).eq_ignore_ascii_case(WEB_CLASS)
                 })
     })
 }
@@ -177,7 +188,11 @@ pub fn login_start(enabled: Option<bool>) -> Result<bool, String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(e) => return Err(e.to_string()),
     };
-    let name = "MicroBrowser";
+    let name = if cfg!(feature = "dev-channel") {
+        "MicroBrowserDev"
+    } else {
+        "MicroBrowser"
+    };
     let active = match key.get_value::<String, _>(name) {
         Ok(value) => value == command,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,

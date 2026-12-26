@@ -4,10 +4,8 @@ run-name: >-
   ${{ github.event_name == 'pull_request' && format('PR #{0} / {1}', github.event.number, github.sha) || format('{0} / {1}', github.event_name, github.ref_name) }}
 on:
   pull_request:
-    paths-ignore: [README.md, 'docs/**/*.md']
   push:
-    branches: [main]
-    paths-ignore: [README.md, 'docs/**/*.md']
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
@@ -44,7 +42,7 @@ jobs:
       - run: pnpm build
       - name: Check for an identical tested merge
         id: previous
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: node .github/scripts/check-merge.mjs
@@ -90,3 +88,27 @@ jobs:
         working-directory: .
         env:
           RUSTUP_TOOLCHAIN: stable
+      - name: Package Micro Dev
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        working-directory: .
+        shell: pwsh
+        run: |
+          $config = Get-Content src-tauri/windows/dev.json -Raw | ConvertFrom-Json
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $config | Add-Member version "$version-$env:GITHUB_RUN_NUMBER"
+          $config | ConvertTo-Json -Depth 10 | Set-Content src-tauri/windows/dev.json -Encoding utf8NoBOM
+          pnpm tauri build --ci --bundles nsis --config src-tauri/windows/dev.json -- --locked
+          if ($LASTEXITCODE) { exit 1 }
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe
+          if (@($setup).Count -ne 1) { throw 'Expected one installer' }
+          $dir = "$env:RUNNER_TEMP\MicroDev"
+          $result = Start-Process $setup.FullName -ArgumentList "/S /D=$dir" -Wait -PassThru -WindowStyle Hidden
+          if ($result.ExitCode -or !(Test-Path "$dir/micro-dev.exe")) { throw 'Micro Dev installation failed' }
+          Copy-Item $setup.FullName Micro-Dev-Windows-x64-setup.exe
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        with:
+          name: Micro-Dev-Windows-x64-${{ github.run_number }}
+          path: Micro-Dev-Windows-x64-setup.exe
+          if-no-files-found: error
+          retention-days: 14

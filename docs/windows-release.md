@@ -2,10 +2,16 @@
 
 Micro uses a per-user NSIS installer for Windows x64. The installer uses the Micro icon, offers a desktop shortcut and includes a Start menu entry. It uses the system WebView2 runtime and may need internet access to install a missing runtime. Removing Micro cleans up browser registration owned by that installation. Updates preserve registration.
 
+## Development builds
+
+Send feature and fix PRs to `dev`. After checks pass on a push to `dev`, download Micro Dev from the [Browser checks artifacts](https://github.com/MicroBrowser/Micro/actions/workflows/ci.yml?query=branch%3Adev). Install this unsigned test build alongside Micro. Its app identity, profile data, browser registration and startup entry are separate. Install a newer artifact manually to update Micro Dev. It does not use production update signing.
+
+Verify the build, prepare the version and changelog on `dev`, then open a release PR into `main`. Use a merge commit. Keep both branches. For an urgent fix, target `main` and merge it back into `dev` by PR.
+
 ## Prepare a draft
 
 1. Match the version in package.json, src-tauri/Cargo.toml, Cargo.lock and src-tauri/tauri.conf.json. Merge the reviewed changes and wait for the main checks.
-2. Run [Windows release](https://github.com/MicroBrowser/Micro/actions/workflows/windows-release.yml) on main with `draft` and the matching tag, for example `v0.1.1`. Pushing the version tag on a main commit also prepares a draft. Use one method per version.
+2. Run [Windows release](https://github.com/MicroBrowser/Micro/actions/workflows/windows-release.yml) on main with `draft` and the matching tag, for example `v0.1.1`. Only the manual workflow on `main` can access production signing credentials.
 3. Review the draft notes and test the installer on a clean Windows account. Check Start menu and desktop shortcuts, first launch, browser registration, profile persistence, and uninstall. For later builds, verify an upgrade from the previous public version.
 
 The workflow builds with the signed-updates feature, verifies the installer signature and manifest, and runs a silent installation and removal test on a hosted Windows runner. For v0.1.1 it also checks the previous installer against its published SHA-256 digest, upgrades a v0.1.0 installation and compares the installed executable with the clean install. The job log reports the total installed file size in bytes. Drafts do not change the public download.

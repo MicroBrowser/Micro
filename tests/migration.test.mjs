@@ -32,3 +32,16 @@ test("history CSV can be imported again with visit counts, dates and escaped tit
   assert.equal(total,items.length);
   assert.deepEqual(rows,items.map(item=>[item.url,item.title,item.time,item.visits]));
 });
+
+test("setup accepts Micro backup or plain exports without silently ignoring files",async()=>{
+  const {microFiles}=await import("../src/browser/migration.ts");
+  const archive=new File([],"profiles.micro");
+  const bookmarks=new File([],"Micro bookmarks.html");
+  const history=new File([],"Micro history.CSV");
+  assert.equal(microFiles([archive]).backup,archive);
+  assert.deepEqual(microFiles([history,bookmarks]).plain,[bookmarks,history]);
+  assert.deepEqual(microFiles([history]).plain,[history]);
+  assert.throws(()=>microFiles([bookmarks,archive]));
+  assert.throws(()=>microFiles([history,history]));
+  assert.throws(()=>microFiles([new File([],"unknown.json")]));
+});

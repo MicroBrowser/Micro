@@ -4,7 +4,7 @@ import {readLanguage,validHome} from "../browser/languages";
 import { readProvider, readSites } from "../browser/search";
 import { loadShortcuts, zoomLevels } from "../browser/shortcuts";
 import type { BrowserSettings, SearchEngine, Theme } from "../browser/types";
-import { toolbarActions, petNames, browserFonts, DEFAULT_SETTINGS, SEARCH_URLS, WALLPAPERS } from "../browser/types";
+import { toolbarActions, petNames, browserFonts, DEFAULT_SETTINGS, SEARCH_URLS } from "../browser/types";
 
 export { DEFAULT_SETTINGS, SEARCH_URLS };
 
@@ -46,7 +46,6 @@ export function loadSettings(): BrowserSettings {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return DEFAULT_SETTINGS;
     // Earlier versions persisted both defaults automatically on every launch.
-    const oldBranding = parsed.edgeTexture === undefined && parsed.wordmark === true && parsed.greeting === true;
     const oldTexture = !parsed.textureVersion && parsed.edgeTexture==="bold" && parsed.edgeStrength===65;
     const themes: Theme[] = ["light", "dark", "system"];
     return {
@@ -103,7 +102,6 @@ export function loadSettings(): BrowserSettings {
       fontSize: [12,13,14,15,16,17,18].includes(parsed.fontSize) ? parsed.fontSize : 14,
       edgeTexture: !oldTexture && (parsed.edgeTexture==="off"||parsed.edgeTexture==="bold")?parsed.edgeTexture:DEFAULT_SETTINGS.edgeTexture,
       edgeStrength: !oldTexture && Number.isInteger(parsed.edgeStrength)?Math.max(10,Math.min(100,parsed.edgeStrength)):DEFAULT_SETTINGS.edgeStrength,
-      wordmark: !oldBranding && parsed.wordmark===true,
       greetingName: typeof parsed.greetingName === "string" ? parsed.greetingName.trim().slice(0,60) : "",
       greeting: typeof parsed.greeting==="boolean" ? parsed.greeting : DEFAULT_SETTINGS.greeting,
       showTime: parsed.showTime!==false && parsed.clock!=="off",
@@ -163,9 +161,9 @@ export function loadSettings(): BrowserSettings {
         typeof parsed.openLinksInNewTab === "boolean"
           ? parsed.openLinksInNewTab
           : DEFAULT_SETTINGS.openLinksInNewTab,
-      wallpaperMode: parsed.wallpaperMode === "color" || parsed.wallpaperMode === "image" || parsed.wallpaperMode === "gallery" ? parsed.wallpaperMode : "theme",
-      wallpaperPreset: typeof parsed.wallpaperPreset === "string" && Object.prototype.hasOwnProperty.call(WALLPAPERS, parsed.wallpaperPreset)
-        ? parsed.wallpaperPreset : DEFAULT_SETTINGS.wallpaperPreset,
+      wallpaperMode: parsed.wallpaperMode === "color" || parsed.wallpaperMode === "image" || parsed.wallpaperMode === "theme"
+        ? parsed.wallpaperMode : DEFAULT_SETTINGS.wallpaperMode,
+      wallpaperPreset: DEFAULT_SETTINGS.wallpaperPreset,
       wallpaperColor: /^#[0-9a-f]{6}$/i.test(parsed.wallpaperColor)
         ? parsed.wallpaperColor
         : DEFAULT_SETTINGS.wallpaperColor,

@@ -43,7 +43,7 @@
   </sub>
 </details>
 
-**A whole Windows browser in one 10.70 MB file.**
+<p align="center"><strong>A whole Windows browser in one 10.70 MB file.</strong></p>
 
 Micro is an open-source browser for Windows built with Rust, Tauri and React. It is not a fork of Chromium or Firefox. It displays pages through [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/). Micro's Rust code blocks requests to known ad and tracker domains by default.
 
@@ -102,15 +102,13 @@ Micro looks for local profiles from the following browsers.
   <img src="docs/browser-badges/chromium.svg" alt="Chromium" height="32" />
   <img src="docs/browser-badges/edge.svg" alt="Edge" height="32" />
   <img src="docs/browser-badges/firefox.svg" alt="Firefox" height="32" />
-  <br />
   <img src="docs/browser-badges/librewolf.svg" alt="LibreWolf" height="32" />
   <img src="docs/browser-badges/opera.svg" alt="Opera" height="32" />
   <img src="docs/browser-badges/opera-gx.svg" alt="Opera GX" height="32" />
-  <img src="docs/browser-badges/vivaldi.svg" alt="Vivaldi" height="32" />
-  <img src="docs/browser-badges/zen.svg" alt="Zen" height="32" />
+  <img src="docs/browser-badges/vivaldi.svg" alt="Vivaldi" height="32" />&nbsp;<img src="docs/browser-badges/zen.svg" alt="Zen" height="32" />
 </p>
 
-During setup, select a detected profile to import bookmarks and, if available, recent history. You can also import later in **Settings > Backup & transfer**. Passwords and signed-in sessions stay in your old browser.
+During setup, choose a browser profile to copy bookmarks or recent history. Choose **Micro** to restore an encrypted `.micro` backup as new profiles, or import bookmarks (HTML) and history (CSV) into the current profile. You can also import later in **Settings > Backup & transfer**. Passwords and signed-in sessions stay in your old browser.
 
 ## Privacy by default
 
@@ -125,7 +123,7 @@ During setup, select a detected profile to import bookmarks and, if available, r
 | --- | --- | --- | --- |
 | Windows | x64 | [`Micro-Windows-x64-setup.exe`](https://github.com/MicroBrowser/Micro/releases/latest/download/Micro-Windows-x64-setup.exe) | Windows 10 or 11 with WebView2 |
 
-The [v0.1.2 Windows preview](CHANGELOG.md#012) adds automatic updates on exit, download progress and drag-to-pin tabs. Setup may need internet access to install WebView2. If you already use Micro, open **Settings → About → Upgrade**.
+The [v0.1.3 Windows preview](CHANGELOG.md#013) lets you restore Micro backups during setup and choose bookmarks and history separately. Setup may need internet access to install WebView2. If you already use Micro, open **Settings → About → Upgrade**.
 
 The preview installer has no Windows publisher signature. If SmartScreen shows **Windows protected your PC**, verify the download against `SHA256SUMS` on the [official release page](https://github.com/MicroBrowser/Micro/releases/latest). Only if the hash matches and you trust the source, choose **More info**, then **Run anyway**. Follow the setup prompts and open Micro from the Start menu.
 
@@ -161,8 +159,6 @@ Follow the [private reporting instructions](SECURITY.md) for vulnerabilities. Ke
 Micro's source code is licensed under the [Mozilla Public License 2.0](LICENSE). The optional cookie banner filter uses [rules adapted from EasyList Cookie](src-tauri/src/engine/blocker/cookie.txt) by the EasyList authors under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The MPL does not grant trademark rights to the Micro name or logo.
 
 ## Acknowledgements
-
-The [Helium](https://helium.computer/) mark identifies Helium in the comparison and belongs to its owner.
 
 Micro uses [Tauri](https://tauri.app/) and [Wry](https://github.com/tauri-apps/wry) to host its [React](https://react.dev/) interface and [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) pages. Thanks to the [EasyList authors](https://easylist.to/) for the cookie banner rules.
 

@@ -3,6 +3,7 @@
   <h1>Micro</h1>
   <p>
     <a href="#download">Download</a> ·
+    <a href="#benchmarks">Benchmarks</a> ·
     <a href="https://github.com/MicroBrowser/Micro/releases">Release notes</a> ·
     <a href="https://microbrowser.app">Website</a> ·
     <a href="https://microbrowser.app/docs">Docs</a> ·
@@ -65,32 +66,40 @@ Create a **Space** for a trip and group your booking tabs by city. Open a map be
   </tr>
 </table>
 
+## Benchmarks
+
+In our Windows test, Micro was **1.7× lighter on RAM than Chrome** and **26.7× lighter on disk than Zen**. Micro took the longest to open its first window. [Faster startup is on the roadmap](ROADMAP.md).
+
+| Browser | First window | Idle RAM | Processes | App size | Micro was lighter by |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| <img src="public/micro-icon.png" width="16" height="16" alt="" />&nbsp;Micro | 733 ms | 121.7 MB | 7 | 17.11 MB | **Baseline** |
+| <img src="public/browsers/chrome.png" width="16" height="16" alt="" />&nbsp;Chrome | 403 ms | 202.91 MB | 11 | 476.17 MB | **1.7× RAM** |
+| <img src="public/browsers/edge.png" width="16" height="16" alt="" />&nbsp;Edge | 348 ms | 146.48 MB | 8 | 1012.32 MB | **59.2× disk** |
+| <img src="public/browsers/firefox.png" width="16" height="16" alt="" />&nbsp;Firefox | 634 ms | 743.54 MB | 11 | 379.24 MB | **6.1× RAM** |
+| <img src="public/browsers/brave.png" width="16" height="16" alt="" />&nbsp;Brave | 595 ms | 150.33 MB | 7 | 576.17 MB | **33.7× disk** |
+| <img src=".github/readme/helium.png" width="16" height="16" alt="" />&nbsp;Helium | 426 ms | 690.36 MB | 10 | 445.03 MB | **5.7× RAM** |
+| <img src="public/browsers/zen.png" width="16" height="16" alt="" />&nbsp;Zen | 660 ms | 505.76 MB | 10 | 457.61 MB | **26.7× disk** |
+
+**How we measured.** Micro v0.1.0 on Windows 11 Pro with 8 GB RAM, December 26, 2026. We took the median of three private launches after a warm-up. We measured private memory and processes 30 seconds after the first window appeared, including WebView2 processes. App size excludes profiles and shared runtimes. Ratios divide the other browser’s measurement by Micro’s.
+
+[Compare all results and browser versions](https://microbrowser.app/#benchmarks)
+
 ## Switching browsers
 
 Micro looks for local profiles from the following browsers.
 
-<table>
-  <tr>
-    <td><img src="public/browsers/brave.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Brave</td>
-    <td><img src="public/browsers/chrome.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chrome</td>
-  </tr>
-  <tr>
-    <td><img src="public/browsers/chromium.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chromium</td>
-    <td><img src="public/browsers/edge.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Edge</td>
-  </tr>
-  <tr>
-    <td><img src="public/browsers/firefox.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Firefox</td>
-    <td><img src="public/browsers/librewolf.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;LibreWolf</td>
-  </tr>
-  <tr>
-    <td><img src="public/browsers/opera.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera</td>
-    <td><img src="public/browsers/opera-gx.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera&nbsp;GX</td>
-  </tr>
-  <tr>
-    <td><img src="public/browsers/vivaldi.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Vivaldi</td>
-    <td><img src="public/browsers/zen.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Zen</td>
-  </tr>
-</table>
+<p>
+  <img src="public/browsers/brave.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Brave &emsp;
+  <img src="public/browsers/chrome.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chrome &emsp;
+  <img src="public/browsers/chromium.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chromium &emsp;
+  <img src="public/browsers/edge.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Edge &emsp;
+  <img src="public/browsers/firefox.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Firefox &emsp;
+  <img src="public/browsers/librewolf.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;LibreWolf &emsp;
+  <img src="public/browsers/opera.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera &emsp;
+  <img src="public/browsers/opera-gx.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera&nbsp;GX &emsp;
+  <img src="public/browsers/vivaldi.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Vivaldi &emsp;
+  <img src="public/browsers/zen.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Zen
+</p>
 
 During setup, select a detected profile to import bookmarks and, if available, recent history. You can also import later in **Settings > Backup & transfer**. Passwords and signed-in sessions stay in your old browser.
 
@@ -143,6 +152,8 @@ Follow the [private reporting instructions](SECURITY.md) for vulnerabilities. Ke
 Micro's source code is licensed under the [Mozilla Public License 2.0](LICENSE). The optional cookie banner filter uses [rules adapted from EasyList Cookie](src-tauri/src/engine/blocker/cookie.txt) by the EasyList authors under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The MPL does not grant trademark rights to the Micro name or logo.
 
 ## Acknowledgements
+
+The [Helium](https://helium.computer/) mark identifies Helium in the comparison and belongs to its owner.
 
 Micro uses [Tauri](https://tauri.app/) and [Wry](https://github.com/tauri-apps/wry) to host its [React](https://react.dev/) interface and [WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) pages. Thanks to the [EasyList authors](https://easylist.to/) for the cookie banner rules.
 

@@ -35,7 +35,7 @@
   </sub>
 </details>
 
-Micro ist ein quelloffener Windows-Browser mit einer eigenen Oberfläche auf Basis von Rust, Tauri und React. Micro ist kein Fork von Chromium oder Firefox. [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) nutzt Chromium zur Darstellung von Webseiten. Micro blockiert Anfragen an bekannte Werbe- und Tracking-Domains standardmäßig direkt in Rust.
+Micro ist ein quelloffener Windows-Browser mit einer eigenen Oberfläche auf Basis von Rust, Tauri und React. Micro verwendet [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) zur Darstellung von Webseiten. Micro blockiert Anfragen an bekannte Werbe- und Tracking-Domains standardmäßig direkt in Rust.
 
 [![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 

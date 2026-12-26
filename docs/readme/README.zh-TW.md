@@ -35,7 +35,7 @@
   </sub>
 </details>
 
-Micro 是一款以 Rust、Tauri 和 React 開發的 Windows 開放原始碼瀏覽器。它不是 Chromium 或 Firefox 的分支，使用以 Chromium 為基礎的 [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) 顯示網頁。內建的 Rust 篩選器預設會封鎖傳送至已知廣告與追蹤網域的要求。
+Micro 是一款以 Rust、Tauri 和 React 開發的 Windows 開放原始碼瀏覽器。它使用 [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) 顯示網頁。內建的 Rust 篩選器預設會封鎖傳送至已知廣告與追蹤網域的要求。
 
 [![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 

@@ -35,7 +35,7 @@
   </sub>
 </details>
 
-Micro は Rust、Tauri、React で開発した Windows 向けのオープンソースブラウザーです。Chromium や Firefox のフォークではありません。ページの表示には Chromium ベースの [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) を使います。Rust で実装した内蔵フィルターが、既知の広告やトラッキング用ドメインへのリクエストを初期設定でブロックします。
+Micro は Rust、Tauri、React で開発した Windows 向けのオープンソースブラウザーです。ページの表示には [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) を使います。Rust で実装した内蔵フィルターが、既知の広告やトラッキング用ドメインへのリクエストを初期設定でブロックします。
 
 [![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 

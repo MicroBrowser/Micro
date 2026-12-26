@@ -35,7 +35,7 @@
   </sub>
 </details>
 
-Micro is an open-source browser for Windows built with Rust, Tauri and React. It is not a fork of Chromium or Firefox. It displays pages through [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/), which uses Chromium. Micro's Rust code blocks requests to known ad and tracker domains by default.
+Micro is an open-source browser for Windows built with Rust, Tauri and React. It renders pages with [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/). Micro's Rust code blocks requests to known ad and tracker domains by default.
 
 [![MicroBrowser demo with a floating note and focus timer over a customized trail guide](.github/readme/focus-story.webp)](.github/readme/focus-story.webp)
 

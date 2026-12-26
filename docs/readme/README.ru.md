@@ -35,7 +35,7 @@
   </sub>
 </details>
 
-Micro представляет собой браузер с открытым исходным кодом для Windows на Rust, Tauri и React. Это не форк Chromium или Firefox. Страницы отображает [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/) на базе Chromium. Встроенный фильтр на Rust по умолчанию блокирует запросы к известным доменам рекламы и отслеживания.
+Micro представляет собой браузер с открытым исходным кодом для Windows на Rust, Tauri и React. Для отображения страниц используется [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/). Встроенный фильтр на Rust по умолчанию блокирует запросы к известным доменам рекламы и отслеживания.
 
 [![MicroBrowser](../../.github/readme/window.webp)](../../.github/readme/micro.webp)
 

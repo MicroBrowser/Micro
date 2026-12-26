@@ -11,12 +11,13 @@ export default function SiteControls({browser,editor=false}: {browser:Browser;ed
   const {active,panel,setPanel}=browser;
   if(active.private || !/^https?:/.test(active.url)) return null;
   const open = panel?.kind==="site";
+  const blocked=browser.popupBlocked;
   const insecure = active.url.startsWith("http:");
   return <>
-    <button type="button" aria-label="Site controls" title="Site controls, permissions and cookies"
+    <button type="button" aria-label={blocked?"Site controls, popup blocked":"Site controls"} title={blocked?"Popup blocked. Open site permissions":"Site controls, permissions and cookies"}
       aria-haspopup="dialog" aria-expanded={open}
-      className="site-trigger grid size-[26px] shrink-0 place-items-center rounded-md text-zinc-500 transition hover:bg-black/10 aria-expanded:bg-black/10 dark:text-zinc-300 dark:hover:bg-white/10 dark:aria-expanded:bg-white/10"
-      data-warning={insecure||undefined}
+      className="site-trigger relative grid size-[26px] shrink-0 place-items-center rounded-md text-zinc-500 transition hover:bg-black/10 aria-expanded:bg-black/10 dark:text-zinc-300 dark:hover:bg-white/10 dark:aria-expanded:bg-white/10"
+      data-warning={insecure||!!blocked||undefined}
       onClick={()=>{
         browser.dismissSearch();
         setPanel(open ? null : {kind:"site",ids:[active.id]});
@@ -26,11 +27,51 @@ export default function SiteControls({browser,editor=false}: {browser:Browser;ed
           <path d="M2 6h3m4 0h9M2 14h9m4 0h3"/><circle cx="7" cy="6" r="2"/><circle cx="13" cy="14" r="2"/>
         </>}
       </svg>
+      {blocked&&<span aria-hidden="true" className="absolute right-0 top-0 size-2 rounded-full bg-orange-600 ring-1 ring-white dark:ring-zinc-900"/>}
     </button>
     {open && !editor && <ChromePanel browser={browser} label="Site controls" align="right">
-      <SiteDetails browser={browser}/>
+      <SiteDetails key={active.url} browser={browser}/>
     </ChromePanel>}
   </>;
+}
+
+function PopupPermission({browser,origin}:{browser:Browser;origin:string}) {
+  const {popupSites,popupBlocked}=browser;
+  const [allowed,setAllowed]=useState<boolean>();
+  const [saving,setSaving]=useState(false);
+  const [message,setMessage]=useState("");
+  useEffect(()=>{
+    let current=true;
+    popupSites().then(sites=>{if(current)setAllowed(sites.includes(origin))})
+      .catch(error=>{if(current)setMessage(String(error))});
+    return ()=>{current=false};
+  },[origin,popupSites]);
+
+  async function change(allow:boolean) {
+    setSaving(true);
+    try {
+      const sites=await popupSites({origin,allow});
+      setAllowed(sites.includes(origin));
+      setMessage(allow?"Allowed. Try the action again.":"Automatic popups are blocked.");
+    } catch(error) {setMessage(String(error))}
+    finally {setSaving(false)}
+  }
+
+  return <div className="py-1">
+    <label className="flex flex-wrap items-center justify-between gap-1">
+      Automatic popups
+      <select className="rounded-lg bg-zinc-100 px-1 py-1 text-xs dark:bg-zinc-700"
+        disabled={saving||allowed===undefined} value={allowed===undefined?"loading":allowed?"allow":"block"}
+        onChange={event=>void change(event.target.value==="allow")}>
+        {allowed===undefined&&<option value="loading">Loading…</option>}
+        <option value="block">Block</option><option value="allow">Allow</option>
+      </select>
+    </label>
+    {popupBlocked&&<p className="text-xs text-orange-700 dark:text-orange-300">{popupBlocked.embedded
+      ?"Popup blocked from an embedded site. This permission only covers the main site."
+      :"Popup blocked. Allow only if you trust this site."}</p>}
+    {message&&<p role="status" className="text-xs">{message}</p>}
+  </div>;
 }
 
 function SiteDetails({browser}:{browser:Browser}) {
@@ -126,6 +167,7 @@ function SiteDetails({browser}:{browser:Browser}) {
         <p className="text-[11px] opacity-65">{inherited?"Allowed by "+exception:exception?"Allowed on this site":!policy.ads&&!policy.trackers?"Off in Settings":policy.ads&&policy.trackers?"Blocking known networks":policy.ads?"Blocking ads only":"Blocking trackers only"}</p>
       </div>}
       <h3 className="border-t border-zinc-500/20 pt-2 text-xs font-medium opacity-70">Permissions</h3>
+      {navigator.userAgent.includes("Windows")&&<PopupPermission browser={browser} origin={origin}/>}
       {permissionError || (values ? kinds.map(kind=><label key={kind} className="flex flex-wrap items-center justify-between gap-1 py-1">
         {kind}<select disabled={busy} value={values[kind]??"Ask"} onChange={e=>void update(kind,e.target.value)}
           className="rounded-lg bg-zinc-100 px-1 py-1 text-xs dark:bg-zinc-700">

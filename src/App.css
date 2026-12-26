@@ -671,6 +671,9 @@ aside .split-pair:not(.flex-col) [data-pane]:hover > svg:first-child { display:n
 .bookmark-shelf[data-vertical] button { max-width:100%; }
 
 .loose-tabs{position:relative;margin:12px 6px 0;padding:10px 0 2px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:color-mix(in srgb,currentColor 75%,transparent)}
+.loose-tabs::before{content:"";position:absolute;inset-inline:0;top:0;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent)}
+.loose-tabs:has(.clear-loose):is(:hover,:focus-within)::before{inset-inline-end:3.5rem}
+@media (hover:none){.loose-tabs:has(.clear-loose)::before{inset-inline-end:3.5rem}}
 .loose-tabs button{display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:8px}
 .loose-tabs button:first-child:not(.clear-loose){flex:1}
 .loose-tabs button:hover,.copy-destination:hover{background:#8882}

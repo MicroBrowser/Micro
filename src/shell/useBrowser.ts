@@ -18,7 +18,7 @@ import { bookmarkTarget } from "../browser/bookmarks";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   siteStyle, siteCustomizations, type StyleTarget,
-  noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,browserUpdates,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, sharedPlayback, type SharedPlayback, downloads, type Downloads, siteData, clearProfile, activateTab, addSplit, type SplitTarget, fillSplit, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
+  noticeBounds,muteTabs,isDefaultBrowser,defaultBrowser,appVersion,browserUpdates,video,pageTool,blockedCount,setPageZoom,blockerSettings,forgetVisits,recentVisits,suggestionBounds,sitePermissions, organizeTabs, checkInactiveTabs, sharedPlayback, type SharedPlayback, downloads, type Downloads, popupSites, siteData, clearProfile, activateTab, addSplit, type SplitTarget, fillSplit, setStartup, configurePages, chooseEngine, splitTabs, unsplitTabs, reverseSplit,
   closeTab,
   createTab,privateTab,privateWindow,
   navigate as navigateEngine,
@@ -306,6 +306,24 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const hasPage = split
     ? tabs.some(tab => (tab.id === split.firstId || tab.id === split.secondId) && tab.url && !tab.url.startsWith("micro://"))
     : Boolean(active.url) && !active.url.startsWith("micro://");
+  const [popupBlocks,setPopupBlocks]=useState<Record<number,{origin:string;embedded:boolean}>>({});
+  const popupBlock=popupBlocks[active.id];
+  const popupBlocked=popupBlock && /^https?:/.test(active.url) && new URL(active.url).origin===popupBlock.origin
+    ? popupBlock : undefined;
+  useEffect(()=>setPopupBlocks({}),[browserState.iconScope]);
+  useEffect(()=>{
+    setPopupBlocks(current=>{
+      const ids=new Set(browserState.tabs.map(tab=>tab.id));
+      if(Object.keys(current).every(id=>ids.has(Number(id))))return current;
+      return Object.fromEntries(Object.entries(current).filter(([id])=>ids.has(Number(id))));
+    });
+  },[browserState.tabs]);
+  const managePopupSites=useCallback(async(change?:Parameters<typeof popupSites>[0])=>{
+    const allowed=await popupSites(change);
+    if(change?.allow)setPopupBlocks(current=>Object.fromEntries(Object.entries(current)
+      .filter(([,entry])=>entry.embedded || !allowed.includes(entry.origin))));
+    return allowed;
+  },[]);
   const [blocked,setBlocked]=useState(0);
   const newTabVisible=!active.url || !!split && tabs.some(t=>!t.url&&(t.id===split.firstId||t.id===split.secondId));
   const showBlockedCount = settings.showBlockedCount && newTabVisible;
@@ -1076,6 +1094,8 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       onSavedPage: openBookmark,
       onBrowserState: applyState,
       onSharedPlayback:value=>{if(!isPrivate)setShared(value)},
+      onPopupBlocked: (id,origin,embedded)=>setPopupBlocks(current=>
+        current[id]?.origin===origin && current[id].embedded===embedded ? current : {...current,[id]:{origin,embedded}}),
       onOpenRequest: ({ url }) => {
         openUrl(url, dark, openLinksInNewTab).then(applyState).catch(console.error);
       },
@@ -1103,6 +1123,12 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         }
       },
       onTabLoading: (id, isLoading) => {
+        if(isLoading)setPopupBlocks(current=>{
+          if(!current[id])return current;
+          const next={...current};
+          delete next[id];
+          return next;
+        });
         if (isLoading && settings.readingProgress) {
           document.querySelector<HTMLElement>(`[role=tab][data-tab-id="${id}"]`)?.style.removeProperty("--read");
         }
@@ -1145,7 +1171,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     suggestions: { autocomplete:settings.autocomplete,
       engine:settings.provider?.enabled?settings.provider.url:SEARCH_URLS[settings.searchEngine]+"{query}", recentVisits:isPrivate?async()=>[]:recentVisits, suggestionBounds, tabs:tabs.filter(t=>t.id!==activeId), bookmarks:isPrivate?[]:settings.bookmarks,
       switchTo:(id:number)=>{setEditing(false);selectTab(id);} },
-    blockerSettings,sitePermissions, siteData, clearProfile,
+    blockerSettings,sitePermissions, popupSites:managePopupSites, popupBlocked, siteData, clearProfile,
     vertical,
     pageZoom,changeZoom,
     closePrompt, setClosePrompt,

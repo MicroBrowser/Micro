@@ -57,6 +57,7 @@ export type BrowserEventHandlers = {
   onBookmark: (tab: Tab) => void;
   onBrowserState?: (state: BrowserState) => void;
   onSharedPlayback?:(value:import("./api").SharedPlayback)=>void;
+  onPopupBlocked?: (id:number, origin:string, embedded:boolean) => void;
   onOpenRequest?: (payload: OpenTabPayload) => void;
   onTabLoading?: (id: number, loading: boolean) => void;
 };
@@ -81,6 +82,7 @@ export type ShellAction =
   | ["pet-command", "settings"|"hide"]
   | ["pet-at", [number,number,number]]
   | ["reading", [number, number]]
+  | ["popup-blocked", [number,string,boolean]]
   | ["tab-open-request", OpenTabPayload]
   | ["tab-load-state", [number, boolean]];
 
@@ -113,6 +115,7 @@ export function dispatchShellAction(handlers: BrowserEventHandlers, [kind, data]
     case "bookmark-selection": return handlers.onBookmarkSelection(data);
     case "bookmark-tab": return handlers.onBookmark(data);
     case "shared-playback": return handlers.onSharedPlayback?.(data);
+    case "popup-blocked": return handlers.onPopupBlocked?.(...data);
     case "tab-open-request": return handlers.onOpenRequest?.(data);
     case "tab-load-state": return handlers.onTabLoading?.(...data);
   }

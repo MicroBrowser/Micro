@@ -89,9 +89,9 @@ export default function SpaceBar({browser}:{browser:Browser}) {
   if (browser.iconRail) return <button type="button" data-tour="spaces" className={smallButton+" mx-auto my-1"} aria-haspopup="dialog"
     aria-label={"Spaces, "+spaceLabel(browser,space)} title={"Switch spaces · "+spaceLabel(browser,space)}
     onClick={()=>setPanel({kind:"spaces",ids:[]})}><Mark space={space} plain/></button>;
-  return <div className={"relative z-30 flex shrink-0 items-center gap-1 "+(vertical?"space-switcher mx-2 mt-1 mb-0.5 h-9 justify-between":"max-w-36")}>
+  return <div className={"relative z-30 flex shrink-0 items-center gap-1 "+(vertical?"space-switcher mx-2 mt-0 mb-0.5 h-8 justify-between":"max-w-36")}>
     <button type="button" data-tour="spaces" aria-label={"Spaces, "+spaceLabel(browser,space)} title="Switch spaces" aria-haspopup="dialog" aria-expanded={open}
-      className={(vertical?"flex-initial pl-2.5 ":"flex-1 pl-1 ")+"flex h-[30px] min-w-0 items-center gap-2 pr-1.5 text-[13px] font-semibold tracking-tight text-zinc-700 dark:text-zinc-300 "+hover}
+      className={(vertical?"flex-initial pl-1 ":"flex-1 pl-1 ")+"flex h-[30px] min-w-0 items-center gap-2 pr-1.5 text-[13px] font-semibold tracking-tight text-zinc-700 dark:text-zinc-300 "+hover}
       onClick={()=>{browser.setToolsOpen(false);setPanel(open?null:{kind:"spaces",ids:[]});}}>
       <Mark space={space} plain={vertical}/><span className="truncate">{spaceLabel(browser,space)}</span>
       <ChevronDownIcon className={"size-3.5 shrink-0 opacity-65 motion-safe:transition-transform "+(open?"rotate-180":"")}/>

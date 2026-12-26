@@ -93,6 +93,10 @@ fn with_profile_view<T>(
             Some(id) => builder.profile_identifier(id),
             None => builder,
         };
+        let builder = match storage.identifier {
+            Some(identifier) => builder.profile_identifier(identifier),
+            None => builder,
+        };
         let view = window
             .add_child(
                 builder,
@@ -132,11 +136,18 @@ pub struct Clear {
     cookies: bool,
     storage: bool,
     site: Option<String>,
+    sites: Option<BTreeSet<String>>,
 }
 
 pub fn clear(app: &AppHandle, options: Clear) -> Result<(), String> {
     with_profile_view(app, |page| {
-        if options.site.is_some() && (options.history || options.cache) {
+        let selected = match (options.site, options.sites) {
+            (None, None) => None,
+            (Some(site), None) if !site.is_empty() => Some(BTreeSet::from([site])),
+            (None, Some(sites)) if !sites.is_empty() && !sites.contains("") => Some(sites),
+            _ => return Err("Select at least one site.".into()),
+        };
+        if selected.is_some() && (options.history || options.cache) {
             return Err("History and cache are profile-wide.".into());
         }
         if options.history || options.cache {
@@ -150,7 +161,10 @@ pub fn clear(app: &AppHandle, options: Clear) -> Result<(), String> {
         if options.storage {
             for origin in origins(app)? {
                 if let Some(name) = host(&origin) {
-                    if options.site.as_ref().is_some_and(|s| s != &name) {
+                    if selected
+                        .as_ref()
+                        .is_some_and(|sites| !sites.contains(&name))
+                    {
                         continue;
                     }
                     native(page, Some(origin.clone()), false, false)?;
@@ -162,10 +176,9 @@ pub fn clear(app: &AppHandle, options: Clear) -> Result<(), String> {
         }
         if options.cookies {
             let matches_site = |domain_name: Option<&str>| {
-                options
-                    .site
+                selected
                     .as_ref()
-                    .is_none_or(|s| domain_name.is_some_and(|d| domain(d) == *s))
+                    .is_none_or(|s| domain_name.is_some_and(|d| s.contains(&domain(d))))
             };
             // WebView2 queues deletes. Keep the temporary controller alive
             // until removal is confirmed, including during a concurrent restore.

@@ -6,8 +6,8 @@ import { setImmediate } from "node:timers/promises";
 
 const transport = readFileSync(new URL("../src-tauri/src/engine/webview2_transport.js", import.meta.url), "utf8");
 
-function sender(channel) {
-  const window = { chrome: { webview: { hostObjects: { micro_fixture: channel } } } };
+function sender(channel, listeners = {}) {
+  const window = { addEventListener:(kind, listener)=>{listeners[kind]=listener}, chrome: { webview: { hostObjects: { micro_fixture: channel } } } };
   return vm.runInNewContext(transport + "\nsend", { window, token: "fixture", performance });
 }
 
@@ -32,4 +32,19 @@ test("WebView2 receives both completion callbacks for each page message", async 
 test("a synchronous failure from a detached host does not escape the page event", () => {
   const send = sender(() => { throw new Error("host detached"); });
   assert.doesNotThrow(() => send("activate"));
+});
+
+test("popup input requires trusted activation", () => {
+  const calls = [];
+  const listeners = {};
+  sender(action => calls.push(action), listeners);
+  listeners.pointerdown({isTrusted:false});
+  listeners.click({isTrusted:false,detail:0});
+  listeners.keydown({isTrusted:true,key:"Tab"});
+  listeners.keydown({isTrusted:true,key:"Enter",repeat:true});
+  assert.deepEqual(calls, []);
+  listeners.pointerdown({isTrusted:true});
+  listeners.click({isTrusted:true,detail:1});
+  listeners.keydown({isTrusted:true,key:"Enter"});
+  assert.deepEqual(calls, ["popup-input","popup-input"]);
 });

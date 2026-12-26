@@ -188,6 +188,7 @@ struct PageEvents {
     app: AppHandle,
     id: u32,
     budget: Budget,
+    gesture: super::super::popups::Gesture,
 }
 impl IDispatch_Impl for PageEvents_Impl {
     fn GetTypeInfoCount(&self) -> windows::core::Result<u32> {
@@ -235,7 +236,10 @@ impl IDispatch_Impl for PageEvents_Impl {
             }
             let text = &arg.Anonymous.bstrVal;
             if text.len() <= MAX_MESSAGE && self.budget.admit(Instant::now()) {
-                if let Some(msg) = action(text.to_string()) {
+                let message = text.to_string();
+                if message == "popup-input" {
+                    self.gesture.record();
+                } else if let Some(msg) = action(message) {
                     page_signal(&self.app, self.id, &msg);
                 }
             }
@@ -251,11 +255,13 @@ pub(super) fn attach(
     app: AppHandle,
     id: u32,
     token: String,
+    gesture: super::super::popups::Gesture,
 ) -> windows::core::Result<()> {
     let handler: IDispatch = PageEvents {
         app,
         id,
         budget: Budget::default(),
+        gesture,
     }
     .into();
     unsafe {

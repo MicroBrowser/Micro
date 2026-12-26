@@ -29,6 +29,8 @@ export function dropSide(position:number,start:number,size:number) {
 function destination(list:HTMLElement, vertical:boolean, x:number, y:number, drag:Drag) {
   const hit=document.elementFromPoint(x,y);
   if(!hit || !list.contains(hit))return;
+  const slot=hit.closest<HTMLElement>(".pin-target");
+  if(slot)return {node:slot,side:"pin",outside:false};
   // A split has two independent hit targets but moves as one unit elsewhere.
   const pane=hit.closest<HTMLElement>("[data-pane]");
   if(pane && drag.ids.length===1 && drag.source.hasAttribute("data-pane") &&
@@ -82,7 +84,7 @@ function destination(list:HTMLElement, vertical:boolean, x:number, y:number, dra
 
 export function useTabDrag(vertical:boolean, selected:number[],
   reorder:(ids:number[],target:number,after:boolean,outside:boolean)=>void,
-  assign:(ids:number[],group:number|null)=>void, split:SplitDrag) {
+  assign:(ids:number[],group:number|null)=>void, split:SplitDrag, pin?:(ids:number[])=>void) {
   const list=useRef<HTMLDivElement>(null);
   const current=useRef<Drag|null>(null);
   const suppressClick=useRef(false);
@@ -158,11 +160,13 @@ export function useTabDrag(vertical:boolean, selected:number[],
   function drop(e:PointerEvent<HTMLDivElement>) {
     const drag=current.current;
     if(!drag||drag.pointer!==e.pointerId)return;
+    // Resolve before clearing the drag state, which hides the empty pin slot.
+    const target=drag.preview&&list.current?destination(list.current,vertical,e.clientX,e.clientY,drag):undefined;
     finish();
     if(!drag.preview||!list.current)return;
     const edge=edgeAt(e.clientX,e.clientY);
     if(drag.split&&edge&&edge!=="center")return drag.split.commit(drag.ids[0],edge);
-    const target=destination(list.current,vertical,e.clientX,e.clientY,drag);
+    if(target?.side==="pin")return pin?.(drag.ids);
     if(!target||(!target.outside&&target.node.contains(drag.source)))return;
     const {node,side,outside}=target;
     if(side==="swap")return split.swap();

@@ -43,7 +43,7 @@ type Props = {
   focus: FocusControls;
   openTasks?: () => void;
   onClose:()=>void;
-  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "setSetup"|"startTour"|"glassStatus"|"companionSearch"|"refreshProfiles"|"space"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"browserUpdates"|"siteCustomizations"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData"|"exportBackup"|"restoreBackup">;
+  profile: Profile & Pick<ReturnType<typeof import("../useBrowser").useBrowser>, "startTour"|"glassStatus"|"companionSearch"|"refreshProfiles"|"space"|"identity"|"roster"|"profileError"|"changeProfile"|"defaultBrowser"|"isDefaultBrowser"|"appVersion"|"browserUpdates"|"siteCustomizations"|"manageDownloads"|"downloadList"|"blockerSettings"|"openEngineMenu"|"notify"|"openDownloads"|"openLibrary"|"loginStart"|"migrationProfiles"|"bringData"|"exportData"|"exportBackup"|"restoreBackup">;
   request: {page:Section;checkUpdates?:boolean};
   settings: BrowserSettings;
   onChange: (settings: BrowserSettings) => void;
@@ -314,7 +314,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                   <label key={key} className={row}>{t(label)}<Toggle checked={settings[key]} onChange={e=>update({[key]:e.target.checked})}/></label>)}
                 </div>
               </>}
-              {category==="Help"&&<HelpPage replay={tour=>tour?void profile.startTour():profile.setSetup(true)} open={selectSection} navigate={onNavigate} version={profile.appVersion} settings={settings}/>}
+              {category==="Help"&&<HelpPage replay={()=>void profile.startTour()} open={selectSection} navigate={onNavigate} version={profile.appVersion} settings={settings}/>}
               {category==="Appearance"&&<>
                 <h3 className="general-heading">Night light</h3>
                 <NightSettings night={settings.night} save={night=>update({night})}/>
@@ -772,7 +772,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
 }
 
 function HelpPage({replay,open,navigate,version,settings}:{
-  replay:(tour:boolean)=>void;
+  replay:()=>void;
   open:(section:Section)=>void;navigate:Props["onNavigate"];version:Props["profile"]["appVersion"];
   settings:BrowserSettings;
 }){
@@ -798,14 +798,11 @@ function HelpPage({replay,open,navigate,version,settings}:{
   return <>
     <h3 className="general-heading">Getting started</h3>
     <div className="settings-card">
-      <button className={row+" w-full gap-3 text-start"} onClick={()=>replay(true)}>
+      <button className={row+" w-full gap-3 text-start"} onClick={replay}>
         <UiMark name="play"/><span className="flex-1">Take the Micro tour<small className="mt-1 block opacity-70">Find profiles, spaces and tab groups in your browser.</small></span><UiMark name="right"/>
       </button>
       <button className={row+" w-full gap-3 text-start"} onClick={()=>open("Shortcuts")}>
         <UiMark name="tasks"/><span className="flex-1">Keyboard shortcuts<small className="mt-1 block opacity-70">Look up a command or change its keys.</small></span><UiMark name="right"/>
-      </button>
-      <button className={row+" w-full gap-3 text-start"} onClick={()=>replay(false)}>
-        <UiMark name="refresh"/><span className="flex-1">Run setup again<small className="mt-1 block opacity-70">Revisit your layout, search engine and pinned sites.</small></span><UiMark name="right"/>
       </button>
     </div>
     <h3 className="general-heading">Troubleshooting</h3>

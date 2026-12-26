@@ -419,6 +419,7 @@ impl BrowserInner {
                 }
                 let anchor = self.tabs.iter().find(|t| anchors.contains(&t.id)).unwrap();
                 let target_group = anchor.group;
+                let pin_at_target = anchor.pinned && !outside;
                 let group = if outside { None } else { target_group };
                 let at_anchor = |t: &TabState| {
                     if outside && target_group.is_some() {
@@ -439,7 +440,9 @@ impl BrowserInner {
                 let (mut moved, mut remaining): (Vec<_>, Vec<_>) =
                     self.tabs.drain(..).partition(|t| ids.contains(&t.id));
                 for tab in &mut moved {
-                    if group.is_some() {
+                    if pin_at_target {
+                        tab.pinned = true;
+                    } else if group.is_some() {
                         tab.pinned = false;
                     }
                     tab.group = group;
@@ -648,6 +651,27 @@ mod tests {
         assert_eq!(b.tabs.len(), 1);
         assert_ne!(b.active_id, c);
     }
+    #[test]
+    fn dropping_on_a_pin_pins_and_orders_the_tab() {
+        let mut b = BrowserInner::initial();
+        let anchor = b.active_id;
+        let moved = b.add_tab("A".into(), String::new());
+        b.organize(Pin {
+            ids: vec![anchor],
+            pinned: true,
+        })
+        .unwrap();
+        b.organize(Move {
+            ids: vec![moved],
+            target: anchor,
+            after: false,
+            outside: false,
+        })
+        .unwrap();
+        assert_eq!(b.tabs[0].id, moved);
+        assert!(b.tabs[0].pinned);
+    }
+
     #[test]
     fn pins_pack_and_follow_split() {
         let mut b = BrowserInner::initial();

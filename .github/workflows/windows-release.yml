@@ -10,7 +10,7 @@ on:
         options: [draft, publish]
         required: true
       tag:
-        description: Version tag matching the app version (v0.1.0)
+        description: Version tag matching the app version (v0.1.1)
         type: string
         required: true
 
@@ -77,8 +77,25 @@ jobs:
           $dir = "$env:RUNNER_TEMP\MicroSmoke"
           $install = Start-Process "$env:ASSETS/Micro-Windows-x64-setup.exe" -ArgumentList "/S /D=$dir" -Wait -PassThru -WindowStyle Hidden
           if ($install.ExitCode -or !(Test-Path "$dir/micro.exe")) { throw 'Installation failed' }
+          $size = (Get-ChildItem -LiteralPath $dir -Recurse -Force -File | Measure-Object Length -Sum).Sum
+          Write-Host "Installed bytes = $size"
+          "EXPECTED_EXE=$((Get-FileHash "$dir/micro.exe").Hash)" >> $env:GITHUB_ENV
           $remove = Start-Process "$dir/uninstall.exe" -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
           if ($remove.ExitCode -or (Test-Path "$dir/micro.exe")) { throw 'Removal failed' }
+      - name: Verify upgrade from the first Windows preview
+        if: env.RELEASE_TAG == 'v0.1.1'
+        run: |
+          $dir = "$env:RUNNER_TEMP\MicroUpgrade"
+          $previous = "$env:RUNNER_TEMP\Micro-0.1.0.exe"
+          Invoke-WebRequest 'https://github.com/MicroBrowser/Micro/releases/download/v0.1.0/Micro-Windows-x64-setup.exe' -OutFile $previous
+          if ((Get-FileHash $previous).Hash -ne '2633eb190ef1d3acee642edb907da165f9efd08cc2e78b804990dd2f95c7c499') { throw 'Unexpected previous installer' }
+          foreach ($file in @($previous, "$env:ASSETS/Micro-Windows-x64-setup.exe")) {
+            $setup = Start-Process $file -ArgumentList "/S /D=$dir" -Wait -PassThru -WindowStyle Hidden
+            if ($setup.ExitCode -or !(Test-Path "$dir/micro.exe")) { throw 'Upgrade installation failed' }
+          }
+          if ((Get-FileHash "$dir/micro.exe").Hash -ne $env:EXPECTED_EXE) { throw 'Upgrade version mismatch' }
+          $remove = Start-Process "$dir/uninstall.exe" -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+          if ($remove.ExitCode -or (Test-Path "$dir/micro.exe")) { throw 'Upgrade removal failed' }
       - name: Create draft
         if: inputs.operation != 'publish'
         env:

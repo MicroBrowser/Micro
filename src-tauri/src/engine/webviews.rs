@@ -1,9 +1,12 @@
 use super::ShellEmitter;
-use tauri::webview::{NewWindowResponse, PageLoadEvent};
+#[cfg(not(windows))]
+use tauri::webview::NewWindowResponse;
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, webview::WebviewBuilder};
 
 use super::constants::INTERNAL_HOST;
 use super::layout::{apply_browser_bounds, content_bounds, tab_label, webview_background};
+#[cfg(not(windows))]
 use super::payloads::OpenTabPayload;
 use super::state;
 use super::url::title_for;
@@ -459,6 +462,7 @@ fn load_page_with_activation(
     let app_keys = app.clone();
     let focus_owner = app.clone();
     let app_title = app.clone();
+    #[cfg(not(windows))]
     let app_new_tab = app.clone();
     let token = uuid::Uuid::new_v4().to_string();
     #[cfg(windows)]
@@ -642,23 +646,24 @@ fn load_page_with_activation(
         .on_download(move |view, event| {
             !super::media::retained(&download_owner, id)
                 && (private || super::downloads::event(&downloads, view, event))
-        })
-        .on_new_window(move |url, _features| {
-            if super::media::retained(&app_new_tab, id) {
-                return NewWindowResponse::Deny;
-            }
-            if private {
-                let _ = app_new_tab.emit_shell("private-link", url.as_str());
-                return NewWindowResponse::Deny;
-            }
-            let _ = app_new_tab.emit_shell(
-                "tab-open-request",
-                OpenTabPayload {
-                    url: url.to_string(),
-                },
-            );
-            NewWindowResponse::Deny
         });
+    #[cfg(not(windows))]
+    let builder = builder.on_new_window(move |url, _features| {
+        if super::media::retained(&app_new_tab, id) {
+            return NewWindowResponse::Deny;
+        }
+        if private {
+            let _ = app_new_tab.emit_shell("private-link", url.as_str());
+            return NewWindowResponse::Deny;
+        }
+        let _ = app_new_tab.emit_shell(
+            "tab-open-request",
+            OpenTabPayload {
+                url: url.to_string(),
+            },
+        );
+        NewWindowResponse::Deny
+    });
 
     let builder = match storage.identifier {
         Some(id) => builder.profile_identifier(id),
@@ -703,6 +708,12 @@ fn load_page_with_activation(
                 let Ok(core) = view.controller().CoreWebView2() else {
                     return;
                 };
+                let gesture = super::popups::Gesture::default();
+                if let Err(error) =
+                    super::popups::attach(&core, &app_keys, id, private, gesture.clone())
+                {
+                    eprintln!("Popup handling unavailable: {error}");
+                }
                 // Keep the destination inside the page surface, including in split view.
                 let _ = core
                     .Settings()
@@ -820,7 +831,7 @@ fn load_page_with_activation(
                 if let Err(e) = page_events::shortcuts(&view.controller(), app_keys.clone(), id) {
                     eprintln!("native shortcuts: {e}");
                 }
-                if let Err(e) = page_events::attach(&core, app_keys, id, token) {
+                if let Err(e) = page_events::attach(&core, app_keys, id, token, gesture) {
                     eprintln!("page signals: {e}");
                 }
             })

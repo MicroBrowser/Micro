@@ -30,6 +30,7 @@ const sectionsToLoad={
   "Site customizations":()=>import("./SiteCustomizations"),
 };
 const Profiles=lazy(sectionsToLoad.Profiles);
+const PopupSites=lazy(async()=>({default:(await sectionsToLoad.Privacy()).PopupSites}));
 const Privacy=lazy(sectionsToLoad.Privacy);
 const SiteCustomizations=lazy(sectionsToLoad["Site customizations"]);
 const BlockingSettings=lazy(()=>import("./BlockingSettings"));
@@ -705,6 +706,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <label className={row}>{t("Open pop-up links in a new tab")}
                   <Toggle checked={settings.openLinksInNewTab} onChange={(e) => update({openLinksInNewTab: e.target.checked})} />
                 </label>
+                  {navigator.userAgent.includes("Windows")&&<PopupSites profile={profile}/>}
                 </div>
                 <h3 className="general-heading">{t("Browsing data")}</h3>
                 <div className="settings-card"><Privacy profile={profile} /></div>

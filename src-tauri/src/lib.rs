@@ -148,6 +148,20 @@ fn downloads(
 }
 
 #[tauri::command]
+fn popup_sites(
+    app: AppHandle,
+    webview: tauri::Webview,
+    change: Option<engine::popups::Change>,
+) -> Result<Vec<String>, String> {
+    if webview.label() != "main" {
+        return Err("Only the browser settings can manage popup permissions.".into());
+    }
+    engine::runtime_profile::scope(&app)
+        .popups
+        .configure(change)
+}
+
+#[tauri::command]
 async fn site_data(
     app: AppHandle,
 ) -> Result<std::collections::BTreeMap<String, engine::profile::Site>, String> {
@@ -979,6 +993,7 @@ pub fn run() {
                 shared_playback,
                 check_inactive_tabs,
                 downloads,
+                popup_sites,
                 site_data,
                 site_permissions,
                 clear_profile,

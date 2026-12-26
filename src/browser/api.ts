@@ -184,8 +184,9 @@ export const setStartup = (fresh: boolean) => invoke<void>("set_startup", { fres
 
 export type SiteData = Record<string, { cookies: number; storage: boolean }>;
 export type DataChoice = { history: boolean; cache: boolean; cookies: boolean; storage: boolean };
+export const popupSites = (change?: {origin:string; allow:boolean}) => invoke<string[]>("popup_sites", {change});
 export const siteData = () => invoke<SiteData>("site_data");
-export const clearProfile = (options: DataChoice & {site?: string}) => invoke<void>("clear_profile", {options});
+export const clearProfile = (options: DataChoice & {site?: string; sites?: string[]}) => invoke<void>("clear_profile", {options});
 
 export const applicationBytes=()=>invoke<number>("application_bytes");
 export type Downloads = {separate: boolean; folder?:string|null; ask?:boolean; entries: {path: string;time:number;status:string;link?:string}[]};

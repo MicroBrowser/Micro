@@ -12,6 +12,7 @@ use std::{
 use tauri::{AppHandle, Manager};
 
 pub struct Scope {
+    pub popups: Arc<super::popups::Sites>,
     pub data: PathBuf,
     pub web: Option<WebStorage>,
     pub browser: Arc<BrowserStore>,
@@ -33,6 +34,7 @@ impl Scope {
     ) -> Result<Self, String> {
         fs::create_dir_all(&data).map_err(|error| error.to_string())?;
         Ok(Self {
+            popups: Arc::new(super::popups::Sites::open(&data)),
             browser: Arc::new(browser),
             blocker: Arc::new(Blocker::open(data.join("blocker.json"))),
             time: Arc::new(BrowsingTime::open(data.join("browsing-time.json"))),

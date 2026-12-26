@@ -258,6 +258,11 @@ test("site controls are a disclosure for web pages only",async()=>{
   assert.equal(render("micro://settings"),"");
   assert.match(render("https://example.org"),/aria-haspopup="dialog"/);
   assert.match(render("http://localhost"),/data-warning="true"/);
+  const blocked=renderToStaticMarkup(createElement(SiteControls,{browser:{
+    active:{id:1,url:"https://example.org"},popupBlocked:{origin:"https://example.org",embedded:false}
+  }}));
+  assert.match(blocked,/Site controls, popup blocked/);
+  assert.match(blocked,/data-warning="true"/);
 });
 
 test("vertical space header includes a New tab action beside the switcher",()=>{

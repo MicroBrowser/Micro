@@ -1,6 +1,10 @@
 # Micro roadmap
 
-## Next release · v0.1.1 (proposed)
+## Windows preview · v0.1.1
+
+See the [changelog](CHANGELOG.md#011) for the popup, privacy and sidebar changes.
+
+## Next release · v0.1.2 (proposed)
 
 Our priority is to open the first Windows browser window sooner and make startup more consistent.
 
@@ -13,9 +17,9 @@ In the v0.1.0 Windows 11 comparison, the first private window appeared after 733
 - [ ] Repeat the first-window test on the same PC with more launches. Record the median and range for both fresh profiles and returning sessions.
 - [ ] Use the [packaged startup benchmark](benchmark/README.md#packaged-windows-startup-and-restart) to measure when the first page appears. Check when the address bar accepts typing separately.
 - [ ] Profile WebView2 initialization, profile loading and tab restoration. Defer work that can safely wait until the first window is usable.
-- [ ] Compare v0.1.0 and the release candidate on the same device, alternating builds. Verify that earlier window display also improves usable startup.
+- [ ] Compare v0.1.1 and the release candidate on the same device, alternating builds. Verify that earlier window display also improves usable startup.
 - [ ] Check session restoration, private windows, startup links and idle memory before updating the website results.
 
 ### Release checks
 
-Test an upgrade from v0.1.0 on Windows x64. Confirm that the signed update preserves profiles, tabs and settings. Publish the measured results with the test conditions and release notes.
+Test an upgrade from v0.1.1 on Windows x64. Confirm that the signed update preserves profiles, tabs and settings. Publish the measured results with the test conditions and release notes.

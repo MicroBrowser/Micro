@@ -107,7 +107,7 @@ During setup, select a detected profile to import bookmarks and, if available, r
 | --- | --- | --- | --- |
 | Windows | x64 | [`Micro-Windows-x64-setup.exe`](https://github.com/MicroBrowser/Micro/releases/latest/download/Micro-Windows-x64-setup.exe) | Windows 10 or 11 with WebView2 |
 
-The [v0.1.0 preview](https://github.com/MicroBrowser/Micro/releases/tag/v0.1.0) is 10.69 MB to download and 17.11 MB installed, excluding WebView2 and your profile. Setup may need internet access to install WebView2.
+The [v0.1.1 Windows preview](CHANGELOG.md#011) adds site popup permissions and batch removal of site data. Setup may need internet access to install WebView2. If you already use Micro, open **Settings → About → Upgrade**.
 
 The preview installer has no Windows publisher signature. If SmartScreen shows **Windows protected your PC**, verify the download against `SHA256SUMS` on the [official release page](https://github.com/MicroBrowser/Micro/releases/latest). Only if the hash matches and you trust the source, choose **More info**, then **Run anyway**. Follow the setup prompts and open Micro from the Start menu.
 

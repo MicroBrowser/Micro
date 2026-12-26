@@ -7,6 +7,11 @@ on:
   push:
     branches: [main, dev]
   workflow_dispatch:
+    inputs:
+      benchmarks:
+        description: Run lifecycle and packaged browser benchmarks for a major release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -72,8 +77,10 @@ jobs:
       - run: cargo +stable fmt -- --check
       - run: cargo +stable check --locked
       - run: cargo +stable test --locked --lib
-      - run: cargo +stable build --locked --example lifecycle
-      - run: python -B ../benchmark/lifecycle.py
+      - if: inputs.benchmarks == true
+        run: cargo +stable build --locked --example lifecycle
+      - if: inputs.benchmarks == true
+        run: python -B ../benchmark/lifecycle.py
       - run: npm install --global pnpm@12.29.0
       - uses: actions/setup-node@v6
         with:
@@ -84,7 +91,8 @@ jobs:
         working-directory: .
       - run: pnpm build
         working-directory: .
-      - run: python -B benchmark/windows_app.py
+      - if: inputs.benchmarks == true
+        run: python -B benchmark/windows_app.py
         working-directory: .
         env:
           RUSTUP_TOOLCHAIN: stable

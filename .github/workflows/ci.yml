@@ -89,7 +89,7 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: stable
       - name: Package Micro Dev
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev' && contains(github.event.pull_request.title, '[test installer]')
         working-directory: .
         shell: pwsh
         run: |
@@ -97,7 +97,7 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $config | Add-Member version "$version-$env:GITHUB_RUN_NUMBER"
           $config | ConvertTo-Json -Depth 10 | Set-Content src-tauri/windows/dev.json -Encoding utf8NoBOM
-          pnpm tauri build --ci --bundles nsis --config src-tauri/windows/dev.json -- --locked
+          node node_modules/@tauri-apps/cli/tauri.js build --ci --bundles nsis --config src-tauri/windows/dev.json '--' --locked
           if ($LASTEXITCODE) { exit 1 }
           $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe
           if (@($setup).Count -ne 1) { throw 'Expected one installer' }

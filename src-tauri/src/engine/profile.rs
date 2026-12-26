@@ -93,10 +93,9 @@ fn with_profile_view<T>(
             Some(id) => builder.profile_identifier(id),
             None => builder,
         };
-        let builder = match storage.identifier {
-            Some(identifier) => builder.profile_identifier(identifier),
-            None => builder,
-        };
+        // Site controls dismiss on shell blur. A background cookie lookup
+        // must never move focus away from the button or its open panel.
+        let builder = builder.focused(false);
         let view = window
             .add_child(
                 builder,

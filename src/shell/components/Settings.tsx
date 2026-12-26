@@ -18,7 +18,7 @@ import SearchSites from "./SearchSites";
 import { ChevronDownIcon, SearchIcon } from "./Icons";
 import { zoomLevels, actions, actionNames, defaults, chord, loadShortcuts, type Action } from "../../browser/shortcuts";
 import { lazy, Suspense, Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { DEFAULT_SETTINGS, SEARCH_LABELS, WALLPAPERS, type BrowserSettings } from "../../browser/types";
+import { DEFAULT_SETTINGS, SEARCH_LABELS, type BrowserSettings } from "../../browser/types";
 
 import PerformanceSettings from "./Performance";
 import { type Profile } from "./Privacy";
@@ -59,7 +59,7 @@ const descriptions = {
   Pets: "Choose a companion, preview its reactions and decide where it appears.",
   Appearance: "Theme, browser palette, layout, glass, fonts and page zoom.",
   Tabs: "Tab behavior, media and clean-up.",
-  "New tab": "Clock, greeting, wordmark, wallpaper, bookmarks and open tabs in split view.",
+  "New tab": "Clock, greeting, wallpaper, bookmarks and open tabs in split view.",
   Search: "Default search engine and search shortcuts.",
   "Site customizations": "Choose a website to restore elements or edit its styles.",
   Privacy: "Manage ad and tracker protection, site settings and browsing data.",
@@ -537,7 +537,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <div className="settings-card">
                 <label className={row}>{t("New tab background")}
                   <select className={field} value={settings.wallpaperMode} onChange={(e) => update({wallpaperMode: e.target.value as BrowserSettings["wallpaperMode"]})}>
-                    <option value="theme">{t("Match browser theme")}</option><option value="color">{t("Solid color")}</option><option value="gallery">{t("Micro wallpapers")}</option><option value="image">{t("Custom image")}</option>
+                    <option value="theme">{t("Match browser theme")}</option><option value="color">{t("Solid color")}</option><option value="gallery">{t("Clouds (default)")}</option><option value="image">{t("Custom image")}</option>
                   </select>
                 </label>
                 {settings.wallpaperMode === "color" ? <label className={row}>{t("Background color")}
@@ -557,20 +557,6 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                   </div>}
                   {wallpaperError && <p role="alert">{wallpaperError}</p>}
                 </>}
-                <div role="group" aria-label={t("Micro wallpapers")} className="grid grid-cols-2 @lg:grid-cols-4 gap-3 py-4">
-                  {(Object.keys(WALLPAPERS) as Array<keyof typeof WALLPAPERS>).map(id => (
-                    <button type="button" key={id} aria-pressed={settings.wallpaperMode === "gallery" && settings.wallpaperPreset === id}
-                      className="group relative overflow-hidden rounded-xl text-left outline-offset-2 aria-pressed:outline-2 focus-visible:ring-2 focus-visible:ring-blue-500"
-                      onClick={() => update({wallpaperMode:"gallery",wallpaperPreset:id})}>
-                      <img className="aspect-video w-full object-cover motion-safe:transition-transform group-hover:scale-105"
-                        src={`/wallpapers/${id}-preview.jpg`} alt="" />
-                      <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 to-transparent px-2.5 pt-5 pb-2 text-xs font-medium text-white">
-                        {WALLPAPERS[id]}
-                      </span>
-                      {settings.wallpaperMode === "gallery" && settings.wallpaperPreset === id && <span aria-hidden className="absolute top-2 right-2 grid size-5 place-items-center rounded-full bg-white text-xs font-bold text-black"><UiMark name="check"/></span>}
-                    </button>
-                  ))}
-                </div>
                 {hasWallpaperImage(settings) && <TexturePicker settings={settings} update={update}/>}
                 </div>
                 <h3 className="general-heading">{t("Content")}</h3>
@@ -579,7 +565,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                   <Toggle checked={settings.focusAddressOnNewTab} onChange={(e) => update({focusAddressOnNewTab: e.target.checked})} />
                 </label>
 
-                {([["wordmark","Show wordmark","Display the Micro wordmark above search."],["greeting","Show greeting","Welcome you by time of day."],["showTime","Show the time","Display the clock and optional date."]] as const).map(([key,title,help])=>
+                {([["greeting","Show greeting","Welcome you by time of day."],["showTime","Show the time","Display the clock and optional date."]] as const).map(([key,title,help])=>
                   <label key={key} className={row}><span>{t(title)}<small className="block opacity-65">{t(help)}</small></span>
                     <Toggle checked={settings[key]} onChange={e=>update({[key]:e.target.checked})}/></label>)}
                 {settings.greeting && <label className={row}>

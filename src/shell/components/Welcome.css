@@ -43,7 +43,7 @@
 .welcome footer button,.welcome-nav button { display:inline-flex; justify-content:center; align-items:center; gap:8px }
 .welcome button { padding:10px 14px; border-radius:8px; font-size:14px; font-weight:500 }
 .welcome button:hover { background-color:#8882 }
-.welcome .welcome-skip { color:var(--quiet) }
+.welcome .import-result progress { width:100%; accent-color:var(--accent) }
 .welcome .welcome-next { background:light-dark(#191919,#f4f4f4); color:light-dark(white,#101010); padding:11px 18px; font-weight:600 }
 .welcome .welcome-next:hover { background:light-dark(#353535,#ddd) }
 .welcome-choices>label,.layout-picks button {
@@ -160,3 +160,14 @@
 .welcome-choices > label:has(input[value=duckduckgo]) img { background:#d25c352b }
 .welcome-choices > label:has(input[value=startpage]) img { background:#6563c62b }
 .welcome-choices > label:has(input[value=google]) img { background:#8883 }
+.welcome .setup-files, .welcome .setup-files label {
+  display:grid; gap:10px; overflow-wrap:anywhere; min-width:0;
+}
+.welcome .setup-files {
+  padding:16px; background:#8881; border:1px solid #8884; border-radius:12px; flex:none;
+}
+.welcome .setup-files input:not([type=checkbox]), .welcome .setup-files select {
+  min-width:0; width:100%; background:#8881; padding:10px; border:1px solid #8885; border-radius:8px;
+}
+.welcome .setup-files input::file-selector-button { cursor:pointer; font-weight:600; margin-right:8px }
+.welcome .setup-files .setup-site { grid-template-columns:auto 1fr }

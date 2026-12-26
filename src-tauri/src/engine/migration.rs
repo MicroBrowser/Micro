@@ -137,6 +137,7 @@ fn read(
     history: bool,
     recent: &Recent,
 ) -> Result<Imported, String> {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
     let mut out = Imported::default();
     let retry = format!(
         "Close {} and try again. The selected profile could not be read.",
@@ -164,6 +165,9 @@ fn read(
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )
         .map_err(|_| &retry)?;
+        db.busy_timeout(std::time::Duration::from_secs(2))
+            .map_err(|_| &retry)?;
+        db.progress_handler(10000, Some(move || std::time::Instant::now() >= deadline));
         db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;")
             .map_err(|_| &retry)?;
         if bookmarks && profile.gecko {
@@ -192,6 +196,9 @@ fn read(
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|_| &retry)?;
             let count = rows.len();
+            if std::time::Instant::now() >= deadline {
+                return Err(retry);
+            }
             out.history = recent.import(rows)?;
             out.skipped += count - out.history;
         }

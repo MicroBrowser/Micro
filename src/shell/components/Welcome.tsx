@@ -1,9 +1,11 @@
 import "./Welcome.css";
+import {useSetupFiles} from "./SetupFiles";
 import {fitWelcomeWindow} from "../../browser/welcomeWindow";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {applicationBytes,type MigrationProfile,type BlockingPolicy} from "../../browser/api";
 import {SEARCH_LABELS,type BrowserSettings,type SearchEngine} from "../../browser/types";
 import type {Browser} from "./ChromePanel";
+import {withSetupDeadline} from "../../browser/importDeadline";
 import Palette from "./Palette";
 import {Glyph} from "./Glyph";
 
@@ -25,7 +27,7 @@ const sites=[
 
 const pages=[
   ["Micro",""],
-  ["Bring your bookmarks","Choose a profile, then select Import now. Or start fresh and import later in Backup & transfer."],
+  ["Bring your data","Choose Micro to import a file. To copy a browser profile, close that browser first. You can also start fresh and import later in Backup & transfer."],
   ["Where do you want your tabs?","Choose a sidebar or a top bar. You can change this anytime in Appearance."],
   ["Choose your search engine","This is where searches from the address bar and new tabs go."],
   ["Choose what loads","Micro can block requests to known ad networks and trackers. Some sites may work differently."],
@@ -40,6 +42,7 @@ export default function Welcome({browser:b}:{browser:Browser}){
   const [size,setSize]=useState<number>();
   const [sources,setSources]=useState<MigrationProfile[]>([]);
   const [source,choose]=useState("");
+  const [bookmarks,setBookmarks]=useState(false);
   const [history,setHistory]=useState(false);
   const [imported,setImported]=useState("");
   const [policy,setPolicy]=useState<BlockingPolicy>();
@@ -51,6 +54,8 @@ export default function Welcome({browser:b}:{browser:Browser}){
   const [pending,setPending]=useState<Partial<BrowserSettings>>({});
   const s={...b.settings,...pending};
   const change=(patch:Partial<BrowserSettings>)=>setPending(old=>({...old,...patch}));
+  const files=useSetupFiles(b,report);
+  const fromFile=step===1&&source==="micro"&&!imported;
   const selected=sources.find(p=>p.id===source);
   const layout=s.tabLayout==="horizontal"?"top":s.sidebarRight?"right":"left";
   useLayoutEffect(()=>{
@@ -72,15 +77,11 @@ export default function Welcome({browser:b}:{browser:Browser}){
     report("");
     if(step===0 && next===1){
       setBusy(true);
-      try{setSources(await b.migrationProfiles())}
+      try{setSources(await withSetupDeadline(b.migrationProfiles(),8000))}
       catch{report("Could not find browser profiles. You can still start fresh.")}
       finally{setBusy(false)}
     }
     go(next);
-  }
-  function dismiss(){
-    if(busy)return;
-    b.setSetup(false);
   }
   async function finish(tour=false){
     setBusy(true);report("");
@@ -98,14 +99,29 @@ export default function Welcome({browser:b}:{browser:Browser}){
     finally{setBusy(false)}
   }
   const last=step===7;
-  const importing=step===1&&selected&&!imported;
+  const copyBookmarks=!!selected?.bookmarks&&bookmarks;
+  const copyHistory=!!selected?.history&&history;
+  const importing=step===1&&selected&&!imported&&(copyBookmarks||copyHistory);
   async function advance(){
     if(last)return finish();
-    if(step===1&&selected&&!imported){
+    if(fromFile){
+      if(!files.ready)return;
       await run(async()=>{
-        const result=await b.bringData(selected,selected.bookmarks,selected.history&&(!selected.bookmarks||history));
+        const result=await files.submit();
+        if(!result)return "";
+        files.reset();
         setImported(result);
-        return "";
+        go(2);
+        return "Import complete. "+result;
+      });
+      return;
+    }
+    if(importing&&selected){
+      await run(async()=>{
+        const result=await b.bringData(selected,copyBookmarks,copyHistory);
+        setImported(result);
+        go(2);
+        return "Import complete. "+result;
       });
       return;
     }
@@ -113,11 +129,11 @@ export default function Welcome({browser:b}:{browser:Browser}){
   }
   return <dialog ref={dialog} aria-labelledby="welcome-title" className="welcome"
     style={{"--accent":s.palette||"#5575ce"} as React.CSSProperties}
-    onCancel={e=>{e.preventDefault();dismiss()}} onKeyDown={e=>e.stopPropagation()}>
+    onCancel={e=>e.preventDefault()} onKeyDown={e=>e.stopPropagation()}>
     <div className="welcome-drag" data-tauri-drag-region/>
     <div className="welcome-stage" data-intro={!step||undefined}>
       <section key={"step-"+step}>
-        {step!==0&&<div className="welcome-nav"><button disabled={busy} onClick={()=>move(step-1)}><Glyph name="left"/>Back</button>
+        {step!==0&&<div className="welcome-nav"><button disabled={busy} onClick={()=>{if(fromFile){files.reset();choose("")}void move(step-1)}}><Glyph name="left"/>Back</button>
           <span>Setup {step} / 7</span></div>}
         <h1 id="welcome-title" tabIndex={-1} ref={heading}>
           {!step&&<img className="welcome-logo" src="/micro-icon.png" alt=""/>}
@@ -130,12 +146,16 @@ export default function Welcome({browser:b}:{browser:Browser}){
         </label>}
         {step===0?<><p>A lightweight browser for Windows with spaces, split view and built-in ad blocking.</p>
           <small>{size?(size/1e6).toFixed(1)+" MB app · ":""}Uses the shared WebView2 runtime.</small></>:<p>{pages[step][1]}</p>}
+        {busy&&importing&&<div className="import-result" role="status">
+          <p>Copying {copyBookmarks&&copyHistory?"bookmarks and history":copyBookmarks?"bookmarks":"history"} from {selected.browser}…</p>
+          <progress aria-label="Importing browser data"/>
+        </div>}
+        {busy&&fromFile&&<progress aria-label="Reading Micro exports"/>}
         {message&&<p role="status">{message}</p>}
         <footer>
-          {!last&&<button className="welcome-skip" disabled={busy} onClick={dismiss}>{step===1?"Exit setup":step?"Discard changes":"Skip setup"}</button>}
           {step===7&&<button disabled={busy} onClick={()=>void finish(true)}>Take a tour</button>}
-          <button className="welcome-next" disabled={busy} onClick={()=>void advance()}>
-            {last?"Start browsing":step===0?"Continue":importing?(busy?"Importing…":"Import now"):"Next"} <Glyph name="arrow"/></button>
+          <button className="welcome-next" disabled={busy||(fromFile&&!files.ready)} onClick={()=>void advance()}>
+            {fromFile?(busy?"Working…":files.action):last?"Start browsing":step===0?(busy?"Finding profiles…":"Continue"):importing?(busy?"Importing…":"Import now"):step===1&&selected&&!imported?"Continue without importing":"Next"} <Glyph name="arrow"/></button>
         </footer>
       </section>
       <div key="divider" className="welcome-progress" role="progressbar" aria-label="Setup"
@@ -145,15 +165,23 @@ export default function Welcome({browser:b}:{browser:Browser}){
       </div>
       {step>0&&<fieldset key={"choices-"+step} disabled={busy} className="welcome-choices" data-step={step} data-pins={step===5||undefined}>
         {step===1&&(imported?<div className="import-result" role="status"><h3>Import complete</h3><p>{imported}</p><small>Select Next to continue setup.</small></div>:<>
-          <label><input type="radio" name="browser" checked={!source} onChange={()=>choose("")}/>Start fresh</label>
+          <label><input type="radio" name="browser" checked={!source} onChange={()=>{choose("");files.reset()}}/>Start fresh</label>
+          <label><input type="radio" name="browser" checked={source==="micro"} onChange={()=>{choose("micro");files.reset()}}/>
+            <span className="import-name">Micro<small>Backup, bookmarks or history</small></span>
+            <img width="32" height="32" alt="" src="/micro-icon.png"/>
+          </label>
+          {fromFile&&files.controls}
           {sources.map(item=><label key={item.id}><input type="radio" name="browser" checked={source===item.id}
-            onChange={()=>{choose(item.id);setHistory(!item.bookmarks)}}/>
+            onChange={()=>{choose(item.id);setBookmarks(item.bookmarks);setHistory(false);files.reset()}}/>
             <span className="import-name">{item.browser}<small>{item.name}</small></span>
             <img width="32" height="32" alt="" src={"/browsers/"+item.browser.toLowerCase().replace(" ","-")+".png"}/>
           </label>)}
           {selected&&<>
-            {selected.history&&<label><input type="checkbox" checked={history} disabled={!selected.bookmarks} onChange={e=>setHistory(e.target.checked)}/>Include recent history</label>}
-            <small>Your original browser keeps its data. Imported items stay in Micro if you exit setup.</small>
+            {selected.bookmarks&&<label><input type="checkbox" checked={bookmarks} onChange={e=>{setBookmarks(e.target.checked);report("")}}/>Bookmarks</label>}
+            {selected.history&&<label><input type="checkbox" checked={history} onChange={e=>{setHistory(e.target.checked);report("")}}/>
+              <span className="import-name">Recent history<small>Copy up to 250 pages you visited recently.</small></span>
+            </label>}
+            <small>{!selected.bookmarks?"No bookmarks found in this profile. ":""}Your original browser keeps its data.</small>
           </>}
         </>)}
         {step===2&&<>

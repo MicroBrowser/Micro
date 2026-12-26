@@ -1,5 +1,13 @@
 # Micro changelog
 
+## 0.1.2
+
+- With automatic updates on, Micro checks for updates when you turn the setting on, at startup and daily. It downloads verified updates and installs them when you close Micro. You can follow progress or retry in Settings → About.
+- Track file downloads in the toolbar and Library. Site icons help you find recent downloads.
+- During setup, choose a browser profile, import bookmarks and optional recent history, and see what came over. For later imports, use Backup & transfer.
+- Drag a tab into the pinned area, even when it is empty. Clear slides open tabs away without asking for confirmation. Pinned tabs, folders and split views stay in place.
+- Switching layouts is smoother, and folders have more room below pinned tabs.
+
 ## 0.1.1
 
 - Sign-in popups on Windows can send a reply back to the original page. An orange dot on Site controls beside the address bar shows when a popup was blocked. Under Permissions, set Automatic popups to Allow for a trusted site, then try again. Private tabs ignore saved exceptions.

@@ -89,16 +89,17 @@ In our Windows test, Micro was **1.7× lighter on RAM than Chrome** and **26.7×
 Micro looks for local profiles from the following browsers.
 
 <p>
-  <img src="public/browsers/brave.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Brave &emsp;
-  <img src="public/browsers/chrome.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chrome &emsp;
-  <img src="public/browsers/chromium.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chromium &emsp;
-  <img src="public/browsers/edge.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Edge &emsp;
-  <img src="public/browsers/firefox.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Firefox &emsp;
-  <img src="public/browsers/librewolf.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;LibreWolf &emsp;
-  <img src="public/browsers/opera.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera &emsp;
-  <img src="public/browsers/opera-gx.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera&nbsp;GX &emsp;
-  <img src="public/browsers/vivaldi.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Vivaldi &emsp;
-  <img src="public/browsers/zen.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Zen
+  <img src="docs/browser-badges/brave.svg" alt="Brave" height="32" />
+  <img src="docs/browser-badges/chrome.svg" alt="Chrome" height="32" />
+  <img src="docs/browser-badges/chromium.svg" alt="Chromium" height="32" />
+  <img src="docs/browser-badges/edge.svg" alt="Edge" height="32" />
+  <img src="docs/browser-badges/firefox.svg" alt="Firefox" height="32" />
+  <br />
+  <img src="docs/browser-badges/librewolf.svg" alt="LibreWolf" height="32" />
+  <img src="docs/browser-badges/opera.svg" alt="Opera" height="32" />
+  <img src="docs/browser-badges/opera-gx.svg" alt="Opera GX" height="32" />
+  <img src="docs/browser-badges/vivaldi.svg" alt="Vivaldi" height="32" />
+  <img src="docs/browser-badges/zen.svg" alt="Zen" height="32" />
 </p>
 
 During setup, select a detected profile to import bookmarks and, if available, recent history. You can also import later in **Settings > Backup & transfer**. Passwords and signed-in sessions stay in your old browser.
@@ -116,7 +117,7 @@ During setup, select a detected profile to import bookmarks and, if available, r
 | --- | --- | --- | --- |
 | Windows | x64 | [`Micro-Windows-x64-setup.exe`](https://github.com/MicroBrowser/Micro/releases/latest/download/Micro-Windows-x64-setup.exe) | Windows 10 or 11 with WebView2 |
 
-The [v0.1.1 Windows preview](CHANGELOG.md#011) adds site popup permissions and batch removal of site data. Setup may need internet access to install WebView2. If you already use Micro, open **Settings → About → Upgrade**.
+The [v0.1.2 Windows preview](CHANGELOG.md#012) adds automatic updates on exit, download progress and drag-to-pin tabs. Setup may need internet access to install WebView2. If you already use Micro, open **Settings → About → Upgrade**.
 
 The preview installer has no Windows publisher signature. If SmartScreen shows **Windows protected your PC**, verify the download against `SHA256SUMS` on the [official release page](https://github.com/MicroBrowser/Micro/releases/latest). Only if the hash matches and you trust the source, choose **More info**, then **Run anyway**. Follow the setup prompts and open Micro from the Start menu.
 

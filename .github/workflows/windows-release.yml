@@ -1,7 +1,5 @@
 name: Windows release
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       operation:
@@ -20,7 +18,8 @@ concurrency: windows-release
 
 jobs:
   release:
-    if: github.repository == 'MicroBrowser/Micro' && (github.event_name == 'push' || github.ref == 'refs/heads/main')
+    if: github.repository == 'MicroBrowser/Micro' && github.ref == 'refs/heads/main'
+    environment: production
     runs-on: windows-latest
     timeout-minutes: 60
     env:

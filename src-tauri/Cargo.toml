@@ -19,6 +19,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [features]
+dev-channel = []
 signed-updates = ["dep:tauri-plugin-updater"]
 
 [dependencies]

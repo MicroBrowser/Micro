@@ -2,7 +2,7 @@
   <img src="public/micro-logo.png" alt="" width="112" />
   <h1>Micro</h1>
   <p>
-    <a href="https://github.com/MicroBrowser/Micro/releases">Windows releases</a> ·
+    <a href="https://github.com/MicroBrowser/Micro/releases">Release notes</a> ·
     <a href="https://microbrowser.app">Website</a> ·
     <a href="https://microbrowser.app/docs">Docs</a> ·
     <a href="CONTRIBUTING.md">Contributing</a> ·
@@ -39,6 +39,18 @@ Micro is an open-source browser for Windows built with Rust, Tauri and React. It
 
 [![MicroBrowser demo with a floating note and focus timer over a customized trail guide](.github/readme/focus-story.webp)](.github/readme/focus-story.webp)
 
+## Get Micro for Windows
+
+[**Download Micro for Windows x64**](https://github.com/MicroBrowser/Micro/releases/latest/download/Micro-Windows-x64-setup.exe) · [v0.1.0 preview](https://github.com/MicroBrowser/Micro/releases/tag/v0.1.0) · 10.69 MB download · 17.11 MB installed
+
+Run `Micro-Windows-x64-setup.exe` and open Micro from the Start menu. The installer may need an internet connection to install WebView2. The app size excludes this shared runtime and your profile.
+
+The installer has no Windows publisher signature, so SmartScreen may show an unknown publisher warning. You can compare the SHA-256 hash of the installer with `SHA256SUMS` on the release page.
+
+For signed app updates, open **Settings > About** and select **Upgrade**. Turn on **Update automatically** for daily checks starting next launch. Verified updates install when you close Micro.
+
+[Changelog](https://microbrowser.app/release-notes) · [Windows benchmarks](https://microbrowser.app/#benchmarks) · [Roadmap](ROADMAP.md)
+
 ## Inside Micro
 
 Create a **Space** for a trip and group your booking tabs by city. Open a map beside your itinerary in **Split View**. You can pin the train timetable and switch back to your work Space without closing anything.
@@ -68,7 +80,7 @@ Create a **Space** for a trip and group your booking tabs by city. Open a map be
 
 Micro looks for local profiles from the following browsers.
 
-Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+<img src="public/browsers/brave.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Brave · <img src="public/browsers/chrome.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chrome · <img src="public/browsers/chromium.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chromium · <img src="public/browsers/edge.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Edge · <img src="public/browsers/firefox.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Firefox · <img src="public/browsers/librewolf.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;LibreWolf · <img src="public/browsers/opera.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera · <img src="public/browsers/opera-gx.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera&nbsp;GX · <img src="public/browsers/vivaldi.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Vivaldi · <img src="public/browsers/zen.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Zen
 
 During setup, select a detected profile to import bookmarks and, if available, recent history. You can also import later in **Settings > Backup & transfer**. Passwords and signed-in sessions stay in your old browser.
 

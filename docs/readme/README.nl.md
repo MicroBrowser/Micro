@@ -2,6 +2,7 @@
   <img src="../../public/micro-logo.png" alt="" width="112" />
   <h1>Micro</h1>
   <p>
+    <a href="https://github.com/MicroBrowser/Micro/releases/latest/download/Micro-Windows-x64-setup.exe">Windows x64 (.exe)</a> ·
     <a href="https://microbrowser.app">Website</a> ·
     <a href="https://microbrowser.app/docs">Documentatie</a> ·
     <a href="../../CONTRIBUTING.md">Bijdragen</a> ·
@@ -65,7 +66,7 @@ Geef elk project een eigen **ruimte**. Groepeer voor een reis de tabbladen met v
 
 ## Overstappen
 
-Brave · Chrome · Chromium · Edge · Firefox · Opera · Opera GX · Vivaldi · Zen
+<img src="../../public/browsers/brave.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Brave · <img src="../../public/browsers/chrome.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chrome · <img src="../../public/browsers/chromium.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Chromium · <img src="../../public/browsers/edge.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Edge · <img src="../../public/browsers/firefox.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Firefox · <img src="../../public/browsers/librewolf.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;LibreWolf · <img src="../../public/browsers/opera.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera · <img src="../../public/browsers/opera-gx.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Opera&nbsp;GX · <img src="../../public/browsers/vivaldi.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Vivaldi · <img src="../../public/browsers/zen.png" width="18" height="18" align="absmiddle" alt="" />&nbsp;Zen
 
 Kies tijdens de installatie een gevonden profiel om bladwijzers en eventueel recente geschiedenis te importeren. Dit kan ook later via de instellingen voor back-ups en overdracht. Wachtwoorden en sessies blijven in de oude browser.
 

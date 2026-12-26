@@ -7,6 +7,11 @@ on:
   push:
     branches: [main, dev]
   workflow_dispatch:
+    inputs:
+      benchmarks:
+        description: Run lifecycle and packaged browser benchmarks for a major release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -72,8 +77,10 @@ jobs:
       - run: cargo +stable fmt -- --check
       - run: cargo +stable check --locked
       - run: cargo +stable test --locked --lib
-      - run: cargo +stable build --locked --example lifecycle
-      - run: python -B ../benchmark/lifecycle.py
+      - if: inputs.benchmarks == true
+        run: cargo +stable build --locked --example lifecycle
+      - if: inputs.benchmarks == true
+        run: python -B ../benchmark/lifecycle.py
       - run: npm install --global pnpm@12.29.0
       - uses: actions/setup-node@v6
         with:
@@ -84,12 +91,13 @@ jobs:
         working-directory: .
       - run: pnpm build
         working-directory: .
-      - run: python -B benchmark/windows_app.py
+      - if: inputs.benchmarks == true
+        run: python -B benchmark/windows_app.py
         working-directory: .
         env:
           RUSTUP_TOOLCHAIN: stable
       - name: Package Micro Dev
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev' && contains(github.event.pull_request.title, '[test installer]')
         working-directory: .
         shell: pwsh
         run: |
@@ -97,7 +105,7 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $config | Add-Member version "$version-$env:GITHUB_RUN_NUMBER"
           $config | ConvertTo-Json -Depth 10 | Set-Content src-tauri/windows/dev.json -Encoding utf8NoBOM
-          pnpm tauri build --ci --bundles nsis --config src-tauri/windows/dev.json -- --locked
+          node node_modules/@tauri-apps/cli/tauri.js build --ci --bundles nsis --config src-tauri/windows/dev.json '--' --locked
           if ($LASTEXITCODE) { exit 1 }
           $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe
           if (@($setup).Count -ne 1) { throw 'Expected one installer' }

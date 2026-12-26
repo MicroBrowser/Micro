@@ -123,7 +123,7 @@ During setup, choose a browser profile to copy bookmarks or recent history. Choo
 | --- | --- | --- | --- |
 | Windows | x64 | [`Micro-Windows-x64-setup.exe`](https://github.com/MicroBrowser/Micro/releases/latest/download/Micro-Windows-x64-setup.exe) | Windows 10 or 11 with WebView2 |
 
-The [v0.1.2 Windows preview](CHANGELOG.md#012) adds automatic updates on exit, download progress and drag-to-pin tabs. Setup may need internet access to install WebView2. If you already use Micro, open **Settings → About → Upgrade**.
+The [v0.1.3 Windows preview](CHANGELOG.md#013) lets you restore Micro backups during setup and choose bookmarks and history separately. Setup may need internet access to install WebView2. If you already use Micro, open **Settings → About → Upgrade**.
 
 The preview installer has no Windows publisher signature. If SmartScreen shows **Windows protected your PC**, verify the download against `SHA256SUMS` on the [official release page](https://github.com/MicroBrowser/Micro/releases/latest). Only if the hash matches and you trust the source, choose **More info**, then **Run anyway**. Follow the setup prompts and open Micro from the Start menu.
 

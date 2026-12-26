@@ -1,5 +1,13 @@
 # Micro changelog
 
+## 0.1.3
+
+- Choose bookmarks and recent history separately during setup. History is optional even when a browser profile has no bookmarks.
+- Choose Micro to unlock an encrypted `.micro` backup and restore one or all profiles as new profiles. Review site changes before including them.
+- Add bookmarks (HTML) and history (CSV) to the current profile, separately or together during setup. You can also import either file later in Settings → Backup & transfer.
+- See progress while Micro reads a browser profile. If it takes too long, close the other browser and retry, or choose Start fresh to keep setting up Micro without importing.
+- After a successful import, setup moves to the layout step and shows the results. Finish setup to start browsing.
+
 ## 0.1.2
 
 - With automatic updates on, Micro checks for updates when you turn the setting on, at startup and daily. It downloads verified updates and installs them when you close Micro. You can follow progress or retry in Settings → About.

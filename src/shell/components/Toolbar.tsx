@@ -1,5 +1,5 @@
 import {useLayoutEffect,useRef,useState,type HTMLAttributes,type ReactNode} from "react";
-import {toolbarActions,type ToolbarAction} from "../../browser/types";
+import {DEFAULT_SETTINGS,toolbarActions,type ToolbarAction} from "../../browser/types";
 import ChromePanel,{type Browser} from "./ChromePanel";
 import {ToolIcon} from "./ToolIcon";
 import {SearchIcon} from "./Icons";
@@ -125,7 +125,7 @@ export function ToolbarSettings({order,save,layout}:{
   const location=layout==="top"?"To the right of the address bar.":"At the bottom of the "+layout+" sidebar.";
   return <>
     <h3 className="general-heading flex flex-wrap items-center justify-between gap-2">Toolbar buttons
-      <button className="text-xs font-normal hover:underline" onClick={()=>save([...toolbarActions])}>Restore defaults</button>
+      <button className="text-xs font-normal hover:underline" onClick={()=>save([...DEFAULT_SETTINGS.toolbar])}>Restore defaults</button>
     </h3>
     <div className="settings-card">
       <p className="py-3 text-sm">{location} Drag visible buttons left or right to reorder them. <strong className="toolbar-hint">Click to show or hide.</strong></p>

@@ -5,7 +5,7 @@ import {companionQuery,readLog,recordSearch,type SearchLog} from "../browser/com
 import type {BrowserSettings} from "../browser/types";
 
 type View="search"|"history"|"listening";
-export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,notify:(text:string)=>void) {
+export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,notify:(text:string)=>void,desktopLogKey?:string) {
   const prefs=settings.companion;
   const enabled=settings.pet.enabled && prefs.enabled;
   const [anchor,setAnchor]=useState<{x:number;y:number}>();
@@ -23,9 +23,9 @@ export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,
   const [dictating,setDictating]=useState(false);
   const [always,setAlways]=useState(false);
   const [pending,setPending]=useState(false);
-  const [key]=useState(()=>shellStorageKey("micro-companion-log"));
+  const key=desktopLogKey??shellStorageKey("micro-companion-log");
   const [log,setLog]=useState<SearchLog>({recent:[],frequent:[]});
-  const awake=enabled && prefs.voice && !privateMode && always;
+  const awake=enabled && prefs.voice && !privateMode && always && (!settings.pet.desktop || !!desktopLogKey);
   const listening=awake && !view;
   const mounted=useRef(true);
 
@@ -57,7 +57,7 @@ export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,
   const close=useCallback(()=>{
     setWaitingVoice(false);setView(undefined);setSent(undefined);setAnchor(undefined);setDictating(false);setQuery("");setProvider("");setError("");
   },[]);
-  useEffect(()=>{close();setAlways(false)},[privateMode,enabled,close]);
+  useEffect(()=>{close();setAlways(false)},[privateMode,enabled,close,key,settings.pet.desktop]);
   useEffect(()=>{if(!prefs.voice){setAlways(false);setDictating(false)}},[prefs.voice]);
 
   useEffect(()=>{
@@ -130,7 +130,7 @@ export function useCompanionSearch(settings:BrowserSettings,privateMode:boolean,
       setError(cause instanceof Error ? cause.message : "Could not open the search. "+String(cause));
     } finally {setPending(false)}
   }
-  return {view,sent,anchor,open,close,enabled,query,setQuery,provider,setProvider,error,setError,pending,submit,
+  return {desktop:!!desktopLogKey,view,sent,anchor,open,close,enabled,query,setQuery,provider,setProvider,error,setError,pending,submit,
     dictating,always:awake,setAlways,listening,privateMode,log,clear:(part:keyof SearchLog)=>{
       const current=loadLog();
       return current && save({...current,[part]:[]});

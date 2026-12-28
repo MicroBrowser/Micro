@@ -1,5 +1,6 @@
 import {useTranslate} from "../locale";
-import {icons} from "./Glyph";
+import {extraSymbols} from "./spaceSymbols";
+import {Glyph,icons} from "./Glyph";
 import {paths} from "./ToolIcon";
 import Palette, {spacePalette} from "./Palette";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -12,7 +13,7 @@ import { colors, ColorPicker } from "./ColorPicker";
 const hover="rounded-lg transition-colors hover:bg-black/[.06] dark:hover:bg-white/10";
 const smallButton="grid size-7 shrink-0 place-items-center "+hover;
 
-// Short keys fit the existing eight-character icon field alongside custom text.
+// Keep built-in keys within the eight-character storage limit.
 const symbols:Record<string,string>={
   work:"M3 6h18v15H3zM8 6V3h8v3M3 11q9 4 18 0M12 13v2",
   home:"M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9",
@@ -40,25 +41,53 @@ const symbols:Record<string,string>={
   bolt:"M14 2 4 14h7l-1 8 10-12h-7z",
   lock:"M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3",
   tools:paths.settings,history:paths.history,archive:"M2 4h20v5H2zM4 9v11h16V9M9 13h6",
+  ...extraSymbols,
 };
 function symbol(value:string){
   return value.startsWith(":") && Object.prototype.hasOwnProperty.call(symbols,value.slice(1)) ? symbols[value.slice(1)] : undefined;
 }
+const imageIcon = (value:string) => value.startsWith("data:image/png;base64,");
+
+async function readIcon(file:File) {
+  // Windows may supply an empty MIME type for WebP. Decode the file itself.
+  if (file.size > 10*1024*1024) throw new Error("Choose an image up to 10 MB.");
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const context = canvas.getContext("2d")!;
+    const size = Math.min(bitmap.width,bitmap.height);
+    context.drawImage(bitmap,(bitmap.width-size)/2,(bitmap.height-size)/2,size,size,0,0,64,64);
+    return canvas.toDataURL();
+  } finally { bitmap.close(); }
+}
+
+function spaceIconValue(value?:string|null){
+  if(value==="★")return ":star";
+  if(value==="💼")return ":work";
+  return value && (imageIcon(value)||symbol(value)) ? value : "";
+}
+
+function NoIcon(){
+  return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+    <circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>
+  </svg>;
+}
+
 function SpaceIcon({value}:{value:string}){
+  if(imageIcon(value)) return <img alt="" className="size-4 rounded-sm" src={value}/>;
   const path=symbol(value);
   return path?<svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
-    strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg>:<>{value}</>;
+    strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg>:null;
 }
 
 function Mark({space,plain=false}:{space?:Pick<Collection,"icon"|"color">;plain?:boolean}) {
-  if(plain) return <span aria-hidden className="grid size-4 shrink-0 place-items-center text-base leading-none">
-    {!space?.icon || space.icon==="💼" ? <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
-      <rect x="2" y="6" width="20" height="15" rx="3"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M2 11q10 4 20 0M12 12v3"/>
-    </svg> : <SpaceIcon value={space.icon}/>}
-  </span>;
-  if(!space?.icon) return null;
-  return <span aria-hidden className="grid size-5 shrink-0 place-items-center overflow-hidden rounded-md text-[13px] leading-none text-white"
-    style={{backgroundColor:space.color}}><SpaceIcon value={space.icon}/></span>;
+  const value=spaceIconValue(space?.icon);
+  if(!value)return null;
+  if(imageIcon(value))return <img src={value} alt="" draggable={false} className="size-5 shrink-0 rounded-md"/>;
+  if(plain)return <span aria-hidden className="grid size-4 shrink-0 place-items-center"><SpaceIcon value={value}/></span>;
+  return <span aria-hidden className="grid size-5 shrink-0 place-items-center overflow-hidden rounded-md text-white"
+    style={{backgroundColor:space?.color}}><SpaceIcon value={value}/></span>;
 }
 
 function Preview({tabs,icons}:{tabs:Tab[];icons:boolean}) {
@@ -86,9 +115,9 @@ export default function SpaceBar({browser}:{browser:Browser}) {
   const t=useTranslate();
   const {space,vertical,setPanel}=browser;
   const open=browser.panel?.kind==="spaces";
-  if (browser.iconRail) return <button type="button" data-tour="spaces" className={smallButton+" mx-auto my-1"} aria-haspopup="dialog"
+  if (browser.iconRail && !open) return <button type="button" data-tour="spaces" className={smallButton+" mx-auto my-1"} aria-haspopup="dialog"
     aria-label={"Spaces, "+spaceLabel(browser,space)} title={"Switch spaces · "+spaceLabel(browser,space)}
-    onClick={()=>setPanel({kind:"spaces",ids:[]})}><Mark space={space} plain/></button>;
+    onClick={()=>setPanel({kind:"spaces",ids:[]})}>{spaceIconValue(space?.icon)?<Mark space={space} plain/>:<NoIcon/>}</button>;
   return <div className={"relative z-30 flex shrink-0 items-center gap-1 "+(vertical?"space-switcher mx-2 mt-0 mb-0.5 h-8 justify-between":"max-w-36")}>
     <button type="button" data-tour="spaces" aria-label={"Spaces, "+spaceLabel(browser,space)} title="Switch spaces" aria-haspopup="dialog" aria-expanded={open}
       className={(vertical?"flex-initial pl-1 ":"flex-1 pl-1 ")+"flex h-[30px] min-w-0 items-center gap-2 pr-1.5 text-[13px] font-semibold tracking-tight text-zinc-700 dark:text-zinc-300 "+hover}
@@ -158,7 +187,15 @@ export function SpaceEditor({item,count,error,back,canDelete,submit,preview}:{
   preview?:(color:string|null|undefined)=>void;
   item:Collection|null;count:number;error:string;back:()=>void;canDelete:boolean;submit:(action:Organization)=>void;
 }) {
-  const [icon,setIcon]=useState(item?.icon??"");
+  const translate=useTranslate();
+  const [reading,setReading]=useState(false);
+  const [uploadError,setUploadError]=useState("");
+  const fileInput=useRef<HTMLInputElement>(null);
+  const initial=spaceIconValue(item?.icon);
+  const [uploaded,setUploaded]=useState(imageIcon(initial)?initial:"");
+  const [icon,setIcon]=useState(initial);
+  const choose=(value:string)=>{setIcon(value);setUploadError("")};
+  const tile=hover+" grid h-7 place-items-center aria-pressed:bg-zinc-500/20 aria-pressed:ring-1 aria-pressed:ring-inset";
   const [color,setColor]=useState(item?.color??colors[1]);
   const [theme,setTheme]=useState(()=>spacePalette(item));
   useLayoutEffect(()=>{
@@ -181,6 +218,7 @@ export function SpaceEditor({item,count,error,back,canDelete,submit,preview}:{
     if(e.key==="Escape"){e.preventDefault();back();}
   }} onSubmit={event=>{
     event.preventDefault();
+    if(reading)return;
     const fields={name:name.trim(),color,icon,theme};
     submit(item?{kind:"rename",id:item.id,...fields}:{kind:"space",...fields});
   }}>
@@ -188,25 +226,54 @@ export function SpaceEditor({item,count,error,back,canDelete,submit,preview}:{
       <Mark space={{icon,color}}/>
       <input className="min-w-0 flex-1 py-2" autoFocus required maxLength={48} name="name" aria-label="Space name" placeholder="Space name" value={name} onChange={e=>setName(e.target.value)}/>
     </div>
-    <section><div className="caption">Icon<input aria-label="Custom symbol" maxLength={8} placeholder="Custom" value={symbol(icon)?"":icon} onChange={e=>setIcon(e.target.value)}/></div>
+    <section><div className="caption space-icon-caption">Icon
+      <input ref={fileInput} type="file" hidden accept=".webp,.png,.jpg,.jpeg,.gif,.bmp,.avif,image/webp,image/png,image/jpeg,image/gif,image/bmp,image/avif" disabled={reading}
+        onChange={async e=>{
+          const file=e.target.files?.[0];
+          e.target.value="";
+          if(!file)return;
+          setReading(true);
+          setUploadError("");
+          try {
+            const image=await readIcon(file);
+            setUploaded(image);
+            choose(image);
+          }
+          catch(error){ setUploadError(error instanceof DOMException?"Unable to read this image.":String(error)); }
+          finally { setReading(false); }
+        }}/>
+      <div className="space-icon-actions">
+        <button className={tile} disabled={reading} type="button" aria-pressed={!icon}
+          title={translate("No icon")} aria-label={translate("No icon")} onClick={()=>choose("")}>
+          <NoIcon/>
+        </button>
+        <button className={tile} disabled={reading} type="button" title={translate("Upload image")}
+          aria-label={translate("Upload image")} onClick={()=>fileInput.current?.click()}>
+          <Glyph name="upload"/>
+        </button>
+        {uploaded&&<button type="button" disabled={reading} className={tile} aria-pressed={icon===uploaded}
+          title={translate("Uploaded image")} aria-label={translate("Uploaded image")} onClick={()=>choose(uploaded)}>
+          <SpaceIcon value={uploaded}/>
+        </button>}
+      </div></div>
       <div className="grid max-h-36 grid-cols-[repeat(auto-fill,minmax(28px,1fr))] gap-1 overflow-y-auto overscroll-contain">
-        {["",...Object.keys(symbols)].map(name=>{
-          const value=name?":"+name:"";
-          const label=name?name[0].toUpperCase()+name.slice(1):"No icon";
-          return <button key={name} type="button" aria-label={label} title={label} aria-pressed={value===icon} onClick={()=>setIcon(value)}
-            className={hover+" grid h-7 place-items-center aria-pressed:bg-zinc-500/20 aria-pressed:ring-1 aria-pressed:ring-inset"}>
-            {name?<SpaceIcon value={value}/>:<span aria-hidden>⊘</span>}
+        {Object.keys(symbols).map(name=>{
+          const value=":"+name;
+          const label=name[0].toUpperCase()+name.slice(1);
+          return <button disabled={reading} key={name} type="button" aria-label={label} title={label} aria-pressed={value===icon} onClick={()=>choose(value)} className={tile}>
+            <SpaceIcon value={value}/>
           </button>
         })}
       </div>
     </section>
-    <ColorPicker value={color} onChange={setColor}/>
+    {uploadError&&<p role="alert">{uploadError}</p>}
+    {symbol(icon)&&<ColorPicker label="Icon color" value={color} onChange={setColor}/>}
     <Palette inherit value={theme} onChange={setTheme}/>
     {error&&<p role="alert">{error}</p>}
     <footer>
       {item&&canDelete?<button type="button" className="danger" onClick={()=>setConfirm(true)}>Delete…</button>
         :<button type="button" onClick={back}>Back</button>}
-      <button className="primary">{item?"Done":"Create"}</button>
+      <button disabled={reading} className="primary">{item?"Done":"Create"}</button>
     </footer>
   </form>;
 }

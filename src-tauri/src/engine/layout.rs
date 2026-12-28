@@ -227,6 +227,35 @@ pub fn resized(window: &Window) -> Result<(), String> {
 
 // Glass belongs to the outer HWND and the trusted shell only. Page controllers
 // keep their opaque backgrounds, including during navigation and split view.
+// DWM chooses the backdrop from the native frame, independently of shell CSS.
+pub fn set_frame_dark(shell: tauri::Webview, dark: bool) -> Result<(), String> {
+    if shell.label() != "main" {
+        return Err("Only the main window can change the frame".into());
+    }
+    #[cfg(windows)]
+    {
+        use windows::Win32::{
+            Foundation::HWND,
+            Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute},
+        };
+        let window = shell.window();
+        let hwnd = HWND(window.hwnd().map_err(|e| e.to_string())?.0);
+        let value = i32::from(dark);
+        unsafe {
+            DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                std::ptr::from_ref(&value).cast(),
+                std::mem::size_of_val(&value) as u32,
+            )
+            .map_err(|e| e.to_string())?;
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = dark;
+    Ok(())
+}
+
 pub fn window_glass(shell: tauri::Webview, enabled: bool) -> Result<(), String> {
     if shell.label() != "main" {
         return Err("Only the main window supports glass".into());
@@ -258,6 +287,180 @@ pub fn window_glass(shell: tauri::Webview, enabled: bool) -> Result<(), String> 
         Err("Glass requires Windows".into())
     } else {
         Ok(())
+    }
+}
+
+#[cfg(windows)]
+pub fn hide_native_title(window: &Window) -> Result<(), String> {
+    use windows::Win32::{
+        Foundation::HWND,
+        Graphics::Dwm::{
+            DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+            DwmSetWindowAttribute,
+        },
+        UI::Controls::{
+            SetWindowThemeAttribute, WTA_NONCLIENT, WTA_OPTIONS, WTNCA_NODRAWCAPTION,
+            WTNCA_NODRAWICON,
+        },
+    };
+    // Keep the taskbar title and application icon, but suppress their native
+    // frame painting even when glass is disabled or Windows redraws the frame.
+    let hwnd = HWND(window.hwnd().map_err(|e| e.to_string())?.0);
+    custom_frame::install(hwnd)?;
+    // A shadowless frame loses automatic rounding. Let Windows 11 round it
+    // when restored and handle maximized windows and resize targets itself.
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            std::ptr::from_ref(&DWMWCP_ROUND).cast(),
+            std::mem::size_of_val(&DWMWCP_ROUND) as u32,
+        );
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_BORDER_COLOR,
+            std::ptr::from_ref(&DWMWA_COLOR_NONE).cast(),
+            std::mem::size_of_val(&DWMWA_COLOR_NONE) as u32,
+        );
+    }
+    let flags = WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON;
+    let options = WTA_OPTIONS {
+        dwFlags: flags,
+        dwMask: flags,
+    };
+    unsafe {
+        SetWindowThemeAttribute(
+            hwnd,
+            WTA_NONCLIENT,
+            std::ptr::from_ref(&options).cast(),
+            std::mem::size_of_val(&options) as u32,
+        )
+        .map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(windows)]
+mod custom_frame {
+    use windows::Win32::{
+        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+        UI::{
+            Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+            WindowsAndMessaging::{
+                GWL_STYLE, GetWindowLongW, STYLESTRUCT, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+                SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowLongW, SetWindowPos, WM_NCACTIVATE,
+                WM_NCDESTROY, WM_NCPAINT, WM_STYLECHANGING, WS_CAPTION,
+            },
+        },
+    };
+
+    // Micro owns the caption for the lifetime of the main window. Changes to
+    // the backdrop must never restore the system title behind the WebView.
+    unsafe extern "system" fn filter(
+        hwnd: HWND,
+        msg: u32,
+        w: WPARAM,
+        l: LPARAM,
+        id: usize,
+        _: usize,
+    ) -> LRESULT {
+        unsafe {
+            if msg == WM_NCPAINT {
+                return LRESULT(0);
+            }
+            if msg == WM_NCACTIVATE {
+                // Tao still needs activation events. Passing -1 prevents
+                // DefWindowProc from painting the caption on focus changes.
+                return DefSubclassProc(hwnd, msg, w, LPARAM(-1));
+            }
+            if msg == WM_STYLECHANGING && w.0 as i32 == GWL_STYLE.0 {
+                // Windows supplies a writable STYLESTRUCT for this message.
+                (*(l.0 as *mut STYLESTRUCT)).styleNew &= !WS_CAPTION.0;
+            } else if msg == WM_NCDESTROY {
+                let _ = RemoveWindowSubclass(hwnd, Some(filter), id);
+            }
+            DefSubclassProc(hwnd, msg, w, l)
+        }
+    }
+
+    pub(super) fn install(hwnd: HWND) -> Result<(), String> {
+        unsafe {
+            if !SetWindowSubclass(hwnd, Some(filter), 1, 0).as_bool() {
+                return Err("Could not hide the native caption".into());
+            }
+            let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+            SetWindowLongW(hwnd, GWL_STYLE, (style & !WS_CAPTION.0) as i32);
+            SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+            .map_err(|e| e.to_string())
+        }
+    }
+
+    #[test]
+    fn custom_frame_blocks_caption_paint_and_preserves_activation() {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, SendMessageW, WS_MAXIMIZEBOX, WS_OVERLAPPEDWINDOW,
+        };
+        unsafe extern "system" fn probe(
+            hwnd: HWND,
+            msg: u32,
+            w: WPARAM,
+            l: LPARAM,
+            _: usize,
+            _: usize,
+        ) -> LRESULT {
+            match msg {
+                WM_NCPAINT => LRESULT(42),
+                WM_NCACTIVATE => LRESULT(if l.0 == -1 { 10 + w.0 as isize } else { 1 }),
+                _ => unsafe { DefSubclassProc(hwnd, msg, w, l) },
+            }
+        }
+        unsafe {
+            let hwnd = CreateWindowExW(
+                Default::default(),
+                windows::core::w!("STATIC"),
+                None,
+                WS_OVERLAPPEDWINDOW,
+                0,
+                0,
+                400,
+                300,
+                None,
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+            let original = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+            assert_eq!(original & WS_CAPTION.0, WS_CAPTION.0);
+            assert!(SetWindowSubclass(hwnd, Some(probe), 2, 0).as_bool());
+            install(hwnd).unwrap();
+            assert_eq!(
+                GetWindowLongW(hwnd, GWL_STYLE) as u32,
+                original & !WS_CAPTION.0
+            );
+            let changed = original & !WS_MAXIMIZEBOX.0;
+            SetWindowLongW(hwnd, GWL_STYLE, changed as i32);
+            assert_eq!(
+                GetWindowLongW(hwnd, GWL_STYLE) as u32,
+                changed & !WS_CAPTION.0
+            );
+            assert_eq!(SendMessageW(hwnd, WM_NCPAINT, Some(WPARAM(1)), None).0, 0);
+            for active in [0, 1] {
+                assert_eq!(
+                    SendMessageW(hwnd, WM_NCACTIVATE, Some(WPARAM(active)), None).0,
+                    10 + active as isize
+                );
+            }
+            let _ = RemoveWindowSubclass(hwnd, Some(probe), 2);
+            DestroyWindow(hwnd).unwrap();
+        }
     }
 }
 
@@ -490,13 +693,9 @@ fn position_pages(window: &Window, state: &PageLayout) -> Result<(), String> {
     Ok(())
 }
 
-pub fn webview_background(dark: bool) -> Color {
-    if dark {
-        Color(9, 9, 11, 255)
-    } else {
-        Color(250, 250, 250, 255)
-    }
-}
+// Transparent documents rely on the standard white canvas. Site colors and
+// Chromium's optional darkening are applied separately from the shell theme.
+pub const PAGE_CANVAS: Color = Color(255, 255, 255, 255);
 
 #[cfg(not(windows))]
 fn clip_pages(_: &Window, _: &PageLayout) -> Result<(), String> {

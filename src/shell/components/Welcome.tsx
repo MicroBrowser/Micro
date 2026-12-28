@@ -188,6 +188,10 @@ export default function Welcome({browser:b}:{browser:Browser}){
           <div className="layout-picks">{(["left","top","right"] as const).map(side=>
             <button aria-pressed={layout===side} key={side} onClick={()=>change(side==="top"?{tabLayout:"horizontal"}:{tabLayout:"expanded",sidebarRight:side==="right"})}>
               <span data-side={side}/>{side}</button>)}</div>
+          <div className="layout-picks" role="group" aria-label="Theme">
+            {(["system","light","dark"] as const).map(theme=>
+              <button key={theme} aria-pressed={s.theme===theme} onClick={()=>change({theme})}>{theme}</button>)}
+          </div>
           <Palette value={s.palette} onChange={palette=>change({palette})}/>
         </>}
         {step===3&&Object.entries(SEARCH_LABELS).map(([code,title])=>

@@ -62,6 +62,5 @@ pub use tabs::{
     switch_session, unsplit,
 };
 pub use webviews::{
-    PagePreferences, configure_pages, find, history, reload, set_background, set_page_zoom,
-    split_guide, stop,
+    PagePreferences, configure_pages, find, history, reload, set_page_zoom, split_guide, stop,
 };

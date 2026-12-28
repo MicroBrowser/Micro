@@ -62,9 +62,11 @@ pub fn watch(
     id: u32,
     core: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2,
 ) -> windows::core::Result<()> {
+    use super::super::ShellEmitter;
     use webview2_com::{Microsoft::Web::WebView2::Win32::*, ProcessFailedEventHandler};
     let owner = app.clone();
     let mut last: Option<Instant> = None;
+    let mut warned: Option<Instant> = None;
     unsafe {
         let mut token = 0;
         core.add_ProcessFailed(
@@ -74,6 +76,16 @@ pub fn watch(
                 };
                 let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED;
                 args.ProcessFailedKind(&mut kind)?;
+                // A busy renderer may recover and still hold unsaved form data.
+                if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE {
+                    if state::active_id(&owner) == Some(id)
+                        && warned.is_none_or(|t| t.elapsed().as_secs() >= 30)
+                    {
+                        warned = Some(Instant::now());
+                        let _ = owner.emit_shell("tab-unresponsive", id);
+                    }
+                    return Ok(());
+                }
                 if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
                     let safe = snapshot(&owner).is_ok_and(|s| {
                         s.tabs

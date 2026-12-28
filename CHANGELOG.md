@@ -1,5 +1,16 @@
 # Micro changelog
 
+## 0.2.0
+
+- Personalize spaces with uploaded icons, including WebP, or choose no icon. Set a default palette in Appearance and override it for individual spaces.
+- Select and resize an area before saving a page capture. Drag files from Windows onto sites that accept uploads.
+- Move or hide the focus timer and drag to adjust your daily goal.
+- Choose up to three pets from 27 companions. They can follow the pointer together and open chat on the desktop while Micro stays minimized.
+- Sidebar transitions and space swipes keep tabs within the sidebar. Zoom feedback leaves the page in place.
+- Failed pages distinguish offline connections, address lookups and timeouts. Refresh retries the failed address.
+- Improved account sign-in links, tab recovery, window placement and forced dark mode for Google Docs.
+- Find email support in Help. The automatic update switch saves your preference. Use Check for updates for an immediate check.
+
 ## 0.1.3
 
 - New tabs use a cloud wallpaper in place of the four previous backgrounds. Custom images, solid colors and saved theme choices stay in place. The wordmark above search and its setting have been removed.

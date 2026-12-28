@@ -1,9 +1,17 @@
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Action } from "./shortcuts";
 import { emitTo, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getBrowserState } from "./api";
 import type { BrowserSettings, BrowserState, OpenTabPayload, Tab } from "./types";
 
 export type DesktopPetState = {
+  slot:number;
+  count:number;
+  options:Pick<BrowserSettings,"companion"|"searchEngine"|"provider"|"searchSites"|"autocomplete">;
+  privateMode:boolean;
+  dark:boolean;
+  logKey:string;
+  shortcut?: "petSearch"|"petHistory"|"petVoice"|"petListening";
   search: boolean;
   listening: boolean;
   pet: BrowserSettings["pet"];
@@ -13,13 +21,15 @@ export type DesktopPetState = {
 };
 
 export const sendDesktopPet = (state: DesktopPetState) =>
-  emitTo("desktop-pet", "desktop-pet-state", state);
+  emitTo(state.slot ? "desktop-pet-"+(state.slot+1) : "desktop-pet", "desktop-pet-state", state);
 
 export const listenDesktopPet = (receive: (state: DesktopPetState) => void) =>
-  listen<DesktopPetState>("desktop-pet-state", ({payload}) => receive(payload));
+  getCurrentWindow().listen<DesktopPetState>("desktop-pet-state", ({payload}) => receive(payload));
 
-export async function listenPetWindow(ready: () => void, dismiss: () => void) {
-  const stop = await listen("desktop-pet-ready", ready);
+export const listenPetChatClose=(close:()=>void)=>getCurrentWindow().listen("desktop-pet-close-chat",close);
+
+export async function listenPetWindow(ready: (label:string) => void, dismiss: () => void) {
+  const stop = await listen<string>("desktop-pet-ready", ({payload})=>ready(payload));
   try {
     const close = await listen("desktop-pet-dismiss", dismiss);
     return () => { stop(); close(); };
@@ -60,6 +70,7 @@ export type BrowserEventHandlers = {
   onPopupBlocked?: (id:number, origin:string, embedded:boolean) => void;
   onOpenRequest?: (payload: OpenTabPayload) => void;
   onTabLoading?: (id: number, loading: boolean) => void;
+  onTabUnresponsive?: (id:number) => void;
 };
 
 export type ShellAction =
@@ -84,6 +95,7 @@ export type ShellAction =
   | ["reading", [number, number]]
   | ["popup-blocked", [number,string,boolean]]
   | ["tab-open-request", OpenTabPayload]
+  | ["tab-unresponsive", number]
   | ["tab-load-state", [number, boolean]];
 
 export function dispatchShellAction(handlers: BrowserEventHandlers, [kind, data]: ShellAction) {
@@ -118,6 +130,7 @@ export function dispatchShellAction(handlers: BrowserEventHandlers, [kind, data]
     case "popup-blocked": return handlers.onPopupBlocked?.(...data);
     case "tab-open-request": return handlers.onOpenRequest?.(data);
     case "tab-load-state": return handlers.onTabLoading?.(...data);
+    case "tab-unresponsive": return handlers.onTabUnresponsive?.(data);
   }
 }
 

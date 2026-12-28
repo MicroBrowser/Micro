@@ -14,14 +14,14 @@ const row="flex items-center justify-between gap-4 py-3 text-sm";
 function Listening({search,settings}:Props) {
   const t=useTranslate();
   return <>
-    <label className={row}>
+    {settings.pet.desktop && !search?.desktop ? <p className="py-3 text-sm">Use listening controls in the desktop pet chat.</p> : <label className={row}>
       <span>{t("Always listen for “Hey Micro”")}
         <small>{t("This session only. Keeps the microphone active and uses more battery. Say “Hey Micro”, pause, then speak.")}</small>
         {search?.privateMode && <small>{t("Unavailable in private browsing.")}</small>}
       </span>
       <Toggle checked={!!search?.always} disabled={!search?.enabled || !settings.companion.voice || search.privateMode}
         onChange={e=>search.setAlways(e.target.checked)}/>
-    </label>
+    </label>}
     {search?.always && <p role="status" className="pb-3 text-xs">{search.listening?t("Listening for “Hey Micro”"):t("Wake phrase paused while the panel is open.")}</p>}
     {search?.error && !search.view && <p role="alert" className="text-sm text-red-600">{search.error}</p>}
   </>;

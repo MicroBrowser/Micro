@@ -33,7 +33,7 @@ try {
       });
       const rows = poses.map((pose,frame)=>{
         const animations = pose.getAnimations({subtree:true});
-        const stride = animations.find(a=>a.animationName==="arm-swing").effect.getTiming().duration;
+        const stride = animations.find(a=>a.animationName==="arm-swing" || a.animationName==="foot-step").effect.getTiming().duration;
         for(const a of animations) {
           a.pause();
           a.currentTime = a.animationName==="eyes-blink" ? 0 : stride * frame / frames + 0.1;

@@ -37,6 +37,7 @@ pub enum Mode {
     Site,
     Auto,
     Force,
+    Docs,
 }
 
 impl Options {
@@ -49,6 +50,12 @@ impl Options {
         }
         match self.site_darkening.get(&url.origin().ascii_serialization()) {
             Some(Override::Site) => Mode::Site,
+            Some(Override::Force)
+                if url.host_str() == Some("docs.google.com")
+                    && url.path().starts_with("/document/") =>
+            {
+                Mode::Docs
+            }
             Some(Override::Force) => Mode::Force,
             None if self.darken => Mode::Auto,
             None => Mode::Site,
@@ -141,6 +148,8 @@ pub fn theme(
                 w!("Emulation.setEmulatedMedia"),
                 if mode == Mode::Site {
                     w!(r#"{"features":[]}"#)
+                } else if mode == Mode::Docs {
+                    w!(r#"{"features":[{"name":"prefers-color-scheme","value":"light"}]}"#)
                 } else {
                     w!(r#"{"features":[{"name":"prefers-color-scheme","value":"dark"}]}"#)
                 },
@@ -207,7 +216,7 @@ pub async fn run(shell: Webview, id: u32, action: String) -> Result<String, Stri
         };
     }
     if super::state::active_id(app) != Some(id)
-        && !(action == "inspect" && super::webviews::failed_pages(app)?.contains(&id))
+        && !(action == "inspect" && super::webviews::failed_pages(app)?.contains_key(&id))
     {
         return Err("Tab changed".into());
     }
@@ -245,13 +254,11 @@ pub async fn run(shell: Webview, id: u32, action: String) -> Result<String, Stri
             return Ok(String::new());
         }
         "capture" => {
-            use base64::{Engine, engine::general_purpose::STANDARD};
             let image = super::search::frames(app, vec![id], 3000)
                 .await?
                 .remove(&id)
                 .ok_or("Could not capture this page")?;
-            let bytes = STANDARD.decode(image).map_err(|e| e.to_string())?;
-            return super::downloads::capture(app, &bytes);
+            return Ok(image);
         }
         _ => {}
     }
@@ -261,6 +268,22 @@ pub async fn run(shell: Webview, id: u32, action: String) -> Result<String, Stri
 #[cfg(test)]
 mod theme_tests {
     use super::{Mode, Options};
+
+    #[test]
+    fn only_forced_docs_editors_use_composited_darkening() {
+        let options: Options = serde_json::from_value(serde_json::json!({
+            "strict": false, "darken": true,
+            "siteDarkening": {"https://docs.google.com":"force"}
+        }))
+        .unwrap();
+        let mode = |url: &str| options.mode(&tauri::Url::parse(url).unwrap());
+        assert_eq!(
+            mode("https://docs.google.com/document/d/a/edit"),
+            Mode::Docs
+        );
+        assert_eq!(mode("https://docs.google.com/spreadsheets/"), Mode::Force);
+        assert_eq!(mode("https://example.com/document/d/a"), Mode::Auto);
+    }
 
     #[test]
     fn overrides_match_exact_origins_and_take_priority_over_global_darkening() {

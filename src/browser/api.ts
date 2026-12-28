@@ -9,14 +9,15 @@ import type { BrowserState, BrowserSettings } from "./types";
 
 // Serialize window creation and teardown across rapid toggles and profile remounts.
 let petWindow = Promise.resolve();
-export function setDesktopPet(enabled: boolean) {
-  petWindow = petWindow.catch(() => {}).then(() => invoke<void>("desktop_pet", {enabled}));
+export function setDesktopPet(count: number) {
+  petWindow = petWindow.catch(() => {}).then(() => invoke<void>("desktop_pet", {count}));
   return petWindow;
 }
 
 export const desktopPetReady = () => invoke<void>("desktop_pet_ready");
 export const petMenu = () => invoke<void>("pet_menu");
-export const desktopPetSearch = () => invoke<void>("desktop_pet_search");
+export const desktopPetSearch = (url:string,dark:boolean) => invoke<void>("desktop_pet_search",{url,dark});
+export const desktopPetPanel = (open:boolean,size:number) => invoke<void>("desktop_pet_panel",{open,size});
 export const petSpeech = (mode:"wake"|"dictate"|"stop", id:string) =>
   invoke<string>("pet_speech",{mode,id});
 
@@ -87,10 +88,6 @@ export async function openUrl(url: string, dark: boolean, newTab: boolean): Prom
   return invoke("open_url", { url, dark, newTab });
 }
 
-export async function setWebviewBackground(dark: boolean): Promise<void> {
-  await invoke("set_webview_background", { dark });
-}
-
 export function searchBackdrop() {
   return invoke<Record<number,string>>("search_backdrop");
 }
@@ -121,6 +118,7 @@ export async function webviewHistory(id: number, delta: -1 | 1): Promise<void> {
 
 export const setPageZoom=(id:number,zoom:number)=>invoke("set_page_zoom",{id,zoom});
 
+export const setFrameDark = (dark:boolean) => invoke<void>("set_frame_dark",{dark});
 export const windowGlass = (enabled:boolean) => invoke<void>("window_glass",{enabled});
 
 export type StyleTarget = { id: number; site: string; private: boolean };
@@ -142,6 +140,8 @@ export function siteCustomizations(owner:string, action:CustomizationAction) {
 export function siteStyle(target: StyleTarget, edit: StyleEdit) {
   return invoke<string>("site_style", { ...target, edit });
 }
+
+export const saveCapture = (image:string, choose:boolean) => invoke<string>("save_capture",{image,choose});
 
 export function pageTool(id:number,action:"capture"|"inspect"|"hideElements"|"showHidden"|"pauseMedia"|"resumeMedia"){
   return invoke<string>("page_tool",{id,action});
@@ -203,7 +203,15 @@ export function sitePermissions(origin:string,change?:{kind:string;value:string}
 }
 
 export const recentVisits = () => invoke<import("./suggestions").Visit[]>("recent_visits");
-export const suggestionBounds = (rect:number[]|null) => invoke<void>("suggestion_bounds",{rect});
+// Native pages sit above the shell. A menu's cleanup must not expose them
+// while the close confirmation still owns input.
+let modalBounds:number[]|null=null;
+let popupBounds:number[]|null=null;
+export function suggestionBounds(rect:number[]|null, modal=false) {
+  if(modal) modalBounds=rect;
+  else popupBounds=rect;
+  return invoke<void>("suggestion_bounds",{rect:modalBounds??popupBounds});
+}
 
 export type BlockingPolicy = {ads:boolean;banners:boolean; trackers:boolean; exceptions:string[]};
 export const blockedCount=()=>invoke<number>("blocked_count");
@@ -225,7 +233,7 @@ export function splitGuide(id:number,edge:string|null){
 
 export type PetArt = [string, [string,string][], PetArt[]];
 export function placePagePet(id:number,config:{
-  art:PetArt; size:number; motion:boolean; follow:boolean; search:boolean; gait:[number,number][];
+  art:PetArt[]; size:number; motion:boolean; follow:boolean; search:boolean; gaits:[number,number][][];
 }|null) {
   return invoke<void>("page_pet",{id,config});
 }
@@ -274,4 +282,9 @@ export function acceptClose(wholeWindow: boolean, scope: number, ids: number[]) 
 
 export async function quitMicro(){
   await getCurrentWindow().close();
+}
+
+export async function emailSupport() {
+  const {openUrl}=await import("@tauri-apps/plugin-opener");
+  await openUrl("mailto:support@microbrowser.app");
 }

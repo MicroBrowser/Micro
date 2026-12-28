@@ -424,7 +424,7 @@ function Tabs({
   const regular=separate?tabs.filter(tab=>tab.group===null).map(tab=>renderMember(tab)):tabs.map(tab=>renderMember(tab));
 
   return (
-    <div ref={strip} className={vertical ? "flex min-h-0 flex-1 flex-col" : "flex h-10 min-w-0 flex-1 items-center"}>
+    <div ref={strip} className={vertical ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-clip" : "flex h-10 min-w-0 flex-1 items-center"}>
       <div role="tablist" aria-multiselectable="true" aria-label={selectedIds.length>1?selectedIds.length+" tabs selected":"Tabs"}
         onKeyDown={event=>{
           if (event.ctrlKey && !event.altKey && !event.shiftKey && event.key.toLowerCase()==="a") {

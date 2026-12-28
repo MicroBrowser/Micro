@@ -5,7 +5,7 @@ pub async fn pet_speech(
     mode: String,
     id: String,
 ) -> Result<String, String> {
-    if webview.label() != "main" {
+    if webview.label() != "main" && !super::desktop_pet::LABELS.contains(&webview.label()) {
         return Err("Only the browser can use voice search.".into());
     }
     #[cfg(windows)]

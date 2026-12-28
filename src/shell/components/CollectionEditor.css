@@ -17,9 +17,18 @@
   font-size:11px; font-weight:550; height:20px; margin-bottom:5px;
   color:color-mix(in srgb,currentColor 68%,transparent);
 }
-.collection-editor .caption input {
-  background:var(--wash); width:64px; height:20px; border-radius:10px; text-align:center;
+.collection-editor .space-icon-caption { height:30px; margin-bottom:7px; }
+.space-icon-actions { display:flex; gap:5px; }
+.space-icon-actions button {
+  width:32px; color:#41414b;
+  background:color-mix(in srgb,currentColor 9%,transparent);
+  border:1px solid color-mix(in srgb,currentColor 16%,transparent);
 }
+.dark .space-icon-actions button { color:#ececf2; }
+.space-icon-actions button:nth-child(2) { color:#2459ad; background:#4086fa22; }
+.dark .space-icon-actions button:nth-child(2) { color:#a7caff; }
+.space-icon-actions button:hover { background:color-mix(in srgb,currentColor 19%,transparent); }
+.space-icon-actions button[aria-pressed=true] { border-color:currentColor; }
 .swatches { display:flex; gap:4px; padding:3px; justify-content:space-between; }
 .swatches button, .theme-options button {
   position:relative; border-radius:50%; width:16px; min-width:10px; aspect-ratio:1;

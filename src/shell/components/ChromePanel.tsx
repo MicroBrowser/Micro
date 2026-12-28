@@ -21,6 +21,16 @@ export default function ChromePanel({browser, passive=false,floating=false,label
     const panel = ref.current!;
     const trigger = panel.parentElement!.querySelector<HTMLElement>(anchor??"[aria-expanded=true]");
     const dismiss = () => setPanel(null);
+    // A native file picker takes focus before the input receives its file.
+    let picker: HTMLInputElement | undefined;
+    function fileEvent(event: Event) {
+      if (event.target instanceof HTMLInputElement && event.target.type === "file") {
+        picker = event.type === "click" ? event.target : undefined;
+      }
+    }
+    const blur = () => {
+      if (!picker?.isConnected && !panel.querySelector('input[type="color"]:focus')) dismiss();
+    };
     function outside(event:PointerEvent) {
       const path=event.composedPath();
       if(!path.includes(panel) && !(trigger && path.includes(trigger))) dismiss();
@@ -34,7 +44,8 @@ export default function ChromePanel({browser, passive=false,floating=false,label
     if(!passive&&!panel.contains(document.activeElement))panel.focus({preventScroll:true});
     window.addEventListener("pointerdown",outside,true);
     window.addEventListener("keydown",escape);
-    window.addEventListener("blur",dismiss);
+    for (const type of ["click","change","cancel"]) panel.addEventListener(type,fileEvent,true);
+    window.addEventListener("blur",blur);
 
     // The vertical rail already owns its full column. Horizontal panels
     // share the same native clipping region as address suggestions.
@@ -64,7 +75,8 @@ export default function ChromePanel({browser, passive=false,floating=false,label
       window.removeEventListener("resize",measure);
       window.removeEventListener("pointerdown",outside,true);
       window.removeEventListener("keydown",escape);
-      window.removeEventListener("blur",dismiss);
+      for (const type of ["click","change","cancel"]) panel.removeEventListener(type,fileEvent,true);
+      window.removeEventListener("blur",blur);
       if(!vertical||floating)void suggestionBounds(null).catch(console.error);
     };
   },[vertical,setPanel,suggestionBounds,anchor,passive,floating]);

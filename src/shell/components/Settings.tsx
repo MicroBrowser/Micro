@@ -1,3 +1,4 @@
+import {emailSupport} from "../../browser/api";
 import {Glyph as UiMark} from "./Glyph";
 import { PetGallery } from "./Pets";
 import { CompanionPreferences } from "./CompanionSearch";
@@ -113,6 +114,7 @@ const keywords: Partial<Record<Section,string>> = {
   "Site customizations": "website page style css hide restore reset move positions",
   "Backup & transfer": "encrypted restore backup csv html bookmarks history transfer password",
   Tabs: "pinned tabs unread badges sleep close unused clean up automatic picture in picture media playing profiles",
+  Help: "support email contact GitHub issues diagnostics",
   About: "upgrade automatic updates releases",
   Pets: "desktop mode nickname voice input listening history suggestions companion search",
 };
@@ -330,11 +332,11 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </dl>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button className="project-link" data-href="https://microbrowser.app" onClick={()=>onNavigate("https://microbrowser.app")}>
-                    <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+                    <img src="/micro-icon.png" alt="" className="size-5 rounded-md"/>
                     microbrowser.app<UiMark name="external"/>
                   </button>
                   <button className="project-link" title="View source on GitHub" data-href="https://github.com/MicroBrowser/Micro" onClick={()=>onNavigate("https://github.com/MicroBrowser/Micro")}>
-                    <img src="/pins/github-light.png" alt="" className="size-5 rounded-full bg-white"/>GitHub<UiMark name="external"/>
+                    <img src="/pins/github-light.png" alt="" className="size-5 invert dark:invert-0"/>GitHub<UiMark name="external"/>
                   </button>
                   <button className="project-link" title="Micro on Telegram" data-href="https://t.me/microbrowser" onClick={()=>onNavigate("https://t.me/microbrowser")}>
                     <svg aria-hidden width="20" height="20" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#249ed9"/><path fill="white" d="M5 11.6 18.2 6q1-.3.8 1l-2 11q-.2 1-1.3.4l-5-3.6q-.7-.5.1-1.2l5-4.6q.3-.5-.3-.2l-7 4.5-3.4-1q-1-.3-.1-.7"/></svg>
@@ -344,7 +346,7 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <h3 className="general-heading">{t("Project resources")}</h3>
                 <div className="settings-card">
                   <button className={row+" w-full"} data-href="https://github.com/MicroBrowser/Micro/releases" onClick={()=>onNavigate("https://github.com/MicroBrowser/Micro/releases")}>{t("Release notes")} <span aria-hidden>↗</span></button>
-                  <button className={row+" w-full"} data-href="https://github.com/MicroBrowser/Micro/issues" onClick={()=>onNavigate("https://github.com/MicroBrowser/Micro/issues")}>{t("Report an issue")} <span aria-hidden>↗</span></button>
+                  <button className={row+" w-full"} data-href="https://github.com/MicroBrowser/Micro/issues" onClick={()=>onNavigate("https://github.com/MicroBrowser/Micro/issues")}><span className="flex items-center gap-2"><img src="/pins/github-light.png" alt="" className="size-5 invert dark:invert-0"/>{t("Report an issue")}</span> <span aria-hidden>↗</span></button>
                 </div>
               </section>}
               {category === "Backup & transfer" && <Migration profile={profile} settings={settings}/>}
@@ -403,7 +405,9 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 <PetGallery pet={settings.pet} onChange={pet=>update({pet})}/>
                 <CompanionPreferences editKeys={()=>{selectSection("Shortcuts");setShortcutQuery("Companion")}} settings={settings} search={profile.companionSearch}
                   update={patch=>update({companion:{...settings.companion,...patch}})}/>
-                <p className="mt-8 text-center text-xs text-zinc-600 dark:text-zinc-400">Pets were first suggested by SimretHW.</p>
+                <p className="mt-8 text-center text-xs text-zinc-600 dark:text-zinc-400">
+                  Pets were first suggested by SimretHW, and Chibi pets were suggested by ArsemaHW.
+                </p>
               </>}
               {category === "Appearance" && <>
                 <h3 className="general-heading" id="browser-theme">{t("Theme")}</h3>
@@ -424,10 +428,8 @@ export default function Settings({ focus, openTasks, onClose,request, profile, s
                 </div>
                 <div className="settings-card collection-editor browser-palette mt-2">
                   <Palette value={settings.palette} onChange={palette=>update({palette})}/>
-                <label className={row}>{t("Use each space’s palette across the window")}
-                    <Toggle checked={settings.tintSpaces} onChange={e=>update({tintSpaces:e.target.checked})}/>
-                  </label>
-                  {settings.tintSpaces && profile.space && spacePalette(profile.space) &&
+                  <p className="text-xs opacity-75">{t("Spaces use this palette by default.")}</p>
+                  {profile.space && spacePalette(profile.space) &&
                     <p className="text-xs opacity-75">{profile.space.name} {t("has its own palette. Choose Follow browser in Edit space to use this palette here.")}</p>}
                 </div>
                 <h3 className="general-heading" id="tab-layout">{t("Layout")}</h3>
@@ -802,7 +804,10 @@ function HelpPage({replay,open,navigate,version,settings}:{
         <button className="project-link my-3" onClick={copy}>Copy diagnostics</button>
       </div>
       {feedback&&<p role="status" className="pb-3 text-xs">{feedback}</p>}
-      <button className={row+" w-full"} data-href="https://github.com/MicroBrowser/Micro/issues/new" onClick={()=>navigate("https://github.com/MicroBrowser/Micro/issues/new")}>Report a problem on GitHub <UiMark name="external"/></button>
+      <button className={row+" w-full"} data-href="https://github.com/MicroBrowser/Micro/issues/new" onClick={()=>navigate("https://github.com/MicroBrowser/Micro/issues/new")}><span className="flex items-center gap-2"><img src="/pins/github-light.png" alt="" className="size-5 invert dark:invert-0"/>Report a problem on GitHub</span> <UiMark name="external"/></button>
+      <button className={row+" w-full"} onClick={()=>void emailSupport().catch(()=>setFeedback("Could not open a mail app. Email support@microbrowser.app."))}>
+        <span className="text-left">Email support<small className="block select-text opacity-75">support@microbrowser.app</small></span><UiMark name="external"/>
+      </button>
       <button className={row+" w-full"} onClick={()=>open("About")}>About Micro and updates <UiMark name="right"/></button>
     </div>
   </>;

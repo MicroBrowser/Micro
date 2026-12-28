@@ -25,8 +25,9 @@ import {
   navigate as navigateEngine,
   openUrl,
   reloadPage,
+  getBrowserState,
   showSplitMenu, showBookmarkMenu, reopenTab,
-  setWebviewBackground, windowGlass,
+  windowGlass, setFrameDark,
   setInsets,
   peek,splitGuide,searchBackdrop,setSearchOpen,setSplitOrientation,resizeSplit,petMenu,
   webviewHistory,
@@ -52,6 +53,15 @@ const INITIAL_STATE: BrowserState = {
   navigation:{},failed:[],sleeping: [],
   split: null,
 };
+
+export function refreshTab(
+  tab: Pick<Tab,"id"|"url">, failed: readonly number[], hard: boolean,
+  navigate: (url:string,id:number)=>void, reload: typeof reloadPage,
+) {
+  if (!tab.url || tab.url.startsWith("micro://")) return;
+  if (failed.includes(tab.id)) return navigate(tab.url,tab.id);
+  return reload(tab.id,hard);
+}
 
 export function initialResolvedTheme(theme: BrowserSettings["theme"]): "light" | "dark" {
   if (theme === "system") {
@@ -144,6 +154,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   const sidebarReveal = useEdgeReveal();
   const [closePrompt, setClosePrompt] = useState<ClosePrompt | null>(null);
   const [panel,setPanel] = useState<{kind:"zoom"|"toolbar"|"downloads"|"history"|"bookmarks"|"spaces"|"group"|"edit"|"site";ids:number[];id?:number}|null>(null);
+  const [capture,setCapture] = useState<string>();
   const [toolsOpen, setToolsOpen] = useState(false);
   const {vertical,collapsed,iconRail,sidebarHidden,sidebarWidth} =
     sidebarLayout(settings,narrow,(setup==="tour" && settings.sidebarCollapse==="hidden") || (narrow && narrowExpanded) || (!!panel && panel.kind!=="zoom" && settings.sidebarCollapse === "icons"));
@@ -205,6 +216,9 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   }, [settings.tabNumbers]);
 
   const [glassStatus, setGlassStatus] = useState<"off" | "ready" | "reduced" | "unavailable">("off");
+  useEffect(() => {
+    if (nativeNavigation) void setFrameDark(resolvedTheme==="dark").catch(console.warn);
+  }, [nativeNavigation,resolvedTheme]);
   const glassEnabled = settings.glass !== "off";
   useEffect(() => {
     if (!glassEnabled) {
@@ -377,27 +391,40 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     }
   }, [appearance]);
 
+  const railRef=useRef<HTMLDivElement>(null);
   const headerRef=useRef<HTMLElement>(null);
   const slidePage = vertical && !settingsOpen && !findOpen && hasPage;
   const previousLayout=useRef(settings.tabLayout);
   const animateCaption=slidePage && previousLayout.current===settings.tabLayout;
   useLayoutEffect(()=>{previousLayout.current=settings.tabLayout},[settings.tabLayout]);
-  const headerHeight = !vertical ? (!isPrivate && settings.bookmarkBar ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && (caption.shown || panel?.kind==="zoom")) ? 40 : 8;
+  const headerHeight = !vertical ? (!isPrivate && settings.bookmarkBar ? ENGINE.CHROME_HEIGHT : 80) : findOpen || (slidePage && (caption.shown || (panel?.kind==="zoom" && panel.id==null))) ? 40 : 8;
   useLayoutEffect(() => {
     let frame = 0;
-    let lastTop = -1;
+    let lastTop = -1, lastWidth = -1, lastCut = -1;
+    const rail = railRef.current;
+    const track = rail?.parentElement;
     const header = headerRef.current;
     const sync = () => {
       const top = slidePage && header ? Math.round(header.getBoundingClientRect().height) : headerHeight;
-      if (top !== lastTop) {
+      // Match the native page cutout to the moving edge on both sides.
+      const width = track ? Math.round(track.getBoundingClientRect().width) : vertical ? sidebarWidth : 8;
+      const rect = rail?.getBoundingClientRect();
+      const edge = rect ? Math.round(settings.sidebarRight ? innerWidth - rect.left : rect.right) : overlay;
+      const cut = edge > width ? edge : 0;
+      if (top !== lastTop || width !== lastWidth || cut !== lastCut) {
+        lastWidth = width;
+        lastCut = cut;
         lastTop = top;
-        setInsets(vertical ? sidebarWidth : 8,top,overlay,slidePage && top>8,dockWidth,vertical && settings.sidebarRight,dockRight).catch(console.error);
+        setInsets(width,top,cut,slidePage && top>8,dockWidth,vertical && settings.sidebarRight,dockRight).catch(console.error);
       }
-      if (slidePage && header?.getAnimations().length) frame = requestAnimationFrame(sync);
+      if ((slidePage && header?.getAnimations().length) || track?.getAnimations().length ||
+          rail?.getAnimations().some(a => a instanceof CSSTransition && a.transitionProperty === "translate")) {
+        frame = requestAnimationFrame(sync);
+      }
     };
     sync();
     return () => cancelAnimationFrame(frame);
-  }, [dockWidth, dockRight, sidebarWidth, overlay, headerHeight, vertical, slidePage, settings.sidebarRight, settingsOpen]);
+  }, [dockWidth, dockRight, sidebarWidth, sidebarHidden, overlay, headerHeight, vertical, slidePage, settings.sidebarRight, settingsOpen]);
 
   useLayoutEffect(() => {
     if (!searchOpen) return;
@@ -512,11 +539,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     };
   }, [settings.sleep,settings.cleanupHours,settings.suggestCleanup,isPrivate,notify]);
 
-  useEffect(() => saveSettings(settings, storage), [settings, storage]);
-
-  useEffect(() => {
-    setWebviewBackground(dark).catch(console.error);
-  }, [dark]);
+  useLayoutEffect(() => saveSettings(settings, storage), [settings, storage]);
 
   const focusSearch = useCallback(() => {
     setFindOpen(false);
@@ -713,14 +736,13 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     [active.url, activeId],
   );
 
-  const reload = useCallback(() => {
-    if (!active.url) return;
-    reloadPage(activeId).catch(console.error);
-  }, [active.url, activeId]);
+  const reload = useCallback((hard=false, tab=active) => {
+    refreshTab(tab,browserState.failed,hard,navigate,reloadPage)?.catch(error=>notify(String(error)));
+  }, [active,browserState.failed,navigate,notify]);
 
   const loading = Boolean(loadingTabs[activeId]);
   const petEvents = usePetEvents(settings.pet.enabled, browserState, loading);
-  useDesktopPet(settings.pet, loading, companionSearch.enabled, companionSearch.listening, petEvents, setSettings, notify);
+  const desktopShortcut=useDesktopPet(settings,isPrivate,dark,loading,companionSearch.enabled,companionSearch.listening,petEvents,setSettings,notify);
   const stopLoading = useCallback(() => stopPage(activeId).catch(console.error), [activeId]);
   const openFind = useCallback(() => {
     const state = latest.current;
@@ -865,7 +887,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
       }},
       {id:"retry",label:"Try again",enabled:true,run:()=>{
         const tab=tabs.find(t=>t.id===failure);
-        if(tab)navigate(tab.url,failure);
+        if(tab)reload(false,tab);
       }},
     ]];
     const webPage = /^https?:/.test(active.url);
@@ -914,6 +936,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     run.current = (action) => {
       if (closePrompt) return;
       if (action==="petSearch" || action==="petVoice" || action==="petHistory" || action==="petListening") {
+        if(desktopShortcut(action))return;
         setEditing(false);
         setPanel(null);
         if (action==="petSearch" && companionSearch.view==="search") return companionSearch.close();
@@ -960,7 +983,12 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
           if (!/^https?:/.test(active.url)) return notify("Open a website first");
           void pageTool(activeId, action).catch(error => notify(String(error)));
           return;
-        case "capture":case "inspect":
+        case "capture":
+          setPanel(null);
+          setToolsOpen(false);
+          void pageTool(activeId,action).then(setCapture).catch(e=>notify(String(e)));
+          return;
+        case "inspect":
           void pageTool(activeId,action).then(message=>{if(message)notify(message)}).catch(e=>notify(String(e)));
           return;
         case "keepAwake": {
@@ -997,9 +1025,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         case "address": return focusSearch();
         case "find": return openFind();
         case "reload": return reload();
-        case "hardReload":
-          if(active.url && !settingsOpen) reloadPage(activeId,true).catch(console.error);
-          return;
+        case "hardReload": return reload(true);
         case "back": return goHistory(-1);
         case "forward": return goHistory(1);
         case "bookmark": return toggleBookmark();
@@ -1032,6 +1058,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.getModifierState("AltGraph")) return;
+      if(document.querySelector("dialog[open][data-capture]"))return;
       if(panel?.kind==="downloads" && chord(event)===settings.shortcuts.downloadPanel){
         event.preventDefault();
         if (!event.repeat) setPanel(null);
@@ -1121,7 +1148,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         else notify("Open a regular window to change pet settings.");
       },
       onPetAt: (id,x,y)=>{
-        if (id!==activeId || !companionSearch.enabled) return;
+        if (id!==activeId || !companionSearch.enabled || settings.pet.desktop) return;
         const pane=document.querySelector<HTMLElement>(`[data-content-id="${id}"]`)?.getBoundingClientRect();
         companionSearch.open("search",false,pane ? {x:pane.left+pane.width*x/1000,y:pane.top+pane.height*y/1000} : undefined);
       },
@@ -1129,6 +1156,17 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
         if (settings.readingProgress && id === activeId) {
           document.querySelector<HTMLElement>(`[role=tab][data-tab-id="${id}"]`)?.style.setProperty("--read",percent+"%");
         }
+      },
+      onTabUnresponsive: id => {
+        if (id !== activeId) return;
+        const url = active.url;
+        notify("Page not responding. Reloading may lose edits.", {
+          label:"Reload",
+          run:()=>void getBrowserState().then(state=>{
+            if(state.iconScope===browserState.iconScope && state.activeId===id &&
+              state.tabs.some(tab=>tab.id===id && tab.url===url)) return reloadPage(id);
+          }).catch(error=>notify(String(error))),
+        }, "unresponsive:"+id);
       },
       onTabLoading: (id, isLoading) => {
         if(isLoading)setPopupBlocks(current=>{
@@ -1160,7 +1198,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
   return {
     sessionMotion,switchSession,privateCount:browserState.privateCount,canReturn:browserState.canReturn,
     styleTarget,siteStyle,siteCustomizations,closeStyle:()=>setEditor(null),
-    toolsOpen,setToolsOpen,notesView,setNoteMode,closeNotes,dockWidth,dockRight,toggleNotes,canDock,newNote,requestNote,focus,tasks,openNotes,openTasks,taskStartScope,capturedTaskPage,icons,requestIcon,muteTabs,floating,returnVideo,failed:browserState.failed,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
+    capture,setCapture,toolsOpen,setToolsOpen,notesView,setNoteMode,closeNotes,dockWidth,dockRight,toggleNotes,canDock,newNote,requestNote,focus,tasks,openNotes,openTasks,taskStartScope,capturedTaskPage,icons,requestIcon,muteTabs,floating,returnVideo,failed:browserState.failed,failureReasons:browserState.failureReasons,notices,notify:settings.privacyFeedback?notify:()=>{},preview,previewLocation,showPreview,endPreview,dropEdge,
     splitDrag:{
       swap:()=>void reverseSplit().then(applyState).catch(()=>notify("Could not swap panes.")),
       preview:setDropEdge,
@@ -1202,7 +1240,7 @@ export function useBrowser(initialView?:import("../browser/profiles").ProfileVie
     },
     caption,
     sidebarHidden,
-    headerRef,headerHeight,
+    railRef,headerRef,headerHeight,
     slidePage,animateCaption,
     searchOpen,backdrop,companionSearch,showPetMenu:()=>void petMenu().catch(error=>notify(String(error))),
     submitCompanion:()=>companionSearch.submit(async url=>applyState(await openUrl(url,dark,true))),

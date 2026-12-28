@@ -1,3 +1,5 @@
+import {FailureMessage} from "./components/FailureMessage";
+import Capture from "./components/Capture";
 import {Locale,resolveLocale,translator} from "./locale";
 import DefaultPrompt from "./components/DefaultPrompt";
 import AddMenu from "./components/AddMenu";
@@ -20,7 +22,7 @@ import CopyLink from "./components/CopyLink";
 import DownloadIndicator from "./components/DownloadIndicator";
 import BookmarkButton from "./components/BookmarkButton";
 import PrivateBar from "./components/PrivateBar";
-import {spacePalette} from "./components/Palette";
+import {activePalette} from "./components/Palette";
 import SpaceBar from "./components/SpaceBar";
 import PageZoom from "./components/PageZoom";
 import SiteControls from "./components/SiteControls";
@@ -157,14 +159,15 @@ export default function App({initialView}:{initialView?:import("../browser/profi
 
   const onPage = /^https?:/.test(active.url) && !browser.loading && !browser.failed.includes(active.id)
     && !browser.sleeping.includes(active.id) && browser.floating!==active.id && !browser.searchOpen && !browser.dropEdge;
+  const largePet = !active.url && settings.pet.size>36 && !browser.settingsOpen && !browser.searchOpen;
   const buddy = settings.pet.enabled && !browser.companionSearch.view && !settings.pet.desktop && <Suspense fallback={null}><RoamingPet
     pageId={onPage ? active.id : undefined}
     listening={browser.companionSearch.listening}
     onMenu={browser.showPetMenu}
     onSearch={browser.companionSearch.enabled?rect=>browser.companionSearch.open("search",false,{x:rect.left+rect.width/2,y:rect.top}):undefined}
-    pet={active.url ? settings.pet : {...settings.pet,size:settings.pet.size*2}}
+    pet={{...settings.pet,size:!active.url?settings.pet.size*2:onPage?settings.pet.size:Math.min(settings.pet.size,36)}}
     loading={browser.loading} sleeping={browser.petEvents.sleeping} event={browser.petEvents.event}/></Suspense>;
-  const companion = !onPage && buddy;
+  const companion = !onPage && !largePet && buddy;
   const tabList = (
     <><Tabs
           bookmarks={browser.vertical&&!browser.iconRail&&!active.private&&settings.sidebarBookmarks&&<Suspense fallback={null}><BookmarkShelf browser={browser}/></Suspense>}
@@ -193,7 +196,8 @@ export default function App({initialView}:{initialView?:import("../browser/profi
   const right = settings.sidebarRight;
   const glass = browser.glassStatus === "ready" && settings.glass !== "off" ? settings.glass : undefined;
   const { vertical, collapsed, iconRail, sidebarHidden, caption, settingsOpen, sidebarReveal, overlay } = browser;
-  const showCaption=caption.shown || (vertical && browser.panel?.kind==="zoom");
+  const zoomToast=vertical && browser.panel?.kind==="zoom" && browser.panel.id!=null;
+  const showCaption=caption.shown || (vertical && browser.panel?.kind==="zoom" && !zoomToast);
   const add = settings.showAddButton && !browser.split && !settingsOpen &&
     <AddMenu key={active.id} browser={browser} compact={!vertical && browser.narrow}/>;
   const sidebarAction = collapsed ? t("Show sidebar") :
@@ -210,15 +214,14 @@ export default function App({initialView}:{initialView?:import("../browser/profi
     setMenuAt({ x: event.clientX, y: event.clientY });
   }
   const sessionBar = <PrivateBar browser={browser} onClose={()=>browser.canReturn?browser.switchSession(true):void getCurrentWindow().close()}/>;
-  const override = browser.palettePreview===undefined ? spacePalette(browser.space) : browser.palettePreview;
-  const palette = (settings.tintSpaces && override) || settings.palette;
+  const palette = activePalette(settings.palette,browser.space,browser.palettePreview);
   const spaces = active.private ? null : <SpaceBar browser={browser}/>;
   const navigation = (
     <>
       <button title={t("Back")} aria-label={t("Back")} className={button+" nav-action nav-back"} disabled={!page||!browser.navigation[0]} onClick={() => browser.goHistory(-1)}><ArrowLeftIcon className="size-4" /></button>
       <button title={t("Forward")} aria-label={t("Forward")} className={button+" nav-action nav-forward"} disabled={!page||!browser.navigation[1]} onClick={() => browser.goHistory(1)}><ArrowRightIcon className="size-4" /></button>
       <button title={browser.failed.includes(active.id)?"Page failed to load. Retry":browser.loading ? "Stop loading" : "Reload"} aria-label={browser.loading ? "Stop loading" : "Reload"}
-        className={button+" nav-action "+(browser.loading?"nav-stop":"nav-reload")} disabled={!page} onClick={browser.loading ? browser.stopLoading : browser.reload}>
+        className={button+" nav-action "+(browser.loading?"nav-stop":"nav-reload")} disabled={!page} onClick={browser.loading ? browser.stopLoading : () => browser.reload()}>
         {browser.loading ? <StopIcon className="size-4" /> : <ReloadIcon className="size-4" />}
       </button>
     </>
@@ -309,8 +312,12 @@ export default function App({initialView}:{initialView?:import("../browser/profi
         }}/></Suspense>}
       {menuAt && <ChromeMenu point={menuAt} groups={browser.chromeMenuItems(menuAt.failure)} close={closeChromeMenu}/>}
       {browser.preview&&<Suspense fallback={null}><Peek browser={browser}/></Suspense>}
+      {browser.capture && <Capture image={browser.capture} close={message=>{
+        browser.setCapture(undefined);
+        if(message)browser.notify(message);
+      }}/>}
       {browser.panel?.kind!=="site"&&<Notices notices={browser.notices}
-        timer={browser.focus.session && settings.timeEnabled && active.url!=="micro://time" && !browser.searchOpen ?
+        timer={browser.focus.session && !browser.focus.timerHidden && settings.timeEnabled && active.url!=="micro://time" && !browser.searchOpen ?
           <TimerOverlay focus={browser.focus} onOpen={()=>{
             const time=browser.tabs.find(tab=>tab.url==="micro://time");
             if(time) browser.selectTab(time.id);
@@ -334,12 +341,13 @@ export default function App({initialView}:{initialView?:import("../browser/profi
               sidebarReveal.hide();
             }
           }}
-          className="relative z-30 flex shrink-0 flex-col">
+          className="sidebar-track relative z-30 flex shrink-0 flex-col">
           {sidebarHidden && <button aria-label={t("Show sidebar")} title={t("Show sidebar")+" ("+settings.shortcuts.sidebar+")"}
             className="sidebar-restore absolute inset-0 cursor-pointer" onClick={browser.toggleSidebar}/>}
-          {(!sidebarHidden || !!overlay) && <div {...swipe} data-icon-rail={iconRail || undefined} data-expanded
-            data-overlay={overlay ? (right ? "right" : "left") : undefined}
-            style={overlay ? {width: overlay - 8, left: right ? "auto" : 8, right: right ? 8 : "auto"} : undefined}
+          <div {...swipe} ref={browser.railRef} inert={sidebarHidden && !overlay} data-icon-rail={iconRail || undefined} data-expanded
+            data-overlay={sidebarHidden ? (right ? "right" : "left") : undefined}
+            style={{...swipe.style, width: sidebarHidden ? (browser.narrow ? 176 : settings.sidebarWidth) : browser.sidebarWidth - 16,
+              left: right ? "auto" : 8, right: right ? 8 : "auto"}}
             className="absolute inset-2 flex flex-col rounded-xl browser-chrome sidebar-glass">
           {!glass && !iconRail && !active.url && !active.private && hasWallpaperImage(settings) &&
             <div className="rail-reflection" aria-hidden><div style={wallpaperStyle(settings)}/></div>}
@@ -376,8 +384,8 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           {!active.private&&<div className="sidebar-tools relative mx-2 flex shrink-0 items-center justify-between gap-0.5 border-t border-black/10 py-1.5 dark:border-white/10">
             {tools}
           </div>}</>}</footer>
-          {!overlay && !iconRail && !browser.narrow && <SidebarGrip right={right} width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
-          </div>}
+          {!sidebarHidden && !iconRail && !browser.narrow && <SidebarGrip right={right} width={settings.sidebarWidth} onResize={(sidebarWidth) => browser.setSettings({ ...settings, sidebarWidth })} />}
+          </div>
         </aside>
       )}
       <div className={vertical && !settingsOpen ? "relative flex min-w-0 flex-1 flex-col pb-2 "+(right?"pl-2":"pr-2") : "relative flex min-w-0 flex-1 flex-col"}>
@@ -394,7 +402,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
         <div inert={(vertical || settingsOpen) && !showCaption}
           className={"window-actions flex h-10 shrink-0 overflow-hidden rounded-bl-lg bg-transparent " +
             (vertical || settingsOpen ? "absolute right-0 top-0 "+(showCaption?"":"concealed"):"relative")}>
-          {vertical && !settingsOpen && !!active.url && <PageZoom browser={browser}/>}
+          {vertical && !zoomToast && !settingsOpen && !!active.url && <PageZoom browser={browser}/>}
           {vertical && !!active.url && add && <div className="caption-add">{add}</div>}
           <button
             aria-label={t("Minimize")} title={t("Minimize")}
@@ -420,6 +428,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           </button>
         </div>
         </header>
+        {zoomToast && <div className="absolute right-4 top-3 z-50"><PageZoom browser={browser}/></div>}
         {!vertical && !settingsOpen && <>
           <div className="horizontal-toolbar relative flex h-10 shrink-0 items-center gap-1 px-2" onContextMenu={contextMenu}>
             {browser.findOpen ? findBar : <>
@@ -497,16 +506,13 @@ export default function App({initialView}:{initialView?:import("../browser/profi
               ) : browser.failed.includes(id)&&<div onContextMenu={e=>{
                 e.preventDefault();e.stopPropagation();browser.setToolsOpen(false);browser.setPanel(null);
                 setMenuAt({x:e.clientX,y:e.clientY,failure:id});
-              }} style={active.private?undefined:wallpaperStyle(settings)} className="micro-home grid h-full place-items-center bg-cover bg-center overflow-auto px-6">
+              }} className="grid h-full place-items-center overflow-auto bg-zinc-50 px-6 dark:bg-zinc-900">
                 <div className="failure-panel grid justify-items-center gap-3 text-center">
                 <img src="/micro-icon.png" alt="Micro" className="mb-1 size-10" />
-                <h2 className="text-lg font-semibold">Micro couldn’t load this page</h2>
-                <p className="max-w-md break-all text-sm opacity-70">{URL.canParse(tab.url) && ["localhost","127.0.0.1","[::1]"].includes(new URL(tab.url).hostname)
-                  ? "Check that your local server is running at "+new URL(tab.url).host+"."
-                  : "Check your connection and the address for "+(URL.canParse(tab.url)?new URL(tab.url).hostname:"this site")+"."}</p>
+                <FailureMessage url={tab.url} reason={browser.failureReasons?.[id]}/>
                 <button type="button" disabled={!!browser.loadingTabs[id]}
                   className="mt-1 inline-flex h-8 items-center gap-2 rounded-lg bg-zinc-900 px-3 text-[13px] font-medium text-white transition-colors hover:bg-zinc-700 active:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-                  onClick={()=>browser.navigate(tab.url,id)}>
+                  onClick={()=>browser.reload(false,tab)}>
                   <ReloadIcon className="size-3.5"/>{browser.loadingTabs[id]?"Retrying…":"Try again"}
                 </button>
                 </div>
@@ -549,6 +555,7 @@ export default function App({initialView}:{initialView?:import("../browser/profi
           canRemember={!active.private} cancel={() => browser.setClosePrompt(null)}
           confirm={browser.confirmClosing} />}
         {onPage && buddy}
+        {largePet && buddy && <div className="pointer-events-none absolute inset-x-4 bottom-4 z-20">{buddy}</div>}
         {browser.companionSearch.view ? <Suspense fallback={null}>
           <CompanionDialog settings={settings} search={browser.companionSearch} submit={browser.submitCompanion}/>
         </Suspense> : browser.searchOpen && (

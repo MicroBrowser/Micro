@@ -101,6 +101,9 @@ export function FocusTimer({ focus, settings, setMinutes }: {
       </p>
       {session ? <div className="flex flex-wrap gap-1.5">
         <button type="button" className={primary} disabled={pending} onClick={() => void act({ kind: "stop" })}>End focus</button>
+        <button type="button" className={button+" text-xs"} onClick={()=>focus.setTimerHidden(!focus.timerHidden)}>
+          {focus.timerHidden?"Show floating timer":"Hide floating timer"}
+        </button>
         {session.phase !== "focus" && <button type="button" className={button + " text-xs"} disabled={pending}
           onClick={() => void act({ kind: "skipBreak" })}>Skip break</button>}
       </div> : <button type="button" className={primary} disabled={pending}
@@ -111,14 +114,23 @@ export function FocusTimer({ focus, settings, setMinutes }: {
 
 export function TimerOverlay({focus,onOpen}:{focus:FocusControls;onOpen:()=>void}) {
   const seconds=useCountdown(focus.deadline);
-  return <button type="button" onClick={onOpen} title="Open Time"
-    className="flex h-9 items-center gap-2 rounded-full border border-zinc-500/20 bg-[var(--browser-chrome)] px-4 text-xs font-medium shadow-md hover:underline">
+  return <div className="flex h-9 items-center rounded-full border border-zinc-500/20 bg-[var(--browser-chrome)] px-1 text-xs font-medium shadow-md">
+    <button type="button" data-move-timer aria-label="Move timer" title="Drag or use arrow keys to move. Press Home to reset."
+      className="grid h-8 w-6 touch-none cursor-grab place-items-center rounded-full opacity-70 hover:bg-current/10 active:cursor-grabbing">
+      <svg aria-hidden width="12" height="16" fill="currentColor" viewBox="0 0 12 16">
+        {[3,9].map(x=>[3,8,13].map(y=><circle key={x+"-"+y} cx={x} cy={y} r="1.3"/>))}
+      </svg>
+    </button>
+    <button type="button" onClick={onOpen} title="Open Time" className="flex h-full items-center gap-2 px-2 hover:underline">
     <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
       <circle cx="12" cy="14" r="8"/><path d="M12 14V9 M9 2h6 M12 2v4"/>
     </svg>
     {focus.session?.phase==="focus"?"Focus":"Break"}
     <span role="timer" className="tabular-nums">{clockText(seconds)}</span>
-  </button>;
+    </button>
+    <button type="button" aria-label="Hide floating timer" title="Hide floating timer" onClick={()=>focus.setTimerHidden(true)}
+      className="size-7 rounded-full text-base hover:bg-current/10">×</button>
+  </div>;
 }
 
 export function FocusActions({ focus, settings }: { focus: FocusControls; settings: FocusSettings }) {
@@ -215,6 +227,8 @@ export function FocusPreferences({ focus, settings, onChange }: {
 }) {
   const t=useTranslate();
   const {overview}=useTimeOverview(null,1,true,focus.session);
+  const [draftGoal,setDraftGoal]=useState<number>();
+  const goal=draftGoal??settings.goalMinutes;
   const update = (patch: Partial<FocusSettings>) => onChange({ ...settings, ...patch });
   const row = "flex items-center justify-between gap-4 border-b border-black/10 py-4 text-sm dark:border-white/10";
   return <div>
@@ -247,9 +261,13 @@ export function FocusPreferences({ focus, settings, onChange }: {
     <div className="settings-card">
       <label className={row}>
         <span>Daily target</span>
-        <input className="min-w-0 flex-1" type="range" min={15} max={1440} step={15} value={settings.goalMinutes}
-          aria-valuetext={formatTime(settings.goalMinutes*60000)} onChange={e=>update({goalMinutes:e.target.valueAsNumber})}/>
-        <span className="w-24 text-end tabular-nums">{formatTime(settings.goalMinutes*60000)}</span>
+        <input className="h-8 min-w-0 flex-1 cursor-grab touch-none active:cursor-grabbing" type="range" min={15} max={1440} step={15} value={goal}
+          aria-valuetext={formatTime(goal*60000)}
+          onPointerDown={e=>{if(e.isPrimary&&e.button===0)setDraftGoal(goal)}}
+          onChange={e=>draftGoal===undefined?update({goalMinutes:e.target.valueAsNumber}):setDraftGoal(e.target.valueAsNumber)}
+          onPointerUp={e=>{if(draftGoal!==undefined){update({goalMinutes:e.currentTarget.valueAsNumber});setDraftGoal(undefined)}}}
+          onPointerCancel={()=>setDraftGoal(undefined)} onBlur={()=>setDraftGoal(undefined)}/>
+        <span className="w-24 text-end tabular-nums">{formatTime(goal*60000)}</span>
       </label>
       {typeof navigator!=="undefined" && navigator.userAgent.includes("Windows") && <label className={row}>
         <span>Pause credit when idle<small className="mt-1 block text-xs opacity-70">
@@ -257,7 +275,7 @@ export function FocusPreferences({ focus, settings, onChange }: {
         </small></span>
         <Toggle checked={settings.detectIdle} onChange={event=>update({detectIdle:event.target.checked})}/>
       </label>}
-      {overview && <DailyGoal ms={overview.todayFocusMs} goalMinutes={settings.goalMinutes}/>}
+      {overview && <DailyGoal ms={overview.todayFocusMs} goalMinutes={goal}/>}
       <p className="py-3 text-xs leading-5 opacity-70">Each focus session adds to today’s total, even if you finish early. Breaks and sleep don’t count.</p>
     </div>
     <h3 className="general-heading">{t("Sites blocked during Focus")}</h3>

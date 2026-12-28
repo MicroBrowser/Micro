@@ -10,17 +10,17 @@ export default function PageZoom({browser:b}:{browser:Browser}) {
   useEffect(()=>{
     if(!open)hold(false);
     if(!automatic||held)return;
-    const timer=setTimeout(()=>setPanel(old=>old===panel?null:old),2500);
+    const timer=setTimeout(()=>setPanel(old=>old===panel?null:old),1300);
     return ()=>clearTimeout(timer);
   },[panel,open,automatic,held,percent,setPanel]);
   if(percent===settings.zoom || !/^https?:/.test(b.active.url))return null;
   const label="Page zoom, "+percent+"%";
   return <>
-    <button type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={label} title={label}
+    {!(automatic&&b.vertical)&&<button type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={label} title={label}
       className="zoom-trigger grid size-7 shrink-0 place-items-center rounded-lg hover:bg-zinc-500/15 aria-expanded:bg-zinc-500/20"
       onClick={()=>setPanel(open?null:{kind:"zoom",ids:[]})}>
       <ShortcutIcon id={percent<settings.zoom?"zoomOut":"zoomIn"}/>
-    </button>
+    </button>}
     {open&&<ChromePanel floating={b.vertical} browser={b} label="Page zoom" align="right" passive={automatic}>
       <div className="zoom-actions flex items-center gap-1" onPointerEnter={()=>hold(true)}
         onPointerLeave={e=>{if(!e.currentTarget.contains(document.activeElement))hold(false)}}

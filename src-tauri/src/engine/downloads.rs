@@ -26,6 +26,8 @@ pub struct Downloads {
     #[serde(default)]
     folder: Option<PathBuf>,
     #[serde(default)]
+    capture_folder: Option<PathBuf>,
+    #[serde(default)]
     ask: bool,
     entries: Vec<Entry>,
 }
@@ -101,16 +103,47 @@ fn save(app: &AppHandle, store: &Store, data: &Downloads) -> Result<(), String> 
 }
 
 #[cfg(windows)]
-pub(super) fn capture(app: &AppHandle, bytes: &[u8]) -> Result<String, String> {
+pub fn capture(shell: tauri::Webview, image: String, choose: bool) -> Result<String, String> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
     use std::io::Write;
+    if shell.label() != "main" || image.len() > 64 * 1024 * 1024 {
+        return Err("Invalid capture".into());
+    }
+    let bytes = STANDARD.decode(image).map_err(|e| e.to_string())?;
+    if !bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        return Err("Expected a JPEG capture".into());
+    }
+    let app = shell.app_handle();
     let state = super::runtime_profile::scope(app).downloads.clone();
+    let saved = state
+        .0
+        .lock()
+        .map_err(|e| e.to_string())?
+        .capture_folder
+        .clone();
+    let folder = match saved.filter(|p| !choose && p.is_dir()) {
+        Some(path) => path,
+        None => {
+            let Some(path) = rfd::FileDialog::new()
+                .set_title("Choose a folder for this and future page captures")
+                .pick_folder()
+            else {
+                return Ok(String::new());
+            };
+            path
+        }
+    };
+    if !std::sync::Arc::ptr_eq(&state, &super::runtime_profile::scope(app).downloads) {
+        return Err("Profile changed".into());
+    }
     let mut data = state.0.lock().map_err(|e| e.to_string())?;
     let time = super::recent::now();
     let name = format!("Micro-{time}.jpg");
-    let path = directory(app, &data)?.join(&name);
+    let path = folder.join(&name);
     fs::File::create_new(&path)
-        .and_then(|mut file| file.write_all(bytes))
+        .and_then(|mut file| file.write_all(&bytes))
         .map_err(|e| e.to_string())?;
+    data.capture_folder = Some(folder.clone());
     data.entries.insert(
         0,
         Entry {
@@ -122,7 +155,7 @@ pub(super) fn capture(app: &AppHandle, bytes: &[u8]) -> Result<String, String> {
         },
     );
     save(app, &state, &data)?;
-    Ok(format!("Saved {name} to Downloads"))
+    Ok(format!("Saved {name} to {}", folder.display()))
 }
 
 pub fn event(

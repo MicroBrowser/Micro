@@ -5,7 +5,7 @@ use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, webview::WebviewBuilder};
 
 use super::constants::INTERNAL_HOST;
-use super::layout::{apply_browser_bounds, content_bounds, tab_label, webview_background};
+use super::layout::{PAGE_CANVAS, apply_browser_bounds, content_bounds, tab_label};
 #[cfg(not(windows))]
 use super::payloads::OpenTabPayload;
 use super::state;
@@ -25,14 +25,12 @@ struct PageConfig {
     #[cfg(windows)]
     glass: bool,
     #[cfg(windows)]
-    dark: Option<bool>,
-    #[cfg(windows)]
     themes: std::collections::HashMap<String, PageTheme>,
     options: super::tools::Options,
     bindings: std::collections::HashMap<String, String>,
     zoom: u32,
     navigation: std::collections::HashMap<u32, [bool; 2]>,
-    failed: std::collections::HashSet<u32>,
+    failed: std::collections::HashMap<u32, FailureReason>,
     overrides: std::collections::HashMap<String, u32>,
 }
 
@@ -46,21 +44,75 @@ pub fn navigation(app: &AppHandle) -> Result<std::collections::HashMap<u32, [boo
         .clone())
 }
 
-pub fn failed_pages(app: &AppHandle) -> Result<Vec<u32>, String> {
+#[derive(Clone, Copy, Debug, serde::Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum FailureReason {
+    Offline,
+    HostNotFound,
+    TimedOut,
+    Unreachable,
+    Redirect,
+    Other,
+}
+
+#[cfg(windows)]
+fn navigation_failure(
+    status: webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_WEB_ERROR_STATUS,
+) -> Option<FailureReason> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    Some(match status {
+        COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED => FailureReason::Offline,
+        COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED => FailureReason::HostNotFound,
+        COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT => FailureReason::TimedOut,
+        COREWEBVIEW2_WEB_ERROR_STATUS_REDIRECT_FAILED => FailureReason::Redirect,
+        COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT
+        | COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET => FailureReason::Unreachable,
+        COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN | COREWEBVIEW2_WEB_ERROR_STATUS_UNEXPECTED_ERROR => {
+            FailureReason::Other
+        }
+        _ => return None,
+    })
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn navigation_failures_distinguish_dns_from_disconnects() {
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    assert_eq!(
+        navigation_failure(COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED),
+        Some(FailureReason::Offline)
+    );
+    assert_eq!(
+        navigation_failure(COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED),
+        Some(FailureReason::HostNotFound)
+    );
+    assert_eq!(
+        navigation_failure(COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED),
+        None
+    );
+}
+
+pub fn failed_pages(
+    app: &AppHandle,
+) -> Result<std::collections::HashMap<u32, FailureReason>, String> {
     Ok(app
         .state::<PagePreferences>()
         .0
         .lock()
         .map_err(|e| e.to_string())?
         .failed
-        .iter()
-        .copied()
-        .collect())
+        .clone())
 }
 
 pub(crate) fn mark_failed(app: &AppHandle, id: u32) {
+    record_failure(app, id, FailureReason::Other);
+}
+
+fn record_failure(app: &AppHandle, id: u32, reason: FailureReason) {
     if let Ok(mut config) = app.state::<PagePreferences>().0.lock() {
-        config.failed.insert(id);
+        config.failed.insert(id, reason);
     }
     if let Some(view) = app.get_webview(&tab_label(id)) {
         let _ = view.hide();
@@ -129,9 +181,11 @@ pub fn page_pet(
     let script = include_str!("../../../src/browser/pagePet.js");
     let css = serde_json::to_string(include_str!("../../../src/browser/petRig.css")).unwrap();
     let physics = include_str!("../../../src/browser/petFlight.js");
+    let formation = include_str!("../../../src/browser/flock.js");
+    let flock = formation.split_once("export ").expect("flock function").1;
     let flight = physics.split_once("export ").expect("flight function").1;
     let data = serde_json::to_string(&config).map_err(|e| e.to_string())?;
-    view.eval(format!("({script})({data},{css},{flight})"))
+    view.eval(format!("({script})({data},{css},{flight},{flock})"))
         .map_err(|e| e.to_string())
 }
 
@@ -151,6 +205,11 @@ fn apply_theme(page: &tauri::Webview, url: &tauri::Url, loaded: bool) {
         return;
     };
     let mode = config.options.mode(url);
+    if loaded && url.host_str() == Some("docs.google.com") {
+        let enabled = mode == Mode::Docs;
+        let script = include_str!("docs-paper.js");
+        let _ = page.eval(format!("({script})({enabled})"));
+    }
     let previous = config.themes.get(page.label());
     let changed = mode != previous.map(|entry| entry.mode).unwrap_or_default();
     if !changed && mode != Mode::Auto {
@@ -404,11 +463,11 @@ fn page_signal(app: &AppHandle, id: u32, action: &str) {
     }
 }
 
-pub fn load_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<(), String> {
-    load_page_with_activation(app, id, url, dark, true)
+pub fn load_page(app: &AppHandle, id: u32, url: String) -> Result<(), String> {
+    load_page_with_activation(app, id, url, true)
 }
 
-fn restore_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<(), String> {
+fn restore_page(app: &AppHandle, id: u32, url: String) -> Result<(), String> {
     #[cfg(windows)]
     {
         // The shell's WebView2 environment belongs to the UI thread. Dispatch
@@ -417,20 +476,19 @@ fn restore_page(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<(),
         let owner = app.clone();
         let (send, receive) = std::sync::mpsc::channel();
         app.run_on_main_thread(move || {
-            let _ = send.send(load_page_with_activation(&owner, id, url, dark, false));
+            let _ = send.send(load_page_with_activation(&owner, id, url, false));
         })
         .map_err(|e| e.to_string())?;
         receive.recv().map_err(|e| e.to_string())?
     }
     #[cfg(not(windows))]
-    load_page_with_activation(app, id, url, dark, false)
+    load_page_with_activation(app, id, url, false)
 }
 
 fn load_page_with_activation(
     app: &AppHandle,
     id: u32,
     url: String,
-    dark: bool,
     activate: bool,
 ) -> Result<(), String> {
     super::video::restore(app, id)?;
@@ -439,14 +497,13 @@ fn load_page_with_activation(
     let window = app
         .get_window("main")
         .ok_or_else(|| "main window not found".to_string())?;
-    let background = webview_background(dark);
+    let background = PAGE_CANVAS;
     if activate {
         state::activate_tab(app, id)?;
     }
 
     if let Some(webview) = app.get_webview(&label) {
         webview.navigate(parsed).map_err(|e| e.to_string())?;
-        let _ = webview.set_background_color(Some(background));
         if activate {
             sync_visible(app)?;
             webview.set_focus().map_err(|e| e.to_string())?;
@@ -478,11 +535,21 @@ fn load_page_with_activation(
     // frame guard and the top-level bridge in one round trip on Windows.
     #[cfg(windows)]
     let input = super::sleep::TRACK_INPUT;
+    #[cfg(windows)]
+    let frame_signal = uuid::Uuid::new_v4().to_string();
+    #[cfg(windows)]
+    let popup_input = format!(
+        "const frameSignal = '{frame_signal}';\n{}",
+        include_str!("popup_input.js")
+    );
+    #[cfg(not(windows))]
+    let popup_input = "";
     #[cfg(not(windows))]
     let input = "";
     let script = format!(
         r#"{input}
       (() => {{
+        {popup_input}
         if (window !== window.top) return;
         const token = "{token}";
         {transport};
@@ -544,6 +611,8 @@ fn load_page_with_activation(
         background
     };
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(initial))
+        // Let WebView2 deliver native file drops to the site's HTML drop targets.
+        .disable_drag_drop_handler()
         .data_directory(storage.directory)
         .incognito(private)
         .background_color(background)
@@ -583,14 +652,7 @@ fn load_page_with_activation(
                 PageLoadEvent::Started => {
                     #[cfg(windows)]
                     if blank.swap(false, std::sync::atomic::Ordering::Relaxed) {
-                        let current = webview
-                            .state::<PagePreferences>()
-                            .0
-                            .lock()
-                            .ok()
-                            .and_then(|config| config.dark)
-                            .unwrap_or(dark);
-                        let _ = webview.set_background_color(Some(webview_background(current)));
+                        let _ = webview.set_background_color(Some(PAGE_CANVAS));
                     }
                     hidden.navigating(id);
                     #[cfg(windows)]
@@ -603,7 +665,7 @@ fn load_page_with_activation(
                         .state::<PagePreferences>()
                         .0
                         .lock()
-                        .is_ok_and(|mut config| config.failed.remove(&id));
+                        .is_ok_and(|mut config| config.failed.remove(&id).is_some());
                     if retry {
                         let _ = sync_visible(&app_nav);
                     }
@@ -710,6 +772,11 @@ fn load_page_with_activation(
                 };
                 let gesture = super::popups::Gesture::default();
                 if let Err(error) =
+                    super::popups::watch_frames(&core, gesture.clone(), frame_signal)
+                {
+                    eprintln!("Embedded popup input unavailable: {error}");
+                }
+                if let Err(error) =
                     super::popups::attach(&core, &app_keys, id, private, gesture.clone())
                 {
                     eprintln!("Popup handling unavailable: {error}");
@@ -796,19 +863,7 @@ fn load_page_with_activation(
                                         }
                                     }
                                 }
-                            } else if matches!(
-                                status,
-                                COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN
-                                    | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED
-                                    | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET
-                                    | COREWEBVIEW2_WEB_ERROR_STATUS_REDIRECT_FAILED
-                                    | COREWEBVIEW2_WEB_ERROR_STATUS_UNEXPECTED_ERROR
-                                    | COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT
-                                    | COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED
-                                    | COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED
-                                    | COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE
-                                    | COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT
-                            ) {
+                            } else if let Some(reason) = navigation_failure(status) {
                                 // A server response such as a custom 404 can still contain a usable page.
                                 use windows::core::Interface;
                                 let mut code = 0;
@@ -820,7 +875,7 @@ fn load_page_with_activation(
                                 {
                                     return Ok(());
                                 }
-                                mark_failed(&reporter, id);
+                                record_failure(&reporter, id, reason);
                             }
                         }
                         Ok(())
@@ -943,7 +998,7 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
     }
     let wake = super::sleep::observe(app, &state, &visible)?;
     for tab in wake {
-        if let Err(error) = restore_page(app, tab.id, tab.url, false) {
+        if let Err(error) = restore_page(app, tab.id, tab.url) {
             super::sleep::mark(app, tab.id);
             mark_failed(app, tab.id);
             eprintln!("Failed to wake tab {}: {error}", tab.id);
@@ -976,7 +1031,7 @@ pub fn sync_visible(app: &AppHandle) -> Result<(), String> {
     for id in visible {
         if player != Some(id) {
             if let Some(view) = views.remove(&tab_label(id)) {
-                set_page_visible(&view, !preview && !failed.contains(&id))?;
+                set_page_visible(&view, !preview && !failed.contains_key(&id))?;
             }
         }
     }
@@ -1018,20 +1073,6 @@ pub(super) fn set_glass(app: &AppHandle, enabled: bool) {
     }
 }
 
-pub fn set_background(app: &AppHandle, dark: bool) -> Result<(), String> {
-    #[cfg(windows)]
-    if let Ok(mut config) = app.state::<PagePreferences>().0.lock() {
-        config.dark = Some(dark);
-    }
-    let color = webview_background(dark);
-    for (webview_label, webview) in app.webviews() {
-        if webview_label.starts_with("tab-") {
-            let _ = webview.set_background_color(Some(color));
-        }
-    }
-    Ok(())
-}
-
 pub fn hide_all(app: &AppHandle) -> Result<(), String> {
     for (webview_label, webview) in app.webviews() {
         if webview_label.starts_with("tab-")
@@ -1044,9 +1085,9 @@ pub fn hide_all(app: &AppHandle) -> Result<(), String> {
 }
 
 pub fn reload(app: &AppHandle, id: u32, hard: bool) -> Result<(), String> {
-    if failed_pages(app)?.contains(&id) {
+    if failed_pages(app)?.contains_key(&id) {
         if let Some(tab) = state::snapshot(app)?.tabs.into_iter().find(|t| t.id == id) {
-            return load_page(app, id, tab.url, false);
+            return load_page(app, id, tab.url);
         }
     }
     if let Some(webview) = app.get_webview(&tab_label(id)) {
@@ -1115,7 +1156,7 @@ pub fn find(app: &AppHandle, id: u32, query: String, backwards: bool) -> Result<
 pub fn history(app: &AppHandle, id: u32, delta: i32) -> Result<(), String> {
     #[cfg(windows)]
     if let Some(url) = state::journey::fallback(app, id, delta)? {
-        return load_page(app, id, url, false);
+        return load_page(app, id, url);
     }
     if let Some(webview) = app.get_webview(&tab_label(id)) {
         #[cfg(windows)]

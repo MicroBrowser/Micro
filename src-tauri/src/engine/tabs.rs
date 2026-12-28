@@ -107,7 +107,12 @@ pub fn create(app: &AppHandle) -> Result<BrowserState, String> {
     finish(app)
 }
 
-pub fn navigate(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<BrowserState, String> {
+pub fn navigate(
+    app: &AppHandle,
+    id: u32,
+    url: String,
+    _dark: bool,
+) -> Result<BrowserState, String> {
     if let Some(title) = internal(&url) {
         return open_internal(app, url.trim_end_matches('/'), title);
     }
@@ -120,7 +125,7 @@ pub fn navigate(app: &AppHandle, id: u32, url: String, dark: bool) -> Result<Bro
     }
     let title = title_for(&url);
     state::set_url(app, id, url.clone(), title)?;
-    webviews::load_page(app, id, url, dark)?;
+    webviews::load_page(app, id, url)?;
     finish(app)
 }
 
@@ -147,7 +152,7 @@ pub fn open_url(
     }
     let title = title_for(&url);
     let id = state::add_tab(app, title, url.clone())?;
-    webviews::load_page(app, id, url, dark)?;
+    webviews::load_page(app, id, url)?;
     finish(app)
 }
 

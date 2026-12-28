@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { selectedPets } from "../../browser/types";
 import { gaits } from "../petMotion";
 import { petFlight } from "../../browser/petFlight";
 import { Companion, Portrait } from "./Pets";
@@ -14,24 +15,47 @@ type Props=ComponentProps<typeof Companion> & {pageId?:number};
 function PagePet({pet,pageId,onSearch}:Props & {pageId:number}) {
   const container=useRef<HTMLDivElement>(null);
   const {character,follow,motion}=pet;
-  const full=!!pet.fullBody[character];
+  const group=selectedPets(pet);
+  const appearance=group.map(name=>name+!!pet.fullBody[name]).join(",");
   const size=pet.size*2;
   const search=!!onSearch;
   useEffect(()=>{
-    const portrait=container.current?.firstElementChild;
+    const portrait=container.current;
     if (!portrait) return;
-    const gait=Array.from({length:61},(_,i)=>gaits[character].path(i/60));
-    void placePagePet(pageId,{art:drawing(portrait),size,motion,follow,gait,search}).catch(console.error);
+    const paths=group.map(name=>Array.from({length:61},(_,i)=>gaits[name].path(i/60)));
+    void placePagePet(pageId,{art:Array.from(portrait.children,drawing),size,motion,follow,gaits:paths,search}).catch(console.error);
     return ()=>{void placePagePet(pageId,null).catch(console.error)};
-  },[pageId,character,size,motion,follow,full,search]);
-  return <div hidden ref={container}><Portrait name={character} size={size} full={full}/></div>;
+  },[pageId,character,size,motion,follow,appearance,search]);
+  return <div hidden ref={container}>{group.map(name=><Portrait key={name} name={name} size={size} full={pet.fullBody[name]}/>)}</div>;
 }
 
 export default function RoamingPet(props:Props) {
-  return props.pageId===undefined ? <LanePet {...props}/> : <PagePet {...props} pageId={props.pageId}/>;
+  if(props.pageId!==undefined)return <PagePet {...props} pageId={props.pageId}/>;
+  const group=selectedPets(props.pet);
+  return <Group {...props} group={group}/>;
 }
 
-function LanePet(props: ComponentProps<typeof Companion>) {
+function Group({group,...props}:Props & {group:Props["pet"]["character"][]}) {
+  const container=useRef<HTMLDivElement>(null);
+  const [limit,setLimit]=useState(72);
+  useEffect(()=>{
+    const node=container.current!;
+    const resize=()=>setLimit(Math.max(1,Math.floor(Math.min(node.clientWidth/group.length,innerHeight*.88))));
+    const observer=new ResizeObserver(resize);
+    observer.observe(node);
+    window.addEventListener("resize",resize);
+    resize();
+    return ()=>{observer.disconnect();window.removeEventListener("resize",resize)};
+  },[group.length]);
+  const size=Math.min(limit,props.pet.size);
+  const together=props.pet.follow && props.pet.motion;
+  return <div ref={container} className="grid min-w-0" style={{gridTemplateColumns:together?"1fr":"repeat("+group.length+",minmax(0,1fr))"}}>
+    {group.map((character,index)=><LanePet key={character} {...props} lightweight={index>0} slot={together?index:0} count={together?group.length:1}
+      pet={{...props.pet,size,character,nickname:index?"":props.pet.nickname}}/>)}
+  </div>;
+}
+
+function LanePet({slot,count,...props}: ComponentProps<typeof Companion> & {slot:number;count:number}) {
   const {pet, sleeping} = props;
   const route = useRef<HTMLDivElement>(null);
   const [walking,setWalking] = useState(false);
@@ -65,7 +89,7 @@ function LanePet(props: ComponentProps<typeof Companion>) {
     }
     function schedule(delay=2600) {
       clearTimeout(timer);
-      if (!movable() || sleeping || drag) return;
+      if (pet.follow || !movable() || sleeping || drag) return;
       timer = window.setTimeout(() => {
         if (actor.matches(":hover")) return;
         const x = position();
@@ -98,7 +122,7 @@ function LanePet(props: ComponentProps<typeof Companion>) {
       stop();
       dragged=false;
       drag={offset:e.clientX-position(),start:e.clientX,x:e.clientX,y:e.clientY,time:e.timeStamp,speed:0,dy:0};
-      actor.querySelector("button")?.setPointerCapture(e.pointerId);
+      (e.target as Element).closest("button")?.setPointerCapture(e.pointerId);
     }
     let lastFollow = 0;
     function move(e:PointerEvent) {
@@ -111,10 +135,13 @@ function LanePet(props: ComponentProps<typeof Companion>) {
         drag.time=e.timeStamp;
         drag.x=e.clientX;
         place(e.clientX-drag.offset);
-      } else if (!flying && pet.follow && movable() && !sleeping && e.timeStamp-lastFollow>110 && !actor.matches(":hover")) {
+      } else if (!flying && pet.follow && movable() && e.timeStamp-lastFollow>110 && !actor.matches(":hover")) {
         lastFollow=e.timeStamp;
-        const x=e.clientX-track.getBoundingClientRect().left-actor.offsetWidth/2;
-        if (Math.abs(x-position())>24) travel(x,"follow");
+        const step=count===1?0:Math.min(actor.offsetWidth+12,width()/(count-1));
+        const span=step*(count-1);
+        const center=e.clientX-track.getBoundingClientRect().left-actor.offsetWidth/2;
+        const x=Math.max(0,Math.min(width()-span,center-span/2))+step*slot;
+        if (Math.abs(x-position())>3) travel(x,"follow");
       }
     }
     function up(e:PointerEvent) {
@@ -138,12 +165,13 @@ function LanePet(props: ComponentProps<typeof Companion>) {
     }
     function reset() {
       stop();
-      place(position());
+      place(count>1?slot*width()/(count-1):position());
       schedule(450);
     }
     function leave() { if (!animation) schedule(650); }
     const resize = new ResizeObserver(reset);
     resize.observe(track);
+    resize.observe(actor);
     media.addEventListener("change",reset);
     function enter() { if (!flying) stop(); }
     actor.addEventListener("pointerenter",enter);
@@ -166,8 +194,8 @@ function LanePet(props: ComponentProps<typeof Companion>) {
       window.removeEventListener("pointerup",up);
       window.removeEventListener("pointercancel",up);
     };
-  }, [pet.character,pet.size,pet.motion,pet.follow,sleeping]);
-  return <div className="pet-route" ref={route} style={{height:pet.size}}>
+  }, [pet.character,pet.size,pet.motion,pet.follow,sleeping,slot,count]);
+  return <div className="pet-route" ref={route} style={{height:pet.size,gridArea:count>1?"1 / 1":undefined}}>
     <div className="touch-none select-none"><Companion {...props} walking={walking}/></div>
   </div>;
 }

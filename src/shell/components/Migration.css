@@ -227,11 +227,11 @@
     [data-glass] .settings-groups :is(.settings-card,.general-card),
     [data-glass] .horizontal-toolbar .address-field:not(:focus-within),
     [data-glass] .sidebar-glass .address-field:not(:focus-within) {
-      background-color:color-mix(in srgb,var(--surface,light-dark(white,#191919)) 76%,transparent);
+      background-color:color-mix(in srgb,var(--surface,var(--glass-field)) 76%,transparent);
       box-shadow:inset 0 0 0 1px #8882;
     }
     [data-glass=liquid] .settings-body { background:color-mix(in srgb,var(--home-paper) 73%,transparent); }
-    [data-glass] .split-add-menu:popover-open, [data-glass] .sidebar-glass[data-overlay] {
+    [data-glass] .sidebar-glass[data-overlay] {
       background-color:color-mix(in srgb,var(--browser-chrome) 88%,transparent);
     }
   }

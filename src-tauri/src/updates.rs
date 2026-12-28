@@ -184,11 +184,7 @@ pub async fn browser_updates(
     if webview.label() != "main" || action == "background" {
         return Err("Only the browser can manage updates.".into());
     }
-    let status = run(webview.app_handle(), &action).await?;
-    if action == "enable" {
-        return run(webview.app_handle(), "background").await;
-    }
-    Ok(status)
+    run(webview.app_handle(), &action).await
 }
 
 pub fn install_on_exit(app: &AppHandle) {

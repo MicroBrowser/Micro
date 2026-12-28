@@ -91,6 +91,73 @@ impl Gesture {
 }
 
 #[cfg(windows)]
+pub fn watch_frames(
+    core: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2,
+    gesture: Gesture,
+    signal: String,
+) -> windows::core::Result<()> {
+    use webview2_com::{
+        FrameChildFrameCreatedEventHandler, FrameCreatedEventHandler,
+        FrameWebMessageReceivedEventHandler,
+        Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_4, ICoreWebView2Frame2, ICoreWebView2Frame7,
+            ICoreWebView2FrameCreatedEventArgs,
+        },
+        take_pwstr,
+    };
+    use windows::core::{Interface, PWSTR};
+
+    // WebView2 delivers iframe messages on the frame itself. Keep the main
+    // page's command bridge private and accept only this view's input signal.
+    fn watch(
+        args: Option<ICoreWebView2FrameCreatedEventArgs>,
+        gesture: Gesture,
+        signal: &str,
+    ) -> windows::core::Result<()> {
+        let Some(args) = args else { return Ok(()) };
+        unsafe {
+            let frame = args.Frame()?;
+            let input = gesture.clone();
+            let expected = signal.to_owned();
+            frame
+                .cast::<ICoreWebView2Frame2>()?
+                .add_WebMessageReceived(
+                    &FrameWebMessageReceivedEventHandler::create(Box::new(move |_, message| {
+                        if let Some(message) = message {
+                            let mut text = PWSTR::null();
+                            if message.TryGetWebMessageAsString(&mut text).is_ok()
+                                && take_pwstr(text) == expected
+                            {
+                                input.record();
+                            }
+                        }
+                        Ok(())
+                    })),
+                    &mut 0,
+                )?;
+            if let Ok(parent) = frame.cast::<ICoreWebView2Frame7>() {
+                let signal = signal.to_owned();
+                parent.add_FrameCreated(
+                    &FrameChildFrameCreatedEventHandler::create(Box::new(move |_, child| {
+                        watch(child, gesture.clone(), &signal)
+                    })),
+                    &mut 0,
+                )?;
+            }
+            Ok(())
+        }
+    }
+    unsafe {
+        core.cast::<ICoreWebView2_4>()?.add_FrameCreated(
+            &FrameCreatedEventHandler::create(Box::new(move |_, args| {
+                watch(args, gesture.clone(), &signal)
+            })),
+            &mut 0,
+        )
+    }
+}
+
+#[cfg(windows)]
 pub fn attach(
     core: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2,
     app: &tauri::AppHandle,

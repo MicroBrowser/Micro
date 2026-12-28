@@ -23,6 +23,8 @@ PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4
 class Desktop:
     def __init__(self):
         self.api = c.windll.user32
+        self.api.GetWindowLongW.argtypes = (w.HWND, c.c_int)
+        self.api.GetWindowLongW.restype = w.LONG
         self.api.SendMessageW.argtypes = (w.HWND, w.UINT, w.WPARAM, w.LPARAM)
         self.api.SendMessageW.restype = w.LPARAM
         self.api.PostMessageW.argtypes = self.api.SendMessageW.argtypes
@@ -169,6 +171,10 @@ def exercise(root):
                     if len(windows) != 1 or (frame is not None and windows[0] != frame):
                         raise AssertionError(f"Profile switch changed the main window: {windows}")
                     frame = windows[0]
+                    # Check the real frame after startup and each profile switch.
+                    style = desktop.api.GetWindowLongW(frame, -16)  # GWL_STYLE
+                    if not style or style & 0x00C00000:  # WS_CAPTION
+                        raise AssertionError(f"Expected a frameless main window, got {style:#x}")
                     payload = {"step": step, "tabs": TAB_COUNT}
                 elif kind == "advance":
                     step += 1

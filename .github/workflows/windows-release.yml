@@ -8,7 +8,7 @@ on:
         options: [draft, publish]
         required: true
       tag:
-        description: Version tag matching the app version (v0.1.3)
+        description: Version tag matching the app version (v0.2.0)
         type: string
         required: true
 
@@ -82,12 +82,12 @@ jobs:
           $remove = Start-Process "$dir/uninstall.exe" -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
           if ($remove.ExitCode -or (Test-Path "$dir/micro.exe")) { throw 'Removal failed' }
       - name: Verify upgrade from the previous Windows preview
-        if: env.RELEASE_TAG == 'v0.1.3'
+        if: env.RELEASE_TAG == 'v0.2.0'
         run: |
           $dir = "$env:RUNNER_TEMP\MicroUpgrade"
-          $previous = "$env:RUNNER_TEMP\Micro-0.1.2.exe"
-          Invoke-WebRequest 'https://github.com/MicroBrowser/Micro/releases/download/v0.1.2/Micro-Windows-x64-setup.exe' -OutFile $previous
-          if ((Get-FileHash $previous).Hash -ne '7830c8d44ca57f2eece1f0703fa14b59f10b84ea129ab152042d72913797b8ce') { throw 'Unexpected previous installer' }
+          $previous = "$env:RUNNER_TEMP\Micro-0.1.3.exe"
+          Invoke-WebRequest 'https://github.com/MicroBrowser/Micro/releases/download/v0.1.3/Micro-Windows-x64-setup.exe' -OutFile $previous
+          if ((Get-FileHash $previous).Hash -ne '5e423e82a98d220fecb387cce67838bd7c619838abd52695b15696bf5de2c0e4') { throw 'Unexpected previous installer' }
           foreach ($file in @($previous, "$env:ASSETS/Micro-Windows-x64-setup.exe")) {
             $setup = Start-Process $file -ArgumentList "/S /D=$dir" -Wait -PassThru -WindowStyle Hidden
             if ($setup.ExitCode -or !(Test-Path "$dir/micro.exe")) { throw 'Upgrade installation failed' }

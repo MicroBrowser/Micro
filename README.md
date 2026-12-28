@@ -43,7 +43,7 @@
   </sub>
 </details>
 
-<p align="center"><strong>A whole Windows browser in one 10.70 MB file.</strong></p>
+<p align="center"><strong>A whole Windows browser in one 11.38 MB file.</strong></p>
 
 Micro is an open-source browser for Windows built with Rust, Tauri and React. It is not a fork of Chromium or Firefox. It displays pages through [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/). Micro's Rust code blocks requests to known ad and tracker domains by default.
 
@@ -123,11 +123,11 @@ During setup, choose a browser profile to copy bookmarks or recent history. Choo
 | --- | --- | --- | --- |
 | Windows | x64 | [`Micro-Windows-x64-setup.exe`](https://github.com/MicroBrowser/Micro/releases/latest/download/Micro-Windows-x64-setup.exe) | Windows 10 or 11 with WebView2 |
 
-The [v0.1.3 Windows preview](CHANGELOG.md#013) lets you restore Micro backups during setup and choose bookmarks and history separately. Setup may need internet access to install WebView2. If you already use Micro, open **Settings → About → Upgrade**.
+The [v0.2.0 Windows preview](CHANGELOG.md#020) adds custom space icons, resizable page captures and desktop pet chat. Setup may need internet access to install WebView2. If you already use Micro, open **Settings → About → Check for updates**.
 
 The preview installer has no Windows publisher signature. If SmartScreen shows **Windows protected your PC**, verify the download against `SHA256SUMS` on the [official release page](https://github.com/MicroBrowser/Micro/releases/latest). Only if the hash matches and you trust the source, choose **More info**, then **Run anyway**. Follow the setup prompts and open Micro from the Start menu.
 
-To check for signed updates, open **Settings > About** and select **Upgrade**. Enable **Update automatically** for daily checks starting at the next launch. Verified updates install when you close Micro.
+To check for signed updates, open **Settings > About** and select **Check for updates**. Enable **Update automatically** for daily checks starting at the next launch. Verified updates install when you close Micro.
 
 [All releases](https://github.com/MicroBrowser/Micro/releases) · [Changelog](https://microbrowser.app/release-notes) · [Windows benchmarks](https://microbrowser.app/#benchmarks) · [Roadmap](ROADMAP.md)
 

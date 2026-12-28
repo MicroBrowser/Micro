@@ -24,14 +24,14 @@ export default function CloseDialog({ prompt, canRemember, cancel, confirm }: {
     const dialog = ref.current!;
     dialog.showModal();
     // Cover both native page panes while the shell owns modal input.
-    const cover = () => void suggestionBounds([0, 0, innerWidth, innerHeight]).catch(console.error);
+    const cover = () => void suggestionBounds([0, 0, innerWidth, innerHeight],true).catch(console.error);
     cover();
     window.addEventListener("resize", cover);
     dialog.querySelector("button")?.focus();
     return () => {
       window.removeEventListener("resize", cover);
       dialog.close();
-      void suggestionBounds(null).catch(console.error);
+      void suggestionBounds(null,true).catch(console.error);
     };
   }, []);
 

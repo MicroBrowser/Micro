@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "desktop-pet",
   "description": "Move and dismiss the local companion window",
-  "webviews": ["desktop-pet"],
+  "webviews": ["desktop-pet", "desktop-pet-2", "desktop-pet-3"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",

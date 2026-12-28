@@ -2,7 +2,7 @@ import ronaldoFace from "./ronaldo.png?inline";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { MaskoHandle } from "@masko/player";
 import { petCanvas, reactions, type Reaction } from "./petCanvas";
-import { petNames, type BrowserSettings, type PetName } from "../../browser/types";
+import { maxPets, petSizes, petNames, selectedPets, type BrowserSettings, type PetName } from "../../browser/types";
 import { useTranslate } from "../locale";
 import Toggle from "./Toggle";
 import "./Pets.css";
@@ -11,7 +11,109 @@ import "../../browser/petRig.css";
 type Pet = BrowserSettings["pet"];
 type Portrait = { style: string; species: string; tint: string; ink?: string; art: ReactNode };
 
+function Streamer({blond=false}:{blond?:boolean}) {
+  const skin=blond?"#ffddc1":"#88412d";
+  return <g stroke="#291d2a" strokeWidth="2">
+    {blond && <path fill="#ddad6f" d="M4 44Q4 5 32 5T60 44L49 40L46 54H19L12 41Z"/>}
+    <path fill={skin} d="M11 29Q-1 30 10 42Q13 52 26 56L32 59L39 56Q51 52 54 42Q65 29 53 29Q54 9 32 10T11 29Z"/>
+    {blond?<><path fill="#ffe29e" d="M8 36Q1 6 28 5L35 6Q58 2 57 34Q45 33 34 15Q29 27 8 36Z"/>
+      <path stroke="#fff5d6" strokeWidth="3" d="M12 26Q17 16 27 11M40 11L51 24"/>
+      <path stroke="#342d40" strokeWidth="4" d="M6 36C3-6 61-6 58 36"/>
+      <rect fill="#cc3840" x="2" y="29" width="9" height="17" rx="4"/><rect fill="#cc3840" x="53" y="29" width="9" height="17" rx="4"/>
+      <path stroke="#30283b" d="M57 43Q56 53 41 51"/><rect fill="#49384c" x="39" y="49" width="6" height="4" rx="2"/>
+    </>:<g fill="#241d26">
+      <path d="M8 32Q0 17 9 13L6 6L17 9L20 3L26 7L34 2L39 7L49 4L48 10L59 9L56 16Q64 22 55 32L49 23L45 28L42 20L37 24L33 19L27 27L24 21L16 28L15 21Z"/>
+      <path stroke="#55414a" strokeWidth="3" d="M11 17L16 13M24 15L27 11M35 10L38 14M46 13L51 17"/>
+    </g>}
+    <g className="pet-eyes">
+      {[21,43].map(x=><g key={x}><ellipse cx={x} cy="36" rx="4.8" ry="5.8" fill={blond?"#624538":"#20131c"}/><circle cx={x-1} cy="34" r="1.7" stroke="none" fill="white"/></g>)}
+    </g>
+    <path d="M16 30L24 28M40 28L48 30"/>
+    <path fill="white" d={blond?"M28 46Q32 49 37 45Q32 52 28 46Z":"M20 44Q32 47 44 44Q32 61 20 44Z"}/>
+  </g>;
+}
+
+function Hero({name}:{name:PetName}) {
+  const [,skin]=coats[name];
+  const bald=name==="Jordan", gold=name==="Trump", warrior=name==="Mulan";
+  return <g strokeWidth="2" stroke="#302337">
+    {warrior && <path fill="#191a29" d="M5 62Q0 49 7 27C8-3 56-3 57 27L62 62L39 54H24Z"/>}
+    <path fill={skin} d="M10 31C-1 27 4 45 11 43C14 63 50 63 53 43C61 44 64 26 54 31C54-3 10-3 10 31Z"/>
+    {gold ? <>
+      <path fill="#ffe9b8" d="M10 33L5 14L13 15Q30-2 60 11L54 14L57 30L48 21Q37 27 17 22Z"/>
+      <path stroke="#ce965e" d="M14 18Q26 20 44 12M31 21L48 15"/>
+    </> : warrior ? <><path fill="#242333" d="M8 38Q0 6 32 4Q62 6 55 39L46 26L33 13Q26 27 8 38Z"/>
+      <path stroke="#585366" d="M12 25Q15 12 28 10M38 11L48 19"/></> :
+    !bald && <path fill="#332329" d="M9 38L3 20L9 21L4 14L17 12L15 7L25 9Q39-2 55 13L61 11L58 21L61 24L54 36L49 19Q44 24 32 23L37 17L24 22L26 17Q14 17 9 38Z"/>}
+    {bald && <path stroke="#bc7a57" strokeWidth="3" d="M17 23Q20 15 31 14"/>}
+    {[1,-1].map(side=><g key={side} transform={side===1?undefined:"translate(64 0) scale(-1 1)"}>
+      <path stroke={gold?"#ab673b":"#302337"} strokeWidth="2.7" d={gold&&side===1?"M15 28L25 26":"M16 30Q20 27 26 31"}/>
+      <g className="pet-eyes">
+        <ellipse cx="22" cy="37" rx="5" ry="5.8" fill={gold?"#42628b":"#241b2a"}/>
+        <circle cx="20" cy="35" r="2" fill="white" stroke="none"/>
+      </g>
+    </g>)}
+    {bald && <path fill="#312123" d="M23 47Q32 39 41 47Z"/>}
+    {name==="Jackie" && <path fill="#e99668" stroke="#aa5847" d="M30 39Q40 45 28 44"/>}
+    <path fill={warrior?"#d34959":"white"} d={gold?"M26 49Q35 51 40 45Q35 54 26 49Z":bald?"M27 50H37":"M25 47Q32 49 39 47Q32 57 25 47Z"}/>
+  </g>;
+}
+
+function Chibi({hair,light,eye,skin,look}:{hair:string;light:string;eye:string;skin:string;look:"buns"|"cat"|"cap"}) {
+  return <g stroke="#39273e" strokeWidth="1.9">
+    {look==="buns" && [12,52].map(x=><g key={x}>
+      <circle cx={x} cy="16" r="10" fill={hair}/>
+      <path d={`M${x-5} 15q1-5 6-5`} stroke={light} strokeWidth="3"/>
+    </g>)}
+    <path fill={hair} d="M8 34C5 0 57-3 56 33L59 51L53 49L54 56Q32 62 10 56L11 49L5 52Z"/>
+    {look==="cat" && <><path fill={hair} d="M10 27L9 4Q19 6 25 14M39 14Q47 6 55 4L54 27"/>
+      <path fill="#ffa5ad" stroke="none" d="M13 20V10L20 14M44 14L51 10V20"/></>}
+    <path fill={skin} d="M11 34Q12 16 32 17T53 34V41C53 62 11 62 11 41Z"/>
+    <path fill={hair} d="M9 39Q5 10 32 10Q59 10 55 40Q48 37 45 24L41 31Q33 29 29 20Q29 27 22 32L21 26Q18 35 9 39Z"/>
+    <path stroke={light} strokeWidth="3" d="M15 24L18 21M22 18L24 17M36 17L40 19"/>
+    {look==="cap" && <><path fill="#ffbd40" d="M7 24Q9 7 26 6Q53 1 57 22Q29 16 7 24Z"/>
+      <path fill="#fff3bd" d="M7 23Q29 13 57 21L56 26Q30 19 8 29Z"/></>}
+    {[1,-1].map(side=><g key={side} transform={side===1?undefined:"translate(64 0) scale(-1 1)"}>
+      <ellipse cx="17" cy="46" rx="4" ry="2.3" fill="#ff8894" stroke="none" opacity=".75"/>
+      <g className="pet-eyes">
+        <ellipse cx="22" cy="39" rx="5.4" ry="7" fill="#322541"/>
+        <path stroke="none" fill={eye} d="M18 39Q22 42 26 39Q26 49 18 43Z"/>
+        <circle cx="20.5" cy="36" r="2.2" fill="white" stroke="none"/>
+        <circle cx="24" cy="42" r="1" fill="white" stroke="none"/>
+        <path d="M17 36L15 34"/>
+      </g>
+    </g>)}
+    <path fill="#ff8997" d={look==="cat"?"M28 47Q30 50 32 47Q34 50 36 47":"M29 47H35Q32 54 29 47Z"}/>
+    <path fill="#fff398" strokeWidth="1.2" d="M49 18L51 23L56 24L52 27L53 32L49 29L44 31L46 26L42 22H47Z"/>
+  </g>;
+}
+
 const portraits: Record<PetName, Portrait> = {
+  IShowSpeed:{style:"Chibi",species:"Streamer",tint:"#a7efcd",art:<Streamer/>},
+  xQc:{style:"Chibi",species:"Streamer",tint:"#d8ddfc",art:<Streamer blond/>},
+  Rivet:{style:"Chibi",species:"Roblox-inspired builder",tint:"#ffedb5",art:<>
+    <rect fill="#ed8843" x="7" y="14" width="50" height="41" rx="9"/><rect fill="#372848" x="11" y="25" width="42" height="25" rx="8"/>
+    <path fill="#ffcf43" d="M6 20Q7 6 26 6V3H38V6Q56 6 58 20H62V25H2V20Z"/>
+    <path className="pet-eyes" stroke="#80fff3" strokeWidth="5" d="M22 33V39M42 33V39"/><path stroke="white" d="M29 43Q32 46 35 43"/>
+  </>},
+  Sprout:{style:"Chibi",species:"Minecraft-inspired moss spirit",tint:"#d5efbb",art:<>
+    <path fill="#67b98c" d="M8 18H56V56H8Z"/><path fill="#a1e567" d="M5 16H59V30H47V25H38V32H27V26H17V30H5Z"/>
+    <path fill="#fb9978" d="M31 16V8H21V3H31V8H42V13H36V16Z"/>
+    <path className="pet-eyes" strokeWidth="6" d="M20 37V42M44 37V42"/><path d="M28 46H36V49H28Z" fill="white"/>
+  </>},
+  Glider:{style:"Chibi",species:"Fortnite-inspired sky scout",tint:"#d5e4ff",art:<>
+    <path fill="#6448b1" d="M8 35Q6 4 32 4T56 35L48 55L32 60L16 55Z"/>
+    <path fill="#23deee" d="M6 23L32 28L58 23L52 40L32 44L12 40Z"/>
+    <path className="pet-eyes" stroke="#2f214e" strokeWidth="4" d="M17 31L25 35M47 31L39 35"/>
+    <path stroke="#ffa448" strokeWidth="4" d="M26 50H38M32 10V19"/>
+  </>},
+  Trump:{style:"Chibi",species:"Donald Trump",tint:"#dae6ff",art:<Hero name="Trump"/>},
+  Jackie:{style:"Chibi",species:"Jackie Chan",tint:"#ffe7c9",art:<Hero name="Jackie"/>},
+  Jordan:{style:"Chibi",species:"Michael Jordan",tint:"#ffd8d5",art:<Hero name="Jordan"/>},
+  Mulan:{style:"Chibi",species:"Warrior",tint:"#c0e7ef",art:<Hero name="Mulan"/>},
+  Mika:{style:"Chibi",species:"Blossom",tint:"#ffe1eb",art:<Chibi hair="#e97293" light="#ffccce" eye="#ff9462" skin="#ffe3d2" look="buns"/>},
+  Sora:{style:"Chibi",species:"Star cat",tint:"#dcdcff",art:<Chibi hair="#7772bc" light="#c6caff" eye="#51e7ea" skin="#ffdabd" look="cat"/>},
+  Yuzu:{style:"Chibi",species:"Explorer",tint:"#fff0bc",art:<Chibi hair="#443345" light="#956552" eye="#86ec98" skin="#df9669" look="cap"/>},
   Ronaldo: {style:"Football",species:"Striker",tint:"#ffe1e1",art:<image href={ronaldoFace} x="4" y="0" width="56" height="64"/>},
   Dash: {style:"Football",species:"Lynx",tint:"#c6f4e9",art:<>
     <path fill="#efa347" d="M10 28 6 6l9 5 1-7 9 11Q32 13 39 15L48 4l1 7 9-5-4 22 5 12-6 1 2 5Q32 62 9 46l2-5-6-1Z"/>
@@ -93,6 +195,18 @@ const portraits: Record<PetName, Portrait> = {
 };
 
 const personalities: Record<PetName, string> = {
+  IShowSpeed: "Sprints, jumps and celebrates every win.",
+  xQc: "A laid-back streamer who nods along in headphones.",
+  Rivet: "A tiny workshop robot with a glowing smile.",
+  Sprout: "A blocky garden spirit that hops from ledge to ledge.",
+  Glider: "A sky scout who floats through long jumps.",
+  Trump: "A playful double take and a wobbly victory dance.",
+  Jackie: "Jackie Chan practices a high kick between tabs.",
+  Jordan: "Michael Jordan dribbles on the way to a jump shot.",
+  Mulan: "A determined swordswoman with a quick, graceful stride.",
+  Mika: "A flower collector who skips between tabs.",
+  Sora: "A little stargazer with cat ears and a moonlit bounce.",
+  Yuzu: "A sunny explorer in a yellow cap, always on the move.",
   Ronaldo: "Number seven sprints across the screen. Tap him to see a few keep-ups.",
   Dash: "A quick-footed striker who dribbles across the screen and juggles the ball after a download.",
   Rusty: "A curious trail guide who trots along with a waving tail.",
@@ -111,6 +225,11 @@ const personalities: Record<PetName, string> = {
 };
 
 const coats: Record<PetName, [string,string,string]> = {
+  IShowSpeed:["#118358","#88412d","#ed3744"], xQc:["#262532","#ffddc1","#df4352"],
+  Rivet:["#ef8c35","#ffe183","#482f56"], Sprout:["#419478","#bde475","#ed885f"], Glider:["#6e50ce","#54cde3","#ffae61"],
+  Trump:["#223963","#f3af81","#dc2938"], Jackie:["#faf4de","#f4bf92","#32293e"],
+  Jordan:["#df2432","#884738","#fff"], Mulan:["#4a96cd","#ffdbbf","#b3223d"],
+  Mika:["#ed719b","#ffe3d2","#b63265"], Sora:["#6355ad","#ffdabd","#62dfea"], Yuzu:["#ffbb42","#df9669","#267774"],
   Ronaldo:["#ca1534","#bd7959","#075747"],
   Dash:["#087d78","#efa347","#30243a"],
   Rusty:["#eb702f","#fff1ce","#633637"],
@@ -133,7 +252,7 @@ export function Portrait({name, size, full=false}: {
   const sides = [-1,1];
   const face = <>
     {art}
-    {name!=="Ronaldo" && <>
+    {name!=="Ronaldo" && style!=="Chibi" && <>
     {full && name==="Volt" && <>
       <path fill="#af9aff" stroke="none" d="M14 42L24 42L32 38L40 42L50 42L32 54Z"/>
       <path fill="#19142f" d="M29 39H35L32 42Z"/>
@@ -153,6 +272,8 @@ export function Portrait({name, size, full=false}: {
     strokeWidth:2.6,strokeLinejoin:"round",strokeLinecap:"round",fill:"none"} as const;
   return <span aria-hidden="true" className="pet-rig pet-spine" data-kind={name}>
     <svg {...layer} className="pet-tail">
+      {name==="Jordan" && <g fill="#f88226"><circle cx="85" cy="84" r="12"/><path fill="none" strokeWidth="1.7" d="M73 84H97M85 72V96M78 75Q88 84 78 93M92 75Q82 84 92 93"/></g>}
+      {name==="Mulan" && <g><path fill="#d7f7ff" d="M71 72L87 29L94 21L94 33L78 75Z"/><path stroke="#eab33f" strokeWidth="5" d="M66 65L86 73"/></g>}
       {football && <>
         <circle cx="85" cy="86" r="11" fill="#fff"/>
         <path fill="#30243a" strokeWidth="1.5" d="m85 81 5 4-2 5h-6l-2-5Z M85 81v-6m5 10 5-2m-7 7 4 5m-10-5-4 5m2-10-5-2"/>
@@ -178,6 +299,12 @@ export function Portrait({name, size, full=false}: {
       <path fill={coat} d={pixel?"M34 56H66V66H70V86H30V66H34Z":"M37 53Q20 85 39 89Q50 93 61 89Q80 85 63 53Z"}/>
       <path fill={belly} stroke="none" d={pixel?"M40 67H60V84H40Z":"M50 62C35 62 32 87 50 87S65 62 50 62Z"}/>
       {name==="Volt" && <path fill={accent} d="M31 55L66 53L70 64L52 71L30 63Z"/>}
+      {style==="Chibi" && <>
+        <path fill={coat} d="M35 60H65L70 85H30Z"/>
+        {name==="Jordan"?<path stroke="white" d="M40 68H47V73H40V79H47M53 68H60V79H53M54 73H60"/>:<>
+        <path fill="white" d="M34 61L50 66L66 61L60 73L50 68L40 73Z"/>
+        <path fill={accent} d="M50 66L55 74L50 79L45 74Z"/></>}
+      </>}
       {football && <>
         {name==="Ronaldo" && <path fill={accent} d="M32 80H68L62 89H38Z"/>}
         <path fill={coat} d="M34 58H66L69 81H31Z"/>
@@ -206,7 +333,7 @@ export function Portrait({name, size, full=false}: {
   </span>;
 }
 
-function usePetPlayer({character, motion, fullBody}: Pet, loading: boolean, sleeping: boolean) {
+function usePetPlayer({character, motion, fullBody}: Pet, loading: boolean, sleeping: boolean, lightweight:boolean) {
   const full = !!fullBody[character];
   const host = useRef<HTMLSpanElement>(null);
   const player = useRef<MaskoHandle | null>(null);
@@ -223,7 +350,7 @@ function usePetPlayer({character, motion, fullBody}: Pet, loading: boolean, slee
 
   useEffect(() => {
     const element = host.current;
-    if (!element || !allowed || !motion || full) return;
+    if (!element || !allowed || !motion || full || lightweight || portraits[character].style==="Chibi") return;
     let disposed = false;
     function stop() {
       if (disposed) return;
@@ -242,7 +369,7 @@ function usePetPlayer({character, motion, fullBody}: Pet, loading: boolean, slee
       handle.on("error", stop);
     }).catch(stop);
     return stop;
-  }, [character, allowed, motion, full]);
+  }, [character, allowed, motion, full, lightweight]);
 
   useEffect(() => {
     if (ready) player.current?.set("behavior::working", loading, {instant: true});
@@ -255,12 +382,12 @@ function usePetPlayer({character, motion, fullBody}: Pet, loading: boolean, slee
 
 type PetEvent = {action: Reaction};
 
-export function Companion({pet,loading,sleeping=false,event,preview=false,walking=false,desktop=false,onSearch,onMenu,listening=false}: {
+export function Companion({pet,loading,sleeping=false,event,lightweight=false,preview=false,walking=false,desktop=false,onSearch,onMenu,listening=false}: {
   onSearch?:(anchor:DOMRect)=>void; onMenu?:()=>void; listening?:boolean;
-  pet: Pet; loading: boolean; sleeping?: boolean; event?: PetEvent; preview?: boolean; walking?:boolean; desktop?:boolean;
+  pet: Pet; loading: boolean; sleeping?: boolean; event?: PetEvent; lightweight?:boolean; preview?: boolean; walking?:boolean; desktop?:boolean;
 }) {
   const t = useTranslate();
-  const {host, player, ready, allowed} = usePetPlayer(pet, loading, sleeping);
+  const {host, player, ready, allowed} = usePetPlayer(pet, loading, sleeping, lightweight);
   const [loadedWalk, setLoadedWalk] = useState<PetName>();
   const [reaction, setReaction] = useState<PetEvent>();
   const previous = useRef(event);
@@ -312,7 +439,7 @@ function portraitTint(name: PetName) {
   return "color-mix(in srgb,"+portraits[name].tint+" 35%,var(--surface,light-dark(#f4f4f4,#222)))";
 }
 
-function PetPreview({pet, choose}: {pet: Pet; choose: (full:boolean) => void}) {
+function PetPreview({pet, choose, selected, count}: {pet: Pet; choose: (full:boolean,action:"use"|"add"|"remove") => void;selected:boolean;count:number}) {
   const t = useTranslate();
   const [full,setFull] = useState(!!pet.fullBody[pet.character]);
   const [event, setEvent] = useState<PetEvent>();
@@ -338,7 +465,10 @@ function PetPreview({pet, choose}: {pet: Pet; choose: (full:boolean) => void}) {
           className={button} onClick={()=>setEvent({action})}>{t(reactions[action].label)}</button>)}
       </div>
       <button type="button" className="mt-3 rounded-lg bg-black px-4 py-2 font-medium text-white hover:opacity-80 dark:bg-white dark:text-black"
-        onClick={()=>choose(full)}>{t("Use this pet")}</button>
+        onClick={()=>choose(full,"use")}>{count>1?"Use this pet alone":t("Use this pet")}</button>
+      {count>0 && (!selected||count>1) && <button type="button" disabled={!selected&&count>=maxPets}
+        className="ml-2 mt-3 rounded-lg bg-zinc-500/10 px-4 py-2 font-medium disabled:opacity-50"
+        onClick={()=>choose(full,selected?"remove":"add")}>{selected?"Remove from group":count>=maxPets?"Group full":"Add to group"}</button>}
     </div>
   </div>;
 }
@@ -348,6 +478,7 @@ export function PetGallery({pet,onChange}: {pet:Pet; onChange:(next:Pet)=>void})
   const [query,setQuery] = useState("");
   const [preview,setPreview] = useState<PetName>();
   const update = (patch:Partial<Pet>)=>onChange({...pet,...patch});
+  const group=pet.enabled?selectedPets(pet):[];
   const matches = petNames.filter(name=>{
     const {style,species}=portraits[name];
     return [name,t(style),t(species)].join(" ").toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
@@ -361,16 +492,21 @@ export function PetGallery({pet,onChange}: {pet:Pet; onChange:(next:Pet)=>void})
       </div>
       <label>
         <span className="min-w-0 flex-1">
-          <strong className="block truncate">{pet.nickname || pet.character}</strong>
+          <strong className="block truncate">{[pet.nickname || pet.character,...group.slice(1)].join(", ")}</strong>
           <span className="text-xs opacity-70">{t("Enable browser companion")}</span>
         </span>
         <Toggle checked={pet.enabled} onChange={e=>update({enabled:e.target.checked,desktop:false})}/>
       </label>
     </div>
     <h3 className="general-heading">{t("Pet catalog")}</h3>
-    <p className="mb-3 text-sm opacity-80">{t("Select a pet to try its reactions before choosing it.")}</p>
-    {preview && <PetPreview key={preview} pet={{...pet,character:preview}}
-      choose={full=>{update({character:preview,enabled:true,fullBody:{...pet.fullBody,[preview]:full}});setPreview(undefined)}}/>}
+    <p className="mb-3 text-sm opacity-80">Preview a pet to use it alone or add it to a group of up to {maxPets}.</p>
+    {preview && <PetPreview key={preview} pet={{...pet,character:preview}} selected={group.includes(preview)} count={group.length}
+      choose={(full,action)=>{
+        const next=action==="use"?[preview]:action==="add"?[...group,preview]:group.filter(name=>name!==preview);
+        update({character:next[0],companions:next.slice(1),enabled:true,nickname:next[0]===pet.character?pet.nickname:"",
+          fullBody:{...pet.fullBody,[preview]:full}});
+        setPreview(undefined);
+      }}/>}
     <input type="search" className="mb-4 w-full rounded-xl bg-zinc-500/10 p-3 text-sm"
       placeholder={t("Search by name, animal or style")} aria-label={t("Search pets")}
       value={query} onChange={e=>setQuery(e.target.value)}/>
@@ -378,13 +514,13 @@ export function PetGallery({pet,onChange}: {pet:Pet; onChange:(next:Pet)=>void})
       {matches.map(name=>{
         const {style,species}=portraits[name];
         return <button type="button" key={name} aria-pressed={preview===name} aria-label={t("Preview") + " " + name}
-          className="pet-option" data-chosen={pet.character===name && pet.enabled || undefined}
+          className="pet-option" data-chosen={group.includes(name) || undefined}
           onClick={()=>setPreview(preview===name ? undefined : name)}>
           <span style={{background:portraitTint(name)}} className="pet-portrait"><Portrait name={name} size={56} full={pet.fullBody[name]}/></span>
           <span className="min-w-0 text-start"><strong>{name}</strong>
             <span className="block text-xs opacity-70">{t(species)} · {t(style)}</span>
           </span>
-          {pet.character===name && pet.enabled && <span className="pet-check" title={t("Selected")} aria-label={t("Selected")}/>}
+          {group.includes(name) && <span className="pet-check" title={t("Selected")} aria-label={t("Selected")}/>}
         </button>;
       })}
       {!matches.length && <p>{t("No pets found")}</p>}
@@ -398,7 +534,7 @@ export function PetGallery({pet,onChange}: {pet:Pet; onChange:(next:Pet)=>void})
       </div>
       <label className={row}>{t("Pet size")}
         <select className="rounded-lg bg-white p-2 dark:bg-zinc-800" value={pet.size} onChange={e=>update({size:Number(e.target.value)})}>
-          {[24,30,36].map(size=><option key={size} value={size}>{size}px</option>)}
+          {petSizes.map(size=><option key={size} value={size}>{size===2048?t("Fit screen"):size+"px"}</option>)}
         </select>
       </label>
     </div>
@@ -417,7 +553,7 @@ export function PetGallery({pet,onChange}: {pet:Pet; onChange:(next:Pet)=>void})
         <Toggle checked={pet.motion} onChange={e=>update({motion:e.target.checked})}/>
       </label>
       <label className={row}><span className="flex-1">{t("Follow cursor")}
-        <span className="mt-1 block text-xs opacity-75">{t("Follow along the browser edge or across the desktop. Drag and flick to throw your pet toward an edge.")}</span>
+        <span className="mt-1 block text-xs opacity-75">{t("The whole group follows together. Large pets fit the available space. Drag and flick to throw your pet toward an edge.")}</span>
       </span><Toggle checked={pet.follow} disabled={!pet.motion} onChange={e=>update({follow:e.target.checked})}/></label>
     </div>
   </>;

@@ -299,6 +299,11 @@ async fn default_browser(webview: tauri::Webview) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn set_frame_dark(webview: tauri::Webview, dark: bool) -> Result<(), String> {
+    engine::layout::set_frame_dark(webview, dark)
+}
+
+#[tauri::command]
 fn window_glass(webview: tauri::Webview, enabled: bool) -> Result<(), String> {
     engine::layout::window_glass(webview, enabled)
 }
@@ -312,6 +317,18 @@ async fn site_style(
     edit: engine::site_styles::Edit,
 ) -> Result<String, String> {
     engine::site_styles::edit(webview, id, site, private, edit).await
+}
+
+#[tauri::command]
+async fn save_capture(
+    webview: tauri::Webview,
+    image: String,
+    choose: bool,
+) -> Result<String, String> {
+    #[cfg(windows)]
+    return engine::downloads::capture(webview, image, choose);
+    #[cfg(not(windows))]
+    Err("Page capture unavailable".into())
 }
 
 #[tauri::command]
@@ -589,11 +606,6 @@ async fn open_url(
 }
 
 #[tauri::command]
-fn set_webview_background(app: AppHandle, dark: bool) -> Result<(), String> {
-    engine::set_background(&app, dark)
-}
-
-#[tauri::command]
 fn split_guide(app: AppHandle, id: u32, edge: Option<String>) -> Result<(), String> {
     engine::split_guide(&app, id, edge.as_deref())
 }
@@ -780,7 +792,13 @@ pub fn run() {
         .manage(engine::desktop_pet::PetMenu::default())
         .manage(engine::layout::SuggestionBounds::default())
         .manage(engine::layout::Insets::default())
-        .plugin(tauri_plugin_opener::init())
+        // Let WebView2 route target="_blank" links through Micro's popup policy.
+        // The opener's global click listener otherwise cancels them in remote frames.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .setup(move |app| {
             if let Some(dir) = private_dir {
                 app.manage(dir);
@@ -847,6 +865,13 @@ pub fn run() {
                     };
                 window.build()?;
             }
+            #[cfg(windows)]
+            {
+                let main = app
+                    .get_window("main")
+                    .ok_or_else(|| io::Error::other("main window not found"))?;
+                engine::layout::hide_native_title(&main).map_err(io_error)?;
+            }
             if benchmark_url.is_none() {
                 engine::restore(app.handle()).map_err(io_error)?;
                 if let Some(url) = initial_link {
@@ -886,7 +911,7 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if window.label() == engine::desktop_pet::LABEL {
+            if engine::desktop_pet::LABELS.contains(&window.label()) {
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     use tauri::Emitter;
                     api.prevent_close();
@@ -926,8 +951,10 @@ pub fn run() {
                     engine::sleep::memory::stop(window.app_handle());
                     engine::profiles::release_environment();
                 }
-                if let Some(pet) = window.get_window(engine::desktop_pet::LABEL) {
-                    let _ = pet.destroy();
+                for label in engine::desktop_pet::LABELS {
+                    if let Some(pet) = window.get_window(label) {
+                        let _ = pet.destroy();
+                    }
                 }
                 if let Some(player) = window.get_window("player") {
                     let _ = player.destroy();
@@ -958,6 +985,7 @@ pub fn run() {
                 engine::webviews::page_pet,
                 engine::speech::pet_speech,
                 engine::desktop_pet::desktop_pet_search,
+                engine::desktop_pet::desktop_pet_panel,
                 shell_profile,
                 organize_tabs,
                 get_browser_state,
@@ -984,7 +1012,9 @@ pub fn run() {
                 login_start,
                 application_bytes,
                 default_browser,
+                set_frame_dark,
                 window_glass,
+                save_capture,
                 page_tool,
                 site_style,
                 engine::customizations::site_customizations,
@@ -1018,7 +1048,6 @@ pub fn run() {
                 show_split_menu,
                 navigate,
                 open_url,
-                set_webview_background,
                 search_backdrop,
                 set_search_open,
                 split_guide,

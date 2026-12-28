@@ -276,6 +276,13 @@ impl BrowserInner {
         };
         let glyph = |icon: Option<String>| {
             icon.filter(|s| {
+                if let Some(image) = s.strip_prefix("data:image/png;base64,") {
+                    use base64::{Engine, engine::general_purpose::STANDARD};
+                    return image.len() <= 32768
+                        && STANDARD.decode(image).is_ok_and(|png| {
+                            png.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0@\0\0\0@")
+                        });
+                }
                 !s.trim().is_empty() && s.chars().count() <= 8 && !s.chars().any(char::is_control)
             })
         };
@@ -692,6 +699,28 @@ mod tests {
         .unwrap();
         assert!(b.tabs.iter().all(|t| !t.pinned));
     }
+    #[test]
+    fn space_image_icons_are_bounded() {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        let header = STANDARD.encode(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0@\0\0\0@");
+        for (image, accepted) in [
+            (header, true),
+            ("bad".into(), false),
+            ("A".repeat(33000), false),
+        ] {
+            let mut browser = BrowserInner::initial();
+            browser
+                .organize(Space {
+                    name: "Work".into(),
+                    color: "#112233".into(),
+                    icon: Some(format!("data:image/png;base64,{image}")),
+                    theme: None,
+                })
+                .unwrap();
+            assert_eq!(browser.spaces.last().unwrap().icon.is_some(), accepted);
+        }
+    }
+
     #[test]
     fn space_order_and_icons_survive_restore() {
         let mut b = BrowserInner::initial();

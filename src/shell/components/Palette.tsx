@@ -14,6 +14,10 @@ export function spacePalette(space?:Collection|null) {
   return /^#[a-f0-9]{6}$/i.test(space.theme) ? space.theme : null;
 }
 
+export function activePalette(fallback:string|null, space?:Collection|null, preview?:string|null) {
+  return (preview === undefined ? spacePalette(space) : preview) ?? fallback;
+}
+
 export default function Palette({value,onChange,inherit=false}:{
   value:string|null;onChange:(color:string|null)=>void;inherit?:boolean;
 }) {

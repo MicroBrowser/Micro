@@ -5,6 +5,7 @@ export function useFocus(notify: (message: string) => void) {
   const [session, setSession] = useState<FocusSession | null>(null);
   const [pending, setPending] = useState(false);
   const [deadline, setDeadline] = useState(0);
+  const [timerHidden, setTimerHidden] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -13,6 +14,7 @@ export function useFocus(notify: (message: string) => void) {
       if (!mounted) return;
       version++;
       setSession(value);
+      if (!value) setTimerHidden(false);
       setDeadline(value ? performance.now() + value.remainingMs : 0);
     };
     const stateListener = onFocusChanged(update);
@@ -41,5 +43,5 @@ export function useFocus(notify: (message: string) => void) {
     }
   }, [notify]);
 
-  return { session, pending, deadline, act };
+  return { session, pending, deadline, act, timerHidden, setTimerHidden };
 }

@@ -2,14 +2,9 @@ import React from "react";
 import { prepareBrowserState } from "./browser/events";
 import { loadShellProfile, onShellProfileChanged, setShellProfile, type ShellProfile } from "./browser/profiles";
 import ReactDOM from "react-dom/client";
-import App from "./shell/App";
 import "./App.css";
 
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
-
-function render(profile?: ShellProfile | null, browser = profile?.browser) {
-  root.render(<React.StrictMode><App key={profile?.id ?? "default"} initialView={browser ? {browser, icons:profile?.icons ?? {}} : undefined}/></React.StrictMode>);
-}
 
 async function start() {
   if (location.hash === "#desktop-pet") {
@@ -21,6 +16,11 @@ async function start() {
     const {default: Player} = await import("./shell/components/Player");
     root.render(<Player/>);
     return;
+  }
+  // Desktop pets and the player do not need the browser shell.
+  const {default: App} = await import("./shell/App");
+  function render(profile?: ShellProfile | null, browser = profile?.browser) {
+    root.render(<React.StrictMode><App key={profile?.id ?? "default"} initialView={browser ? {browser, icons:profile?.icons ?? {}} : undefined}/></React.StrictMode>);
   }
   if (!("__TAURI_INTERNALS__" in window)) {
     render();
@@ -46,5 +46,5 @@ async function start() {
 
 void start().catch(error => {
   console.error("Could not read profile settings", error);
-  root.render(<main role="alert">Micro couldn’t load this profile. Close and reopen the browser to try again.</main>);
+  root.render(<main role="alert">Micro couldnâ€™t load this profile. Close and reopen the browser to try again.</main>);
 });

@@ -6,7 +6,7 @@ pub struct PetMenu(std::sync::Mutex<Option<tauri::menu::Menu<tauri::Wry>>>);
 
 #[tauri::command]
 pub fn pet_menu(webview: Webview) -> Result<(), String> {
-    if !matches!(webview.label(), "main" | LABEL) {
+    if webview.label() != "main" && !LABELS.contains(&webview.label()) {
         return Err("Expected the browser or desktop pet".into());
     }
     show_menu(&webview.window()).map_err(|err| err.to_string())
@@ -42,37 +42,72 @@ pub fn show_menu(window: &tauri::Window) -> tauri::Result<()> {
     Ok(())
 }
 
-pub const LABEL: &str = "desktop-pet";
+pub const LABELS: [&str; 3] = ["desktop-pet", "desktop-pet-2", "desktop-pet-3"];
 
 #[tauri::command]
-pub fn desktop_pet_search(webview: Webview) -> Result<(), String> {
-    if webview.label() != LABEL {
+pub async fn desktop_pet_search(webview: Webview, url: String, dark: bool) -> Result<(), String> {
+    if !LABELS.contains(&webview.label()) {
         return Err("Expected the desktop pet".into());
     }
+    let target = tauri::Url::parse(&url).map_err(|e| e.to_string())?;
+    if !matches!(target.scheme(), "http" | "https") {
+        return Err("Expected a search website".into());
+    }
     let window = webview.get_window("main").ok_or("Browser closed")?;
+    super::open_url(webview.app_handle(), target.to_string(), dark, true)?;
     window.unminimize().map_err(|e| e.to_string())?;
     window.show().map_err(|e| e.to_string())?;
-    window.set_focus().map_err(|e| e.to_string())?;
-    webview
-        .emit_shell("browser-shortcut", "petSearch")
-        .map_err(|e| e.to_string())
+    window.set_focus().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub async fn desktop_pet(webview: Webview, enabled: bool) -> Result<(), String> {
+pub fn desktop_pet_panel(webview: Webview, open: bool, size: u32) -> Result<(), String> {
+    if !LABELS.contains(&webview.label()) {
+        return Err("Expected the desktop pet".into());
+    }
+    let window = webview.window();
+    let size = size.clamp(80, 4104);
+    let width = if open { 410 } else { size };
+    if open {
+        for label in LABELS {
+            if label != webview.label() {
+                let _ = webview.emit_to(label, "desktop-pet-close-chat", ());
+            }
+        }
+    }
+    let height = if open { 380 } else { size };
+    window.set_focusable(open).map_err(|e| e.to_string())?;
+    window
+        .set_size(tauri::LogicalSize::new(width, height))
+        .map_err(|e| e.to_string())?;
+    if open {
+        window.set_focus().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn desktop_pet(webview: Webview, count: usize) -> Result<(), String> {
     if webview.label() != "main" {
         return Err("Only the browser can manage the desktop pet".into());
     }
     let app = webview.app_handle();
-    if let Some(window) = app.get_window(LABEL) {
-        if !enabled {
-            window.destroy().map_err(|e| e.to_string())?;
+    if count > LABELS.len() {
+        return Err("Too many desktop pets".into());
+    }
+    for (index, label) in LABELS.into_iter().enumerate() {
+        if let Some(window) = app.get_window(label) {
+            if index >= count {
+                window.destroy().map_err(|e| e.to_string())?;
+            }
+        } else if index < count {
+            create_pet(app, label)?;
         }
-        return Ok(());
     }
-    if !enabled {
-        return Ok(());
-    }
+    Ok(())
+}
+
+fn create_pet(app: &tauri::AppHandle, label: &str) -> Result<(), String> {
     #[cfg(not(windows))]
     return Err("Desktop pets require Windows".into());
     #[cfg(windows)]
@@ -80,7 +115,7 @@ pub async fn desktop_pet(webview: Webview, enabled: bool) -> Result<(), String> 
         let storage = super::profiles::active_web(app)?;
         let builder = tauri::WebviewWindowBuilder::new(
             app,
-            LABEL,
+            label,
             tauri::WebviewUrl::App("index.html#desktop-pet".into()),
         )
         .data_directory(storage.directory)
@@ -89,7 +124,7 @@ pub async fn desktop_pet(webview: Webview, enabled: bool) -> Result<(), String> 
         .title("Micro desktop pet")
         .inner_size(80., 80.)
         .min_inner_size(80., 80.)
-        .max_inner_size(80., 80.)
+        .max_inner_size(4104., 4104.)
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -116,10 +151,10 @@ pub async fn desktop_pet(webview: Webview, enabled: bool) -> Result<(), String> 
 
 #[tauri::command]
 pub fn desktop_pet_ready(webview: Webview) -> Result<(), String> {
-    if webview.label() != LABEL {
+    if !LABELS.contains(&webview.label()) {
         return Err("Expected the desktop pet".into());
     }
     webview
-        .emit_to("main", "desktop-pet-ready", ())
+        .emit_to("main", "desktop-pet-ready", webview.label())
         .map_err(|e| e.to_string())
 }

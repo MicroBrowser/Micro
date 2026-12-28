@@ -640,6 +640,7 @@ mod tests {
                 .collect(),
             navigation: Default::default(),
             failed: Vec::new(),
+            failure_reasons: Default::default(),
             sleeping: Vec::new(),
             active_id: 1,
             split: None,

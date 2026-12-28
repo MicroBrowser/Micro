@@ -46,9 +46,28 @@
     & [data-pose=click] .pet-arm.right-paw { animation: paw-wave .8s ease-in-out; }
     & [data-pose=download] .pet-arm { animation: paw-wave .8s ease-in-out 2; }
     & [data-pose=download] .pet-spine { animation: cheer .8s ease-in-out 2; }
+    &[data-walking=true] [data-kind]:is([data-kind=Trump],[data-kind=Jackie],[data-kind=Jordan],[data-kind=Mulan]) :is(.pet-tail,.pet-arm,.pet-foot,.pet-head) {animation-duration:var(--cycle)}
+    & [data-kind=IShowSpeed] .pet-arm {animation:guard 1.2s ease-in-out infinite}
+    & [data-kind=xQc] .pet-head {animation:stride-bob 1.3s ease-in-out infinite}
+    & [data-kind=Jordan] .pet-tail {animation:hoops .7s ease-in infinite}
+    & [data-kind=Jordan] .right-paw.pet-arm {animation:pass .7s ease-in infinite}
+    & [data-kind=Jackie] .right-paw.pet-foot {animation:kick 2s ease-in-out infinite}
+    & [data-kind=Jackie] .left-paw.pet-arm {animation:guard 2s ease-in-out infinite}
+    & [data-kind=Mulan] .pet-tail {animation:salute 2.6s ease-in-out infinite; transform-origin:72% 70%}
+    & [data-kind=Trump] .pet-head {animation:double-take 2.4s ease-in-out infinite}
+    & [data-kind=Trump] .pet-arm {animation:dance .65s ease-in-out alternate infinite}
+    & [data-kind=Trump] .left-paw.pet-arm {animation-delay:-.65s}
+    & [data-pose=sleep] [data-kind] :is(.pet-arm,.pet-foot,.pet-head,.pet-tail) {animation:none}
     &:hover [data-pose=idle] .pet-head { animation:none; transform:rotate(var(--lean)); }
   }
 }
+@keyframes hoops {0%,100% {transform:translateY(-23%)} 50% {transform:translateY(1%);animation-timing-function:ease-out}}
+@keyframes pass {0%,100% {transform:rotate(-55deg)} 50% {transform:rotate(2deg)}}
+@keyframes kick {20%,60% {transform:rotate(0)} 32%,42% {transform:translate(5%,-6%) rotate(-113deg)}}
+@keyframes guard {20%,60% {transform:rotate(-32deg)} 32%,42% {transform:rotate(-101deg)}}
+@keyframes salute {35%,65% {transform:rotate(8deg)} 50% {transform:rotate(-24deg)}}
+@keyframes double-take {20%,46% {transform:rotate(-12deg)} 33%,62% {transform:rotate(9deg) translateY(-2%)}}
+@keyframes dance {from {transform:rotate(-12deg)} to {transform:rotate(-105deg)}}
 @keyframes tail-wag { 25% {transform:rotate(8deg)} 50% {transform:rotate(0)} 75% {transform:rotate(-13deg)} }
 @keyframes stride-tail { 0%,100% {transform:rotate(8deg)} 50% {transform:rotate(-13deg)} }
 @keyframes head-rest { 50% {transform:translateY(1.8%) rotate(var(--lean))} }

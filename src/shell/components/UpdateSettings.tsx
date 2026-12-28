@@ -44,7 +44,7 @@ export default function UpdateSettings({updates, releases,checkOnOpen,consumed}:
 
   async function run(action: "enable" | "disable" | "check") {
     setError("");
-    setWorking(true);
+    if(action==="check")setWorking(true);
     try {
       setStatus(await updates(action));
     } catch (reason) {
@@ -68,7 +68,7 @@ export default function UpdateSettings({updates, releases,checkOnOpen,consumed}:
     : downloading ? (percent===100?"Verifying update…":"Downloading update…"+(percent===null?"":" "+percent+"%"))
     : busy ? t("Checking for updates…")
     : status?.checked && !status.error ? t("Micro is up to date.")
-    : t("Upgrade downloads a signed update and installs it when you close Micro.");
+    : t("Checking downloads an available signed update and installs it when you close Micro.");
   return <section className="settings-card mt-6">
     <div className="update-row">
       <div className="flex-1">
@@ -78,13 +78,13 @@ export default function UpdateSettings({updates, releases,checkOnOpen,consumed}:
       </div>
       <button type="button" className="upgrade-button" disabled={status === undefined || busy || !!status?.version}
         onClick={() => status ? void run("check") : releases(dev)}>
-        {t(dev?"Dev builds":status?.version ? "Ready" : busy ? downloading?"Updating…":"Checking…" : error||status?.error?"Try again":"Upgrade")}
+        {t(dev?"Dev builds":status?.version ? "Ready" : busy ? downloading?"Updating…":"Checking…" : error||status?.error?"Try again":"Check for updates")}
         {status === null && <UiMark name="external" className="inline-block"/>}
       </button>
     </div>
     {!dev&&<label className="update-row">
       <span className="flex-1">{t("Update automatically")}
-        <small>{t(status ? "Check now and daily. Signed updates download automatically and install when you close Micro." : "Available in builds configured for signed updates.")}</small>
+        <small>{t(status ? "Check after startup and daily. Available signed updates download in the background and install when you close Micro." : "Available in builds configured for signed updates.")}</small>
       </span>
       <Toggle checked={!!status?.automatic} disabled={!status || busy}
         onChange={event=>void run(event.target.checked ? "enable" : "disable")}/>

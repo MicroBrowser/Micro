@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import { desktopPetReady, desktopPetSearch, petMenu } from "../../browser/api";
+import { flock } from "../../browser/flock";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { DEFAULT_SETTINGS } from "../../browser/types";
+import { useCompanionSearch } from "../useCompanionSearch";
+import { desktopPetPanel, desktopPetReady, desktopPetSearch, petMenu } from "../../browser/api";
 import { browserEdge, desktopBounds, dismissPet, petCursor, movePet, showPet } from "../../browser/desktopPet";
-import { listenDesktopPet, type DesktopPetState } from "../../browser/events";
+import { listenDesktopPet, listenPetChatClose, type DesktopPetState } from "../../browser/events";
 import { gaits, landing, perch, trip, type Point } from "../petMotion";
 import { petFlight } from "../../browser/petFlight";
 import { Companion } from "./Pets";
+
+const CompanionDialog=lazy(()=>import("./CompanionSearch"));
 
 function failed(error: unknown) {
   console.error(error);
@@ -23,7 +28,32 @@ export default function DesktopPet() {
   const dragged = useRef(false);
   const stage=useRef<HTMLDivElement>(null);
   const character = state?.pet.character;
-  const enabled = motion && state?.pet.motion;
+  const pet=state?.pet??DEFAULT_SETTINGS.pet;
+  const [diameter,setDiameter]=useState(72);
+  const count=state?.count??1;
+  const slot=state?.slot??0;
+  const settings={...DEFAULT_SETTINGS,...state?.options,pet};
+  const search=useCompanionSearch(settings,state?.privateMode??true,console.error,state?.logKey);
+  const open=!!search.view;
+  const enabled = motion && state?.pet.motion && !open;
+  const origin=useRef<Point|undefined>(undefined);
+  const layout=useRef(Promise.resolve());
+  const placed=useRef("");
+  const [anchor,setAnchor]=useState<Point>();
+  useEffect(()=>{
+    document.documentElement.classList.toggle("dark",!!state?.dark);
+    document.documentElement.style.colorScheme=state?.dark?"dark":"light";
+  },[state?.dark]);
+  useEffect(()=>{
+    const command=state?.shortcut;
+    if(!command)return;
+    if(command==="petSearch"&&search.view==="search")search.close();
+    else search.open(command==="petHistory"?"history":command==="petListening"?"listening":"search",command==="petVoice");
+  },[state]);
+  useEffect(()=>{
+    const stop=listenPetChatClose(()=>{search.setAlways(false);search.close()});
+    return ()=>{void stop.then(unlisten=>unlisten()).catch(console.error)};
+  },[search.close,search.setAlways]);
   const follow = enabled && state?.pet.follow;
   const roam = enabled && !dragging && (!!flick || (!hover && (!state.sleeping || follow)));
 
@@ -52,10 +82,33 @@ export default function DesktopPet() {
   const initialized = !!state;
   useEffect(() => {
     if (!initialized) return;
-    void desktopBounds().then(({left, right, bottom, scale}) =>
-      movePet(Math.max(left, right - 80 * scale), bottom)
-    ).then(showPet).catch(failed);
-  }, [initialized]);
+    let cancelled=false;
+    layout.current=layout.current.then(async()=>{
+      if(cancelled)return;
+      const b=await desktopBounds();
+      if(open&&!origin.current)origin.current={x:b.x,y:b.y};
+      const side=Math.max(80,Math.floor(Math.min(pet.size*2+8,
+        (b.right+b.width-b.left)/b.scale/count*.96,(b.bottom+b.height-b.top)/b.scale*.94)));
+      setDiameter(Math.min(pet.size*2,side-8));
+      const width=(open?410:side)*b.scale;
+      const height=(open?380:side)*b.scale;
+      const right=b.right+b.width-width,bottom=b.bottom+b.height-height;
+      const layoutKey=side+"/"+count;
+      const point=origin.current??(placed.current===layoutKey?b:{x:right-(slot*(side+8)+12)*b.scale,y:bottom});
+      const x=point.x+(open?(side*b.scale-width)/2:0);
+      const y=point.y+(open?side*b.scale-height:0);
+      if(cancelled)return;
+      await desktopPetPanel(open,side);
+      const left=Math.max(b.left,Math.min(right,x));
+      await movePet(left,Math.max(b.top,Math.min(bottom,y)));
+      if(open)setAnchor({x:(point.x-left)/b.scale+side/2,y:322});
+      if(!open)origin.current=undefined;
+      placed.current=layoutKey;
+      await showPet();
+      if(open)document.querySelector<HTMLInputElement>(".pet-composer input")?.focus();
+    }).catch(failed);
+    return ()=>{cancelled=true};
+  }, [initialized,slot,open,pet.size,count]);
 
   useEffect(() => {
     setWalking(false);
@@ -63,6 +116,7 @@ export default function DesktopPet() {
     let cancelled = false;
     let timer: number;
     const name = character;
+    let velocity={x:0,y:0}, last=performance.now();
     const later = (ms:number) => {
       if (!cancelled) timer = window.setTimeout(() => void walk().catch(failed), ms);
     };
@@ -74,26 +128,35 @@ export default function DesktopPet() {
       if (follow && !flick) {
         const cursor = await petCursor();
         if (cancelled) return;
-        const x = cursor.x > bounds.right - bounds.width ? cursor.x-bounds.width-18 : cursor.x+18;
-        target = {
-          x:Math.max(bounds.left,Math.min(bounds.right,x)),
-          y:Math.max(bounds.top,Math.min(bounds.bottom,cursor.y + 12)),
-        };
+        target=flock(cursor,slot,count,bounds.width,bounds);
+        const now=performance.now(), dt=Math.min(.08,(now-last)/1000);
+        last=now;
+        // Exact critically damped spring update, stable across frame rates.
+        const omega=17-slot*1.6, decay=Math.exp(-omega*dt);
+        const next={x:0,y:0};
+        for(const axis of ["x","y"] as const) {
+          const delta=bounds[axis]-target[axis];
+          const impulse=velocity[axis]+omega*delta;
+          velocity[axis]=(velocity[axis]-omega*impulse*dt)*decay;
+          next[axis]=target[axis]+(delta+impulse*dt)*decay;
+        }
+        const resting=Math.hypot(target.x-bounds.x,target.y-bounds.y)<4;
+        setWalking(!resting);
+        if(resting)velocity={x:0,y:0};
+        else await movePet(Math.max(bounds.left,Math.min(bounds.right,next.x)),Math.max(bounds.top,Math.min(bounds.bottom,next.y)));
+        return later(resting?120:24);
       }
       const distance = Math.hypot(target.x-bounds.x,target.y-bounds.y);
-      if (follow && !flick && distance<10) {
-        setWalking(false);
-        return later(220);
-      }
-      const crossing = !!follow || distance>1;
-      const seconds = path ? (path.length-1)/60 : follow ? .24 : crossing ? .58 : gaits[name].seconds;
+
+      const crossing = distance>1;
+      const seconds = path ? (path.length-1)/60 : crossing ? .58 : gaits[name].seconds;
       const point = trip(name, perch(bounds, edge), Math.random() < .5 ? -1 : 1);
       setWalking(!path);
       const start = performance.now();
       async function step() {
         if (cancelled) return;
         const t = Math.min(1, (performance.now() - start) / (seconds * 1000));
-        const u = follow ? 1-(1-t)**2 : t*t;
+        const u = t*t;
         const frame=path?.[Math.round(t*(path.length-1))];
         if (stage.current && frame) {
           const {angle,squash}=frame;
@@ -107,7 +170,7 @@ export default function DesktopPet() {
         if (cancelled) return;
         if (t<1) timer = window.setTimeout(() => void step().catch(failed), flick ? 15 : 32);
         else if (flick) setFlick(undefined);
-        else if (follow) later(30);
+
         else {
           setWalking(false);
           later(crossing ? 1800 : 6000 + Math.random()*6000);
@@ -121,7 +184,7 @@ export default function DesktopPet() {
       if (stage.current) stage.current.style.transform="";
       window.clearTimeout(timer);
     };
-  }, [character, roam, flick, follow]);
+  }, [character, roam, flick, follow, count, slot, diameter]);
 
   useEffect(() => {
     if (!dragging) return;
@@ -147,7 +210,9 @@ export default function DesktopPet() {
   },[dragging]);
 
   if (!state) return null;
-  return <div ref={stage} className="size-full select-none" onContextMenu={e => {
+  if(open)return <Suspense fallback={null}><CompanionDialog settings={settings} search={{...search,anchor}}
+    submit={()=>search.submit(url=>desktopPetSearch(url,state.dark))}/></Suspense>;
+  return <div ref={stage} className="flex size-full select-none" onContextMenu={e => {
     e.preventDefault();
     void petMenu().catch(console.error);
   }} onPointerEnter={() => setHover(true)}
@@ -155,7 +220,7 @@ export default function DesktopPet() {
     onClickCapture={e=>{if(dragged.current) e.stopPropagation()}}
     onPointerDown={e => {
       if (e.button!==0) return;
-      e.currentTarget.querySelector("button")?.setPointerCapture(e.pointerId);
+      (e.target as Element).closest("button")?.setPointerCapture(e.pointerId);
       dragged.current=false;
       setFlick(undefined);
       const offset={x:e.clientX*devicePixelRatio,y:e.clientY*devicePixelRatio};
@@ -174,8 +239,8 @@ export default function DesktopPet() {
       press.current=null;
       setDragging(false);
     }}>
-    <Companion desktop walking={walking} pet={{...state.pet, size: state.pet.size * 2}} loading={state.loading}
-      listening={state.listening} onSearch={state.search?()=>void desktopPetSearch().catch(failed):undefined}
+    <Companion desktop lightweight={slot>0} walking={walking} pet={{...pet,size:diameter}} loading={state.loading}
+      listening={search.listening} onSearch={state.search?()=>{setHover(false);search.open()}:undefined}
       sleeping={!hover && !walking && state.sleeping} event={event}/>
   </div>;
 }

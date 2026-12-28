@@ -1,10 +1,10 @@
-import { shellStorage, writeShell } from "../browser/profiles";
+import { flushShell, shellStorage, shellStorageKey, writeShell } from "../browser/profiles";
 import {readNight} from "../browser/night";
 import {readLanguage,validHome} from "../browser/languages";
 import { readProvider, readSites } from "../browser/search";
 import { loadShortcuts, zoomLevels } from "../browser/shortcuts";
 import type { BrowserSettings, SearchEngine, Theme } from "../browser/types";
-import { toolbarActions, petNames, browserFonts, DEFAULT_SETTINGS, SEARCH_URLS } from "../browser/types";
+import { toolbarActions, petSizes, petNames, selectedPets, browserFonts, DEFAULT_SETTINGS, SEARCH_URLS } from "../browser/types";
 
 export { DEFAULT_SETTINGS, SEARCH_URLS };
 
@@ -45,6 +45,16 @@ export function loadSettings(): BrowserSettings {
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return DEFAULT_SETTINGS;
+    const profile = shellStorage();
+    if (profile) {
+      try {
+        const pending = JSON.parse(localStorage.getItem(shellStorageKey("micro-pending-appearance", profile.id)) ?? "null");
+        if (pending) {
+          parsed.theme = pending.theme ?? parsed.theme;
+          parsed.glass = pending.glass ?? parsed.glass;
+        }
+      } catch { /* The profile remains authoritative when storage is unavailable. */ }
+    }
     // Earlier versions persisted both defaults automatically on every launch.
     const oldTexture = !parsed.textureVersion && parsed.edgeTexture==="bold" && parsed.edgeStrength===65;
     const themes: Theme[] = ["light", "dark", "system"];
@@ -61,8 +71,12 @@ export function loadSettings(): BrowserSettings {
         enabled: parsed.pet?.enabled === true,
         desktop: parsed.pet?.desktop === true && parsed.pet?.enabled === true,
         character: petNames.includes(parsed.pet?.character) ? parsed.pet.character : DEFAULT_SETTINGS.pet.character,
+        ...(Array.isArray(parsed.pet?.companions) && {companions:selectedPets({
+          character:petNames.includes(parsed.pet.character)?parsed.pet.character:DEFAULT_SETTINGS.pet.character,
+          companions:parsed.pet.companions,
+        }).slice(1)}),
         nickname: typeof parsed.pet?.nickname === "string" ? parsed.pet.nickname.slice(0,32) : "",
-        size: [24,30,36].includes(parsed.pet?.size) ? parsed.pet.size : DEFAULT_SETTINGS.pet.size,
+        size: petSizes.includes(parsed.pet?.size) ? parsed.pet.size : DEFAULT_SETTINGS.pet.size,
         motion: parsed.pet?.motion !== false,
         follow: parsed.pet?.follow === true,
         fullBody: {...DEFAULT_SETTINGS.pet.fullBody, ...Object.fromEntries(petNames
@@ -127,7 +141,7 @@ export function loadSettings(): BrowserSettings {
       showFavorites: parsed.showFavorites === true,
       showSplitTabs: parsed.showSplitTabs === true,
       toolbar:Array.isArray(parsed.toolbar) ? Array.from(new Set<BrowserSettings["toolbar"][number]>(
-        parsed.toolbar.filter((id:unknown)=>toolbarActions.some(key=>key===id)))) : [...toolbarActions],
+        parsed.toolbar.filter((id:unknown)=>toolbarActions.some(key=>key===id)))) : [...DEFAULT_SETTINGS.toolbar],
       autocomplete:parsed.autocomplete!==false,
       showAddButton: parsed.showAddButton !== false,
       sidebarRight: parsed.sidebarRight === true,
@@ -148,7 +162,6 @@ export function loadSettings(): BrowserSettings {
       smartTabs:parsed.smartTabs===true,
       pinBadges:parsed.pinBadges!==false,
       privacyFeedback:parsed.privacyFeedback!==false,
-      tintSpaces:parsed.tintSpaces!==false,
       palette:typeof parsed.palette==="string" && /^#[a-f0-9]{6}$/i.test(parsed.palette) ? parsed.palette : null,
       language: readLanguage(parsed.language),
       homePage: typeof parsed.homePage==="string" ? validHome(parsed.homePage) ?? "" : "",
@@ -191,6 +204,21 @@ export function serializeSettings(settings: BrowserSettings): string {
 
 export function saveSettings(settings: BrowserSettings, storage = shellStorage()): void {
   const serialized = serializeSettings(settings);
-  if (storage) writeShell(storage, "settings", serialized);
-  else localStorage.setItem(SETTINGS_KEY, serialized);
+  if (!storage) {
+    localStorage.setItem(SETTINGS_KEY, serialized);
+    return;
+  }
+  if (storage !== shellStorage()) return;
+  // Keep the last choice across a close while the native profile write is queued.
+  const key = shellStorageKey("micro-pending-appearance", storage.id);
+  const appearance = JSON.stringify({theme:settings.theme, glass:settings.glass});
+  try {
+    const previous = JSON.parse(storage.data.settings);
+    if (previous.theme !== settings.theme || previous.glass !== settings.glass)
+      localStorage.setItem(key, appearance);
+  } catch { /* Native saving works independently of WebView storage. */ }
+  writeShell(storage, "settings", serialized);
+  void flushShell().then(() => {
+    if (localStorage.getItem(key) === appearance) localStorage.removeItem(key);
+  }).catch(() => { /* Keep the choice for recovery on the next launch. */ });
 }

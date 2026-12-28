@@ -54,6 +54,7 @@ pub struct BrowserState {
     pub active_id: u32,
     pub navigation: std::collections::HashMap<u32, [bool; 2]>,
     pub failed: Vec<u32>,
+    pub failure_reasons: std::collections::HashMap<u32, super::webviews::FailureReason>,
     pub sleeping: Vec<u32>,
     pub split: Option<SplitView>,
 }
@@ -294,6 +295,7 @@ impl BrowserInner {
             active_id: self.active_id,
             navigation: Default::default(),
             failed: Vec::new(),
+            failure_reasons: Default::default(),
             sleeping: Vec::new(),
             split: self.split.clone(),
         }
@@ -846,7 +848,8 @@ pub fn snapshot(app: &AppHandle) -> Result<BrowserState, String> {
             }
         }
     })?;
-    snapshot.failed = super::webviews::failed_pages(app)?;
+    snapshot.failure_reasons = super::webviews::failed_pages(app)?;
+    snapshot.failed = snapshot.failure_reasons.keys().copied().collect();
     snapshot.sleeping = super::sleep::sleeping(app)?;
     Ok(snapshot)
 }

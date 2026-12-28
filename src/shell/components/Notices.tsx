@@ -32,25 +32,70 @@ export function useNotices(bounds?:(rect:number[]|null)=>Promise<void>){
 
 export function Notices({notices:n,inline,timer}:{timer?:React.ReactNode;notices:ReturnType<typeof useNotices>;inline?:boolean}){
   const card=useRef<HTMLDivElement>(null);
+  const position=useRef<{x:number;y:number}|null>(null);
   useEffect(()=>()=>n.pause(false),[n.pause]);
   useLayoutEffect(()=>{
     const el=card.current,send=n.bounds;
-    if(!el||!send||inline)return;
+    if(!el||inline)return;
+    const handle=el.querySelector<HTMLElement>("[data-move-timer]");
     const place=()=>{
+      if(handle){
+        const maxX=Math.max(0,innerWidth-el.offsetWidth-16);
+        const maxY=Math.max(0,innerHeight-el.offsetHeight-16);
+        const x=Math.min(maxX,Math.max(16,position.current?.x??maxX));
+        const y=Math.min(maxY,Math.max(16,position.current?.y??maxY));
+        el.style.left=x+"px";
+        el.style.top=y+"px";
+      }
       const r=el.getBoundingClientRect();
-      void send([r.left,r.top,r.right,r.bottom].map(x=>Math.max(0,Math.round(x)))).catch(console.error);
+      void send?.([r.left,r.top,r.right,r.bottom].map(x=>Math.max(0,Math.round(x)))).catch(console.error);
     };
+    let dx=0,dy=0;
+    function start(e:PointerEvent){
+      if(!e.isPrimary||e.button!==0||!handle)return;
+      const rect=el!.getBoundingClientRect();
+      dx=e.clientX-rect.left;
+      dy=e.clientY-rect.top;
+      handle.setPointerCapture(e.pointerId);
+    }
+    function move(e:PointerEvent){
+      if(!handle?.hasPointerCapture(e.pointerId))return;
+      position.current={x:e.clientX-dx,y:e.clientY-dy};
+      place();
+    }
+    function key(e:KeyboardEvent){
+      const rect=el!.getBoundingClientRect();
+      const step=e.shiftKey?40:10;
+      const arrows:Record<string,number[]>={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]};
+      if(e.key==="Home")position.current=null;
+      else if(arrows[e.key]){
+        const [x,y]=arrows[e.key];
+        position.current={x:rect.left+x,y:rect.top+y};
+      }else return;
+      e.preventDefault();
+      e.stopPropagation();
+      place();
+    }
+    handle?.addEventListener("pointerdown",start);
+    handle?.addEventListener("pointermove",move);
+    handle?.addEventListener("pointerup",move);
+    handle?.addEventListener("keydown",key);
+    place();
     const observer=new ResizeObserver(place);
     observer.observe(el);
     window.addEventListener("resize",place);
     return ()=>{
       observer.disconnect();
+      handle?.removeEventListener("pointerdown",start);
+      handle?.removeEventListener("pointermove",move);
+      handle?.removeEventListener("pointerup",move);
+      handle?.removeEventListener("keydown",key);
       window.removeEventListener("resize",place);
-      void send(null).catch(console.error);
+      void send?.(null).catch(console.error);
     };
   },[inline,!!n.message,!!timer,n.bounds]);
   return <div role={n.message?"status":undefined} aria-live={n.message?"polite":"off"} aria-atomic="true" className={inline?"sticky bottom-0":"pointer-events-none fixed inset-x-4 bottom-6 z-[120] flex justify-center"}>
-    {!n.message&&timer&&<div className="pointer-events-auto" ref={card}>{timer}</div>}
+    {!n.message&&timer&&<div className="pointer-events-auto fixed select-none" ref={card}>{timer}</div>}
     {n.message&&<div ref={card} onPointerEnter={()=>n.pause(true)} onPointerLeave={()=>n.pause(false)}
       onFocus={()=>n.pause(true)} onBlur={()=>n.pause(false)}
       className="pointer-events-auto flex min-w-0 max-w-md items-center gap-2.5 rounded-lg bg-zinc-900 pl-3.5 pr-2 py-2 text-[13px] text-white shadow-md dark:bg-zinc-100 dark:text-zinc-900">
